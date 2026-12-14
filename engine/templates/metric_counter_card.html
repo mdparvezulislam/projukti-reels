@@ -1,0 +1,72 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .metric-card {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    border-radius: 28px;
+    padding: 46px 42px;
+  }
+  .metric-head {
+    font-size: 56px;
+    line-height: 1.28;
+    font-weight: 800;
+    margin-bottom: 34px;
+  }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    margin-bottom: 34px;
+  }
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 24px;
+    color: #CBD5E1;
+    margin-bottom: 10px;
+  }
+  .bar-track {
+    height: 22px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.9);
+    overflow: hidden;
+  }
+  .bar-fill-a {
+    width: 92%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #06B6D4, #10B981);
+  }
+  .bar-fill-b {
+    width: 44%;
+    height: 100%;
+    border-radius: 999px;
+    background: #64748B;
+  }
+  .metric-sub {
+    font-size: 36px;
+    line-height: 1.45;
+    color: #67E8F9;
+    font-weight: 700;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="tag">PERFORMANCE BENCHMARK</div>
+  <div class="metric-card">
+    <h2 class="metric-head">{{ headline }}</h2>
+    <div class="bars">
+      <div>
+        <div class="bar-label"><span>NEW WORKFLOW</span><span>92%</span></div>
+        <div class="bar-track"><div class="bar-fill-a"></div></div>
+      </div>
+      <div>
+        <div class="bar-label"><span>LEGACY MANUAL</span><span>44%</span></div>
+        <div class="bar-track"><div class="bar-fill-b"></div></div>
+      </div>
+    </div>
+    <p class="metric-sub">{{ subtext }}</p>
+  </div>
+{% endblock %}

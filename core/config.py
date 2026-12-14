@@ -1,0 +1,70 @@
+"""Application configuration backed by .env and overridable SQLite settings."""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    """Runtime settings loaded from environment variables and .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=str(ROOT_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Paths
+    root_dir: Path = ROOT_DIR
+    db_path: Path = Field(default=ROOT_DIR / "db" / "projukti.db")
+    duckdb_path: Path = Field(default=ROOT_DIR / "db" / "analytics.duckdb")
+    assets_dir: Path = Field(default=ROOT_DIR / "assets")
+    out_dir: Path = Field(default=ROOT_DIR / "out")
+
+    # Gemini API
+    gemini_api_key: str = ""
+    gemini_script_model: str = "gemini-4-hydrogen"
+    gemini_fast_model: str = "gemini-3.5-flash-lite"
+    gemini_decision_model: str = "gemini-decision-1"
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    gemini_image_model: str = "gemini-nano-banana-2.1"
+
+    # Local Ollama (8GB M1 optimized)
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3.5:4b"
+
+    # Stock API
+    pexels_api_key: str = ""
+
+    # Publishing
+    publish_mode: Literal["sandbox", "live"] = "sandbox"
+    youtube_client_secrets_path: str = ""
+    youtube_refresh_token: str = ""
+    meta_page_id: str = ""
+    meta_page_access_token: str = ""
+    meta_graph_version: str = "v27.0"
+    auto_publish_enabled: bool = False
+    schedule_hours: str = "11:00,21:00"
+    timezone: str = "Asia/Dhaka"
+
+    # Defaults
+    default_language: Literal["bn", "en"] = "bn"
+    default_tts_provider: Literal["edge", "gemini"] = "edge"
+    default_voice_bn: str = "bn-BD-NabanitaNeural"
+    default_voice_en: str = "en-US-GuyNeural"
+    default_gemini_voice: str = "Kore"
+    target_resolution: str = "1080x1920"
+    max_reel_seconds: int = 58
+    phash_max_distance: int = 6
+
+    # Server
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+
+
+settings = Settings()

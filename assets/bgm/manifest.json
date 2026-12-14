@@ -1,0 +1,23 @@
+[
+  {
+    "filename": "tech_pulse_118.wav",
+    "path": "/Users/parvez/CODE/projukti_reels/assets/bgm/tech_pulse_118.wav",
+    "mood": "energetic_tech",
+    "license_type": "procedural_cc0_original",
+    "source_url": "local://generated-ambient-synth"
+  },
+  {
+    "filename": "ambient_horizon_96.wav",
+    "path": "/Users/parvez/CODE/projukti_reels/assets/bgm/ambient_horizon_96.wav",
+    "mood": "calm_explainer",
+    "license_type": "procedural_cc0_original",
+    "source_url": "local://generated-ambient-synth"
+  },
+  {
+    "filename": "cyber_focus_124.wav",
+    "path": "/Users/parvez/CODE/projukti_reels/assets/bgm/cyber_focus_124.wav",
+    "mood": "coding_fast",
+    "license_type": "procedural_cc0_original",
+    "source_url": "local://generated-ambient-synth"
+  }
+]

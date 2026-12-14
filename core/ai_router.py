@@ -1,0 +1,249 @@
+"""Hybrid AI Router: Local Ollama (qwen3.5:4b) + Google Gemini 4 / 3.5 / Decision 1."""
+
+from __future__ import annotations
+
+import base64
+import json
+import threading
+from pathlib import Path
+from typing import Any, Optional, Type, TypeVar
+
+import httpx
+from google import genai
+from pydantic import BaseModel
+
+from core.config import settings
+from core.db import sqlite_store
+
+T = TypeVar("T", bound=BaseModel)
+
+# Ensures heavy local memory stages (Ollama, mlx-whisper, Playwright+FFmpeg) run sequentially on 8GB M1.
+heavy_stage_lock = threading.Lock()
+
+
+def get_runtime_setting(key: str, default: str = "") -> str:
+    """Resolve setting from SQLite overrides first, then environment settings."""
+    db_val = sqlite_store.get_setting(key, "")
+    if db_val != "":
+        return db_val
+    env_val = getattr(settings, key.lower(), None)
+    if env_val is not None and str(env_val) != "":
+        return str(env_val)
+    return default
+
+
+class AIRouter:
+    """Routes lightweight tasks to local Ollama (when available) and heavy/multimodal tasks to Gemini."""
+
+    def gemini_api_key(self) -> str:
+        return get_runtime_setting("GEMINI_API_KEY", settings.gemini_api_key)
+
+    def has_gemini(self) -> bool:
+        return bool(self.gemini_api_key().strip())
+
+    def _gemini_v1(self) -> genai.Client:
+        key = self.gemini_api_key()
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+        return genai.Client(api_key=key)
+
+    def _gemini_v1beta(self, timeout_ms: int = 120_000) -> genai.Client:
+        key = self.gemini_api_key()
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+        return genai.Client(
+            api_key=key,
+            http_options={"api_version": "v1beta", "timeout": timeout_ms},
+        )
+
+    def ollama_status(self) -> dict[str, Any]:
+        base = get_runtime_setting("OLLAMA_BASE_URL", settings.ollama_base_url).rstrip("/")
+        model = get_runtime_setting("OLLAMA_MODEL", settings.ollama_model)
+        try:
+            with httpx.Client(timeout=1.5) as client:
+                resp = client.get(f"{base}/api/tags")
+                resp.raise_for_status()
+                models = [m.get("name", "") for m in resp.json().get("models", [])]
+                return {
+                    "running": True,
+                    "base_url": base,
+                    "configured_model": model,
+                    "model_pulled": any(model in m or m.startswith(model.split(":")[0]) for m in models),
+                    "available_models": models,
+                }
+        except Exception as exc:
+            return {
+                "running": False,
+                "base_url": base,
+                "configured_model": model,
+                "model_pulled": False,
+                "error": str(exc),
+            }
+
+    def unload_ollama(self) -> None:
+        """Explicitly unload Ollama model from 8GB M1 unified memory."""
+        base = get_runtime_setting("OLLAMA_BASE_URL", settings.ollama_base_url).rstrip("/")
+        model = get_runtime_setting("OLLAMA_MODEL", settings.ollama_model)
+        try:
+            with httpx.Client(timeout=2.0) as client:
+                client.post(f"{base}/api/generate", json={"model": model, "keep_alive": 0})
+        except Exception:
+            pass
+
+    def ollama_generate_json(self, prompt: str, system: str = "") -> Optional[dict[str, Any]]:
+        """Run a lightweight JSON task on local Ollama qwen3.5:4b and unload immediately."""
+        status = self.ollama_status()
+        if not status["running"] or not status["model_pulled"]:
+            return None
+
+        base = status["base_url"]
+        model = status["configured_model"]
+        with heavy_stage_lock:
+            try:
+                with httpx.Client(timeout=90.0) as client:
+                    resp = client.post(
+                        f"{base}/api/generate",
+                        json={
+                            "model": model,
+                            "system": system,
+                            "prompt": prompt,
+                            "format": "json",
+                            "stream": False,
+                            "keep_alive": 0,
+                            "options": {"num_ctx": 4096, "temperature": 0.3},
+                        },
+                    )
+                    resp.raise_for_status()
+                    raw = resp.json().get("response", "{}")
+                    return json.loads(raw)
+            except Exception:
+                return None
+            finally:
+                self.unload_ollama()
+
+    def gemini_structured(
+        self,
+        prompt: str,
+        schema_cls: Type[T],
+        model: Optional[str] = None,
+        system_instruction: Optional[str] = None,
+    ) -> T:
+        """Call Gemini Interactions API with strict Pydantic JSON schema."""
+        client = self._gemini_v1()
+        model_name = model or settings.gemini_script_model
+        kwargs: dict[str, Any] = {
+            "model": model_name,
+            "input": prompt,
+            "response_format": {
+                "type": "text",
+                "mime_type": "application/json",
+                "schema": schema_cls.model_json_schema(),
+            },
+            "store": False,
+        }
+        if system_instruction:
+            kwargs["system_instruction"] = system_instruction
+
+        interaction = client.interactions.create(**kwargs)
+        if not interaction.output_text:
+            raise RuntimeError(f"Empty structured response from {model_name}")
+        return schema_cls.model_validate_json(interaction.output_text)
+
+    def gemini_multimodal_structured(
+        self,
+        prompt: str,
+        image_paths: list[Path],
+        schema_cls: Type[T],
+        model: Optional[str] = None,
+    ) -> T:
+        """Evaluate images + text prompt with Gemini Interactions API structured output."""
+        client = self._gemini_v1()
+        model_name = model or settings.gemini_script_model
+        content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+        for img_path in image_paths:
+            if img_path.exists():
+                b64 = base64.b64encode(img_path.read_bytes()).decode("utf-8")
+                mime = "image/png" if img_path.suffix.lower() == ".png" else "image/jpeg"
+                content.append({"type": "image", "mime_type": mime, "data": b64})
+
+        interaction = client.interactions.create(
+            model=model_name,
+            input=[{"type": "user_input", "content": content}],
+            response_format={
+                "type": "text",
+                "mime_type": "application/json",
+                "schema": schema_cls.model_json_schema(),
+            },
+            store=False,
+        )
+        if not interaction.output_text:
+            raise RuntimeError("Empty multimodal QC response from Gemini.")
+        return schema_cls.model_validate_json(interaction.output_text)
+
+    def gemini_decision_check(
+        self,
+        text_context: str,
+        image_paths: list[Path],
+        questions: dict[str, dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Run calibrated QC/copyright checks using gemini-decision-1 on v1beta."""
+        client = self._gemini_v1beta()
+        parts: list[dict[str, Any]] = [{"type": "text", "text": text_context}]
+        for img_path in image_paths:
+            if img_path.exists():
+                b64 = base64.b64encode(img_path.read_bytes()).decode("utf-8")
+                mime = "image/png" if img_path.suffix.lower() == ".png" else "image/jpeg"
+                parts.append({"type": "image", "mime_type": mime, "data": b64})
+
+        result = client.decisions.create(
+            model=settings.gemini_decision_model,
+            input=parts,
+            questions=questions,
+        )
+        parsed: dict[str, Any] = {}
+        for key, ans in (result.answers or {}).items():
+            parsed[key] = ans.model_dump() if hasattr(ans, "model_dump") else dict(ans)
+        return parsed
+
+    def gemini_tts(self, text: str, out_wav: Path, voice: str = "Kore", style: str = "") -> Path:
+        """Synthesize expressive TTS audio via gemini-3.8-flash-tts (v1beta)."""
+        client = self._gemini_v1beta()
+        ann: list[dict[str, Any]] = []
+        if style:
+            ann.append({"type": "speech_metadata", "style": style})
+
+        text_block: dict[str, Any] = {"type": "text", "text": text}
+        if ann:
+            text_block["annotations"] = ann
+
+        interaction = client.interactions.create(
+            model=settings.gemini_tts_model,
+            input=[{"type": "user_input", "content": [text_block]}],
+            response_format={"type": "audio"},
+            generation_config={"speech_config": [{"voice": voice}]},
+            store=False,
+        )
+        if not interaction.output_audio or not interaction.output_audio.data:
+            raise RuntimeError("Gemini TTS did not return audio data.")
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        out_wav.write_bytes(base64.b64decode(interaction.output_audio.data))
+        return out_wav
+
+    def gemini_generate_image(self, prompt: str, out_path: Path, aspect_ratio: str = "9:16") -> Path:
+        """Generate vertical B-roll illustration via gemini-nano-banana-2.1."""
+        client = self._gemini_v1()
+        interaction = client.interactions.create(
+            model=settings.gemini_image_model,
+            input=prompt,
+            response_modalities=["image"],
+            response_format={"type": "image", "aspect_ratio": aspect_ratio},
+            store=False,
+        )
+        if not interaction.output_image or not interaction.output_image.data:
+            raise RuntimeError("Gemini Nano Banana did not return an image.")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(base64.b64decode(interaction.output_image.data))
+        return out_path
+
+
+ai_router = AIRouter()

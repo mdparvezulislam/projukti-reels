@@ -1,0 +1,56 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .split-title {
+    font-size: 56px;
+    line-height: 1.28;
+    font-weight: 800;
+    margin-bottom: 32px;
+  }
+  .split-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .panel {
+    border-radius: 22px;
+    padding: 34px 36px;
+  }
+  .panel-old {
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+  }
+  .panel-new {
+    background: rgba(6, 78, 59, 0.35);
+    border: 1px solid rgba(16, 185, 129, 0.55);
+  }
+  .panel-badge {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    letter-spacing: 0.06em;
+  }
+  .panel-old .panel-badge { color: #FCA5A5; }
+  .panel-new .panel-badge { color: #34D399; }
+  .panel-text {
+    font-size: 34px;
+    line-height: 1.45;
+    color: #F1F5F9;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="tag">WORKFLOW SHIFT</div>
+  <h2 class="split-title">{{ headline }}</h2>
+  <div class="split-stack">
+    <div class="panel panel-old">
+      <div class="panel-badge">BEFORE • MANUAL</div>
+      <div class="panel-text">Slow hand-editing, fragile tooling, high friction</div>
+    </div>
+    <div class="panel panel-new">
+      <div class="panel-badge">AFTER • AUTOMATED</div>
+      <div class="panel-text">{{ subtext or "Fast, reproducible, copyright-safe execution" }}</div>
+    </div>
+  </div>
+{% endblock %}

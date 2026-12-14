@@ -1,0 +1,55 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .code-title {
+    font-size: 56px;
+    line-height: 1.28;
+    font-weight: 800;
+    margin-bottom: 34px;
+  }
+  .terminal {
+    background: #0B1120;
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  }
+  .term-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 26px;
+    background: #131C31;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 22px;
+    color: #94A3B8;
+  }
+  .dot { width: 14px; height: 14px; border-radius: 999px; }
+  .dot.r { background: #EF4444; }
+  .dot.y { background: #F59E0B; }
+  .dot.g { background: #10B981; }
+  .term-body {
+    padding: 34px 32px;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
+    font-size: 32px;
+    line-height: 1.55;
+    color: #67E8F9;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="tag">SYSTEM ARCHITECTURE</div>
+  <h2 class="code-title">{{ headline }}</h2>
+  <div class="terminal">
+    <div class="term-bar">
+      <span class="dot r"></span>
+      <span class="dot y"></span>
+      <span class="dot g"></span>
+      <span style="margin-left: 10px;">pipeline.py — M1 Native</span>
+    </div>
+    <pre class="term-body">{{ subtext or "pipeline.run(target='1080x1920', hw='videotoolbox')" }}</pre>
+  </div>
+{% endblock %}

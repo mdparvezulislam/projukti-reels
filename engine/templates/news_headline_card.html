@@ -1,0 +1,48 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .news-card {
+    background: rgba(15, 23, 42, 0.90);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 26px;
+    padding: 46px 42px;
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45);
+  }
+  .news-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 22px;
+    color: #F59E0B;
+    text-transform: uppercase;
+  }
+  .news-headline {
+    font-size: 62px;
+    line-height: 1.28;
+    font-weight: 800;
+    color: #F8FAFC;
+    margin-bottom: 28px;
+  }
+  .news-body {
+    font-size: 36px;
+    line-height: 1.5;
+    color: #CBD5E1;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="tag">TECH BRIEFING</div>
+  <div class="news-card">
+    <div class="news-meta">
+      <span>● LIVE BRIEF</span>
+      <span>•</span>
+      <span>VERIFIED SOURCE</span>
+    </div>
+    <h2 class="news-headline">{{ headline }}</h2>
+    {% if subtext %}
+      <p class="news-body">{{ subtext }}</p>
+    {% endif %}
+  </div>
+{% endblock %}

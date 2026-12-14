@@ -1,0 +1,383 @@
+"""Dual-database manager: SQLite (WAL) for operational state & DuckDB for analytics."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator, Optional
+
+import duckdb
+
+from core.config import settings
+
+
+def utcnow_iso() -> str:
+    """Return ISO-8601 UTC timestamp string."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+SQLITE_SCHEMA = """
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+PRAGMA synchronous = NORMAL;
+
+CREATE TABLE IF NOT EXISTS topics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT UNIQUE NOT NULL,
+    raw_text TEXT NOT NULL DEFAULT '',
+    viral_score REAL NOT NULL DEFAULT 0.0,
+    copyright_risk REAL NOT NULL DEFAULT 0.0,
+    recommended_angle TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scripts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_id INTEGER REFERENCES topics(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT 'bn',
+    hook TEXT NOT NULL,
+    seo_description TEXT NOT NULL DEFAULT '',
+    hashtags_json TEXT NOT NULL DEFAULT '[]',
+    body_json TEXT NOT NULL,
+    scene_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scenes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    script_id INTEGER NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+    order_no INTEGER NOT NULL,
+    narration_text TEXT NOT NULL,
+    on_screen_headline TEXT NOT NULL DEFAULT '',
+    on_screen_subtext TEXT NOT NULL DEFAULT '',
+    visual_prompt TEXT NOT NULL,
+    template_type TEXT NOT NULL,
+    motion TEXT NOT NULL DEFAULT 'zoom_in_slow',
+    use_broll INTEGER NOT NULL DEFAULT 0,
+    duration_sec REAL NOT NULL DEFAULT 4.0,
+    audio_path TEXT NOT NULL DEFAULT '',
+    visual_path TEXT NOT NULL DEFAULT '',
+    UNIQUE(script_id, order_no)
+);
+
+CREATE TABLE IF NOT EXISTS assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scene_id INTEGER REFERENCES scenes(id) ON DELETE CASCADE,
+    asset_type TEXT NOT NULL,
+    path TEXT NOT NULL,
+    license_type TEXT NOT NULL,
+    source_url TEXT NOT NULL DEFAULT '',
+    copyright_safe INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS renders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    script_id INTEGER NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+    final_mp4 TEXT NOT NULL DEFAULT '',
+    thumbnail_path TEXT NOT NULL DEFAULT '',
+    captions_ass_path TEXT NOT NULL DEFAULT '',
+    duration_sec REAL NOT NULL DEFAULT 0.0,
+    resolution TEXT NOT NULL DEFAULT '1080x1920',
+    qc_score REAL NOT NULL DEFAULT 0.0,
+    qc_passed INTEGER NOT NULL DEFAULT 0,
+    llm_fix_notes TEXT NOT NULL DEFAULT '',
+    fix_script_path TEXT NOT NULL DEFAULT '',
+    phash_signature TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS publications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    render_id INTEGER NOT NULL REFERENCES renders(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'sandbox',
+    post_id TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    scheduled_for TEXT NOT NULL DEFAULT '',
+    posted_at TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    error_message TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'queued',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    logs TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    is_secret INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+"""
+
+
+DUCKDB_SCHEMA = """
+CREATE SEQUENCE IF NOT EXISTS seq_subtitle_id START 1;
+CREATE SEQUENCE IF NOT EXISTS seq_word_candidate_id START 1;
+
+CREATE TABLE IF NOT EXISTS subtitle_corpus (
+    id BIGINT PRIMARY KEY DEFAULT nextval('seq_subtitle_id'),
+    video_id VARCHAR NOT NULL,
+    channel VARCHAR NOT NULL DEFAULT '',
+    title VARCHAR NOT NULL,
+    language VARCHAR NOT NULL DEFAULT 'en',
+    transcript_text VARCHAR NOT NULL,
+    fetched_at TIMESTAMP NOT NULL DEFAULT current_timestamp
+);
+
+CREATE TABLE IF NOT EXISTS word_candidates (
+    id BIGINT PRIMARY KEY DEFAULT nextval('seq_word_candidate_id'),
+    topic_id BIGINT,
+    phrase VARCHAR NOT NULL,
+    ngram_size INTEGER NOT NULL DEFAULT 2,
+    frequency INTEGER NOT NULL DEFAULT 1,
+    hook_strength DOUBLE NOT NULL DEFAULT 0.0,
+    timestamp_sec DOUBLE NOT NULL DEFAULT 0.0,
+    source_subtitle_id BIGINT,
+    created_at TIMESTAMP NOT NULL DEFAULT current_timestamp
+);
+"""
+
+
+class SQLiteStore:
+    """Thread-safe SQLite WAL operational datastore."""
+
+    def __init__(self, db_path: Optional[Path] = None) -> None:
+        self.db_path = Path(db_path or settings.db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._write_lock = threading.Lock()
+        self.init_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 5000;")
+        conn.execute("PRAGMA foreign_keys = ON;")
+        return conn
+
+    def init_schema(self) -> None:
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                conn.executescript(SQLITE_SCHEMA)
+                conn.commit()
+            finally:
+                conn.close()
+
+    @contextmanager
+    def read_conn(self) -> Iterator[sqlite3.Connection]:
+        conn = self._connect()
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    @contextmanager
+    def write_conn(self) -> Iterator[sqlite3.Connection]:
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                yield conn
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.close()
+
+    def query_all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+        with self.read_conn() as conn:
+            rows = conn.execute(sql, params).fetchall()
+            return [dict(r) for r in rows]
+
+    def query_one(self, sql: str, params: tuple[Any, ...] = ()) -> Optional[dict[str, Any]]:
+        with self.read_conn() as conn:
+            row = conn.execute(sql, params).fetchone()
+            return dict(row) if row else None
+
+    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> int:
+        with self.write_conn() as conn:
+            cur = conn.execute(sql, params)
+            return int(cur.lastrowid or 0)
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        row = self.query_one("SELECT value FROM settings WHERE key = ?", (key,))
+        return str(row["value"]) if row and row["value"] is not None else default
+
+    def set_setting(self, key: str, value: str, is_secret: bool = False) -> None:
+        now = utcnow_iso()
+        with self.write_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO settings (key, value, is_secret, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value = excluded.value,
+                    is_secret = excluded.is_secret,
+                    updated_at = excluded.updated_at
+                """,
+                (key, value, 1 if is_secret else 0, now),
+            )
+
+    def get_all_settings(self, mask_secrets: bool = True) -> dict[str, Any]:
+        rows = self.query_all("SELECT key, value, is_secret, updated_at FROM settings ORDER BY key")
+        result: dict[str, Any] = {}
+        for row in rows:
+            val = row["value"]
+            if mask_secrets and row["is_secret"] and val:
+                val = f"{val[:4]}...{val[-4:]}" if len(val) > 8 else "••••••••"
+            result[row["key"]] = {
+                "value": val,
+                "is_secret": bool(row["is_secret"]),
+                "updated_at": row["updated_at"],
+            }
+        return result
+
+    def create_job(self, job_type: str, payload: dict[str, Any] | None = None) -> int:
+        now = utcnow_iso()
+        return self.execute(
+            """
+            INSERT INTO jobs (job_type, payload_json, status, attempts, logs, created_at, updated_at)
+            VALUES (?, ?, 'queued', 0, '', ?, ?)
+            """,
+            (job_type, json.dumps(payload or {}), now, now),
+        )
+
+    def append_job_log(self, job_id: int, line: str) -> None:
+        now = utcnow_iso()
+        with self.write_conn() as conn:
+            conn.execute(
+                """
+                UPDATE jobs
+                SET logs = CASE WHEN logs = '' THEN ? ELSE logs || char(10) || ? END,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (line, line, now, job_id),
+            )
+
+
+class DuckDBAnalytics:
+    """Thread-serialized DuckDB engine for fast word-candidate & subtitle corpus mining."""
+
+    def __init__(self, db_path: Optional[Path] = None) -> None:
+        self.db_path = Path(db_path or settings.duckdb_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self.init_schema()
+
+    def init_schema(self) -> None:
+        with self._lock:
+            conn = duckdb.connect(str(self.db_path))
+            try:
+                conn.execute(DUCKDB_SCHEMA)
+            finally:
+                conn.close()
+
+    def insert_subtitle(
+        self, video_id: str, channel: str, title: str, language: str, transcript_text: str
+    ) -> int:
+        with self._lock:
+            conn = duckdb.connect(str(self.db_path))
+            try:
+                existing = conn.execute(
+                    "SELECT id FROM subtitle_corpus WHERE video_id = ?", [video_id]
+                ).fetchone()
+                if existing:
+                    return int(existing[0])
+                row = conn.execute(
+                    """
+                    INSERT INTO subtitle_corpus (video_id, channel, title, language, transcript_text)
+                    VALUES (?, ?, ?, ?, ?)
+                    RETURNING id
+                    """,
+                    [video_id, channel, title, language, transcript_text],
+                ).fetchone()
+                return int(row[0]) if row else 0
+            finally:
+                conn.close()
+
+    def insert_word_candidates(self, rows: list[tuple[Any, ...]]) -> int:
+        if not rows:
+            return 0
+        with self._lock:
+            conn = duckdb.connect(str(self.db_path))
+            try:
+                conn.executemany(
+                    """
+                    INSERT INTO word_candidates (
+                        topic_id, phrase, ngram_size, frequency,
+                        hook_strength, timestamp_sec, source_subtitle_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    rows,
+                )
+                return len(rows)
+            finally:
+                conn.close()
+
+    def top_hook_candidates(self, limit: int = 30) -> list[dict[str, Any]]:
+        with self._lock:
+            conn = duckdb.connect(str(self.db_path))
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT
+                        phrase,
+                        ngram_size,
+                        SUM(frequency) AS total_freq,
+                        AVG(hook_strength) AS avg_hook_strength,
+                        COUNT(*) AS occurrences
+                    FROM word_candidates
+                    GROUP BY phrase, ngram_size
+                    ORDER BY (AVG(hook_strength) * LOG(1 + SUM(frequency))) DESC
+                    LIMIT ?
+                    """,
+                    [limit],
+                ).fetchall()
+                return [
+                    {
+                        "phrase": r[0],
+                        "ngram_size": int(r[1]),
+                        "total_freq": int(r[2]),
+                        "avg_hook_strength": round(float(r[3]), 2),
+                        "occurrences": int(r[4]),
+                    }
+                    for r in rows
+                ]
+            finally:
+                conn.close()
+
+    def corpus_stats(self) -> dict[str, int]:
+        with self._lock:
+            conn = duckdb.connect(str(self.db_path))
+            try:
+                sub_count = conn.execute("SELECT COUNT(*) FROM subtitle_corpus").fetchone()[0]
+                word_count = conn.execute("SELECT COUNT(*) FROM word_candidates").fetchone()[0]
+                return {"subtitles": int(sub_count), "word_candidates": int(word_count)}
+            finally:
+                conn.close()
+
+
+sqlite_store = SQLiteStore()
+analytics_db = DuckDBAnalytics()

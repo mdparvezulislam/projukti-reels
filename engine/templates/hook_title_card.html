@@ -1,0 +1,38 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .hook-accent {
+    width: 112px;
+    height: 10px;
+    border-radius: 999px;
+    background: #F59E0B;
+    margin-bottom: 36px;
+  }
+  .hook-title {
+    font-size: 74px;
+    line-height: 1.24;
+    font-weight: 800;
+    color: #FFFFFF;
+    letter-spacing: -0.01em;
+    margin-bottom: 34px;
+    word-break: break-word;
+  }
+  .hook-sub {
+    font-size: 38px;
+    line-height: 1.48;
+    color: #CBD5E1;
+    background: rgba(15, 23, 42, 0.84);
+    border-left: 6px solid #06B6D4;
+    padding: 28px 34px;
+    border-radius: 0 18px 18px 0;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="tag">BREAKING TECH SIGNAL</div>
+  <div class="hook-accent"></div>
+  <h1 class="hook-title">{{ headline }}</h1>
+  {% if subtext %}
+    <p class="hook-sub">{{ subtext }}</p>
+  {% endif %}
+{% endblock %}
