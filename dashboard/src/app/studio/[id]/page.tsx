@@ -93,13 +93,20 @@ export default function StudioDetailPage() {
     Promise.all([
       apiFetch<ScriptItem>(`/api/scripts/${scriptId}`),
       apiFetch<VoiceListResponse>("/api/voices"),
+      apiFetch<JobItem[]>("/api/jobs?limit=15"),
     ])
-      .then(([data, vResp]) => {
+      .then(([data, vResp, jobs]) => {
         if (!active) return;
         setScript(data);
         setScenes(data.scenes || []);
         setVoices(vResp.profiles || []);
         setSelectedVoice(vResp.active_voice || "");
+        const runningJob = jobs.find(
+          (j) =>
+            ["queued", "running"].includes(j.status) &&
+            j.payload_json.includes(`"script_id": ${scriptId}`)
+        );
+        if (runningJob) setRenderJob(runningJob);
         setError("");
       })
       .catch((err) => {
@@ -174,9 +181,23 @@ export default function StudioDetailPage() {
       const params = new URLSearchParams();
       if (ttsProvider) params.set("tts_provider", ttsProvider);
       if (selectedVoice) params.set("voice", selectedVoice);
-      await apiFetch(`/api/scenes/${sceneId}/preview-voice?${params.toString()}`, { method: "POST" });
-      await load();
-      setStatusMsg("Voice audio synthesized and player updated.");
+      const res = await apiFetch<{ audio_path: string; scene_duration: number; provider_used?: string }>(
+        `/api/scenes/${sceneId}/preview-voice?${params.toString()}`,
+        { method: "POST" }
+      );
+      setScenes((prev) =>
+        prev.map((s) =>
+          s.id === sceneId
+            ? { ...s, audio_path: res.audio_path, duration_sec: res.scene_duration }
+            : s
+        )
+      );
+      setMediaTick((t) => t + 1);
+      setStatusMsg(
+        res.provider_used === "edge_fallback"
+          ? `Voice synthesized in ${res.scene_duration}s via Edge Neural (Gemini daily TTS limit reached).`
+          : `Voice synthesized (${res.scene_duration}s) and player updated.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Voice synthesis failed");
     } finally {
@@ -188,19 +209,24 @@ export default function StudioDetailPage() {
     setBusy("all-voices");
     setError("");
     try {
-      await apiFetch(`/api/scripts/${scriptId}/synthesize-voices`, {
-        method: "POST",
-        body: JSON.stringify({
-          only_missing: onlyMissing,
-          tts_provider: ttsProvider,
-          voice: selectedVoice || undefined,
-        }),
-      });
-      await load();
+      const res = await apiFetch<{ scenes: SceneItem[]; note?: string }>(
+        `/api/scripts/${scriptId}/synthesize-voices`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            only_missing: onlyMissing,
+            tts_provider: ttsProvider,
+            voice: selectedVoice || undefined,
+          }),
+        }
+      );
+      if (res.scenes) setScenes(res.scenes);
+      setMediaTick((t) => t + 1);
       setStatusMsg(
-        onlyMissing
-          ? "Missing scene voices generated successfully!"
-          : "All scene voices regenerated!"
+        res.note ||
+          (onlyMissing
+            ? "Missing scene voices generated successfully!"
+            : "All scene voices regenerated!")
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Batch voice generation failed");
@@ -213,16 +239,24 @@ export default function StudioDetailPage() {
     setBusy(`ai-${sceneId}`);
     setError("");
     try {
-      await apiFetch(`/api/scenes/${sceneId}/ai-rewrite`, {
-        method: "POST",
-        body: JSON.stringify({
-          instruction: aiNotes[sceneId] || "",
-          regenerate_media: true,
-        }),
-      });
+      const res = await apiFetch<{ scene: SceneItem; elapsed_sec?: number }>(
+        `/api/scenes/${sceneId}/ai-rewrite`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            instruction: aiNotes[sceneId] || "",
+            regenerate_media: true,
+          }),
+        }
+      );
       setAiNotes((prev) => ({ ...prev, [sceneId]: "" }));
-      await load();
-      setStatusMsg("Scene upgraded with AI rewrite + fresh voice & visual.");
+      if (res.scene) {
+        setScenes((prev) => prev.map((s) => (s.id === sceneId ? res.scene : s)));
+      }
+      setMediaTick((t) => t + 1);
+      setStatusMsg(
+        `Scene upgraded with AI rewrite + fresh voice & visual${res.elapsed_sec ? ` in ${res.elapsed_sec}s` : ""}.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI scene upgrade failed");
     } finally {
@@ -234,11 +268,14 @@ export default function StudioDetailPage() {
     setBusy(`move-${sceneId}`);
     setError("");
     try {
-      await apiFetch(`/api/scripts/${scriptId}/scenes/${sceneId}/move`, {
-        method: "POST",
-        body: JSON.stringify({ direction }),
-      });
-      await load();
+      const res = await apiFetch<{ scenes: SceneItem[] }>(
+        `/api/scripts/${scriptId}/scenes/${sceneId}/move`,
+        {
+          method: "POST",
+          body: JSON.stringify({ direction }),
+        }
+      );
+      if (res.scenes) setScenes(res.scenes);
       setStatusMsg(`Scene moved ${direction}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Reorder failed");
@@ -251,10 +288,13 @@ export default function StudioDetailPage() {
     setBusy(`del-${sceneId}`);
     setError("");
     try {
-      await apiFetch(`/api/scripts/${scriptId}/scenes/${sceneId}`, {
-        method: "DELETE",
-      });
-      await load();
+      const res = await apiFetch<{ scenes: SceneItem[] }>(
+        `/api/scripts/${scriptId}/scenes/${sceneId}`,
+        {
+          method: "DELETE",
+        }
+      );
+      if (res.scenes) setScenes(res.scenes);
       setStatusMsg("Scene removed.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Delete scene failed");
@@ -267,13 +307,13 @@ export default function StudioDetailPage() {
     setBusy("add-scene");
     setError("");
     try {
-      await apiFetch(`/api/scripts/${scriptId}/scenes`, {
+      const res = await apiFetch<{ scene: SceneItem }>(`/api/scripts/${scriptId}/scenes`, {
         method: "POST",
         body: JSON.stringify({ instruction: newSceneHint }),
       });
       setNewSceneHint("");
-      await load();
-      setStatusMsg("New scene added — click Test Voice or Generate Missing Voices.");
+      if (res.scene) setScenes((prev) => [...prev, res.scene]);
+      setStatusMsg("New scene added — click Test Voice or Fix Missing Voices.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Add scene failed");
     } finally {
@@ -285,9 +325,17 @@ export default function StudioDetailPage() {
     setBusy(`vis-${sceneId}`);
     setError("");
     try {
-      await apiFetch(`/api/scenes/${sceneId}/regenerate-visual`, { method: "POST" });
-      await load();
-      setStatusMsg("Playwright 1080×1920 animated visuals regenerated.");
+      const res = await apiFetch<{ scene?: SceneItem; elapsed_sec?: number }>(
+        `/api/scenes/${sceneId}/regenerate-visual`,
+        { method: "POST" }
+      );
+      if (res.scene) {
+        setScenes((prev) => prev.map((s) => (s.id === sceneId ? res.scene! : s)));
+      }
+      setMediaTick((t) => t + 1);
+      setStatusMsg(
+        `Playwright 1080×1920 visual regenerated${res.elapsed_sec ? ` in ${res.elapsed_sec}s` : ""}.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Visual render failed");
     } finally {

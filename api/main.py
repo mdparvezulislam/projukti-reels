@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import shutil
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -227,11 +229,18 @@ def preview_scene_voice(
 
 @app.post("/api/scenes/{scene_id}/regenerate-visual")
 def regenerate_script_visuals(scene_id: int) -> dict[str, Any]:
+    t0 = time.monotonic()
     scene = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,))
     if not scene:
         raise HTTPException(status_code=404, detail="Scene not found")
-    res = render_scene_visuals(int(scene["script_id"]))
-    return {"script_id": scene["script_id"], "rendered": res}
+    res = render_scene_visuals(int(scene["script_id"]), scene_id=scene_id)
+    updated = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,)) or scene
+    return {
+        "script_id": scene["script_id"],
+        "rendered": res,
+        "scene": updated,
+        "elapsed_sec": round(time.monotonic() - t0, 2),
+    }
 
 
 @app.post("/api/scripts/{script_id}/synthesize-voices")
@@ -239,7 +248,8 @@ def synthesize_all_script_voices(
     script_id: int,
     req: SynthesizeVoicesRequest | None = None,
 ) -> dict[str, Any]:
-    """Synthesize TTS audio for missing or all scenes and return updated scene list."""
+    """Synthesize TTS audio for missing or all scenes fast and return updated scene list."""
+    t0 = time.monotonic()
     script = sqlite_store.query_one("SELECT id FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise HTTPException(status_code=404, detail="Script not found")
@@ -253,7 +263,20 @@ def synthesize_all_script_voices(
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
     )
-    return {"script_id": script_id, "synthesized": res, "scenes": scenes}
+    fallback_used = any(r.get("provider_used") == "edge_fallback" for r in res)
+    elapsed = round(time.monotonic() - t0, 2)
+    note = (
+        f"Completed in {elapsed}s using fast Edge Bangla Neural (Gemini Free Tier daily TTS quota reached)."
+        if fallback_used
+        else f"Synthesized {len(res)} scenes cleanly in {elapsed}s."
+    )
+    return {
+        "script_id": script_id,
+        "synthesized": res,
+        "scenes": scenes,
+        "elapsed_sec": elapsed,
+        "note": note,
+    }
 
 
 @app.post("/api/scripts/{script_id}/ai-perfect")
@@ -315,6 +338,7 @@ def api_ai_rewrite_scene(
     scene_id: int,
     req: SceneRewriteRequest | None = None,
 ) -> dict[str, Any]:
+    t0 = time.monotonic()
     opts = req or SceneRewriteRequest()
     try:
         updated = ai_rewrite_scene(scene_id, instruction=opts.instruction)
@@ -324,10 +348,13 @@ def api_ai_rewrite_scene(
     if opts.regenerate_media:
         script = sqlite_store.query_one("SELECT language FROM scripts WHERE id = ?", (script_id,))
         lang = "en" if script and script["language"] == "en" else "bn"
-        synthesize_scene_audio(script_id, updated, lang)
-        render_scene_visuals(script_id)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            f_audio = pool.submit(synthesize_scene_audio, script_id, updated, lang)
+            f_vis = pool.submit(render_scene_visuals, script_id, scene_id)
+            f_audio.result()
+            f_vis.result()
         updated = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,)) or updated
-    return {"scene": updated}
+    return {"scene": updated, "elapsed_sec": round(time.monotonic() - t0, 2)}
 
 
 @app.get("/api/renders")
@@ -607,4 +634,6 @@ def update_settings(req: SettingsUpdateRequest) -> dict[str, Any]:
         if key in SECRET_KEYS and ("••••" in val or "..." in val):
             continue
         sqlite_store.set_setting(key, val, is_secret=(key in SECRET_KEYS))
+        if key in {"GEMINI_API_KEY", "GEMINI_TTS_MODEL"}:
+            ai_router.clear_tts_cooldown()
     return sqlite_store.get_all_settings(mask_secrets=True)

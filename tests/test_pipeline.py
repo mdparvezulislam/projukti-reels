@@ -450,3 +450,55 @@ def test_voice_persona_management_and_consent_validation(
         del_res = client.delete("/api/voices/voice_test_bd_style")
         assert del_res.status_code == 200
         assert not any(v["voice_id"] == "voice_test_bd_style" for v in client.get("/api/voices").json()["profiles"])
+
+
+def test_tts_429_fail_fast_and_parallel_script_synthesis(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core.ai_router import ai_router
+    from engine.tts import synthesize_script_audio
+
+    test_store = SQLiteStore(tmp_path / "fast_tts.db")
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("engine.tts.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("engine.tts.settings.out_dir", tmp_path / "out")
+
+    ai_router.clear_tts_cooldown()
+    monkeypatch.setattr("core.ai_router.AIRouter.gemini_api_key", lambda self: "test-key")
+
+    class _FakeResp:
+        status_code = 429
+        text = '{"error":"Rate limit exceeded"}'
+
+    gemini_calls = 0
+
+    def _fake_post(*args, **kwargs):
+        nonlocal gemini_calls
+        gemini_calls += 1
+        return _FakeResp()
+
+    monkeypatch.setattr("core.ai_router.httpx.post", _fake_post)
+
+    def _fake_edge(scene_dir, order_no, *args, **kwargs):
+        p = scene_dir / f"scene_{order_no:02d}.mp3"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"ID3fake" * 300)
+        return p
+
+    monkeypatch.setattr("engine.tts._synthesize_edge_scene", _fake_edge)
+    monkeypatch.setattr("engine.tts.probe_duration_sec", lambda p: 3.5)
+
+    from agent.script_gen import _fallback_story_script, _persist_script
+
+    draft = _fallback_story_script("Fast Test", "Quick fox story", "bn", 4)
+    persisted = _persist_script(None, draft, "story", "fallback")
+    sid = int(persisted["script_id"])
+
+    out = synthesize_script_audio(sid, tts_provider="auto")
+    assert len(out) == 4
+    # Fail-fast circuit breaker guarantees Gemini is probed ONCE (0.0s overhead on scenes 2-4!)
+    assert gemini_calls == 1
+    assert ai_router.is_tts_rate_limited()
+    assert all(r["provider_used"] == "edge_fallback" for r in out)
+    ai_router.clear_tts_cooldown()

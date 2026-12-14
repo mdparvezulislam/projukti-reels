@@ -53,17 +53,21 @@ def _file_to_data_uri(img_path: Path) -> str:
     return f"data:{mime};base64,{b64}"
 
 
-def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
+def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[dict[str, Any]]:
     """Render animated 1080x1920 WebM scenes + PNG previews via Playwright."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
 
-    scenes = sqlite_store.query_all(
+    all_scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
     )
-    if not scenes:
+    if not all_scenes:
         raise ValueError(f"No scenes found for script {script_id}")
+    total_scenes = len(all_scenes)
+    scenes = [s for s in all_scenes if scene_id is None or int(s["id"]) == scene_id]
+    if not scenes:
+        raise ValueError(f"Scene {scene_id} not found for script {script_id}")
 
     genre = str(script.get("genre") or "tech")
     out_dir = settings.out_dir / "visuals" / f"script_{script_id}"
@@ -76,7 +80,6 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
         autoescape=select_autoescape(["html"]),
     )
     fonts = _resolve_fonts()
-    total_scenes = len(scenes)
     rendered: list[dict[str, Any]] = []
 
     with heavy_stage_lock:
@@ -145,10 +148,9 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
                             page = ctx.new_page()
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
-                            page.wait_for_timeout(1350)
+                            page.wait_for_timeout(850)
                             page.screenshot(path=str(png_path), full_page=False)
-                            rec_ms = min(4000, max(1600, int(float(scene["duration_sec"]) * 1000) - 1000))
-                            page.wait_for_timeout(rec_ms)
+                            page.wait_for_timeout(2200)
                             rec_video = page.video
                             ctx.close()
                             if rec_video:

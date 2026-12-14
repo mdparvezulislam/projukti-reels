@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import threading
+import time
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -39,6 +40,13 @@ class AIRouter:
     def __init__(self) -> None:
         self._client_lock = threading.Lock()
         self._clients: dict[tuple[str, str, str], genai.Client] = {}
+        self._tts_cooldown_until: float = 0.0
+
+    def is_tts_rate_limited(self) -> bool:
+        return time.monotonic() < self._tts_cooldown_until
+
+    def clear_tts_cooldown(self) -> None:
+        self._tts_cooldown_until = 0.0
 
     def gemini_api_key(self) -> str:
         return get_runtime_setting("GEMINI_API_KEY", settings.gemini_api_key)
@@ -221,27 +229,56 @@ class AIRouter:
     def gemini_tts(
         self, text: str, out_wav: Path, voice: str = "bn-in-podcaster-1", style: str = ""
     ) -> Path:
-        """Synthesize expressive TTS audio via Gemini 3.8 TTS (v1beta)."""
-        client = self._gemini_v1beta(timeout_ms=25_000)
+        """Synthesize expressive TTS audio via direct fail-fast REST (no infinite SDK 429 retries)."""
+        if self.is_tts_rate_limited():
+            raise RuntimeError("Gemini TTS daily/rate quota cooldown active; using fast fallback.")
+        key = self.gemini_api_key().strip()
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+
         ann: list[dict[str, Any]] = []
         if style:
             ann.append({"type": "speech_metadata", "style": style})
-
         text_block: dict[str, Any] = {"type": "text", "text": text}
         if ann:
             text_block["annotations"] = ann
 
         tts_model = get_runtime_setting("GEMINI_TTS_MODEL", settings.gemini_tts_model)
-        interaction = client.interactions.create(
-            model=tts_model,
-            input=[{"type": "user_input", "content": [text_block]}],
-            response_format={"type": "audio"},
-            generation_config={"speech_config": [{"voice": voice}]},
-            store=False,
+        resp = httpx.post(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json={
+                "model": tts_model,
+                "input": [{"type": "user_input", "content": [text_block]}],
+                "response_format": {"type": "audio"},
+                "generation_config": {"speech_config": [{"voice": voice}]},
+                "store": False,
+            },
+            timeout=14.0,
         )
-        if not interaction.output_audio or not interaction.output_audio.data:
-            raise RuntimeError("Gemini TTS did not return audio data.")
-        raw_bytes = base64.b64decode(interaction.output_audio.data)
+        if resp.status_code == 429:
+            self._tts_cooldown_until = time.monotonic() + 600.0
+            raise RuntimeError(f"Gemini TTS rate limit (429): {resp.text[:160]}")
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Gemini TTS HTTP {resp.status_code}: {resp.text[:200]}")
+
+        payload = resp.json()
+        audio_b64 = ""
+        for step in reversed(payload.get("steps") or []):
+            if step.get("type") == "model_output":
+                for part in reversed(step.get("content") or []):
+                    if part.get("type") == "audio" and part.get("data"):
+                        audio_b64 = str(part["data"])
+                        break
+            if audio_b64:
+                break
+        if not audio_b64:
+            out_audio = payload.get("output_audio") or {}
+            audio_b64 = str(out_audio.get("data") or "")
+        if not audio_b64:
+            raise RuntimeError("Gemini TTS returned empty audio payload.")
+
+        raw_bytes = base64.b64decode(audio_b64)
         if len(raw_bytes) < 1200:
             raise RuntimeError("Gemini TTS returned truncated audio payload.")
         out_wav.parent.mkdir(parents=True, exist_ok=True)

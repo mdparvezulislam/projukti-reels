@@ -39,10 +39,21 @@ export default function RendersPage() {
 
   useEffect(() => {
     let active = true;
-    apiFetch<RenderItem[]>("/api/renders")
-      .then((data) => {
+    Promise.all([
+      apiFetch<RenderItem[]>("/api/renders"),
+      apiFetch<JobItem[]>("/api/jobs?limit=10"),
+    ])
+      .then(([data, jobs]) => {
         if (!active) return;
         setRenders(data);
+        const live = jobs.find(
+          (j) =>
+            ["queued", "running"].includes(j.status) &&
+            ["render_script", "auto_perfect_script", "fix_rerender", "generate_script", "generate_custom"].includes(
+              j.job_type
+            )
+        );
+        if (live) setActiveJob(live);
         setError("");
       })
       .catch((err) => {
