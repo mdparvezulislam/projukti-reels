@@ -574,3 +574,60 @@ def test_scene_emotion_persistence_and_profiles(
             patch = client.patch(f"/api/scenes/{first_id}", json={"emotion": mood})
             assert patch.status_code == 200
             assert patch.json()["emotion"] == mood
+
+
+def test_gender_inference_pure_gemini_live_and_voice_propagation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core.ai_router import ai_router
+    from engine.tts import _infer_voice_gender, synthesize_scene_audio
+
+    test_store = SQLiteStore(tmp_path / "voice_prop.db")
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("engine.tts.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("core.ai_router.settings.out_dir", tmp_path / "out")
+    monkeypatch.setattr("engine.tts.settings.out_dir", tmp_path / "out")
+
+    assert _infer_voice_gender("Kore", "Kore") == "female"
+    assert _infer_voice_gender("Zephyr", "Zephyr") == "female"
+    assert _infer_voice_gender("piper:bn_BD:12", "Kore") == "female"
+    assert _infer_voice_gender("Puck", "Puck") == "male"
+    assert _infer_voice_gender("Charon", "Charon") == "male"
+
+    seen: dict[str, str] = {}
+    dsp_calls = 0
+
+    def _fake_live_tts(text: str, out_wav: Path, voice_name: str = "Puck", system_instruction: str = "") -> Path:
+        seen["voice_name"] = voice_name
+        seen["sys"] = system_instruction
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        out_wav.write_bytes(b"RIFF" + b"\x00" * 4000)
+        return out_wav
+
+    def _track_dsp(*args, **kwargs) -> None:
+        nonlocal dsp_calls
+        dsp_calls += 1
+
+    ai_router._tts_rate_limited_until = 9e12
+    monkeypatch.setattr("engine.tts.ai_router.has_gemini", lambda: True)
+    monkeypatch.setattr("engine.tts.ai_router.gemini_live_tts", _fake_live_tts)
+    monkeypatch.setattr("engine.tts._apply_emotion_dsp", _track_dsp)
+    monkeypatch.setattr("engine.tts.probe_duration_sec", lambda p: 4.2)
+
+    from agent.script_gen import _fallback_story_script, _persist_script
+
+    persisted = _persist_script(None, _fallback_story_script("Voice Check", "Plot details", "bn", 4), "story", "fallback")
+    sid = int(persisted["script_id"])
+    scene = test_store.query_one("SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC LIMIT 1", (sid,))
+    assert scene is not None
+    scene["emotion"] = "sad"
+
+    res = synthesize_scene_audio(sid, scene, "bn", tts_provider="auto", voice_override="Kore")
+    assert res["provider_used"] == "gemini_live"
+    assert seen["voice_name"] == "Kore"
+    assert "নারী" in seen["sys"]
+    assert dsp_calls == 0  # Native human Gemini Live audio is never stretched with FFmpeg atempo
+    ai_router.clear_tts_cooldown()

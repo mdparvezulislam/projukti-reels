@@ -189,6 +189,7 @@ class PipelineWorker:
                     synthesize_script_audio(
                         script_id,
                         tts_provider=payload.get("tts_provider"),
+                        voice_override=payload.get("voice"),
                         only_missing=False,
                     )
                     sqlite_store.append_job_log(job_id, "Synthesized fresh human voices for all scenes")

@@ -295,7 +295,12 @@ def trigger_ai_perfect_script(
     if not opts.auto_render:
         perf = ai_auto_perfect_script(script_id)
         if opts.regenerate_voices:
-            synthesize_script_audio(script_id, tts_provider=opts.tts_provider, only_missing=False)
+            synthesize_script_audio(
+                script_id,
+                tts_provider=opts.tts_provider,
+                voice_override=opts.voice,
+                only_missing=False,
+            )
         return {"status": "completed", **perf}
     job_id = sqlite_store.create_job(
         "auto_perfect_script",
@@ -352,7 +357,14 @@ def api_ai_rewrite_scene(
         script = sqlite_store.query_one("SELECT language FROM scripts WHERE id = ?", (script_id,))
         lang = "en" if script and script["language"] == "en" else "bn"
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-            f_audio = pool.submit(synthesize_scene_audio, script_id, updated, lang)
+            f_audio = pool.submit(
+                synthesize_scene_audio,
+                script_id,
+                updated,
+                lang,
+                opts.tts_provider,
+                opts.voice,
+            )
             f_vis = pool.submit(render_scene_visuals, script_id, scene_id)
             f_audio.result()
             f_vis.result()

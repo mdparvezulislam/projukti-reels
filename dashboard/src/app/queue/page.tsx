@@ -16,6 +16,8 @@ import {
   type JobItem,
   type ScriptItem,
   type TopicItem,
+  type VoiceListResponse,
+  type VoiceProfileItem,
 } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,21 +84,26 @@ export default function QueuePage() {
   const [customGenre, setCustomGenre] = useState<"story" | "tech" | "news" | "tutorial">("story");
   const [customLang, setCustomLang] = useState<"bn" | "en">("bn");
   const [customScenes, setCustomScenes] = useState(6);
-  const [customTts, setCustomTts] = useState<"auto" | "gemini" | "edge">("auto");
+  const [customTts, setCustomTts] = useState<"auto" | "gemini" | "piper" | "edge">("auto");
+  const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
+  const [customVoice, setCustomVoice] = useState<string>("");
   const [customAutoRender, setCustomAutoRender] = useState(true);
 
   const loadAll = useCallback(async () => {
     try {
-      const [t, s, j, h] = await Promise.all([
+      const [t, s, j, h, v] = await Promise.all([
         apiFetch<TopicItem[]>("/api/topics"),
         apiFetch<ScriptItem[]>("/api/scripts"),
         apiFetch<JobItem[]>("/api/jobs"),
         apiFetch<HealthInfo>("/api/health"),
+        apiFetch<VoiceListResponse>("/api/voices"),
       ]);
       setTopics(t);
       setScripts(s);
       setJobs(j);
       setHealth(h);
+      setVoices(v.profiles || []);
+      setCustomVoice((prev) => prev || v.active_voice || "");
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load queue");
@@ -107,6 +114,13 @@ export default function QueuePage() {
 
   useEffect(() => {
     let active = true;
+    apiFetch<VoiceListResponse>("/api/voices")
+      .then((v) => {
+        if (!active) return;
+        setVoices(v.profiles || []);
+        setCustomVoice((prev) => prev || v.active_voice || "");
+      })
+      .catch(() => {});
     const sync = () => {
       Promise.all([
         apiFetch<TopicItem[]>("/api/topics"),
@@ -193,6 +207,8 @@ export default function QueuePage() {
           topic_id: topicId ?? null,
           language,
           genre: "tech",
+          tts_provider: customTts,
+          voice: customVoice || undefined,
           auto_render: true,
         }),
       });
@@ -254,6 +270,7 @@ export default function QueuePage() {
           language: customLang,
           scene_count: Number(customScenes),
           tts_provider: customTts,
+          voice: customVoice || undefined,
           auto_render: customAutoRender,
         }),
       });
@@ -483,7 +500,7 @@ export default function QueuePage() {
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
                 <Label htmlFor="custom-scenes">Scenes (4–8)</Label>
                 <Input
@@ -502,12 +519,29 @@ export default function QueuePage() {
                 <select
                   id="custom-tts"
                   value={customTts}
-                  onChange={(e) => setCustomTts(e.target.value as "auto" | "gemini" | "edge")}
+                  onChange={(e) => setCustomTts(e.target.value as "auto" | "gemini" | "piper" | "edge")}
                   className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
                 >
-                  <option value="auto">Auto (Gemini 3.8 Human Voice)</option>
-                  <option value="gemini">Gemini 3.8 Flash TTS</option>
+                  <option value="auto">Auto (Gemini Human Studio)</option>
+                  <option value="gemini">Gemini Live / 3.8 Human</option>
+                  <option value="piper">Local M1 Neural (Instant)</option>
                   <option value="edge">Edge-TTS (Free Neural)</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-voice-persona">Voice Persona (Male / Female)</Label>
+                <select
+                  id="custom-voice-persona"
+                  value={customVoice}
+                  onChange={(e) => setCustomVoice(e.target.value)}
+                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                >
+                  {voices.map((v) => (
+                    <option key={v.voice_id} value={v.voice_id}>
+                      {v.display_name}
+                    </option>
+                  ))}
                 </select>
               </div>
 

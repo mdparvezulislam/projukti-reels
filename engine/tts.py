@@ -532,10 +532,25 @@ _LIVE_EMOTION_EN: dict[str, str] = {
 }
 
 
+_FEMALE_LIVE_VOICES = {"Kore", "Zephyr", "Aoede", "Leda", "bn-in-assistant-1", "bn-BD-NabanitaNeural"}
+
+
+def _infer_voice_gender(voice_override: str | None, live_voice: str) -> Literal["male", "female"]:
+    """Determine accurate speaker gender from voice ID or saved voice_profiles row."""
+    raw = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
+    if raw in _FEMALE_LIVE_VOICES or live_voice in _FEMALE_LIVE_VOICES or raw in {"piper:bn_BD:12", "piper:bn_BD:15", "12", "15"}:
+        return "female"
+    if raw.startswith("voice_"):
+        row = sqlite_store.query_one("SELECT gender FROM voice_profiles WHERE voice_id = ?", (raw,))
+        if row and str(row.get("gender") or "").lower() == "female":
+            return "female"
+    return "male"
+
+
 def _resolve_live_voice(voice_override: str | None) -> str:
     """Resolve user-selected voice (or saved profile gender) to a verified Gemini 4 Live voice."""
     v = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
-    if v in {"Puck", "Kore", "Charon", "Fenrir", "Orus", "Zephyr", "bn-in-podcaster-1"}:
+    if v in {"Puck", "Kore", "Charon", "Fenrir", "Orus", "Zephyr", "Aoede", "Leda", "bn-in-podcaster-1"}:
         return v
     if v in {"bn-in-assistant-1", "piper:bn_BD:12", "piper:bn_BD:15", "bn-BD-NabanitaNeural"}:
         return "Kore"
@@ -558,16 +573,21 @@ def _synthesize_gemini_live_scene(
     """Real-time 24kHz studio human voice (Male/Female + Emotion) via Gemini 4 Live API."""
     out_wav = scene_dir / f"scene_{order_no:02d}.wav"
     live_voice = _resolve_live_voice(voice_override)
+    gender = _infer_voice_gender(voice_override, live_voice)
     spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
     if language == "bn":
         mood = _LIVE_EMOTION_BN.get(emotion, _LIVE_EMOTION_BN["neutral"])
+        role_bn = "নারী (মিষ্টি ও স্পষ্ট মেয়েলি কণ্ঠ)" if gender == "female" else "পুরুষ (স্পষ্ট ও ভরাট পুরুষালি কণ্ঠ)"
         sys_inst = (
-            f"তুমি একজন পেশাদার বাংলাদেশি বাংলা ভয়েস আর্টিস্ট। নিচে দেওয়া বাংলা বাক্যটি হুবহু একবার {mood} আবেগ ও স্বাভাবিক মানবিক উচ্চারণে পড়বে। কোনো অনুবাদ করবে না, কোনো অতিরিক্ত কথা বা সম্বোধন যোগ করবে না।"
+            f"তুমি একজন পেশাদার বাংলাদেশি বাংলা {role_bn} ভয়েস আর্টিস্ট। "
+            f"ব্যবহারকারীর দেওয়া বাংলা বাক্যটি হুবহু একবার {mood} আবেগ, স্বাভাবিক শ্বাস-বিরতি ও মানবিক উচ্চারণে বলবে। "
+            "কোনো অনুবাদ, ভূমিকা বা অতিরিক্ত শব্দ যোগ করবে না।"
         )
     else:
         mood = _LIVE_EMOTION_EN.get(emotion, _LIVE_EMOTION_EN["neutral"])
+        role_en = "female" if gender == "female" else "male"
         sys_inst = (
-            f"You are a professional voiceover actor. Speak ONLY the exact sentence provided by the user ONCE word-for-word in a {mood} tone, then stop completely."
+            f"You are a professional {role_en} voiceover actor. Speak ONLY the exact text provided by the user ONCE word-for-word in a genuine {mood} human delivery, then stop completely."
         )
 
     ai_router.gemini_live_tts(
@@ -679,7 +699,8 @@ def synthesize_scene_audio(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
                 )
 
-    if emotion != "neutral":
+    # Only apply FFmpeg tempo/pitch DSP on synthetic fallback engines; keep Gemini native acting untouched
+    if emotion != "neutral" and provider_used in {"edge", "edge_fallback", "google_tts", "piper_local"}:
         _apply_emotion_dsp(audio_path, emotion)
 
     raw_duration = probe_duration_sec(audio_path)

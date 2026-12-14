@@ -81,13 +81,30 @@ def _voices_client() -> genai.Client:
 
 
 def _render_bangla_preview(voice_id: str, out_wav: Path, language_code: str = "bn-IN") -> Path:
-    """Synthesize a crisp preview line using the target Gemini voice ID."""
+    """Synthesize a crisp preview line using the target Gemini voice ID (with Live fallback)."""
     sample_text = (
         "হ্যালো বন্ধুরা! আজকের ভিডিওতে থাকছে একদম নতুন চমক, শেষ পর্যন্ত সাথেই থাকুন!"
         if language_code.startswith("bn")
         else "Hey everyone! Today's story has an unforgettable twist — stay tuned till the end!"
     )
-    return ai_router.gemini_tts(text=sample_text, out_wav=out_wav, voice=voice_id, style="")
+    if not ai_router.is_tts_rate_limited():
+        try:
+            return ai_router.gemini_tts(text=sample_text, out_wav=out_wav, voice=voice_id, style="")
+        except Exception:
+            pass
+    from engine.tts import _infer_voice_gender, _resolve_live_voice
+
+    live_voice = _resolve_live_voice(voice_id)
+    gender = _infer_voice_gender(voice_id, live_voice)
+    sys_inst = (
+        f"তুমি একজন পেশাদার বাংলাদেশি বাংলা {'নারী' if gender == 'female' else 'পুরুষ'} ভয়েস আর্টিস্ট। "
+        "ব্যবহারকারীর বাক্যটি হুবহু একবার প্রাণবন্ত আবেগে পড়বে।"
+        if language_code.startswith("bn")
+        else f"You are a professional {gender} voiceover actor. Speak the exact user line once naturally."
+    )
+    return ai_router.gemini_live_tts(
+        text=sample_text, out_wav=out_wav, voice_name=live_voice, system_instruction=sys_inst
+    )
 
 
 def analyze_video_delivery_style(source_url: str) -> str:

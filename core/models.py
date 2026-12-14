@@ -185,6 +185,8 @@ class SceneRewriteRequest(BaseModel):
 
     instruction: str = Field(default="", max_length=600)
     regenerate_media: bool = True
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    voice: str | None = None
 
 
 class MoveSceneRequest(BaseModel):
@@ -214,6 +216,7 @@ class AutoPerfectRequest(BaseModel):
     auto_render: bool = True
     quality: RenderQuality = "ultra"
     tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    voice: str | None = None
 
 
 class DesignVoiceRequest(BaseModel):

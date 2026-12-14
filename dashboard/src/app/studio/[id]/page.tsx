@@ -80,6 +80,7 @@ export default function StudioDetailPage() {
   const [ttsProvider, setTtsProvider] = useState<"auto" | "gemini" | "piper" | "edge">("auto");
   const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
   const [selectedVoice, setSelectedVoice] = useState<string>("");
+  const [voiceDirty, setVoiceDirty] = useState<boolean>(false);
   const [aiNotes, setAiNotes] = useState<Record<number, string>>({});
   const [newSceneHint, setNewSceneHint] = useState("");
   const [mediaTick, setMediaTick] = useState<number>(1);
@@ -215,9 +216,9 @@ export default function StudioDetailPage() {
       );
       setMediaTick((t) => t + 1);
       setStatusMsg(
-        res.provider_used === "edge_fallback"
-          ? `Voice synthesized in ${res.scene_duration}s via Edge Neural (Gemini daily TTS limit reached).`
-          : `Voice synthesized (${res.scene_duration}s) and player updated.`
+        res.provider_used === "edge_fallback" || res.provider_used === "edge"
+          ? `Voice synthesized (${res.scene_duration}s) via Edge Neural fallback.`
+          : `Human voice synthesized (${res.scene_duration}s via ${res.provider_used || "gemini_live"}).`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Voice synthesis failed");
@@ -242,6 +243,7 @@ export default function StudioDetailPage() {
         }
       );
       if (res.scenes) setScenes(res.scenes);
+      setVoiceDirty(false);
       setMediaTick((t) => t + 1);
       setStatusMsg(
         res.note ||
@@ -267,6 +269,8 @@ export default function StudioDetailPage() {
           body: JSON.stringify({
             instruction: aiNotes[sceneId] || "",
             regenerate_media: true,
+            tts_provider: ttsProvider,
+            voice: selectedVoice || undefined,
           }),
         }
       );
@@ -367,6 +371,7 @@ export default function StudioDetailPage() {
   async function startFullRender(regenVoices = false) {
     setBusy("render");
     setError("");
+    const shouldRegenVoices = regenVoices || voiceDirty || missingVoiceCount > 0;
     try {
       const res = await apiFetch<{ job_id: number }>(`/api/renders/start/${scriptId}`, {
         method: "POST",
@@ -374,14 +379,15 @@ export default function StudioDetailPage() {
           quality,
           tts_provider: ttsProvider,
           voice: selectedVoice || undefined,
-          regenerate_voices: regenVoices,
+          regenerate_voices: shouldRegenVoices,
           regenerate_visuals: true,
         }),
       });
+      setVoiceDirty(false);
       const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
       setRenderJob(job);
       setStatusMsg(
-        `New ${quality.toUpperCase()} render Job #${res.job_id} queued — tracking progress below.`
+        `New ${quality.toUpperCase()} render Job #${res.job_id} queued${shouldRegenVoices ? " (regenerating human voices)" : ""} — tracking progress below.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Render queue failed");
@@ -400,12 +406,14 @@ export default function StudioDetailPage() {
           auto_render: true,
           quality: "ultra",
           tts_provider: ttsProvider,
+          voice: selectedVoice || undefined,
         }),
       });
+      setVoiceDirty(false);
       const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
       setRenderJob(job);
       setStatusMsg(
-        `AI Auto-Perfect + Ultra Render Job #${res.job_id} started — upgrading flow, voice & 1080p visuals.`
+        `AI Auto-Perfect + Ultra Render Job #${res.job_id} started — upgrading flow, human voice & 1080p visuals.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI Auto-Perfect failed");
@@ -492,14 +500,15 @@ export default function StudioDetailPage() {
             <select
               id="studio-voice"
               value={ttsProvider}
-              onChange={(e) =>
-                setTtsProvider(e.target.value as "auto" | "gemini" | "piper" | "edge")
-              }
+              onChange={(e) => {
+                setTtsProvider(e.target.value as "auto" | "gemini" | "piper" | "edge");
+                setVoiceDirty(true);
+              }}
               className="h-10 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
             >
-              <option value="auto">Auto (Gemini + Local M1 Instant)</option>
-              <option value="piper">Local M1 Neural (Instant ~1.3s)</option>
-              <option value="gemini">Gemini 3.8 Human Voice</option>
+              <option value="auto">Auto (Gemini Human Studio)</option>
+              <option value="gemini">Gemini Live / 3.8 Human</option>
+              <option value="piper">Local M1 Neural (Instant)</option>
               <option value="edge">Edge Cloud Neural</option>
             </select>
           </div>
@@ -511,7 +520,10 @@ export default function StudioDetailPage() {
             <select
               id="studio-persona"
               value={selectedVoice}
-              onChange={(e) => setSelectedVoice(e.target.value)}
+              onChange={(e) => {
+                setSelectedVoice(e.target.value);
+                setVoiceDirty(true);
+              }}
               className="h-10 max-w-[220px] rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
             >
               {voices.map((v) => (
