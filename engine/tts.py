@@ -6,7 +6,7 @@ import asyncio
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 import edge_tts
 
@@ -63,8 +63,8 @@ def synthesize_scene_audio(
     script_id: int,
     scene: dict[str, Any],
     language: Literal["bn", "en"],
-    tts_provider: Optional[Literal["edge", "gemini"]] = None,
-    voice_override: Optional[str] = None,
+    tts_provider: Literal["edge", "gemini"] | None = None,
+    voice_override: str | None = None,
 ) -> dict[str, Any]:
     """Generate audio for one scene, measure exact duration with ffprobe, and update SQLite."""
     provider = tts_provider or get_runtime_setting(
@@ -131,8 +131,8 @@ def synthesize_scene_audio(
 
 def synthesize_script_audio(
     script_id: int,
-    tts_provider: Optional[Literal["edge", "gemini"]] = None,
-    voice_override: Optional[str] = None,
+    tts_provider: Literal["edge", "gemini"] | None = None,
+    voice_override: str | None = None,
 ) -> list[dict[str, Any]]:
     """Synthesize TTS for all scenes of a script."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))

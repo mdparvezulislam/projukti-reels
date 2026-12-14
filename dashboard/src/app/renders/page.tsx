@@ -1,0 +1,214 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { RefreshCw, ShieldCheck, Wrench } from "lucide-react";
+import { apiFetch, outMediaUrl, type RenderItem } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+export default function RendersPage() {
+  const [renders, setRenders] = useState<RenderItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const data = await apiFetch<RenderItem[]>("/api/renders");
+      setRenders(data);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load renders");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<RenderItem[]>("/api/renders")
+      .then((data) => {
+        if (!active) return;
+        setRenders(data);
+        setError("");
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load renders");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function runQc(renderId: number) {
+    setBusyId(renderId);
+    try {
+      const res = await apiFetch<{ status: string; qc_score: number }>(
+        `/api/renders/${renderId}/qc`,
+        { method: "POST" }
+      );
+      setNotice(`QC complete: ${res.status} (score ${res.qc_score})`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "QC failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function fixRerender(renderId: number) {
+    setBusyId(renderId);
+    try {
+      const res = await apiFetch<{ job_id: number }>(
+        `/api/renders/${renderId}/fix-rerender`,
+        { method: "POST" }
+      );
+      setNotice(`Fix & re-render queued (Job #${res.job_id}).`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Fix & re-render failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+            Renders &amp; QC Guard
+          </h1>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            1080×1920 VideoToolbox MP4s, Gemini QC scores, pHash duplicate signatures, and auto-fix.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={load}
+          className="min-h-[44px] border-[#334155] bg-[#101624]"
+        >
+          <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+        </Button>
+      </div>
+
+      {notice && (
+        <div role="status" className="rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-4 py-2.5 text-sm text-[#67E8F9]">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+          Loading renders…
+        </div>
+      ) : renders.length === 0 ? (
+        <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+          No rendered MP4s yet. Trigger a pipeline run from{" "}
+          <Link href="/queue" className="text-[#06B6D4] underline">
+            Queue &amp; Topics
+          </Link>
+          .
+        </div>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2">
+          {renders.map((r) => {
+            const videoUrl = outMediaUrl(r.final_mp4);
+            const posterUrl = outMediaUrl(r.thumbnail_path);
+            return (
+              <article
+                key={r.id}
+                className="flex flex-col gap-4 rounded-md border border-[#1E293B] bg-[#101624] p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs text-[#94A3B8]">#{r.id}</span>
+                      <Badge
+                        variant="outline"
+                        className={`font-mono text-[11px] uppercase ${
+                          r.qc_passed
+                            ? "border-[#10B981]/40 text-[#10B981]"
+                            : "border-[#F59E0B]/40 text-[#F59E0B]"
+                        }`}
+                      >
+                        {r.status} • QC {r.qc_score}
+                      </Badge>
+                    </div>
+                    <h2 className="mt-1 truncate text-sm font-semibold text-[#F8FAFC]">
+                      {r.script_title || `Script #${r.script_id}`}
+                    </h2>
+                  </div>
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-[#94A3B8]">
+                    {r.duration_sec.toFixed(1)}s
+                  </span>
+                </div>
+
+                {videoUrl && (
+                  <div className="mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded border border-[#1E293B] bg-black">
+                    <video
+                      controls
+                      playsInline
+                      preload="metadata"
+                      poster={posterUrl || undefined}
+                      src={videoUrl}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5 rounded bg-[#090D16] p-3 font-mono text-[11px] text-[#94A3B8]">
+                  <div>Resolution: {r.resolution}</div>
+                  <div className="truncate">pHash: {r.phash_signature || "—"}</div>
+                  <div className="text-[#CBD5E1]">{r.llm_fix_notes || "Awaiting QC"}</div>
+                </div>
+
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyId === r.id}
+                    onClick={() => runQc(r.id)}
+                    className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                  >
+                    <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Run QC
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyId === r.id}
+                    onClick={() => fixRerender(r.id)}
+                    className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                  >
+                    <Wrench className="mr-1.5 h-3.5 w-3.5" /> Fix &amp; Re-render
+                  </Button>
+                  {r.qc_passed === 1 && (
+                    <Link
+                      href={`/publish?render_id=${r.id}`}
+                      className="ml-auto inline-flex min-h-[40px] items-center rounded-md bg-[#06B6D4] px-3.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                    >
+                      Publish →
+                    </Link>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,9 +1,8 @@
 """Pydantic schemas for Gemini structured outputs, pipeline entities, and API DTOs."""
 
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
-
 
 TemplateType = Literal[
     "hook_title_card",
@@ -93,24 +92,24 @@ class QCVisualInspection(BaseModel):
 class GeneratePipelineRequest(BaseModel):
     """API request to trigger pipeline or script generation."""
 
-    topic_id: Optional[int] = None
+    topic_id: int | None = None
     language: Literal["bn", "en"] = "bn"
-    tts_provider: Optional[Literal["edge", "gemini"]] = None
-    voice: Optional[str] = None
+    tts_provider: Literal["edge", "gemini"] | None = None
+    voice: str | None = None
     auto_render: bool = True
 
 
 class SceneUpdateRequest(BaseModel):
     """Studio editor patch request for an individual scene."""
 
-    narration_text: Optional[str] = None
-    visual_prompt: Optional[str] = None
-    template_type: Optional[TemplateType] = None
-    motion: Optional[MotionType] = None
-    duration_sec: Optional[float] = Field(default=None, ge=1.5, le=20.0)
-    on_screen_headline: Optional[str] = None
-    on_screen_subtext: Optional[str] = None
-    use_broll: Optional[bool] = None
+    narration_text: str | None = None
+    visual_prompt: str | None = None
+    template_type: TemplateType | None = None
+    motion: MotionType | None = None
+    duration_sec: float | None = Field(default=None, ge=1.5, le=20.0)
+    on_screen_headline: str | None = None
+    on_screen_subtext: str | None = None
+    use_broll: bool | None = None
 
 
 class PublishTriggerRequest(BaseModel):
@@ -118,10 +117,10 @@ class PublishTriggerRequest(BaseModel):
 
     render_id: int
     platforms: list[Literal["youtube", "facebook"]]
-    mode: Optional[Literal["sandbox", "live"]] = None
-    scheduled_for: Optional[str] = None
-    title_override: Optional[str] = None
-    description_override: Optional[str] = None
+    mode: Literal["sandbox", "live"] | None = None
+    scheduled_for: str | None = None
+    title_override: str | None = None
+    description_override: str | None = None
 
 
 class SettingsUpdateRequest(BaseModel):

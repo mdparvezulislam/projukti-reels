@@ -12,7 +12,6 @@ import httpx
 
 from core.config import settings
 
-
 FONT_SOURCES = {
     "NotoSansBengali-Bold.ttf": (
         "https://github.com/google/fonts/raw/main/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf"

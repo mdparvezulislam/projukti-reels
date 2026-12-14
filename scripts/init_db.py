@@ -3,7 +3,6 @@
 from core.config import settings
 from core.db import analytics_db, sqlite_store
 
-
 DEFAULT_SETTINGS = [
     ("PUBLISH_MODE", settings.publish_mode, False),
     ("AUTO_PUBLISH_ENABLED", "false", False),

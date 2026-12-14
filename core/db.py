@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any
 
 import duckdb
 
@@ -17,7 +18,7 @@ from core.config import settings
 
 def utcnow_iso() -> str:
     """Return ISO-8601 UTC timestamp string."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 SQLITE_SCHEMA = """
@@ -162,7 +163,7 @@ CREATE TABLE IF NOT EXISTS word_candidates (
 class SQLiteStore:
     """Thread-safe SQLite WAL operational datastore."""
 
-    def __init__(self, db_path: Optional[Path] = None) -> None:
+    def __init__(self, db_path: Path | None = None) -> None:
         self.db_path = Path(db_path or settings.db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._write_lock = threading.Lock()
@@ -210,7 +211,7 @@ class SQLiteStore:
             rows = conn.execute(sql, params).fetchall()
             return [dict(r) for r in rows]
 
-    def query_one(self, sql: str, params: tuple[Any, ...] = ()) -> Optional[dict[str, Any]]:
+    def query_one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
         with self.read_conn() as conn:
             row = conn.execute(sql, params).fetchone()
             return dict(row) if row else None
@@ -280,7 +281,7 @@ class SQLiteStore:
 class DuckDBAnalytics:
     """Thread-serialized DuckDB engine for fast word-candidate & subtitle corpus mining."""
 
-    def __init__(self, db_path: Optional[Path] = None) -> None:
+    def __init__(self, db_path: Path | None = None) -> None:
         self.db_path = Path(db_path or settings.duckdb_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()

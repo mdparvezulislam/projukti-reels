@@ -6,7 +6,7 @@ import base64
 import json
 import threading
 from pathlib import Path
-from typing import Any, Optional, Type, TypeVar
+from typing import Any, TypeVar
 
 import httpx
 from google import genai
@@ -90,7 +90,7 @@ class AIRouter:
         except Exception:
             pass
 
-    def ollama_generate_json(self, prompt: str, system: str = "") -> Optional[dict[str, Any]]:
+    def ollama_generate_json(self, prompt: str, system: str = "") -> dict[str, Any] | None:
         """Run a lightweight JSON task on local Ollama qwen3.5:4b and unload immediately."""
         status = self.ollama_status()
         if not status["running"] or not status["model_pulled"]:
@@ -124,9 +124,9 @@ class AIRouter:
     def gemini_structured(
         self,
         prompt: str,
-        schema_cls: Type[T],
-        model: Optional[str] = None,
-        system_instruction: Optional[str] = None,
+        schema_cls: type[T],
+        model: str | None = None,
+        system_instruction: str | None = None,
     ) -> T:
         """Call Gemini Interactions API with strict Pydantic JSON schema."""
         client = self._gemini_v1()
@@ -153,8 +153,8 @@ class AIRouter:
         self,
         prompt: str,
         image_paths: list[Path],
-        schema_cls: Type[T],
-        model: Optional[str] = None,
+        schema_cls: type[T],
+        model: str | None = None,
     ) -> T:
         """Evaluate images + text prompt with Gemini Interactions API structured output."""
         client = self._gemini_v1()

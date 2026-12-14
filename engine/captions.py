@@ -1,11 +1,14 @@
-"""Word-level timestamp alignment (Edge-TTS WordBoundary + mlx-whisper M1 GPU) & .ass subtitle builder."""
+"""Word-level timestamp alignment (Edge-TTS WordBoundary + mlx-whisper M1 GPU), .ass & Playwright caption overlays."""
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from pathlib import Path
 from typing import Any
+
+from playwright.sync_api import sync_playwright
 
 from core.ai_router import heavy_stage_lock
 from core.config import settings
@@ -112,6 +115,31 @@ def collect_timeline_words(
     return all_words, lang
 
 
+def _build_caption_chunks(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group words into 3-word active-highlight caption frames."""
+    chunks: list[dict[str, Any]] = []
+    chunk_size = 3
+    for i in range(0, len(words), chunk_size):
+        chunk = words[i : i + chunk_size]
+        if not chunk:
+            continue
+        chunk_start = chunk[0]["start"]
+        chunk_end = max(chunk[-1]["end"], chunk_start + 0.35)
+        for active_idx in range(len(chunk)):
+            w_start = chunk[active_idx]["start"]
+            w_end = chunk[active_idx + 1]["start"] if active_idx + 1 < len(chunk) else chunk_end
+            w_end = max(w_end, w_start + 0.12)
+            chunks.append(
+                {
+                    "start": w_start,
+                    "end": w_end,
+                    "tokens": [w["word"] for w in chunk],
+                    "active_idx": active_idx,
+                }
+            )
+    return chunks
+
+
 def build_ass_subtitles(
     script_id: int,
     out_ass: Path | None = None,
@@ -142,28 +170,125 @@ Style: Projukti,{font_name},{font_size},&H00FFFFFF,&H0000E5FF,&H00090D16,&H80090
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events: list[str] = []
-    chunk_size = 3
-    for i in range(0, len(words), chunk_size):
-        chunk = words[i : i + chunk_size]
-        if not chunk:
-            continue
-        chunk_start = chunk[0]["start"]
-        chunk_end = max(chunk[-1]["end"], chunk_start + 0.35)
-        for active_idx in range(len(chunk)):
-            w_start = chunk[active_idx]["start"]
-            w_end = chunk[active_idx + 1]["start"] if active_idx + 1 < len(chunk) else chunk_end
-            w_end = max(w_end, w_start + 0.12)
-            styled_tokens = []
-            for j, tok in enumerate(chunk):
-                safe_tok = tok["word"].replace("{", "").replace("}", "")
-                if j == active_idx:
-                    styled_tokens.append(f"{{\\c&H00D4FF&}}{safe_tok}{{\\c&HFFFFFF&}}")
-                else:
-                    styled_tokens.append(safe_tok)
-            line_text = " ".join(styled_tokens)
-            events.append(
-                f"Dialogue: 0,{_ass_timestamp(w_start)},{_ass_timestamp(w_end)},Projukti,,0,0,0,,{line_text}"
-            )
+    for frame in _build_caption_chunks(words):
+        styled = []
+        for idx, tok in enumerate(frame["tokens"]):
+            safe_tok = tok.replace("{", "").replace("}", "")
+            if idx == frame["active_idx"]:
+                styled.append(f"{{\\c&H00D4FF&}}{safe_tok}{{\\c&HFFFFFF&}}")
+            else:
+                styled.append(safe_tok)
+        events.append(
+            f"Dialogue: 0,{_ass_timestamp(frame['start'])},{_ass_timestamp(frame['end'])},Projukti,,0,0,0,,{' '.join(styled)}"
+        )
 
     target.write_text(header + "\n".join(events) + "\n", encoding="utf-8")
     return target
+
+
+def build_caption_overlay_concat(
+    script_id: int,
+    out_dir: Path,
+    total_duration: float,
+    font_scale: float = 1.0,
+    use_mlx_whisper: bool = False,
+) -> Path:
+    """Render transparent 1080x260 Bangla/English PNG caption frames via Chromium & emit ffconcat."""
+    words, lang = collect_timeline_words(script_id, use_mlx_whisper=use_mlx_whisper)
+    chunks = _build_caption_chunks(words)
+    frames_dir = out_dir / "caption_frames"
+    frames_dir.mkdir(parents=True, exist_ok=True)
+
+    fonts_dir = settings.assets_dir / "fonts"
+    bn_font = fonts_dir / "HindSiliguri-Bold.ttf"
+    en_font = fonts_dir / "Inter-Variable.ttf"
+    bn_src = f"file://{bn_font}" if bn_font.exists() else ""
+    en_src = f"file://{en_font}" if en_font.exists() else ""
+    font_px = int(round(46 * font_scale))
+
+    base_css = f"""
+    @font-face {{
+      font-family: 'CapBN';
+      src: url('{bn_src}') format('truetype');
+      font-weight: 400 800;
+    }}
+    @font-face {{
+      font-family: 'CapEN';
+      src: url('{en_src}') format('truetype');
+      font-weight: 400 800;
+    }}
+    html, body {{
+      margin: 0; padding: 0;
+      width: 1080px; height: 260px;
+      background: transparent;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
+    }}
+    .pill {{
+      max-width: 860px;
+      margin-right: 48px;
+      padding: 18px 34px;
+      border-radius: 20px;
+      background: rgba(9, 13, 22, 0.84);
+      border: 1.5px solid rgba(6, 182, 212, 0.40);
+      font-size: {font_px}px;
+      line-height: 1.35;
+      font-weight: 700;
+      text-align: center;
+      color: #F8FAFC;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }}
+    .active {{
+      color: #22D3EE;
+    }}
+    """
+
+    timeline_entries: list[tuple[Path, float]] = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1080, "height": 260}, device_scale_factor=1)
+        try:
+            blank_png = frames_dir / "cap_blank.png"
+            page.set_content(f"<html><style>{base_css}</style><body></body></html>")
+            page.screenshot(path=str(blank_png), omit_background=True)
+
+            cursor = 0.0
+            for idx, frame in enumerate(chunks, start=1):
+                start = max(cursor, float(frame["start"]))
+                end = max(start + 0.08, float(frame["end"]))
+                if start - cursor > 0.05:
+                    timeline_entries.append((blank_png, round(start - cursor, 3)))
+
+                spans = []
+                for t_idx, tok in enumerate(frame["tokens"]):
+                    esc = html.escape(tok)
+                    if t_idx == frame["active_idx"]:
+                        spans.append(f'<span class="active">{esc}</span>')
+                    else:
+                        spans.append(f"<span>{esc}</span>")
+
+                png_path = frames_dir / f"cap_{idx:04d}.png"
+                page.set_content(
+                    f'<html lang="{lang}"><style>{base_css}</style>'
+                    f'<body><div class="pill">{" ".join(spans)}</div></body></html>'
+                )
+                page.evaluate("() => document.fonts.ready")
+                page.screenshot(path=str(png_path), omit_background=True)
+                timeline_entries.append((png_path, round(end - start, 3)))
+                cursor = end
+
+            if total_duration - cursor > 0.05:
+                timeline_entries.append((blank_png, round(total_duration - cursor, 3)))
+            elif not timeline_entries:
+                timeline_entries.append((blank_png, round(total_duration, 3)))
+        finally:
+            browser.close()
+
+    concat_path = out_dir / "captions_concat.txt"
+    lines = ["ffconcat version 1.0"]
+    for fp, dur in timeline_entries:
+        lines.append(f"file '{fp.resolve()}'")
+        lines.append(f"duration {max(0.04, dur):.3f}")
+    lines.append(f"file '{timeline_entries[-1][0].resolve()}'")
+    concat_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return concat_path

@@ -1,0 +1,284 @@
+"""FastAPI backend server for Projukti Reels Studio."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+
+from agent.publisher import publish_render
+from agent.qc_agent import run_qc_for_render
+from agent.ranker import rank_pending_topics
+from agent.scraper import run_all_scrapers
+from agent.script_gen import generate_script_for_topic
+from api.worker import worker
+from core.ai_router import ai_router
+from core.config import settings
+from core.db import analytics_db, sqlite_store, utcnow_iso
+from core.models import (
+    GeneratePipelineRequest,
+    PublishTriggerRequest,
+    SceneUpdateRequest,
+    SettingsUpdateRequest,
+)
+from engine.tts import synthesize_scene_audio
+from engine.visuals import render_scene_visuals
+
+SECRET_KEYS = {
+    "GEMINI_API_KEY",
+    "PEXELS_API_KEY",
+    "YOUTUBE_REFRESH_TOKEN",
+    "META_PAGE_ACCESS_TOKEN",
+}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    sqlite_store.init_schema()
+    analytics_db.init_schema()
+    worker.start()
+    yield
+    await worker.stop()
+
+
+app = FastAPI(title="Projukti Reels Studio API", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:3000", "http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "ffmpeg_available": shutil.which("ffmpeg") is not None,
+        "gemini_configured": ai_router.has_gemini(),
+        "ollama": ai_router.ollama_status(),
+        "analytics": analytics_db.corpus_stats(),
+        "counts": {
+            "topics": sqlite_store.query_one("SELECT COUNT(*) AS c FROM topics")["c"],
+            "scripts": sqlite_store.query_one("SELECT COUNT(*) AS c FROM scripts")["c"],
+            "renders": sqlite_store.query_one("SELECT COUNT(*) AS c FROM renders")["c"],
+            "publications": sqlite_store.query_one("SELECT COUNT(*) AS c FROM publications")["c"],
+            "queued_jobs": sqlite_store.query_one("SELECT COUNT(*) AS c FROM jobs WHERE status IN ('queued','running')")["c"],
+        },
+    }
+
+
+@app.get("/api/topics")
+def list_topics(limit: int = 50) -> list[dict[str, Any]]:
+    return sqlite_store.query_all(
+        "SELECT * FROM topics ORDER BY (viral_score - copyright_risk) DESC, id DESC LIMIT ?",
+        (limit,),
+    )
+
+
+@app.post("/api/topics/scrape")
+def trigger_scrape(sync: bool = False) -> dict[str, Any]:
+    if sync:
+        res = run_all_scrapers(include_youtube=True)
+        ranked = rank_pending_topics(limit=15)
+        return {"mode": "sync", "scrape": res, "ranked_count": len(ranked)}
+    job_id = sqlite_store.create_job("scrape_and_rank", {"include_youtube": True, "limit": 15})
+    return {"mode": "queued", "job_id": job_id}
+
+
+@app.post("/api/topics/rank")
+def trigger_rank() -> dict[str, Any]:
+    ranked = rank_pending_topics(limit=20)
+    return {"ranked_count": len(ranked), "topics": ranked}
+
+
+@app.get("/api/scripts")
+def list_scripts(limit: int = 50) -> list[dict[str, Any]]:
+    rows = sqlite_store.query_all("SELECT * FROM scripts ORDER BY id DESC LIMIT ?", (limit,))
+    for r in rows:
+        r["hashtags"] = json.loads(r.get("hashtags_json") or "[]")
+    return rows
+
+
+@app.get("/api/scripts/{script_id}")
+def get_script(script_id: int) -> dict[str, Any]:
+    script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
+    if not script:
+        raise HTTPException(status_code=404, detail="Script not found")
+    scenes = sqlite_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
+    )
+    renders = sqlite_store.query_all(
+        "SELECT * FROM renders WHERE script_id = ? ORDER BY id DESC", (script_id,)
+    )
+    script["hashtags"] = json.loads(script.get("hashtags_json") or "[]")
+    script["scenes"] = scenes
+    script["renders"] = renders
+    return script
+
+
+@app.post("/api/scripts/generate")
+def trigger_generate_script(req: GeneratePipelineRequest) -> dict[str, Any]:
+    if not req.auto_render:
+        return generate_script_for_topic(topic_id=req.topic_id, language=req.language)
+    job_id = sqlite_store.create_job("generate_script", req.model_dump())
+    return {"status": "queued", "job_id": job_id}
+
+
+@app.patch("/api/scripts/{script_id}/status")
+def update_script_status(script_id: int, status: str) -> dict[str, Any]:
+    if status not in {"draft", "approved", "rejected", "rendered"}:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    sqlite_store.execute(
+        "UPDATE scripts SET status = ?, updated_at = ? WHERE id = ?",
+        (status, utcnow_iso(), script_id),
+    )
+    return {"script_id": script_id, "status": status}
+
+
+@app.patch("/api/scenes/{scene_id}")
+def update_scene(scene_id: int, req: SceneUpdateRequest) -> dict[str, Any]:
+    scene = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,))
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    updates = req.model_dump(exclude_none=True)
+    if "use_broll" in updates:
+        updates["use_broll"] = 1 if updates["use_broll"] else 0
+    if not updates:
+        return scene
+
+    cols = ", ".join(f"{k} = ?" for k in updates.keys())
+    vals = list(updates.values()) + [scene_id]
+    sqlite_store.execute(f"UPDATE scenes SET {cols} WHERE id = ?", tuple(vals))
+    return sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,)) or {}
+
+
+@app.post("/api/scenes/{scene_id}/preview-voice")
+def preview_scene_voice(scene_id: int) -> dict[str, Any]:
+    scene = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,))
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (scene["script_id"],))
+    lang = "en" if script and script["language"] == "en" else "bn"
+    return synthesize_scene_audio(int(scene["script_id"]), scene, lang)
+
+
+@app.post("/api/scenes/{scene_id}/regenerate-visual")
+def regenerate_script_visuals(scene_id: int) -> dict[str, Any]:
+    scene = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,))
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    res = render_scene_visuals(int(scene["script_id"]))
+    return {"script_id": scene["script_id"], "rendered": res}
+
+
+@app.get("/api/renders")
+def list_renders(limit: int = 40) -> list[dict[str, Any]]:
+    return sqlite_store.query_all(
+        """
+        SELECT r.*, s.title AS script_title, s.language AS language
+        FROM renders r
+        JOIN scripts s ON r.script_id = s.id
+        ORDER BY r.id DESC
+        LIMIT ?
+        """,
+        (limit,),
+    )
+
+
+@app.post("/api/renders/start/{script_id}")
+def start_render(script_id: int) -> dict[str, Any]:
+    script = sqlite_store.query_one("SELECT id FROM scripts WHERE id = ?", (script_id,))
+    if not script:
+        raise HTTPException(status_code=404, detail="Script not found")
+    job_id = sqlite_store.create_job("render_script", {"script_id": script_id})
+    return {"status": "queued", "job_id": job_id, "script_id": script_id}
+
+
+@app.post("/api/renders/{render_id}/qc")
+def trigger_qc(render_id: int) -> dict[str, Any]:
+    return run_qc_for_render(render_id)
+
+
+@app.post("/api/renders/{render_id}/fix-rerender")
+def trigger_fix_rerender(render_id: int) -> dict[str, Any]:
+    job_id = sqlite_store.create_job("fix_rerender", {"render_id": render_id})
+    return {"status": "queued", "job_id": job_id, "render_id": render_id}
+
+
+@app.get("/api/media/{subpath:path}")
+def serve_out_media(subpath: str):
+    """Safely serve generated MP4, JPG, PNG, MP3, WAV files from out/."""
+    base = settings.out_dir.resolve()
+    target = (base / subpath).resolve()
+    if base not in target.parents or not target.is_file():
+        raise HTTPException(status_code=404, detail="Media file not found")
+    return FileResponse(path=str(target))
+
+
+@app.get("/api/publish")
+def list_publications(limit: int = 50) -> list[dict[str, Any]]:
+    return sqlite_store.query_all(
+        """
+        SELECT p.*, r.final_mp4, s.title AS script_title
+        FROM publications p
+        JOIN renders r ON p.render_id = r.id
+        JOIN scripts s ON r.script_id = s.id
+        ORDER BY p.id DESC
+        LIMIT ?
+        """,
+        (limit,),
+    )
+
+
+@app.post("/api/publish")
+def trigger_publish(req: PublishTriggerRequest) -> dict[str, Any]:
+    try:
+        res = publish_render(
+            render_id=req.render_id,
+            platforms=req.platforms,
+            mode=req.mode,
+            scheduled_for=req.scheduled_for,
+            title_override=req.title_override,
+            description_override=req.description_override,
+        )
+        return {"results": res}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/analytics")
+def get_analytics() -> dict[str, Any]:
+    return {
+        "corpus": analytics_db.corpus_stats(),
+        "top_hooks": analytics_db.top_hook_candidates(limit=30),
+    }
+
+
+@app.get("/api/jobs")
+def list_jobs(limit: int = 30) -> list[dict[str, Any]]:
+    return sqlite_store.query_all("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,))
+
+
+@app.get("/api/settings")
+def get_settings() -> dict[str, Any]:
+    return sqlite_store.get_all_settings(mask_secrets=True)
+
+
+@app.put("/api/settings")
+def update_settings(req: SettingsUpdateRequest) -> dict[str, Any]:
+    for key, val in req.updates.items():
+        # Skip masked placeholder values so existing secrets aren't overwritten with bullets
+        if key in SECRET_KEYS and ("••••" in val or "..." in val):
+            continue
+        sqlite_store.set_setting(key, val, is_secret=(key in SECRET_KEYS))
+    return sqlite_store.get_all_settings(mask_secrets=True)

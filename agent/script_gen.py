@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
@@ -36,7 +36,7 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
                 SceneDraft(
                     order_no=2,
                     duration_sec=6.0,
-                    narration_text=f"নতুন এই ফিচারটি ডেভেলপার আর ক্রিয়েটরদের কাজের গতি দ্বিগুণ করে দিচ্ছে।",
+                    narration_text="নতুন এই ফিচারটি ডেভেলপার আর ক্রিয়েটরদের কাজের গতি দ্বিগুণ করে দিচ্ছে।",
                     on_screen_headline="মূল পরিবর্তন কী?",
                     on_screen_subtext=(topic.get("recommended_angle") or topic["raw_text"][:100])[:110],
                     template_type="news_headline_card",
@@ -150,8 +150,8 @@ def _enforce_safety_constraints(script: GeneratedScript) -> GeneratedScript:
 
 
 def generate_script_for_topic(
-    topic_id: Optional[int] = None,
-    language: Optional[Literal["bn", "en"]] = None,
+    topic_id: int | None = None,
+    language: Literal["bn", "en"] | None = None,
 ) -> dict[str, Any]:
     """Select topic (or best ranked topic), generate structured storyboard, and save to SQLite."""
     lang: Literal["bn", "en"] = language or (

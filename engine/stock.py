@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 from PIL import Image, ImageDraw
@@ -30,7 +30,7 @@ def _record_asset(
     )
 
 
-def _fetch_pexels_vertical(query: str, out_dir: Path, scene_id: int) -> Optional[dict[str, Any]]:
+def _fetch_pexels_vertical(query: str, out_dir: Path, scene_id: int) -> dict[str, Any] | None:
     api_key = get_runtime_setting("PEXELS_API_KEY", settings.pexels_api_key)
     if not api_key:
         return None

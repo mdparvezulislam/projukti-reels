@@ -1,0 +1,171 @@
+"""Sequential SQLite-backed async worker + APScheduler for 8GB M1 safety."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import subprocess
+from datetime import UTC, datetime
+from typing import Any
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+from agent.publisher import publish_render
+from agent.qc_agent import run_qc_for_render
+from agent.ranker import rank_pending_topics
+from agent.scraper import run_all_scrapers
+from agent.script_gen import generate_script_for_topic
+from core.ai_router import get_runtime_setting
+from core.config import settings
+from core.db import sqlite_store, utcnow_iso
+from engine.render import render_script_video
+from engine.tts import synthesize_script_audio
+from engine.visuals import render_scene_visuals
+
+
+class PipelineWorker:
+    """Processes queued jobs sequentially so M1 8GB RAM never spikes across parallel renders."""
+
+    def __init__(self) -> None:
+        self._stop_event = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self.scheduler = AsyncIOScheduler(timezone=settings.timezone)
+
+    def start(self) -> None:
+        if self._task is None:
+            self._stop_event.clear()
+            self._task = asyncio.create_task(self._loop())
+        if not self.scheduler.running:
+            self.scheduler.add_job(self._check_scheduled_publications, "interval", seconds=30, id="pub_tick", replace_existing=True)
+            self.scheduler.start()
+
+    async def stop(self) -> None:
+        self._stop_event.set()
+        if self.scheduler.running:
+            self.scheduler.shutdown(wait=False)
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+            self._task = None
+
+    async def _check_scheduled_publications(self) -> None:
+        now_iso = datetime.now(UTC).isoformat()
+        due = sqlite_store.query_all(
+            "SELECT * FROM publications WHERE status = 'scheduled' AND scheduled_for <= ?",
+            (now_iso,),
+        )
+        for row in due:
+            sqlite_store.create_job(
+                "publish_due",
+                {"publication_id": row["id"], "render_id": row["render_id"], "platform": row["platform"], "mode": row["mode"]},
+            )
+            sqlite_store.execute("UPDATE publications SET status = 'queued' WHERE id = ?", (row["id"],))
+
+    async def _loop(self) -> None:
+        while not self._stop_event.is_set():
+            job = sqlite_store.query_one(
+                "SELECT * FROM jobs WHERE status = 'queued' ORDER BY id ASC LIMIT 1"
+            )
+            if job:
+                await asyncio.to_thread(self._execute_job, job)
+            else:
+                await asyncio.sleep(1.5)
+
+    def _execute_job(self, job: dict[str, Any]) -> None:
+        job_id = int(job["id"])
+        jtype = str(job["job_type"])
+        payload = json.loads(job.get("payload_json") or "{}")
+
+        sqlite_store.execute(
+            "UPDATE jobs SET status = 'running', attempts = attempts + 1, updated_at = ? WHERE id = ?",
+            (utcnow_iso(), job_id),
+        )
+        sqlite_store.append_job_log(job_id, f"Started {jtype}: {json.dumps(payload)}")
+
+        try:
+            if jtype == "scrape_and_rank":
+                s_res = run_all_scrapers(include_youtube=bool(payload.get("include_youtube", True)))
+                sqlite_store.append_job_log(job_id, f"Scraped: {json.dumps(s_res)}")
+                r_res = rank_pending_topics(limit=int(payload.get("limit", 15)))
+                sqlite_store.append_job_log(job_id, f"Ranked {len(r_res)} topics")
+
+            elif jtype == "generate_script":
+                res = generate_script_for_topic(
+                    topic_id=payload.get("topic_id"),
+                    language=payload.get("language", "bn"),
+                )
+                sqlite_store.append_job_log(job_id, f"Generated script #{res['script_id']} via {res['provider']}")
+                if payload.get("auto_render"):
+                    sqlite_store.create_job(
+                        "render_script",
+                        {
+                            "script_id": res["script_id"],
+                            "tts_provider": payload.get("tts_provider"),
+                            "voice": payload.get("voice"),
+                        },
+                    )
+
+            elif jtype == "render_script":
+                script_id = int(payload["script_id"])
+                synthesize_script_audio(
+                    script_id,
+                    tts_provider=payload.get("tts_provider"),
+                    voice_override=payload.get("voice"),
+                )
+                sqlite_store.append_job_log(job_id, f"TTS audio synthesized for script #{script_id}")
+                render_scene_visuals(script_id)
+                sqlite_store.append_job_log(job_id, f"Playwright visuals rendered for script #{script_id}")
+                r_res = render_script_video(
+                    script_id,
+                    font_scale=float(payload.get("font_scale", 1.0)),
+                    margin_v=int(payload.get("margin_v", 380)),
+                    use_mlx_whisper=bool(payload.get("use_mlx_whisper", False)),
+                )
+                sqlite_store.append_job_log(job_id, f"FFmpeg VideoToolbox render #{r_res['render_id']} complete")
+                qc_res = run_qc_for_render(int(r_res["render_id"]))
+                sqlite_store.append_job_log(job_id, f"QC finished: {qc_res['status']} ({qc_res['qc_score']})")
+
+            elif jtype == "run_qc":
+                qc_res = run_qc_for_render(int(payload["render_id"]))
+                sqlite_store.append_job_log(job_id, f"QC result: {json.dumps(qc_res)}")
+
+            elif jtype == "fix_rerender":
+                render = sqlite_store.query_one("SELECT * FROM renders WHERE id = ?", (int(payload["render_id"]),))
+                if not render:
+                    raise ValueError("Render not found")
+                fix_sh = render.get("fix_script_path")
+                if fix_sh and fix_sh.endswith(".sh"):
+                    subprocess.run(["bash", fix_sh], check=True)
+                    sqlite_store.append_job_log(job_id, f"Executed fix script: {fix_sh}")
+                else:
+                    r_res = render_script_video(int(render["script_id"]), font_scale=0.90, margin_v=405)
+                    run_qc_for_render(int(r_res["render_id"]))
+                    sqlite_store.append_job_log(job_id, f"Re-rendered script #{render['script_id']}")
+
+            elif jtype == "publish_due":
+                pub_id = int(payload["publication_id"])
+                mode = "live" if get_runtime_setting("PUBLISH_MODE", settings.publish_mode) == "live" else "sandbox"
+                sqlite_store.execute("DELETE FROM publications WHERE id = ?", (pub_id,))
+                res = publish_render(
+                    render_id=int(payload["render_id"]),
+                    platforms=[payload["platform"]],
+                    mode=mode,
+                )
+                sqlite_store.append_job_log(job_id, f"Scheduled publish complete: {json.dumps(res)}")
+
+            sqlite_store.execute(
+                "UPDATE jobs SET status = 'completed', updated_at = ? WHERE id = ?",
+                (utcnow_iso(), job_id),
+            )
+        except Exception as exc:
+            sqlite_store.append_job_log(job_id, f"ERROR: {exc}")
+            sqlite_store.execute(
+                "UPDATE jobs SET status = 'failed', updated_at = ? WHERE id = ?",
+                (utcnow_iso(), job_id),
+            )
+
+
+worker = PipelineWorker()
