@@ -283,6 +283,9 @@ async def _synthesize_edge_once(
         rate=rate,
         pitch=pitch,
         boundary="WordBoundary",
+        connect_timeout=5,
+        receive_timeout=7,
+        max_retries=0,
     )
     words: list[dict[str, Any]] = []
 
@@ -336,9 +339,8 @@ def _synthesize_edge_with_retries(
         else ("bn-BD-NabanitaNeural" if language == "bn" else "en-US-AriaNeural")
     )
     attempts = [
-        (voice, "+6%", "+0Hz"),
         (voice, "+2%", "+0Hz"),
-        (alt_voice, "+4%", "+0Hz"),
+        (alt_voice, "+2%", "+0Hz"),
     ]
     last_exc: Exception | None = None
     for v, r, p in attempts:
@@ -346,13 +348,15 @@ def _synthesize_edge_with_retries(
             return _run_async(
                 lambda v=v, r=r, p=p: asyncio.wait_for(
                     _synthesize_edge_once(spoken_text, v, r, p, out_audio, out_words_json),
-                    timeout=11.0,
+                    timeout=9.0,
                 )
             )
         except Exception as exc:
             last_exc = exc
-            time.sleep(0.3)
-    raise RuntimeError(f"Edge-TTS failed after {len(attempts)} attempts: {last_exc}")
+            if "1006" in str(exc) or "rate limit" in str(exc).lower():
+                break
+            time.sleep(0.2)
+    raise RuntimeError(f"Edge-TTS failed: {last_exc}")
 
 
 def _synthesize_edge_scene(
@@ -418,14 +422,45 @@ def _synthesize_gemini_scene(
     raise RuntimeError(f"Gemini TTS failed after retries: {last_exc}")
 
 
+def _synthesize_fast_fallback(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    language: Literal["bn", "en"],
+    voice_override: str | None,
+    words_json: Path,
+) -> tuple[Path, str]:
+    """Sub-second cascade: Local M1 Piper (bn) -> Google HTTP TTS -> Edge-TTS."""
+    try:
+        return (
+            _synthesize_piper_scene(
+                scene_dir, order_no, narration, language, voice_override, words_json
+            ),
+            "piper_local",
+        )
+    except Exception:
+        pass
+    try:
+        return (
+            _synthesize_google_http_scene(scene_dir, order_no, narration, language, words_json),
+            "google_tts",
+        )
+    except Exception:
+        edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
+        return (
+            _synthesize_edge_scene(scene_dir, order_no, narration, language, edge_voice, words_json),
+            "edge_fallback",
+        )
+
+
 def synthesize_scene_audio(
     script_id: int,
     scene: dict[str, Any],
     language: Literal["bn", "en"],
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None,
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None,
     voice_override: str | None = None,
 ) -> dict[str, Any]:
-    """Generate natural human-like audio for one scene, measure duration, and update SQLite."""
+    """Generate natural human-like audio fast for one scene, measure duration, and update SQLite."""
     provider = tts_provider or get_runtime_setting(
         "DEFAULT_TTS_PROVIDER", settings.default_tts_provider
     )
@@ -436,43 +471,37 @@ def synthesize_scene_audio(
     words_json = scene_dir / f"scene_{order_no:02d}_words.json"
     narration = str(scene["narration_text"]).strip()
 
-    use_gemini = (
-        (provider in {"gemini", "auto"})
-        and ai_router.has_gemini()
-        and not ai_router.is_tts_rate_limited()
-    )
-    if provider == "edge":
-        use_gemini = False
-
-    provider_used = "edge"
-    if use_gemini:
+    if provider == "piper" or (voice_override and voice_override.startswith("piper:")):
+        audio_path, provider_used = _synthesize_fast_fallback(
+            scene_dir, order_no, narration, language, voice_override, words_json
+        )
+    elif provider == "edge":
         try:
-            audio_path = _synthesize_gemini_scene(
-                scene_dir, order_no, narration, language, voice_override, words_json
-            )
-            provider_used = "gemini"
-        except Exception:
-            # Fail-fast fallback to Bangla-phonetic Edge-TTS (zero silent or stalled scenes)
             edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
             audio_path = _synthesize_edge_scene(
                 scene_dir, order_no, narration, language, edge_voice, words_json
             )
-            provider_used = "edge_fallback"
+            provider_used = "edge"
+        except Exception:
+            audio_path, provider_used = _synthesize_fast_fallback(
+                scene_dir, order_no, narration, language, None, words_json
+            )
     else:
-        try:
-            edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
-            audio_path = _synthesize_edge_scene(
-                scene_dir, order_no, narration, language, edge_voice, words_json
-            )
-            provider_used = "edge_fallback" if (provider in {"gemini", "auto"} and ai_router.is_tts_rate_limited()) else "edge"
-        except Exception:
-            if ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
+        use_gemini = ai_router.has_gemini() and not ai_router.is_tts_rate_limited()
+        if use_gemini:
+            try:
                 audio_path = _synthesize_gemini_scene(
-                    scene_dir, order_no, narration, language, None, words_json
+                    scene_dir, order_no, narration, language, voice_override, words_json
                 )
                 provider_used = "gemini"
-            else:
-                raise
+            except Exception:
+                audio_path, provider_used = _synthesize_fast_fallback(
+                    scene_dir, order_no, narration, language, voice_override, words_json
+                )
+        else:
+            audio_path, provider_used = _synthesize_fast_fallback(
+                scene_dir, order_no, narration, language, voice_override, words_json
+            )
 
     raw_duration = probe_duration_sec(audio_path)
     scene_duration = round(max(2.2, raw_duration + 0.25), 2)
@@ -494,7 +523,7 @@ def synthesize_scene_audio(
 
 def synthesize_script_audio(
     script_id: int,
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None,
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None,
     voice_override: str | None = None,
     only_missing: bool = False,
 ) -> list[dict[str, Any]]:

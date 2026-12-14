@@ -358,8 +358,8 @@ def _persist_script(
                 INSERT INTO scenes (
                     script_id, order_no, narration_text, on_screen_headline,
                     on_screen_subtext, visual_prompt, template_type, motion,
-                    use_broll, duration_sec
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    emotion, use_broll, duration_sec
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     script_id,
@@ -370,6 +370,7 @@ def _persist_script(
                     scene.visual_prompt,
                     scene.template_type,
                     scene.motion,
+                    scene.emotion,
                     1 if scene.use_broll else 0,
                     scene.duration_sec,
                 ),
@@ -418,8 +419,8 @@ def generate_script_for_topic(
     lang_instruction = (
         "Write narration_text like a top Bangladeshi tech YouTuber / podcast host (Sohag360 / PC Builder BD conversational vibe). "
         "Start Scene 1 with a punchy 2-3 second curiosity or shock hook (e.g., 'ভাই, এখনো কি পুরনো নিয়মে...', 'মাত্র ১ মিনিটেই পুরো...'). "
-        "Use natural spoken Bangladeshi Bangla with commas for breathing pauses, warm human reactions, and end Scene 6 with an engaging question CTA. "
-        "Keep tech acronyms clean (AI, GPU, API, M1, HTML) on screen."
+        "Use effortless natural Dhaka Bangla — NEVER transliterate heavy jargon like 'পেনিট্রেশন/ভালনারেবিলিটি/পেন্টেসার' into awkward Bangla spelling; instead say natural Bangla phrases like 'সিকিউরিটি পরীক্ষা', 'অ্যাপের দুর্বলতা', 'নিরাপত্তা যাচাই'. "
+        "Write acronyms as spaced English uppercase (AI, API, UI, GPU, M1, HTML) so voice synthesis reads every syllable cleanly."
         if lang == "bn"
         else "Write conversational, engaging spoken English like a tech creator podcast host, starting with a 2-second hook and ending with a question CTA."
     )
@@ -439,7 +440,8 @@ def generate_script_for_topic(
         f"4. Scene 1 MUST use template_type='hook_title_card' and use_broll=false.\n"
         f"5. Set use_broll=true on exactly 2 middle scenes (e.g. scenes 2 and 5).\n"
         f"6. Final scene MUST use template_type='cta_outro_card'.\n"
-        f"7. visual_prompt MUST be vivid cinematic English with zero logos or watermarks.\n"
+        f"7. Set an appropriate emotion per scene (excited/warm/sad/angry/loud/suspense/neutral) so the narrator rises in energy on hooks/climaxes and warms down on morals.\n"
+        f"8. visual_prompt MUST be vivid cinematic English with zero logos or watermarks.\n"
     )
 
     used_provider = "fallback_template"
@@ -515,7 +517,8 @@ def generate_custom_script(
         f"4. {template_hint}\n"
         f"5. Scene 1 MUST be hook_title_card (use_broll=false); final scene MUST be cta_outro_card.\n"
         f"6. Set use_broll=true on at most 2 middle scenes.\n"
-        f"7. visual_prompt must be vivid English cinematography/illustration descriptions with no logos or watermarks.\n"
+        f"7. Pick a fitting emotion per scene (excited, suspense, sad, angry, loud, warm, neutral) matching the story beat.\n"
+        f"8. visual_prompt must be vivid English cinematography/illustration descriptions with no logos or watermarks.\n"
     )
 
     used_provider = "fallback_custom"
@@ -695,8 +698,8 @@ def add_script_scene(
             INSERT INTO scenes (
                 script_id, order_no, narration_text, on_screen_headline,
                 on_screen_subtext, visual_prompt, template_type, motion,
-                use_broll, duration_sec
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                emotion, use_broll, duration_sec
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 script_id,
@@ -707,6 +710,7 @@ def add_script_scene(
                 draft.visual_prompt,
                 draft.template_type,
                 draft.motion,
+                draft.emotion,
                 1 if draft.use_broll else 0,
                 draft.duration_sec,
             ),
@@ -779,6 +783,7 @@ def ai_rewrite_scene(scene_id: int, instruction: str = "") -> dict[str, Any]:
         visual_prompt=str(scene["visual_prompt"]),
         use_broll=bool(scene["use_broll"]),
         motion=scene["motion"],
+        emotion=scene.get("emotion") or "neutral",
     )
 
     if ai_router.has_gemini():
@@ -823,6 +828,7 @@ def ai_rewrite_scene(scene_id: int, instruction: str = "") -> dict[str, Any]:
             visual_prompt = ?,
             template_type = ?,
             motion = ?,
+            emotion = ?,
             use_broll = ?,
             duration_sec = ?,
             audio_path = ''
@@ -835,6 +841,7 @@ def ai_rewrite_scene(scene_id: int, instruction: str = "") -> dict[str, Any]:
             draft.visual_prompt,
             draft.template_type,
             draft.motion,
+            draft.emotion,
             1 if draft.use_broll else 0,
             draft.duration_sec,
             scene_id,
@@ -918,8 +925,8 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
                     INSERT INTO scenes (
                         script_id, order_no, narration_text, on_screen_headline,
                         on_screen_subtext, visual_prompt, template_type, motion,
-                        use_broll, duration_sec
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        emotion, use_broll, duration_sec
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         script_id,
@@ -930,6 +937,7 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
                         scene.visual_prompt,
                         scene.template_type,
                         scene.motion,
+                        scene.emotion,
                         1 if scene.use_broll else 0,
                         scene.duration_sec,
                     ),

@@ -221,7 +221,7 @@ def preview_scene_voice(
         raise HTTPException(status_code=404, detail="Scene not found")
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (scene["script_id"],))
     lang = "en" if script and script["language"] == "en" else "bn"
-    prov = tts_provider if tts_provider in {"auto", "edge", "gemini"} else None
+    prov = tts_provider if tts_provider in {"auto", "edge", "gemini", "piper"} else None
     return synthesize_scene_audio(
         int(scene["script_id"]), scene, lang, tts_provider=prov, voice_override=voice or None
     )
@@ -263,10 +263,13 @@ def synthesize_all_script_voices(
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
     )
-    fallback_used = any(r.get("provider_used") == "edge_fallback" for r in res)
+    fallback_used = any(
+        r.get("provider_used") in {"piper_local", "google_tts", "edge_fallback"} for r in res
+    )
     elapsed = round(time.monotonic() - t0, 2)
+    used_modes = sorted({str(r.get("provider_used") or "") for r in res if r.get("provider_used")})
     note = (
-        f"Completed in {elapsed}s using fast Edge Bangla Neural (Gemini Free Tier daily TTS quota reached)."
+        f"Completed all voices in {elapsed}s via {', '.join(used_modes)} (Gemini daily TTS quota reached)."
         if fallback_used
         else f"Synthesized {len(res)} scenes cleanly in {elapsed}s."
     )

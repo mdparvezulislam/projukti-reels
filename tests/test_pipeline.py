@@ -138,6 +138,11 @@ def test_bangla_tts_acronym_transliteration() -> None:
     assert "এম ওয়ান" in spoken
     assert "AI" not in spoken
 
+    bn_jargon = transliterate_bn_for_edge_tts("এআই পেন্টেসার ও এপিআই ভালনারেবিলিটি")
+    assert "এ আই" in bn_jargon
+    assert "এ পি আই" in bn_jargon
+    assert "সিকিউরিটি দুর্বলতা" in bn_jargon
+
 
 def test_permanent_delete_render_and_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     test_store = SQLiteStore(tmp_path / "del.db")
@@ -380,11 +385,16 @@ def test_scene_crud_ai_rewrite_and_tts_fallback(
         assert ren_res.status_code == 200
         assert ren_res.json()["quality"] == "ultra"
 
-        # Test Gemini TTS -> Edge-TTS automatic fallback on rate limit/error
+        # Test Gemini TTS -> 3-tier fallback cascade (Piper -> Google HTTP -> Edge-TTS)
         monkeypatch.setattr("engine.tts.ai_router.has_gemini", lambda: True)
+        monkeypatch.setattr("engine.tts.settings.assets_dir", tmp_path / "assets")
         monkeypatch.setattr(
             "engine.tts._synthesize_gemini_scene",
             lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("429 RESOURCE_EXHAUSTED")),
+        )
+        monkeypatch.setattr(
+            "engine.tts._synthesize_google_http_scene",
+            lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
         )
 
         def _fake_edge(scene_dir, order_no, *args, **kwargs):
@@ -463,6 +473,7 @@ def test_tts_429_fail_fast_and_parallel_script_synthesis(
     monkeypatch.setattr("engine.tts.sqlite_store", test_store)
     monkeypatch.setattr("api.main.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.settings.out_dir", tmp_path / "out")
+    monkeypatch.setattr("engine.tts.settings.assets_dir", tmp_path / "assets")
 
     ai_router.clear_tts_cooldown()
     monkeypatch.setattr("core.ai_router.AIRouter.gemini_api_key", lambda self: "test-key")
@@ -479,6 +490,10 @@ def test_tts_429_fail_fast_and_parallel_script_synthesis(
         return _FakeResp()
 
     monkeypatch.setattr("core.ai_router.httpx.post", _fake_post)
+    monkeypatch.setattr(
+        "engine.tts._synthesize_google_http_scene",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
+    )
 
     def _fake_edge(scene_dir, order_no, *args, **kwargs):
         p = scene_dir / f"scene_{order_no:02d}.mp3"

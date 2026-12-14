@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS scenes (
     visual_prompt TEXT NOT NULL,
     template_type TEXT NOT NULL,
     motion TEXT NOT NULL DEFAULT 'zoom_in_slow',
+    emotion TEXT NOT NULL DEFAULT 'neutral',
     use_broll INTEGER NOT NULL DEFAULT 0,
     duration_sec REAL NOT NULL DEFAULT 4.0,
     audio_path TEXT NOT NULL DEFAULT '',
@@ -202,6 +203,14 @@ class SQLiteStore:
                 if "genre" not in cols:
                     conn.execute(
                         "ALTER TABLE scripts ADD COLUMN genre TEXT NOT NULL DEFAULT 'tech'"
+                    )
+                scene_cols = {
+                    row["name"]
+                    for row in conn.execute("PRAGMA table_info(scenes)").fetchall()
+                }
+                if "emotion" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN emotion TEXT NOT NULL DEFAULT 'neutral'"
                     )
                 conn.commit()
             finally:

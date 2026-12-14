@@ -15,6 +15,22 @@ from core.db import sqlite_store, utcnow_iso
 
 BUILTIN_GEMINI_VOICES: list[dict[str, str]] = [
     {
+        "voice_id": "piper:bn_BD:6",
+        "display_name": "Bangla Male Local Neural (Instant 0.2s)",
+        "profile_type": "local_m1",
+        "language_code": "bn-BD",
+        "gender": "male",
+        "style_prompt": "Zero-limit local M1 Bangladeshi neural narrator (instant offline synthesis).",
+    },
+    {
+        "voice_id": "piper:bn_BD:0",
+        "display_name": "Bangla Female Local Neural (Instant 0.2s)",
+        "profile_type": "local_m1",
+        "language_code": "bn-BD",
+        "gender": "female",
+        "style_prompt": "Zero-limit local M1 Bangladeshi female voice (instant offline synthesis).",
+    },
+    {
         "voice_id": "bn-in-podcaster-1",
         "display_name": "Bengali Male Podcaster (Native Built-in)",
         "profile_type": "prebuilt",

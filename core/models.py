@@ -22,6 +22,16 @@ MotionType = Literal[
     "static_clean",
 ]
 
+EmotionType = Literal[
+    "neutral",
+    "excited",
+    "warm",
+    "sad",
+    "angry",
+    "loud",
+    "suspense",
+]
+
 
 class SceneDraft(BaseModel):
     """Structured scene returned by Gemini script generator."""
@@ -44,6 +54,10 @@ class SceneDraft(BaseModel):
         description="True for <=30% of scenes to blend licensed Pexels/AI B-roll behind/beside card.",
     )
     motion: MotionType = Field(default="zoom_in_slow")
+    emotion: EmotionType = Field(
+        default="neutral",
+        description="Vocal delivery mood for this scene: excited, warm, sad, angry, loud, suspense, or neutral.",
+    )
 
 
 class GeneratedScript(BaseModel):
@@ -95,7 +109,7 @@ class GeneratePipelineRequest(BaseModel):
     topic_id: int | None = None
     language: Literal["bn", "en"] = "bn"
     genre: Literal["tech", "story", "news", "tutorial"] = "tech"
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     auto_render: bool = True
 
@@ -108,7 +122,7 @@ class CustomScriptRequest(BaseModel):
     genre: Literal["tech", "story", "news", "tutorial"] = "story"
     language: Literal["bn", "en"] = "bn"
     scene_count: int = Field(default=6, ge=4, le=8)
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     auto_render: bool = True
 
@@ -128,6 +142,7 @@ class SceneUpdateRequest(BaseModel):
     visual_prompt: str | None = None
     template_type: TemplateType | None = None
     motion: MotionType | None = None
+    emotion: EmotionType | None = None
     duration_sec: float | None = Field(default=None, ge=1.5, le=20.0)
     on_screen_headline: str | None = None
     on_screen_subtext: str | None = None
@@ -158,7 +173,7 @@ class RenderStartRequest(BaseModel):
     """Options for queuing a fresh render in Studio or Renders & QC."""
 
     quality: RenderQuality = "high"
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     regenerate_voices: bool = False
     regenerate_visuals: bool = False
@@ -189,7 +204,7 @@ class SynthesizeVoicesRequest(BaseModel):
     """Synthesize missing or all scene audios for a script."""
 
     only_missing: bool = False
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
 
 
@@ -198,7 +213,7 @@ class AutoPerfectRequest(BaseModel):
 
     auto_render: bool = True
     quality: RenderQuality = "ultra"
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
 
 
 class DesignVoiceRequest(BaseModel):

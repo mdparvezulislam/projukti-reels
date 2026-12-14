@@ -67,7 +67,7 @@ export default function StudioDetailPage() {
   const [renderJob, setRenderJob] = useState<JobItem | null>(null);
   const [fullscreenUrl, setFullscreenUrl] = useState<string | null>(null);
   const [quality, setQuality] = useState<"standard" | "high" | "ultra">("high");
-  const [ttsProvider, setTtsProvider] = useState<"auto" | "gemini" | "edge">("auto");
+  const [ttsProvider, setTtsProvider] = useState<"auto" | "gemini" | "piper" | "edge">("auto");
   const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
   const [selectedVoice, setSelectedVoice] = useState<string>("");
   const [aiNotes, setAiNotes] = useState<Record<number, string>>({});
@@ -471,12 +471,15 @@ export default function StudioDetailPage() {
             <select
               id="studio-voice"
               value={ttsProvider}
-              onChange={(e) => setTtsProvider(e.target.value as "auto" | "gemini" | "edge")}
+              onChange={(e) =>
+                setTtsProvider(e.target.value as "auto" | "gemini" | "piper" | "edge")
+              }
               className="h-10 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
             >
-              <option value="auto">Auto (Gemini 3.8 + Edge)</option>
+              <option value="auto">Auto (Gemini + Local M1 Instant)</option>
+              <option value="piper">Local M1 Neural (Instant ~1.3s)</option>
               <option value="gemini">Gemini 3.8 Human Voice</option>
-              <option value="edge">Edge Neural (Bn-Phonics)</option>
+              <option value="edge">Edge Cloud Neural</option>
             </select>
           </div>
 
