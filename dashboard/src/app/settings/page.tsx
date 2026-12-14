@@ -1,11 +1,19 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Eye, EyeOff, Save } from "lucide-react";
-import { apiFetch, type SettingsMap } from "@/lib/api";
+import React, { useCallback, useEffect, useState } from "react";
+import { Check, Eye, EyeOff, Mic, Save, Sparkles, Trash2 } from "lucide-react";
+import {
+  apiFetch,
+  outMediaUrl,
+  type SettingsMap,
+  type VoiceListResponse,
+  type VoiceProfileItem,
+} from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 const SETTING_FIELDS: Array<{
   key: string;
@@ -18,9 +26,10 @@ const SETTING_FIELDS: Array<{
   { key: "OLLAMA_MODEL", label: "Local Ollama Model (8GB M1)", group: "ai", placeholder: "qwen3.5:4b" },
   { key: "PEXELS_API_KEY", label: "Pexels API Key (Optional B-Roll)", group: "ai", secret: true },
   { key: "DEFAULT_LANGUAGE", label: "Default Language (bn / en)", group: "voice", placeholder: "bn" },
-  { key: "DEFAULT_TTS_PROVIDER", label: "TTS Provider (auto / edge / gemini)", group: "voice", placeholder: "edge" },
-  { key: "DEFAULT_VOICE_BN", label: "Bangla Voice (Edge-TTS)", group: "voice", placeholder: "bn-BD-NabanitaNeural" },
-  { key: "DEFAULT_VOICE_EN", label: "English Voice (Edge-TTS)", group: "voice", placeholder: "en-US-GuyNeural" },
+  { key: "DEFAULT_TTS_PROVIDER", label: "TTS Provider (auto / edge / gemini)", group: "voice", placeholder: "auto" },
+  { key: "DEFAULT_GEMINI_VOICE", label: "Active Gemini Voice ID", group: "voice", placeholder: "bn-in-podcaster-1" },
+  { key: "DEFAULT_VOICE_BN", label: "Bangla Voice (Edge-TTS Fallback)", group: "voice", placeholder: "bn-BD-NabanitaNeural" },
+  { key: "DEFAULT_VOICE_EN", label: "English Voice (Edge-TTS Fallback)", group: "voice", placeholder: "en-US-GuyNeural" },
   { key: "PUBLISH_MODE", label: "Publish Mode (sandbox / live)", group: "publish", placeholder: "sandbox" },
   { key: "SCHEDULE_HOURS", label: "Daily Schedule Slots (HH:MM)", group: "publish", placeholder: "11:00,21:00" },
   { key: "META_PAGE_ID", label: "Facebook Page ID", group: "publish" },
@@ -29,23 +38,73 @@ const SETTING_FIELDS: Array<{
   { key: "YOUTUBE_REFRESH_TOKEN", label: "YouTube OAuth Refresh Token", group: "publish", secret: true },
 ];
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || "");
+      const idx = res.indexOf(",");
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error("Failed to read audio file"));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function SettingsPage() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
+  const [designUrl, setDesignUrl] = useState("");
+  const [designName, setDesignName] = useState("BD Creator Energetic Tone");
+  const [designDesc, setDesignDesc] = useState("");
+  const [designGender, setDesignGender] = useState<"male" | "female">("male");
+  const [repName, setRepName] = useState("My Studio Voice");
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [consentFile, setConsentFile] = useState<File | null>(null);
+  const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  const refreshAll = useCallback(async () => {
+    try {
+      const [map, vResp] = await Promise.all([
+        apiFetch<SettingsMap>("/api/settings"),
+        apiFetch<VoiceListResponse>("/api/voices"),
+      ]);
+      const next: Record<string, string> = {};
+      for (const f of SETTING_FIELDS) {
+        next[f.key] = map[f.key]?.value ?? "";
+      }
+      setValues(next);
+      setVoices(vResp.profiles || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load settings");
+    }
+  }, []);
+
   useEffect(() => {
-    apiFetch<SettingsMap>("/api/settings")
-      .then((map) => {
+    let active = true;
+    Promise.all([
+      apiFetch<SettingsMap>("/api/settings"),
+      apiFetch<VoiceListResponse>("/api/voices"),
+    ])
+      .then(([map, vResp]) => {
+        if (!active) return;
         const next: Record<string, string> = {};
         for (const f of SETTING_FIELDS) {
           next[f.key] = map[f.key]?.value ?? "";
         }
         setValues(next);
+        setVoices(vResp.profiles || []);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load settings"));
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Failed to load settings");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -54,20 +113,111 @@ export default function SettingsPage() {
     setStatus("");
     setError("");
     try {
-      const updated = await apiFetch<SettingsMap>("/api/settings", {
+      await apiFetch<SettingsMap>("/api/settings", {
         method: "PUT",
         body: JSON.stringify({ updates: values }),
       });
-      const next: Record<string, string> = {};
-      for (const f of SETTING_FIELDS) {
-        next[f.key] = updated[f.key]?.value ?? values[f.key] ?? "";
-      }
-      setValues(next);
+      await refreshAll();
       setStatus("Settings saved to local SQLite studio configuration.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDesignVoice(e: React.FormEvent) {
+    e.preventDefault();
+    setVoiceBusy("design");
+    setError("");
+    setStatus("");
+    try {
+      const res = await apiFetch<{ profile: VoiceProfileItem }>("/api/voices/design", {
+        method: "POST",
+        body: JSON.stringify({
+          display_name: designName,
+          source_url: designUrl,
+          style_description: designDesc,
+          gender: designGender,
+          language_code: "bn-IN",
+          set_active: true,
+        }),
+      });
+      setDesignUrl("");
+      setDesignDesc("");
+      await refreshAll();
+      setStatus(
+        `Designed & activated voice persona "${res.profile.display_name}" (${res.profile.voice_id}).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Voice style matching failed");
+    } finally {
+      setVoiceBusy(null);
+    }
+  }
+
+  async function handleReplicateOwnVoice(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sourceFile || !consentFile) {
+      setError("Please attach both your voice sample audio and spoken consent recording.");
+      return;
+    }
+    setVoiceBusy("replicate");
+    setError("");
+    setStatus("");
+    try {
+      const [sourceB64, consentB64] = await Promise.all([
+        fileToBase64(sourceFile),
+        fileToBase64(consentFile),
+      ]);
+      const res = await apiFetch<{ profile: VoiceProfileItem }>("/api/voices/replicate", {
+        method: "POST",
+        body: JSON.stringify({
+          display_name: repName,
+          source_audio_b64: sourceB64,
+          source_mime: sourceFile.type || "audio/wav",
+          consent_audio_b64: consentB64,
+          consent_mime: consentFile.type || "audio/wav",
+          language_code: "bn-IN",
+          set_active: true,
+        }),
+      });
+      setSourceFile(null);
+      setConsentFile(null);
+      await refreshAll();
+      setStatus(`Replicated & activated your voice "${res.profile.display_name}" (${res.profile.voice_id}).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Voice replication failed");
+    } finally {
+      setVoiceBusy(null);
+    }
+  }
+
+  async function activateVoice(voiceId: string) {
+    setVoiceBusy(`act-${voiceId}`);
+    setError("");
+    try {
+      await apiFetch(`/api/voices/${encodeURIComponent(voiceId)}/activate`, { method: "POST" });
+      await refreshAll();
+      setStatus(`Active reel voice switched to ${voiceId}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to switch voice");
+    } finally {
+      setVoiceBusy(null);
+    }
+  }
+
+  async function deleteVoice(voiceId: string) {
+    setVoiceBusy(`del-${voiceId}`);
+    setError("");
+    try {
+      await apiFetch(`/api/voices/${encodeURIComponent(voiceId)}`, { method: "DELETE" });
+      await refreshAll();
+      setStatus(`Removed custom voice ${voiceId}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete voice failed");
+    } finally {
+      setVoiceBusy(null);
     }
   }
 
@@ -117,31 +267,228 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="border-b border-[#1E293B] pb-5">
         <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-          Studio Settings
+          Studio Settings &amp; Voice Persona Lab
         </h1>
         <p className="mt-1 text-sm text-[#94A3B8]">
-          API credentials, 8 GB M1 Ollama configuration, voice selection, and platform tokens.
+          Gemini 3.8 Voice Style Matching, consent-verified personal voice replication, API credentials, and platform tokens.
         </p>
       </div>
+
+      {status && (
+        <div role="status" className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-sm text-[#34D399]">
+          {status}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+          {error}
+        </div>
+      )}
+
+      {/* Voice Style & Clone Lab */}
+      <section aria-label="Voice Persona Studio" className="space-y-5 rounded-md border border-[#06B6D4]/30 bg-[#101624] p-5">
+        <div>
+          <h2 className="text-base font-semibold text-[#F8FAFC]">
+            Voice Persona &amp; Style Matcher (Gemini 3.8 TTS)
+          </h2>
+          <p className="mt-1 text-xs text-[#94A3B8]">
+            Extract vocal energy, Dhaka-Bangla cadence &amp; pronunciation pacing from a YouTube reference URL to design a copyright-safe voice persona, or replicate your own voice with spoken consent.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {voices.map((v) => {
+            const sampleUrl = outMediaUrl(v.sample_audio_path);
+            return (
+              <div
+                key={v.voice_id}
+                className={`flex flex-col gap-3 rounded-md border p-3.5 ${
+                  v.is_active
+                    ? "border-[#10B981]/50 bg-[#090D16]"
+                    : "border-[#1E293B] bg-[#090D16]/70"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm font-semibold text-[#F8FAFC]">
+                        {v.display_name}
+                      </span>
+                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                        {v.profile_type}
+                      </Badge>
+                      {v.is_active && (
+                        <Badge variant="outline" className="border-[#10B981]/50 font-mono text-[10px] uppercase text-[#10B981]">
+                          Active
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-[11px] text-[#64748B]">
+                      {v.voice_id} • {v.language_code}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {!v.is_active && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={voiceBusy !== null}
+                        onClick={() => activateVoice(v.voice_id)}
+                        className="h-8 bg-[#06B6D4] px-2.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                      >
+                        <Check className="mr-1 h-3 w-3" /> Use Voice
+                      </Button>
+                    )}
+                    {v.profile_type !== "prebuilt" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={voiceBusy !== null}
+                        onClick={() => deleteVoice(v.voice_id)}
+                        aria-label={`Delete voice ${v.display_name}`}
+                        className="h-8 w-8 border-[#EF4444]/40 bg-[#EF4444]/10 p-0 text-[#FCA5A5]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {v.style_prompt && (
+                  <p className="line-clamp-2 text-xs text-[#94A3B8]">{v.style_prompt}</p>
+                )}
+
+                {sampleUrl && (
+                  <audio controls preload="metadata" src={sampleUrl} className="h-9 w-full" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-5 border-t border-[#1E293B] pt-5 lg:grid-cols-2">
+          <form onSubmit={handleDesignVoice} className="space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+              <Sparkles className="h-4 w-4 text-[#06B6D4]" />
+              Match Delivery Style from YouTube / Prompt
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="vd-name">Persona Name</Label>
+                <Input
+                  id="vd-name"
+                  required
+                  value={designName}
+                  onChange={(e) => setDesignName(e.target.value)}
+                  className="bg-[#101624] border-[#1E293B]"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="vd-gender">Vocal Register</Label>
+                <select
+                  id="vd-gender"
+                  value={designGender}
+                  onChange={(e) => setDesignGender(e.target.value as "male" | "female")}
+                  className="h-10 w-full rounded-md border border-[#1E293B] bg-[#101624] px-3 text-sm text-[#F8FAFC]"
+                >
+                  <option value="male">Male Creator</option>
+                  <option value="female">Female Creator</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="vd-url">Reference YouTube URL (Optional style analyzer)</Label>
+              <Input
+                id="vd-url"
+                value={designUrl}
+                onChange={(e) => setDesignUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="bg-[#101624] border-[#1E293B] font-mono text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="vd-desc">Extra Tone Notes (Optional)</Label>
+              <Textarea
+                id="vd-desc"
+                rows={2}
+                value={designDesc}
+                onChange={(e) => setDesignDesc(e.target.value)}
+                placeholder="Energetic Bangladeshi creator, warm Dhaka tone, dramatic pauses..."
+                className="bg-[#101624] border-[#1E293B] text-xs"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={voiceBusy !== null}
+              className="min-h-[42px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            >
+              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              {voiceBusy === "design" ? "Analyzing Style & Designing…" : "Create Matched Voice Persona"}
+            </Button>
+          </form>
+
+          <form onSubmit={handleReplicateOwnVoice} className="space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+              <Mic className="h-4 w-4 text-[#10B981]" />
+              Clone Your Own Voice (Consent Verified)
+            </div>
+            <p className="text-[11px] text-[#94A3B8]">
+              Upload a 10–30s clip of your voice + your recorded consent saying: &ldquo;I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.&rdquo;
+            </p>
+            <div className="space-y-1">
+              <Label htmlFor="rep-name">Voice Label</Label>
+              <Input
+                id="rep-name"
+                required
+                value={repName}
+                onChange={(e) => setRepName(e.target.value)}
+                className="bg-[#101624] border-[#1E293B]"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="rep-src">1. Your Speech Clip (WAV/MP3)</Label>
+                <Input
+                  id="rep-src"
+                  type="file"
+                  accept="audio/*"
+                  onChange={(e) => setSourceFile(e.target.files?.[0] || null)}
+                  className="bg-[#101624] border-[#1E293B] text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rep-con">2. Consent Recording (WAV/MP3)</Label>
+                <Input
+                  id="rep-con"
+                  type="file"
+                  accept="audio/*"
+                  onChange={(e) => setConsentFile(e.target.files?.[0] || null)}
+                  className="bg-[#101624] border-[#1E293B] text-xs"
+                />
+              </div>
+            </div>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={voiceBusy !== null}
+              className="min-h-[42px] border-[#10B981]/50 bg-[#10B981]/10 text-xs font-semibold text-[#34D399] hover:bg-[#10B981]/20"
+            >
+              <Mic className="mr-1.5 h-3.5 w-3.5" />
+              {voiceBusy === "replicate" ? "Verifying & Cloning…" : "Clone My Verified Voice"}
+            </Button>
+          </form>
+        </div>
+      </section>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {renderGroup("ai", "AI Models & Stock Media")}
         {renderGroup("voice", "Language & Voice Synthesis")}
         {renderGroup("publish", "YouTube Shorts & Facebook Reels")}
-
-        {status && (
-          <div role="status" className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-sm text-[#34D399]">
-            {status}
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
-            {error}
-          </div>
-        )}
 
         <Button
           type="submit"

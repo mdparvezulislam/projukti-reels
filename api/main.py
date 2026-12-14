@@ -26,6 +26,13 @@ from agent.script_gen import (
     generate_script_for_topic,
     move_script_scene,
 )
+from agent.voice_stylist import (
+    activate_voice_profile,
+    delete_voice_profile,
+    design_voice_from_style,
+    list_voice_profiles,
+    replicate_own_voice,
+)
 from api.worker import worker
 from core.ai_router import ai_router
 from core.config import settings
@@ -34,11 +41,13 @@ from core.models import (
     AddSceneRequest,
     AutoPerfectRequest,
     CustomScriptRequest,
+    DesignVoiceRequest,
     ExpandBriefRequest,
     GeneratePipelineRequest,
     MoveSceneRequest,
     PublishTriggerRequest,
     RenderStartRequest,
+    ReplicateVoiceRequest,
     SceneRewriteRequest,
     SceneUpdateRequest,
     SettingsUpdateRequest,
@@ -200,13 +209,20 @@ def update_scene(scene_id: int, req: SceneUpdateRequest) -> dict[str, Any]:
 
 
 @app.post("/api/scenes/{scene_id}/preview-voice")
-def preview_scene_voice(scene_id: int) -> dict[str, Any]:
+def preview_scene_voice(
+    scene_id: int,
+    tts_provider: str | None = None,
+    voice: str | None = None,
+) -> dict[str, Any]:
     scene = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,))
     if not scene:
         raise HTTPException(status_code=404, detail="Scene not found")
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (scene["script_id"],))
     lang = "en" if script and script["language"] == "en" else "bn"
-    return synthesize_scene_audio(int(scene["script_id"]), scene, lang)
+    prov = tts_provider if tts_provider in {"auto", "edge", "gemini"} else None
+    return synthesize_scene_audio(
+        int(scene["script_id"]), scene, lang, tts_provider=prov, voice_override=voice or None
+    )
 
 
 @app.post("/api/scenes/{scene_id}/regenerate-visual")
@@ -529,6 +545,54 @@ def clear_jobs(include_queued: bool = True) -> dict[str, Any]:
     else:
         sqlite_store.execute("DELETE FROM jobs WHERE status IN ('completed', 'failed')")
     return {"cleared": True}
+
+
+@app.get("/api/voices")
+def get_voice_profiles() -> dict[str, Any]:
+    return list_voice_profiles()
+
+
+@app.post("/api/voices/design")
+def create_designed_voice(req: DesignVoiceRequest) -> dict[str, Any]:
+    try:
+        profile = design_voice_from_style(
+            display_name=req.display_name,
+            style_description=req.style_description,
+            source_url=req.source_url,
+            gender=req.gender,
+            language_code=req.language_code,
+            set_active=req.set_active,
+        )
+        return {"profile": profile}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/voices/replicate")
+def create_replicated_voice(req: ReplicateVoiceRequest) -> dict[str, Any]:
+    try:
+        profile = replicate_own_voice(
+            display_name=req.display_name,
+            source_audio_b64=req.source_audio_b64,
+            source_mime=req.source_mime,
+            consent_audio_b64=req.consent_audio_b64,
+            consent_mime=req.consent_mime,
+            language_code=req.language_code,
+            set_active=req.set_active,
+        )
+        return {"profile": profile}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/voices/{voice_id}/activate")
+def set_active_voice(voice_id: str) -> dict[str, Any]:
+    return activate_voice_profile(voice_id)
+
+
+@app.delete("/api/voices/{voice_id}")
+def remove_voice_profile(voice_id: str) -> dict[str, Any]:
+    return delete_voice_profile(voice_id)
 
 
 @app.get("/api/settings")

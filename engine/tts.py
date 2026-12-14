@@ -126,9 +126,14 @@ def probe_duration_sec(media_path: Path) -> float:
     return round(float(res.stdout.strip()), 3)
 
 
-def _humanize_gemini_text(text: str) -> str:
-    """Insert subtle Gemini 3.8 TTS <short pause> cues after strong lead-ins."""
+def _humanize_gemini_text(text: str, language: Literal["bn", "en"] = "bn") -> str:
+    """Normalize punctuation and acronyms + insert subtle Gemini 3.8 TTS <short pause> cues."""
     cleaned = re.sub(r"\s+", " ", text).strip()
+    if language == "bn":
+        # Expand purely uppercase acronyms (AI, UI, API, GPU, URL, MP4) cleanly while leaving natural Bangla/Banglish fluent
+        for acr in ("AI", "API", "UI", "UX", "HTML", "CSS", "MP4", "MP3", "GPU", "CPU", "LLM", "TTS", "URL", "CLI", "SDK", "QC", "M1", "M2", "M3", "M4"):
+            bn = BN_TECH_PHONETICS[acr]
+            cleaned = re.sub(rf"(?<![A-Za-z0-9]){re.escape(acr)}(?![A-Za-z0-9])", bn, cleaned)
     if "!" in cleaned and "<short pause>" not in cleaned:
         cleaned = cleaned.replace("!", "! <short pause>", 1)
     elif "?" in cleaned and "<short pause>" not in cleaned:
@@ -247,18 +252,21 @@ def _synthesize_gemini_scene(
     voice_override: str | None,
     words_json: Path,
 ) -> Path:
-    """Synthesize expressive Gemini 3.8 Flash TTS audio with retries."""
+    """Synthesize expressive Gemini 3.8 TTS audio with retries + consistent voice anchoring."""
     out_wav = scene_dir / f"scene_{order_no:02d}.wav"
-    voice = voice_override or settings.default_gemini_voice
-    style = (
-        "Warm, confident Bangladeshi tech creator or storyteller speaking naturally, "
-        "conversational Bangladeshi Bangla cadence, clear pronunciation, expressive pacing"
-        if language == "bn"
-        else "Warm, engaging creator speaking naturally on a podcast mic, crisp conversational cadence"
-    )
-    spoken = _humanize_gemini_text(narration)
+    runtime_voice = get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)
+    primary_voice = (voice_override or runtime_voice or "bn-in-podcaster-1").strip()
+    safe_default = "bn-in-podcaster-1" if language == "bn" else "Kore"
+    candidates = [primary_voice] + ([safe_default] if primary_voice != safe_default else [])
+
+    spoken = _humanize_gemini_text(narration, language=language)
     last_exc: Exception | None = None
-    for attempt in range(2):
+    for idx, voice in enumerate(candidates):
+        # Official Gemini guide: omit style meta-instructions for designed/replicated voice_ IDs to lock vocal timbre
+        is_custom_voice = voice.startswith("voice_") or voice.startswith("voicekey_")
+        style = "" if is_custom_voice else (
+            "lively, warm, conversational" if language == "bn" else "warm, clear, engaging"
+        )
         try:
             ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
             stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
@@ -268,7 +276,7 @@ def _synthesize_gemini_scene(
             return out_wav
         except Exception as exc:
             last_exc = exc
-            time.sleep(1.2 * (attempt + 1))
+            time.sleep(0.8 * (idx + 1))
     raise RuntimeError(f"Gemini TTS failed after retries: {last_exc}")
 
 

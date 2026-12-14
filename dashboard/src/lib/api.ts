@@ -130,6 +130,25 @@ export type SettingsMap = Record<
   { value: string; is_secret: boolean; updated_at: string }
 >;
 
+export interface VoiceProfileItem {
+  id: number;
+  voice_id: string;
+  display_name: string;
+  profile_type: string;
+  language_code: string;
+  gender: string;
+  source_url: string;
+  style_prompt: string;
+  sample_audio_path: string;
+  created_at: string;
+  is_active: boolean;
+}
+
+export interface VoiceListResponse {
+  active_voice: string;
+  profiles: VoiceProfileItem[];
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,

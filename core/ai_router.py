@@ -38,7 +38,7 @@ class AIRouter:
 
     def __init__(self) -> None:
         self._client_lock = threading.Lock()
-        self._clients: dict[tuple[str, str], genai.Client] = {}
+        self._clients: dict[tuple[str, str, str], genai.Client] = {}
 
     def gemini_api_key(self) -> str:
         return get_runtime_setting("GEMINI_API_KEY", settings.gemini_api_key)
@@ -50,7 +50,7 @@ class AIRouter:
         key = self.gemini_api_key().strip()
         if not key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
-        cache_key = (key, api_version)
+        cache_key = (key, api_version, str(timeout_ms))
         with self._client_lock:
             client = self._clients.get(cache_key)
             if client is None:
@@ -218,9 +218,11 @@ class AIRouter:
             parsed[key] = ans.model_dump() if hasattr(ans, "model_dump") else dict(ans)
         return parsed
 
-    def gemini_tts(self, text: str, out_wav: Path, voice: str = "Kore", style: str = "") -> Path:
-        """Synthesize expressive TTS audio via gemini-3.8-flash-tts (v1beta)."""
-        client = self._gemini_v1beta(timeout_ms=35_000)
+    def gemini_tts(
+        self, text: str, out_wav: Path, voice: str = "bn-in-podcaster-1", style: str = ""
+    ) -> Path:
+        """Synthesize expressive TTS audio via Gemini 3.8 TTS (v1beta)."""
+        client = self._gemini_v1beta(timeout_ms=25_000)
         ann: list[dict[str, Any]] = []
         if style:
             ann.append({"type": "speech_metadata", "style": style})
@@ -229,8 +231,9 @@ class AIRouter:
         if ann:
             text_block["annotations"] = ann
 
+        tts_model = get_runtime_setting("GEMINI_TTS_MODEL", settings.gemini_tts_model)
         interaction = client.interactions.create(
-            model=settings.gemini_tts_model,
+            model=tts_model,
             input=[{"type": "user_input", "content": [text_block]}],
             response_format={"type": "audio"},
             generation_config={"speech_config": [{"voice": voice}]},

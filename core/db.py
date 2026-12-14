@@ -130,6 +130,19 @@ CREATE TABLE IF NOT EXISTS settings (
     is_secret INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS voice_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    voice_id TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    profile_type TEXT NOT NULL DEFAULT 'prompted',
+    language_code TEXT NOT NULL DEFAULT 'bn-IN',
+    gender TEXT NOT NULL DEFAULT 'male',
+    source_url TEXT NOT NULL DEFAULT '',
+    style_prompt TEXT NOT NULL DEFAULT '',
+    sample_audio_path TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
 """
 
 

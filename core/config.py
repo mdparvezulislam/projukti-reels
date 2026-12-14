@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     gemini_script_model: str = "gemini-3.5-flash-lite"
     gemini_fast_model: str = "gemini-3.5-flash-lite"
     gemini_decision_model: str = "gemini-decision-1"
-    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
     gemini_image_model: str = "gemini-nano-banana-2.1"
     enable_gemini_image: bool = False
 
@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     default_tts_provider: Literal["auto", "edge", "gemini"] = "auto"
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
-    default_gemini_voice: str = "Kore"
+    default_gemini_voice: str = "bn-in-podcaster-1"
     target_resolution: str = "1080x1920"
     max_reel_seconds: int = 58
     phash_max_distance: int = 6

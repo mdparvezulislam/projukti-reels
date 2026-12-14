@@ -401,3 +401,52 @@ def test_scene_crud_ai_rewrite_and_tts_fallback(
         tts_out = synthesize_scene_audio(sid, sc, "bn", tts_provider="gemini")
         assert tts_out["audio_duration"] == 4.5
         assert tts_out["audio_path"].endswith(".mp3")
+
+
+def test_voice_persona_management_and_consent_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent.voice_stylist import register_existing_voice
+
+    test_store = SQLiteStore(tmp_path / "voices.db")
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("agent.voice_stylist.sqlite_store", test_store)
+    monkeypatch.setattr("core.ai_router.sqlite_store", test_store)
+    monkeypatch.setattr("agent.voice_stylist.settings.out_dir", tmp_path / "out")
+    monkeypatch.setattr("agent.voice_stylist.ai_router.has_gemini", lambda: False)
+
+    async def _noop_loop(self) -> None:
+        return None
+
+    monkeypatch.setattr("api.worker.PipelineWorker._loop", _noop_loop)
+
+    prof = register_existing_voice(
+        voice_id="voice_test_bd_style",
+        display_name="BD Creator Test",
+        style_prompt="Warm energetic Dhaka cadence",
+        set_active=True,
+    )
+    assert prof["voice_id"] == "voice_test_bd_style"
+
+    with TestClient(app) as client:
+        res = client.get("/api/voices")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["active_voice"] == "voice_test_bd_style"
+        assert any(v["voice_id"] == "voice_test_bd_style" and v["is_active"] for v in body["profiles"])
+
+        act = client.post("/api/voices/bn-in-podcaster-1/activate")
+        assert act.status_code == 200
+        assert client.get("/api/voices").json()["active_voice"] == "bn-in-podcaster-1"
+
+        # Personal voice replication without both sample + consent returns clean 400/422 validation error
+        bad_rep = client.post(
+            "/api/voices/replicate",
+            json={"display_name": "Bad", "source_audio_b64": "", "consent_audio_b64": ""},
+        )
+        assert bad_rep.status_code in {400, 422}
+
+        del_res = client.delete("/api/voices/voice_test_bd_style")
+        assert del_res.status_code == 200
+        assert not any(v["voice_id"] == "voice_test_bd_style" for v in client.get("/api/voices").json()["profiles"])

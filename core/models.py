@@ -199,3 +199,26 @@ class AutoPerfectRequest(BaseModel):
     auto_render: bool = True
     quality: RenderQuality = "ultra"
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
+
+
+class DesignVoiceRequest(BaseModel):
+    """Create a copyright-safe Gemini 3.8 Voice Design persona matched to a style or YouTube URL."""
+
+    display_name: str = Field(min_length=2, max_length=64)
+    style_description: str = Field(default="", max_length=500)
+    source_url: str = Field(default="", max_length=400)
+    gender: Literal["male", "female", "neutral"] = "male"
+    language_code: str = Field(default="bn-IN", max_length=12)
+    set_active: bool = True
+
+
+class ReplicateVoiceRequest(BaseModel):
+    """Consent-verified personal voice replication request."""
+
+    display_name: str = Field(min_length=2, max_length=64)
+    source_audio_b64: str = Field(min_length=10)
+    source_mime: str = "audio/wav"
+    consent_audio_b64: str = Field(min_length=10)
+    consent_mime: str = "audio/wav"
+    language_code: str = "bn-IN"
+    set_active: bool = True

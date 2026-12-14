@@ -25,6 +25,8 @@ import {
   type JobItem,
   type SceneItem,
   type ScriptItem,
+  type VoiceListResponse,
+  type VoiceProfileItem,
 } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,6 +68,8 @@ export default function StudioDetailPage() {
   const [fullscreenUrl, setFullscreenUrl] = useState<string | null>(null);
   const [quality, setQuality] = useState<"standard" | "high" | "ultra">("high");
   const [ttsProvider, setTtsProvider] = useState<"auto" | "gemini" | "edge">("auto");
+  const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
+  const [selectedVoice, setSelectedVoice] = useState<string>("");
   const [aiNotes, setAiNotes] = useState<Record<number, string>>({});
   const [newSceneHint, setNewSceneHint] = useState("");
   const [mediaTick, setMediaTick] = useState<number>(1);
@@ -86,11 +90,16 @@ export default function StudioDetailPage() {
 
   useEffect(() => {
     let active = true;
-    apiFetch<ScriptItem>(`/api/scripts/${scriptId}`)
-      .then((data) => {
+    Promise.all([
+      apiFetch<ScriptItem>(`/api/scripts/${scriptId}`),
+      apiFetch<VoiceListResponse>("/api/voices"),
+    ])
+      .then(([data, vResp]) => {
         if (!active) return;
         setScript(data);
         setScenes(data.scenes || []);
+        setVoices(vResp.profiles || []);
+        setSelectedVoice(vResp.active_voice || "");
         setError("");
       })
       .catch((err) => {
@@ -162,7 +171,10 @@ export default function StudioDetailPage() {
     setBusy(`voice-${sceneId}`);
     setError("");
     try {
-      await apiFetch(`/api/scenes/${sceneId}/preview-voice`, { method: "POST" });
+      const params = new URLSearchParams();
+      if (ttsProvider) params.set("tts_provider", ttsProvider);
+      if (selectedVoice) params.set("voice", selectedVoice);
+      await apiFetch(`/api/scenes/${sceneId}/preview-voice?${params.toString()}`, { method: "POST" });
       await load();
       setStatusMsg("Voice audio synthesized and player updated.");
     } catch (err) {
@@ -181,6 +193,7 @@ export default function StudioDetailPage() {
         body: JSON.stringify({
           only_missing: onlyMissing,
           tts_provider: ttsProvider,
+          voice: selectedVoice || undefined,
         }),
       });
       await load();
@@ -291,6 +304,7 @@ export default function StudioDetailPage() {
         body: JSON.stringify({
           quality,
           tts_provider: ttsProvider,
+          voice: selectedVoice || undefined,
           regenerate_voices: regenVoices,
           regenerate_visuals: true,
         }),
@@ -415,6 +429,24 @@ export default function StudioDetailPage() {
               <option value="auto">Auto (Gemini 3.8 + Edge)</option>
               <option value="gemini">Gemini 3.8 Human Voice</option>
               <option value="edge">Edge Neural (Bn-Phonics)</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="studio-persona" className="text-[11px] uppercase text-[#94A3B8]">
+              Voice Persona
+            </Label>
+            <select
+              id="studio-persona"
+              value={selectedVoice}
+              onChange={(e) => setSelectedVoice(e.target.value)}
+              className="h-10 max-w-[220px] rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
+            >
+              {voices.map((v) => (
+                <option key={v.voice_id} value={v.voice_id}>
+                  {v.display_name}
+                </option>
+              ))}
             </select>
           </div>
 
