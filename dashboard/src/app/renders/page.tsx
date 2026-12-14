@@ -213,7 +213,7 @@ export default function RendersPage() {
             return (
               <article
                 key={r.id}
-                className="flex flex-col gap-4 rounded-md border border-[#1E293B] bg-[#101624] p-4"
+                className="min-w-0 flex flex-col gap-4 rounded-md border border-[#1E293B] bg-[#101624] p-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">

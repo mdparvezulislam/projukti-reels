@@ -224,13 +224,13 @@ export default function SettingsPage() {
   function renderGroup(group: "ai" | "voice" | "publish", title: string) {
     const fields = SETTING_FIELDS.filter((f) => f.group === group);
     return (
-      <fieldset className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5">
+      <fieldset className="min-w-0 space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5">
         <legend className="px-2 text-sm font-semibold text-[#F8FAFC]">{title}</legend>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {fields.map((f) => {
             const isHidden = f.secret && !revealed[f.key];
             return (
-              <div key={f.key} className="space-y-1.5">
+              <div key={f.key} className="min-w-0 space-y-1.5">
                 <Label htmlFor={`set-${f.key}`}>{f.label}</Label>
                 <div className="flex gap-2">
                   <Input
@@ -289,7 +289,7 @@ export default function SettingsPage() {
       )}
 
       {/* Voice Style & Clone Lab */}
-      <section aria-label="Voice Persona Studio" className="space-y-5 rounded-md border border-[#06B6D4]/30 bg-[#101624] p-5">
+      <section aria-label="Voice Persona Studio" className="min-w-0 space-y-5 rounded-md border border-[#06B6D4]/30 bg-[#101624] p-4 sm:p-5">
         <div>
           <h2 className="text-base font-semibold text-[#F8FAFC]">
             Voice Persona &amp; Style Matcher (Gemini 3.8 TTS)
@@ -299,20 +299,20 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {voices.map((v) => {
             const sampleUrl = outMediaUrl(v.sample_audio_path);
             return (
               <div
                 key={v.voice_id}
-                className={`flex flex-col gap-3 rounded-md border p-3.5 ${
+                className={`min-w-0 flex flex-col gap-3 rounded-md border p-3.5 ${
                   v.is_active
                     ? "border-[#10B981]/50 bg-[#090D16]"
                     : "border-[#1E293B] bg-[#090D16]/70"
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-semibold text-[#F8FAFC]">
                         {v.display_name}
@@ -371,8 +371,8 @@ export default function SettingsPage() {
           })}
         </div>
 
-        <div className="grid gap-5 border-t border-[#1E293B] pt-5 lg:grid-cols-2">
-          <form onSubmit={handleDesignVoice} className="space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
+        <div className="grid min-w-0 gap-5 border-t border-[#1E293B] pt-5 lg:grid-cols-2">
+          <form onSubmit={handleDesignVoice} className="min-w-0 space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
               <Sparkles className="h-4 w-4 text-[#06B6D4]" />
               Match Delivery Style from YouTube / Prompt
@@ -432,7 +432,7 @@ export default function SettingsPage() {
             </Button>
           </form>
 
-          <form onSubmit={handleReplicateOwnVoice} className="space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
+          <form onSubmit={handleReplicateOwnVoice} className="min-w-0 space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
               <Mic className="h-4 w-4 text-[#10B981]" />
               Clone Your Own Voice (Consent Verified)

@@ -366,8 +366,8 @@ export default function QueuePage() {
         </div>
       )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="bg-[#101624] border border-[#1E293B]">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-[#101624] border border-[#1E293B] p-1 sm:w-fit">
           <TabsTrigger value="scripts">Scripts ({scripts.length})</TabsTrigger>
           <TabsTrigger value="custom">Custom Creator</TabsTrigger>
           <TabsTrigger value="topics">Topics ({topics.length})</TabsTrigger>
