@@ -24,6 +24,7 @@ export interface SceneItem {
   visual_prompt: string;
   template_type: string;
   motion: string;
+  emotion?: string;
   use_broll: number;
   duration_sec: number;
   audio_path: string;

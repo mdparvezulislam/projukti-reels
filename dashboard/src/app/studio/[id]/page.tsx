@@ -58,6 +58,16 @@ const MOTIONS = [
   "static_clean",
 ];
 
+const EMOTIONS: Array<{ value: string; label: string }> = [
+  { value: "neutral", label: "Conversational (Natural)" },
+  { value: "excited", label: "Excited / High Energy" },
+  { value: "warm", label: "Warm / Friendly" },
+  { value: "sad", label: "Sad / Emotional" },
+  { value: "angry", label: "Angry / Intense" },
+  { value: "loud", label: "Loud / Shouting" },
+  { value: "suspense", label: "Suspense / Dramatic" },
+];
+
 export default function StudioDetailPage() {
   const params = useParams<{ id: string }>();
   const scriptId = Number(params.id);
@@ -162,6 +172,7 @@ export default function StudioDetailPage() {
           visual_prompt: scene.visual_prompt,
           template_type: scene.template_type,
           motion: scene.motion,
+          emotion: scene.emotion || "neutral",
           duration_sec: Number(scene.duration_sec),
           use_broll: Boolean(scene.use_broll),
         }),
@@ -178,6 +189,16 @@ export default function StudioDetailPage() {
     setBusy(`voice-${sceneId}`);
     setError("");
     try {
+      const target = scenes.find((s) => s.id === sceneId);
+      if (target) {
+        await apiFetch(`/api/scenes/${sceneId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            narration_text: target.narration_text,
+            emotion: target.emotion || "neutral",
+          }),
+        });
+      }
       const params = new URLSearchParams();
       if (ttsProvider) params.set("tts_provider", ttsProvider);
       if (selectedVoice) params.set("voice", selectedVoice);
@@ -787,7 +808,7 @@ export default function StudioDetailPage() {
                   />
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="space-y-1.5">
                     <Label htmlFor={`tpl-${scene.id}`}>Template</Label>
                     <select
@@ -817,6 +838,22 @@ export default function StudioDetailPage() {
                       {MOTIONS.map((m) => (
                         <option key={m} value={m}>
                           {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`emo-${scene.id}`}>Emotion / Tone</Label>
+                    <select
+                      id={`emo-${scene.id}`}
+                      value={scene.emotion || "neutral"}
+                      onChange={(e) => updateLocalScene(scene.id, { emotion: e.target.value })}
+                      className="h-10 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                    >
+                      {EMOTIONS.map((em) => (
+                        <option key={em.value} value={em.value}>
+                          {em.label}
                         </option>
                       ))}
                     </select>

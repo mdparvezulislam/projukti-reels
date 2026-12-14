@@ -393,6 +393,10 @@ def test_scene_crud_ai_rewrite_and_tts_fallback(
             lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("429 RESOURCE_EXHAUSTED")),
         )
         monkeypatch.setattr(
+            "engine.tts._synthesize_gemini_live_scene",
+            lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
+        )
+        monkeypatch.setattr(
             "engine.tts._synthesize_google_http_scene",
             lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
         )
@@ -491,6 +495,10 @@ def test_tts_429_fail_fast_and_parallel_script_synthesis(
 
     monkeypatch.setattr("core.ai_router.httpx.post", _fake_post)
     monkeypatch.setattr(
+        "engine.tts._synthesize_gemini_live_scene",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
+    )
+    monkeypatch.setattr(
         "engine.tts._synthesize_google_http_scene",
         lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
     )
@@ -517,3 +525,52 @@ def test_tts_429_fail_fast_and_parallel_script_synthesis(
     assert ai_router.is_tts_rate_limited()
     assert all(r["provider_used"] == "edge_fallback" for r in out)
     ai_router.clear_tts_cooldown()
+
+
+def test_scene_emotion_persistence_and_profiles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from engine.tts import EMOTION_PROFILES, _humanize_gemini_text, _resolve_live_voice
+
+    test_store = SQLiteStore(tmp_path / "emo.db")
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("engine.tts.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+
+    assert _resolve_live_voice("bn-in-assistant-1") == "Kore"
+    assert _resolve_live_voice("Kore") == "Kore"
+    assert _resolve_live_voice("Puck") == "Puck"
+    assert _resolve_live_voice("bn-in-podcaster-1") == "bn-in-podcaster-1"
+
+    async def _noop_loop(self) -> None:
+        return None
+
+    monkeypatch.setattr("api.worker.PipelineWorker._loop", _noop_loop)
+
+    for mood in ("neutral", "excited", "warm", "sad", "angry", "loud", "suspense"):
+        assert mood in EMOTION_PROFILES
+    assert _humanize_gemini_text("খুব কষ্টের দিন ছিল", language="bn", emotion="sad").startswith("<sigh>")
+
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/scripts/custom",
+            json={
+                "title": "Emotion Story",
+                "details": "Happy start, angry conflict, sad ending.",
+                "genre": "story",
+                "language": "bn",
+                "scene_count": 4,
+                "auto_render": False,
+            },
+        )
+        assert res.status_code == 200
+        sid = res.json()["script_id"]
+        scenes = client.get(f"/api/scripts/{sid}").json()["scenes"]
+        first_id = scenes[0]["id"]
+
+        for mood in ("angry", "sad", "loud"):
+            patch = client.patch(f"/api/scenes/{first_id}", json={"emotion": mood})
+            assert patch.status_code == 200
+            assert patch.json()["emotion"] == mood

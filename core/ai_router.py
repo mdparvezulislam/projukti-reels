@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import concurrent.futures
 import json
 import os
 import threading
 import time
+import wave
 from pathlib import Path
 from typing import Any, TypeVar
 
 import httpx
 from google import genai
+from google.genai import types
 from pydantic import BaseModel
 
 from core.config import settings
@@ -285,6 +289,76 @@ class AIRouter:
         tmp_wav = out_wav.with_suffix(".wav.tmp")
         tmp_wav.write_bytes(raw_bytes)
         os.replace(tmp_wav, out_wav)
+        return out_wav
+
+    def gemini_live_tts(
+        self,
+        text: str,
+        out_wav: Path,
+        voice_name: str = "Puck",
+        system_instruction: str = "",
+    ) -> Path:
+        """Real-time studio human voice synthesis via Gemini 4 Live Audio WebSocket (24kHz PCM WAV)."""
+        key = self.gemini_api_key().strip()
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+
+        sys_text = system_instruction.strip() or (
+            "তুমি একজন বাংলাদেশি বাংলা ভয়েস আর্টিস্ট। ব্যবহারকারী যে বাক্যটি দেবে, সেটি হুবহু একবার বাংলা ভাষায় আবেগ ও স্বাভাবিক উচ্চারণে পড়বে। কোনো অনুবাদ বা অতিরিক্ত কথা বলবে না।"
+        )
+
+        async def _synth() -> bytes:
+            live_client = genai.Client(api_key=key, http_options={"api_version": "v1beta"})
+            cfg = types.LiveConnectConfig(
+                response_modalities=[types.Modality.AUDIO],
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name)
+                    )
+                ),
+                system_instruction=types.Content(parts=[types.Part(text=sys_text)]),
+            )
+            pcm = bytearray()
+            async with live_client.aio.live.connect(model="gemini-4-live", config=cfg) as session:
+                await session.send_client_content(
+                    turns=types.Content(role="user", parts=[types.Part(text=text)]),
+                    turn_complete=True,
+                )
+                async for resp in session.receive():
+                    sc = resp.server_content
+                    if sc and sc.model_turn:
+                        for part in sc.model_turn.parts:
+                            if part.inline_data and part.inline_data.data:
+                                pcm.extend(part.inline_data.data)
+                    if sc and sc.turn_complete:
+                        break
+            return bytes(pcm)
+
+        def _run_in_new_loop() -> bytes:
+            return asyncio.run(asyncio.wait_for(_synth(), timeout=20.0))
+
+        try:
+            asyncio.get_running_loop()
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                pcm_data = pool.submit(_run_in_new_loop).result()
+        except RuntimeError:
+            pcm_data = _run_in_new_loop()
+
+        if len(pcm_data) < 4000:
+            raise RuntimeError(f"Gemini 4 Live returned insufficient audio ({len(pcm_data)} bytes).")
+
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        tmp_wav = out_wav.with_suffix(".wav.tmp")
+        try:
+            with wave.open(str(tmp_wav), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(24000)
+                wf.writeframes(pcm_data)
+            os.replace(tmp_wav, out_wav)
+        except BaseException:
+            tmp_wav.unlink(missing_ok=True)
+            raise
         return out_wav
 
     def gemini_generate_image(

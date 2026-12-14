@@ -271,7 +271,7 @@ def synthesize_all_script_voices(
     note = (
         f"Completed all voices in {elapsed}s via {', '.join(used_modes)} (Gemini daily TTS quota reached)."
         if fallback_used
-        else f"Synthesized {len(res)} scenes cleanly in {elapsed}s."
+        else f"Synthesized {len(res)} scenes cleanly in {elapsed}s via {', '.join(used_modes) or 'gemini'}."
     )
     return {
         "script_id": script_id,
