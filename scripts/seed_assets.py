@@ -14,6 +14,9 @@ import httpx
 from core.config import settings
 
 FONT_SOURCES = {
+    "AnekBangla-Variable.ttf": (
+        "https://github.com/google/fonts/raw/main/ofl/anekbangla/AnekBangla%5Bwdth%2Cwght%5D.ttf"
+    ),
     "NotoSansBengali-Bold.ttf": (
         "https://github.com/google/fonts/raw/main/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf"
     ),

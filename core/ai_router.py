@@ -1,4 +1,4 @@
-"""Hybrid AI Router: Local Ollama (qwen3.5:4b) + Google Gemini 4 / 3.5 / Decision 1."""
+"""Hybrid AI Router: Local Ollama (qwen3.5:4b) + Google Gemini 4 / 3.5 / 3.8 TTS / Decision 1 / Nano Banana."""
 
 from __future__ import annotations
 
@@ -35,26 +35,36 @@ def get_runtime_setting(key: str, default: str = "") -> str:
 class AIRouter:
     """Routes lightweight tasks to local Ollama (when available) and heavy/multimodal tasks to Gemini."""
 
+    def __init__(self) -> None:
+        self._client_lock = threading.Lock()
+        self._clients: dict[tuple[str, str], genai.Client] = {}
+
     def gemini_api_key(self) -> str:
         return get_runtime_setting("GEMINI_API_KEY", settings.gemini_api_key)
 
     def has_gemini(self) -> bool:
         return bool(self.gemini_api_key().strip())
 
-    def _gemini_v1(self) -> genai.Client:
-        key = self.gemini_api_key()
+    def _get_client(self, api_version: str = "v1", timeout_ms: int = 60_000) -> genai.Client:
+        key = self.gemini_api_key().strip()
         if not key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
-        return genai.Client(api_key=key)
+        cache_key = (key, api_version)
+        with self._client_lock:
+            client = self._clients.get(cache_key)
+            if client is None:
+                opts: dict[str, Any] = {"timeout": timeout_ms}
+                if api_version != "v1":
+                    opts["api_version"] = api_version
+                client = genai.Client(api_key=key, http_options=opts)
+                self._clients[cache_key] = client
+            return client
 
-    def _gemini_v1beta(self, timeout_ms: int = 120_000) -> genai.Client:
-        key = self.gemini_api_key()
-        if not key:
-            raise RuntimeError("GEMINI_API_KEY is not configured.")
-        return genai.Client(
-            api_key=key,
-            http_options={"api_version": "v1beta", "timeout": timeout_ms},
-        )
+    def _gemini_v1(self) -> genai.Client:
+        return self._get_client("v1", timeout_ms=60_000)
+
+    def _gemini_v1beta(self, timeout_ms: int = 60_000) -> genai.Client:
+        return self._get_client("v1beta", timeout_ms=timeout_ms)
 
     def ollama_status(self) -> dict[str, Any]:
         base = get_runtime_setting("OLLAMA_BASE_URL", settings.ollama_base_url).rstrip("/")
@@ -68,7 +78,9 @@ class AIRouter:
                     "running": True,
                     "base_url": base,
                     "configured_model": model,
-                    "model_pulled": any(model in m or m.startswith(model.split(":")[0]) for m in models),
+                    "model_pulled": any(
+                        model in m or m.startswith(model.split(":")[0]) for m in models
+                    ),
                     "available_models": models,
                 }
         except Exception as exc:
@@ -229,9 +241,11 @@ class AIRouter:
         out_wav.write_bytes(base64.b64decode(interaction.output_audio.data))
         return out_wav
 
-    def gemini_generate_image(self, prompt: str, out_path: Path, aspect_ratio: str = "9:16") -> Path:
-        """Generate vertical B-roll illustration via gemini-nano-banana-2.1."""
-        client = self._gemini_v1()
+    def gemini_generate_image(
+        self, prompt: str, out_path: Path, aspect_ratio: str = "9:16"
+    ) -> Path:
+        """Generate vertical B-roll illustration via v1beta Nano Banana models."""
+        client = self._gemini_v1beta(timeout_ms=15_000)
         interaction = client.interactions.create(
             model=settings.gemini_image_model,
             input=prompt,
@@ -240,7 +254,7 @@ class AIRouter:
             store=False,
         )
         if not interaction.output_image or not interaction.output_image.data:
-            raise RuntimeError("Gemini Nano Banana did not return an image.")
+            raise RuntimeError("Gemini image generation returned empty output.")
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_bytes(base64.b64decode(interaction.output_image.data))
         return out_path

@@ -1,9 +1,10 @@
-"""Human-like TTS audio synthesis (Edge-TTS + retries + Gemini 3.8 Flash TTS) & ffprobe."""
+"""Human-like TTS audio synthesis: Gemini 3.8 Flash TTS + Bangla-phonetic Edge-TTS + ffprobe."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import subprocess
 import time
@@ -15,6 +16,98 @@ import edge_tts
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store
+
+# Exact Bangla phonetic mapping for English tech acronyms/terms so Edge-TTS bn-BD never reads "AI" as "aee".
+BN_TECH_PHONETICS: dict[str, str] = {
+    "AI": "এ আই",
+    "API": "এ পি আই",
+    "UI": "ইউ আই",
+    "UX": "ইউ এক্স",
+    "HTML": "এইচ টি এম এল",
+    "CSS": "সি এস এস",
+    "JS": "জে এস",
+    "TS": "টি এস",
+    "MP4": "এম পি ফোর",
+    "MP3": "এম পি থ্রি",
+    "GPU": "জি পি ইউ",
+    "CPU": "সি পি ইউ",
+    "RAM": "র‍্যাম",
+    "SSD": "এস এস ডি",
+    "LLM": "এল এল এম",
+    "TTS": "টি টি এস",
+    "STT": "এস টি টি",
+    "CLI": "সি এল আই",
+    "SDK": "এস ডি কে",
+    "SQL": "এস কিউ এল",
+    "URL": "ইউ আর এল",
+    "PDF": "পি ডি এফ",
+    "QC": "কিউ সি",
+    "RGB": "আর জি বি",
+    "FPS": "এফ পি এস",
+    "M1": "এম ওয়ান",
+    "M2": "এম টু",
+    "M3": "এম থ্রি",
+    "M4": "এম ফোর",
+    "Open-Source": "ওপেন সোর্স",
+    "Open Source": "ওপেন সোর্স",
+    "TypeScript": "টাইপস্ক্রিপ্ট",
+    "JavaScript": "জাভাস্ক্রিপ্ট",
+    "Python": "পাইথন",
+    "React": "রিঅ্যাক্ট",
+    "Next.js": "নেক্সট জে এস",
+    "Node.js": "নোড জে এস",
+    "GitHub": "গিটহাব",
+    "Claude Code": "ক্লড কোড",
+    "Claude": "ক্লড",
+    "Gemini": "জেমিনি",
+    "FFmpeg": "এফ এফ এম পেগ",
+    "VideoToolbox": "ভিডিও টুলবক্স",
+    "Mac Mini": "ম্যাক মিনি",
+    "Apple Silicon": "অ্যাপল সিলিকন",
+    "DuckDB": "ডাক ডি বি",
+    "FastAPI": "ফাস্ট এ পি আই",
+    "HeyGen": "হেইজেন",
+    "Projukti Reels": "প্রযুক্তি রিলস",
+    "YouTube": "ইউটিউব",
+    "Shorts": "শর্টস",
+    "Reels": "রিলস",
+    "Video": "ভিডিও",
+    "Code": "কোড",
+    "Coding": "কোডিং",
+    "Developer": "ডেভেলপার",
+    "Server": "সার্ভার",
+    "Local": "লোকাল",
+    "Cloud": "ক্লাউড",
+    "Render": "রেন্ডার",
+    "Mac": "ম্যাক",
+}
+
+BN_LETTER_SOUNDS: dict[str, str] = {
+    "A": "এ", "B": "বি", "C": "সি", "D": "ডি", "E": "ই", "F": "এফ", "G": "জি",
+    "H": "এইচ", "I": "আই", "J": "জে", "K": "কে", "L": "এল", "M": "এম", "N": "এন",
+    "O": "ও", "P": "পি", "Q": "কিউ", "R": "আর", "S": "এস", "T": "টি", "U": "ইউ",
+    "V": "ভি", "W": "ডব্লিউ", "X": "এক্স", "Y": "ওয়াই", "Z": "জেড",
+}
+
+
+def transliterate_bn_for_edge_tts(text: str) -> str:
+    """Convert English tech terms & acronyms to crisp Bengali phonetics for Edge-TTS bn-BD."""
+    out = re.sub(r"\s+", " ", text).strip()
+    out = out.replace("—", ", ").replace(" - ", ", ")
+
+    # Apply longest-first dictionary substitutions (case-insensitive for multi-char words)
+    for eng in sorted(BN_TECH_PHONETICS.keys(), key=len, reverse=True):
+        bn = BN_TECH_PHONETICS[eng]
+        pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(eng)}(?![A-Za-z0-9])", re.IGNORECASE)
+        out = pattern.sub(bn, out)
+
+    # Convert any remaining uppercase 2-5 letter acronyms (e.g. "AWS", "RTX") into spelled Bengali letters
+    def _spell_acronym(match: re.Match[str]) -> str:
+        letters = [BN_LETTER_SOUNDS.get(ch, ch) for ch in match.group(0)]
+        return " ".join(letters)
+
+    out = re.sub(r"\b[A-Z]{2,5}\b", _spell_acronym, out)
+    return out
 
 
 def probe_duration_sec(media_path: Path) -> float:
@@ -33,13 +126,6 @@ def probe_duration_sec(media_path: Path) -> float:
     return round(float(res.stdout.strip()), 3)
 
 
-def _humanize_edge_text(text: str) -> str:
-    """Ensure natural breathing pauses around clauses for conversational Edge-TTS delivery."""
-    cleaned = re.sub(r"\s+", " ", text).strip()
-    cleaned = cleaned.replace("—", ", ").replace(" - ", ", ")
-    return cleaned
-
-
 def _humanize_gemini_text(text: str) -> str:
     """Insert subtle Gemini 3.8 TTS <short pause> cues after strong lead-ins."""
     cleaned = re.sub(r"\s+", " ", text).strip()
@@ -55,7 +141,7 @@ async def _synthesize_edge_once(
 ) -> list[dict[str, Any]]:
     out_audio.parent.mkdir(parents=True, exist_ok=True)
     communicate = edge_tts.Communicate(
-        text=_humanize_edge_text(text),
+        text=text,
         voice=voice,
         rate=rate,
         pitch=pitch,
@@ -63,7 +149,8 @@ async def _synthesize_edge_once(
     )
     words: list[dict[str, Any]] = []
 
-    with out_audio.open("wb") as audio_file:
+    tmp_audio = out_audio.with_suffix(f"{out_audio.suffix}.tmp")
+    with tmp_audio.open("wb") as audio_file:
         async for chunk in communicate.stream():
             ctype = chunk.get("type")
             if ctype == "audio":
@@ -79,8 +166,10 @@ async def _synthesize_edge_once(
                     }
                 )
 
-    if not out_audio.exists() or out_audio.stat().st_size < 1000:
+    if not tmp_audio.exists() or tmp_audio.stat().st_size < 1000:
+        tmp_audio.unlink(missing_ok=True)
         raise RuntimeError(f"Edge-TTS produced empty audio for voice={voice}")
+    os.replace(tmp_audio, out_audio)
     out_words_json.write_text(json.dumps(words, ensure_ascii=False, indent=2), encoding="utf-8")
     return words
 
@@ -97,7 +186,7 @@ def _run_async(coro_fn) -> Any:
 
 
 def _synthesize_edge_with_retries(
-    text: str,
+    spoken_text: str,
     voice: str,
     language: Literal["bn", "en"],
     out_audio: Path,
@@ -109,15 +198,17 @@ def _synthesize_edge_with_retries(
         else ("bn-BD-NabanitaNeural" if language == "bn" else "en-US-AriaNeural")
     )
     attempts = [
-        (voice, "+2%", "-1Hz"),
+        (voice, "+4%", "+0Hz"),
         (voice, "+0%", "+0Hz"),
-        (alt_voice, "+0%", "+0Hz"),
+        (alt_voice, "+2%", "+0Hz"),
     ]
     last_exc: Exception | None = None
     for idx, (v, r, p) in enumerate(attempts):
         try:
             return _run_async(
-                lambda v=v, r=r, p=p: _synthesize_edge_once(text, v, r, p, out_audio, out_words_json)
+                lambda v=v, r=r, p=p: _synthesize_edge_once(
+                    spoken_text, v, r, p, out_audio, out_words_json
+                )
             )
         except Exception as exc:
             last_exc = exc
@@ -151,10 +242,10 @@ def synthesize_scene_audio(
         out_wav = scene_dir / f"scene_{order_no:02d}.wav"
         voice = voice_override or settings.default_gemini_voice
         style = (
-            "Warm, confident Bangladeshi tech creator speaking naturally to a friend, "
-            "conversational rhythm, expressive emphasis, natural pauses"
+            "Warm, confident Bangladeshi tech podcast host speaking naturally to a friend, "
+            "conversational Bangladeshi Bangla cadence, clear English tech terms, expressive pacing"
             if language == "bn"
-            else "Warm, engaging tech creator speaking naturally, conversational rhythm, clear articulation"
+            else "Warm, engaging tech creator speaking naturally on a podcast mic, crisp conversational cadence"
         )
         ai_router.gemini_tts(
             text=_humanize_gemini_text(narration),
@@ -163,6 +254,7 @@ def synthesize_scene_audio(
             style=style,
         )
         audio_path = out_wav
+        # Keep display narration words separate from TTS if Gemini was used; captions uses mlx-whisper or proportional
         if words_json.exists():
             words_json.unlink()
     else:
@@ -173,8 +265,9 @@ def synthesize_scene_audio(
             else get_runtime_setting("DEFAULT_VOICE_EN", settings.default_voice_en)
         )
         voice = voice_override or default_voice
+        spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
         try:
-            _synthesize_edge_with_retries(narration, voice, language, out_mp3, words_json)
+            _synthesize_edge_with_retries(spoken, voice, language, out_mp3, words_json)
             audio_path = out_mp3
         except Exception:
             if ai_router.has_gemini():
@@ -183,7 +276,7 @@ def synthesize_scene_audio(
                     text=_humanize_gemini_text(narration),
                     out_wav=out_wav,
                     voice=settings.default_gemini_voice,
-                    style="Warm, conversational tech creator narration",
+                    style="Warm, conversational Bangladeshi tech podcast narration",
                 )
                 audio_path = out_wav
                 if words_json.exists():
@@ -192,7 +285,7 @@ def synthesize_scene_audio(
                 raise
 
     raw_duration = probe_duration_sec(audio_path)
-    scene_duration = round(max(2.2, raw_duration + 0.30), 2)
+    scene_duration = round(max(2.2, raw_duration + 0.25), 2)
 
     sqlite_store.execute(
         "UPDATE scenes SET duration_sec = ?, audio_path = ? WHERE id = ?",

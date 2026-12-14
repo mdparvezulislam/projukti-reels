@@ -94,9 +94,31 @@ class GeneratePipelineRequest(BaseModel):
 
     topic_id: int | None = None
     language: Literal["bn", "en"] = "bn"
+    genre: Literal["tech", "story", "news", "tutorial"] = "tech"
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None
     auto_render: bool = True
+
+
+class CustomScriptRequest(BaseModel):
+    """API request to generate a custom story or custom-topic reel."""
+
+    title: str = Field(min_length=2, max_length=120)
+    details: str = Field(default="", max_length=4000)
+    genre: Literal["tech", "story", "news", "tutorial"] = "story"
+    language: Literal["bn", "en"] = "bn"
+    scene_count: int = Field(default=6, ge=4, le=8)
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    voice: str | None = None
+    auto_render: bool = True
+
+
+class ExpandBriefRequest(BaseModel):
+    """API request to expand a short title into a detailed story/script brief."""
+
+    title: str = Field(min_length=2, max_length=150)
+    genre: Literal["tech", "story", "news", "tutorial"] = "story"
+    language: Literal["bn", "en"] = "bn"
 
 
 class SceneUpdateRequest(BaseModel):

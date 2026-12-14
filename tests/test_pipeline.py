@@ -16,6 +16,7 @@ from agent.script_gen import _enforce_safety_constraints
 from api.main import app
 from core.db import DuckDBAnalytics, SQLiteStore, utcnow_iso
 from core.models import GeneratedScript, SceneDraft
+from engine.tts import transliterate_bn_for_edge_tts
 
 
 def test_sqlite_wal_and_duckdb_analytics(tmp_path: Path) -> None:
@@ -127,3 +128,85 @@ def test_sandbox_publish_validation(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     pubs = publish_render(render_id=rid, platforms=["youtube", "facebook"], mode="sandbox")
     assert len(pubs) == 2
     assert all(p["status"] == "published_sandbox" for p in pubs)
+
+
+def test_bangla_tts_acronym_transliteration() -> None:
+    spoken = transliterate_bn_for_edge_tts("AI দিয়ে HTML এবং MP4 ভিডিও বানান Mac M1 এ!")
+    assert "এ আই" in spoken
+    assert "এইচ টি এম এল" in spoken
+    assert "এম পি ফোর" in spoken
+    assert "ম্যাক" in spoken
+    assert "এম ওয়ান" in spoken
+    assert "AI" not in spoken
+
+
+def test_permanent_delete_render_and_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    test_store = SQLiteStore(tmp_path / "del.db")
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.settings.out_dir", tmp_path / "out")
+    monkeypatch.setattr("api.main.settings.assets_dir", tmp_path / "assets")
+
+    out_renders = tmp_path / "out" / "renders" / "script_1"
+    out_renders.mkdir(parents=True, exist_ok=True)
+    mp4 = out_renders / "projukti_reel_1.mp4"
+    thumb = out_renders / "thumb_1.jpg"
+    mp4.write_bytes(b"mp4data")
+    thumb.write_bytes(b"jpgdata")
+
+    sid = test_store.execute(
+        """
+        INSERT INTO scripts (title, language, hook, seo_description, hashtags_json, body_json, scene_count, status, created_at, updated_at)
+        VALUES ('DelTest', 'bn', 'Hook', 'Desc', '[]', '{}', 1, 'rendered', ?, ?)
+        """,
+        (utcnow_iso(), utcnow_iso()),
+    )
+    rid = test_store.execute(
+        """
+        INSERT INTO renders (script_id, final_mp4, thumbnail_path, duration_sec, resolution, qc_score, qc_passed, status, created_at)
+        VALUES (?, ?, ?, 10.0, '1080x1920', 90.0, 1, 'qc_passed', ?)
+        """,
+        (sid, str(mp4), str(thumb), utcnow_iso()),
+    )
+
+    with TestClient(app) as client:
+        res = client.delete(f"/api/renders/{rid}")
+        assert res.status_code == 200
+        assert res.json()["deleted"] is True
+        assert not mp4.exists()
+        assert not thumb.exists()
+        assert test_store.query_one("SELECT id FROM renders WHERE id = ?", (rid,)) is None
+
+        s_res = client.delete(f"/api/scripts/{sid}")
+        assert s_res.status_code == 200
+        assert test_store.query_one("SELECT id FROM scripts WHERE id = ?", (sid,)) is None
+
+        # Idempotent delete for already-removed render never returns scary 404
+        missing_res = client.delete(f"/api/renders/{rid}")
+        assert missing_res.status_code == 200
+        assert missing_res.json()["deleted"] is True
+
+
+def test_custom_story_script_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    test_store = SQLiteStore(tmp_path / "custom.db")
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/scripts/custom",
+            json={
+                "title": "Raisa and the Fox Story",
+                "details": "Raisa walks through a quiet forest. A clever fox blocks the path. Raisa outsmarts the fox with kindness and wisdom.",
+                "genre": "story",
+                "language": "bn",
+                "scene_count": 5,
+                "auto_render": False,
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["genre"] == "story"
+        assert body["scene_count"] == 5
+        row = test_store.query_one("SELECT genre, scene_count FROM scripts WHERE id = ?", (body["script_id"],))
+        assert row is not None and row["genre"] == "story"

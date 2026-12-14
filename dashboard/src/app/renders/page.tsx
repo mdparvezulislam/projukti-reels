@@ -2,15 +2,24 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, ShieldCheck, Wrench } from "lucide-react";
+import { RefreshCw, ShieldCheck, Trash2, Wrench } from "lucide-react";
 import { apiFetch, outMediaUrl, type RenderItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function RendersPage() {
   const [renders, setRenders] = useState<RenderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<RenderItem | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -79,6 +88,22 @@ export default function RendersPage() {
     }
   }
 
+  async function handlePermanentDelete(item: RenderItem) {
+    setBusyId(item.id);
+    setError("");
+    try {
+      await apiFetch(`/api/renders/${item.id}`, { method: "DELETE" });
+      setRenders((prev) => prev.filter((x) => x.id !== item.id));
+      setConfirmDelete(null);
+      setNotice(`Render #${item.id} permanently deleted from disk and database.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
@@ -87,7 +112,7 @@ export default function RendersPage() {
             Renders &amp; QC Guard
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            1080×1920 VideoToolbox MP4s, Gemini QC scores, pHash duplicate signatures, and auto-fix.
+            1080×1920 VideoToolbox MP4s, Gemini QC scores, pHash duplicate signatures, and permanent cleanup.
           </p>
         </div>
         <Button
@@ -176,7 +201,7 @@ export default function RendersPage() {
                   <div className="text-[#CBD5E1]">{r.llm_fix_notes || "Awaiting QC"}</div>
                 </div>
 
-                <div className="mt-auto flex flex-wrap gap-2">
+                <div className="mt-auto flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
@@ -195,6 +220,16 @@ export default function RendersPage() {
                   >
                     <Wrench className="mr-1.5 h-3.5 w-3.5" /> Fix &amp; Re-render
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyId === r.id}
+                    onClick={() => setConfirmDelete(r)}
+                    aria-label={`Delete render ${r.id} permanently`}
+                    className="min-h-[40px] border-[#EF4444]/40 bg-[#EF4444]/10 text-xs text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
+                  </Button>
                   {r.qc_passed === 1 && (
                     <Link
                       href={`/publish?render_id=${r.id}`}
@@ -209,6 +244,35 @@ export default function RendersPage() {
           })}
         </div>
       )}
+
+      <Dialog open={confirmDelete !== null} onOpenChange={(open) => !open && setConfirmDelete(null)}>
+        <DialogContent className="border-[#1E293B] bg-[#101624] text-[#F8FAFC]">
+          <DialogHeader>
+            <DialogTitle>Delete Render #{confirmDelete?.id} Permanently?</DialogTitle>
+            <DialogDescription className="text-[#94A3B8]">
+              This will permanently remove the rendered MP4 file, cover thumbnail, and database record from disk. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDelete(null)}
+              className="border-[#334155] bg-[#161F33]"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={busyId !== null}
+              onClick={() => confirmDelete && handlePermanentDelete(confirmDelete)}
+              className="bg-[#EF4444] font-semibold text-white hover:bg-[#DC2626]"
+            >
+              Delete Permanently
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

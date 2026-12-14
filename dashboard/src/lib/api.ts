@@ -35,6 +35,7 @@ export interface ScriptItem {
   topic_id: number | null;
   title: string;
   language: "bn" | "en";
+  genre?: string;
   hook: string;
   seo_description: string;
   hashtags: string[];

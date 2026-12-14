@@ -27,11 +27,12 @@ class Settings(BaseSettings):
 
     # Gemini API
     gemini_api_key: str = ""
-    gemini_script_model: str = "gemini-4-hydrogen"
+    gemini_script_model: str = "gemini-3.5-flash-lite"
     gemini_fast_model: str = "gemini-3.5-flash-lite"
     gemini_decision_model: str = "gemini-decision-1"
     gemini_tts_model: str = "gemini-3.8-flash-tts"
     gemini_image_model: str = "gemini-nano-banana-2.1"
+    enable_gemini_image: bool = False
 
     # Local Ollama (8GB M1 optimized)
     ollama_base_url: str = "http://127.0.0.1:11434"
@@ -53,7 +54,7 @@ class Settings(BaseSettings):
 
     # Defaults
     default_language: Literal["bn", "en"] = "bn"
-    default_tts_provider: Literal["auto", "edge", "gemini"] = "edge"
+    default_tts_provider: Literal["auto", "edge", "gemini"] = "auto"
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
     default_gemini_voice: str = "Kore"

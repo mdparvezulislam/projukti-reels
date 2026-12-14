@@ -54,14 +54,20 @@ def _transcribe_mlx_whisper(audio_path: Path, language: str) -> list[dict[str, A
 
 
 def _proportional_fallback_words(text: str, duration: float) -> list[dict[str, Any]]:
+    """Weight word timing by character length so captions track natural speech cadence."""
     tokens = [t for t in re.split(r"\s+", text.strip()) if t]
     if not tokens:
         return []
-    step = max(0.15, (duration - 0.15) / len(tokens))
-    return [
-        {"word": tok, "start": round(i * step, 3), "end": round((i + 1) * step, 3)}
-        for i, tok in enumerate(tokens)
-    ]
+    usable = max(0.4, duration - 0.25)
+    weights = [max(2, len(t)) for t in tokens]
+    total_w = sum(weights)
+    cursor = 0.08
+    out: list[dict[str, Any]] = []
+    for tok, w in zip(tokens, weights, strict=True):
+        seg = usable * (w / total_w)
+        out.append({"word": tok, "start": round(cursor, 3), "end": round(cursor + seg, 3)})
+        cursor += seg
+    return out
 
 
 def collect_timeline_words(
@@ -89,7 +95,10 @@ def collect_timeline_words(
         scene_words: list[dict[str, Any]] = []
         if not use_mlx_whisper and words_json.exists():
             try:
-                scene_words = json.loads(words_json.read_text(encoding="utf-8"))
+                loaded = json.loads(words_json.read_text(encoding="utf-8"))
+                orig_tokens = [t for t in re.split(r"\s+", scene["narration_text"].strip()) if t]
+                if len(loaded) == len(orig_tokens):
+                    scene_words = loaded
             except Exception:
                 scene_words = []
 
@@ -103,11 +112,15 @@ def collect_timeline_words(
             scene_words = _proportional_fallback_words(scene["narration_text"], dur)
 
         for w in scene_words:
+            start_t = cursor_sec + float(w["start"])
+            end_t = min(cursor_sec + dur - 0.04, cursor_sec + float(w["end"]))
             all_words.append(
                 {
                     "word": w["word"],
-                    "start": round(cursor_sec + float(w["start"]), 3),
-                    "end": round(cursor_sec + float(w["end"]), 3),
+                    "start": round(start_t, 3),
+                    "end": round(max(start_t + 0.08, end_t), 3),
+                    "scene_order": order_no,
+                    "scene_end": round(cursor_sec + dur - 0.04, 3),
                 }
             )
         cursor_sec += dur
@@ -116,27 +129,52 @@ def collect_timeline_words(
 
 
 def _build_caption_chunks(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Group words into 3-word active-highlight caption frames."""
+    """Group words into 3-word active-highlight caption frames, strictly per scene."""
     chunks: list[dict[str, Any]] = []
+    if not words:
+        return chunks
+
+    # Partition strictly by scene_order so words never bleed across scene transitions
+    scenes_words: list[list[dict[str, Any]]] = []
+    current_group: list[dict[str, Any]] = []
+    current_order = words[0].get("scene_order")
+    for w in words:
+        if w.get("scene_order") != current_order and current_group:
+            scenes_words.append(current_group)
+            current_group = [w]
+            current_order = w.get("scene_order")
+        else:
+            current_group.append(w)
+    if current_group:
+        scenes_words.append(current_group)
+
     chunk_size = 3
-    for i in range(0, len(words), chunk_size):
-        chunk = words[i : i + chunk_size]
-        if not chunk:
-            continue
-        chunk_start = chunk[0]["start"]
-        chunk_end = max(chunk[-1]["end"], chunk_start + 0.35)
-        for active_idx in range(len(chunk)):
-            w_start = chunk[active_idx]["start"]
-            w_end = chunk[active_idx + 1]["start"] if active_idx + 1 < len(chunk) else chunk_end
-            w_end = max(w_end, w_start + 0.12)
-            chunks.append(
-                {
-                    "start": w_start,
-                    "end": w_end,
-                    "tokens": [w["word"] for w in chunk],
-                    "active_idx": active_idx,
-                }
-            )
+    for s_words in scenes_words:
+        scene_end = float(s_words[0].get("scene_end", s_words[-1]["end"]))
+        for i in range(0, len(s_words), chunk_size):
+            chunk = s_words[i : i + chunk_size]
+            if not chunk:
+                continue
+            chunk_start = chunk[0]["start"]
+            chunk_end = min(scene_end, max(chunk[-1]["end"], chunk_start + 0.25))
+            for active_idx in range(len(chunk)):
+                w_start = chunk[active_idx]["start"]
+                w_end = (
+                    chunk[active_idx + 1]["start"]
+                    if active_idx + 1 < len(chunk)
+                    else chunk_end
+                )
+                w_end = min(scene_end, max(w_end, w_start + 0.10))
+                if w_end <= w_start:
+                    w_end = w_start + 0.08
+                chunks.append(
+                    {
+                        "start": w_start,
+                        "end": w_end,
+                        "tokens": [w["word"] for w in chunk],
+                        "active_idx": active_idx,
+                    }
+                )
     return chunks
 
 
@@ -200,11 +238,13 @@ def build_caption_overlay_concat(
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     fonts_dir = settings.assets_dir / "fonts"
-    bn_font = fonts_dir / "HindSiliguri-Bold.ttf"
+    bn_font = fonts_dir / "AnekBangla-Variable.ttf"
+    if not bn_font.exists():
+        bn_font = fonts_dir / "HindSiliguri-Bold.ttf"
     en_font = fonts_dir / "Inter-Variable.ttf"
     bn_src = f"file://{bn_font}" if bn_font.exists() else ""
     en_src = f"file://{en_font}" if en_font.exists() else ""
-    font_px = int(round(46 * font_scale))
+    font_px = int(round(48 * font_scale))
 
     base_css = f"""
     @font-face {{
@@ -225,21 +265,22 @@ def build_caption_overlay_concat(
       font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
     }}
     .pill {{
-      max-width: 860px;
+      max-width: 890px;
       margin-right: 48px;
-      padding: 18px 34px;
-      border-radius: 20px;
-      background: rgba(9, 13, 22, 0.84);
-      border: 1.5px solid rgba(6, 182, 212, 0.40);
+      padding: 20px 38px;
+      border-radius: 22px;
+      background: rgba(9, 13, 22, 0.88);
+      border: 1.5px solid rgba(34, 211, 238, 0.45);
       font-size: {font_px}px;
-      line-height: 1.35;
+      line-height: 1.32;
       font-weight: 700;
       text-align: center;
       color: #F8FAFC;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }}
     .active {{
       color: #22D3EE;
+      text-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
     }}
     """
 

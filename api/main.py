@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -15,12 +16,14 @@ from agent.publisher import publish_render
 from agent.qc_agent import run_qc_for_render
 from agent.ranker import rank_pending_topics
 from agent.scraper import run_all_scrapers
-from agent.script_gen import generate_script_for_topic
+from agent.script_gen import expand_custom_brief, generate_custom_script, generate_script_for_topic
 from api.worker import worker
 from core.ai_router import ai_router
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.models import (
+    CustomScriptRequest,
+    ExpandBriefRequest,
     GeneratePipelineRequest,
     PublishTriggerRequest,
     SceneUpdateRequest,
@@ -127,8 +130,29 @@ def get_script(script_id: int) -> dict[str, Any]:
 @app.post("/api/scripts/generate")
 def trigger_generate_script(req: GeneratePipelineRequest) -> dict[str, Any]:
     if not req.auto_render:
-        return generate_script_for_topic(topic_id=req.topic_id, language=req.language)
+        return generate_script_for_topic(
+            topic_id=req.topic_id, language=req.language, genre=req.genre
+        )
     job_id = sqlite_store.create_job("generate_script", req.model_dump())
+    return {"status": "queued", "job_id": job_id}
+
+
+@app.post("/api/scripts/expand-brief")
+def api_expand_brief(req: ExpandBriefRequest) -> dict[str, str]:
+    return expand_custom_brief(title=req.title, genre=req.genre, language=req.language)
+
+
+@app.post("/api/scripts/custom")
+def trigger_custom_script(req: CustomScriptRequest) -> dict[str, Any]:
+    if not req.auto_render:
+        return generate_custom_script(
+            title=req.title,
+            details=req.details,
+            genre=req.genre,
+            language=req.language,
+            scene_count=req.scene_count,
+        )
+    job_id = sqlite_store.create_job("generate_custom", req.model_dump())
     return {"status": "queued", "job_id": job_id}
 
 
@@ -213,6 +237,81 @@ def trigger_fix_rerender(render_id: int) -> dict[str, Any]:
     return {"status": "queued", "job_id": job_id, "render_id": render_id}
 
 
+def _safe_unlink(path_str: str) -> bool:
+    if not path_str:
+        return False
+    p = Path(path_str).resolve()
+    allowed_roots = [settings.out_dir.resolve(), settings.assets_dir.resolve()]
+    if any(root in p.parents for root in allowed_roots) and p.is_file():
+        p.unlink()
+        return True
+    return False
+
+
+def _safe_rmtree(dir_path: Path) -> None:
+    resolved = dir_path.resolve()
+    allowed_roots = [settings.out_dir.resolve(), settings.assets_dir.resolve()]
+    if any(root in resolved.parents for root in allowed_roots) and resolved.is_dir():
+        shutil.rmtree(resolved, ignore_errors=True)
+
+
+@app.delete("/api/renders/{render_id}")
+def delete_render_permanently(render_id: int) -> dict[str, Any]:
+    render = sqlite_store.query_one("SELECT * FROM renders WHERE id = ?", (render_id,))
+    if not render:
+        return {"deleted": True, "already_missing": True, "render_id": render_id}
+
+    script_id = int(render["script_id"])
+    mp4_path = str(render.get("final_mp4") or "")
+    thumb_path = str(render.get("thumbnail_path") or "")
+
+    sqlite_store.execute("DELETE FROM renders WHERE id = ?", (render_id,))
+
+    # Only delete media files if no sibling render row still references them
+    if mp4_path:
+        mp4_refs = sqlite_store.query_one(
+            "SELECT COUNT(*) AS c FROM renders WHERE final_mp4 = ?", (mp4_path,)
+        )
+        if not mp4_refs or int(mp4_refs["c"]) == 0:
+            _safe_unlink(mp4_path)
+    if thumb_path:
+        thumb_refs = sqlite_store.query_one(
+            "SELECT COUNT(*) AS c FROM renders WHERE thumbnail_path = ?", (thumb_path,)
+        )
+        if not thumb_refs or int(thumb_refs["c"]) == 0:
+            _safe_unlink(thumb_path)
+
+    _safe_rmtree(settings.out_dir / "qc_fix" / f"render_{render_id}")
+    remaining = sqlite_store.query_one(
+        "SELECT COUNT(*) AS c FROM renders WHERE script_id = ?", (script_id,)
+    )
+    if remaining and int(remaining["c"]) == 0:
+        _safe_rmtree(settings.out_dir / "renders" / f"script_{script_id}")
+
+    return {"deleted": True, "render_id": render_id}
+
+
+@app.delete("/api/scripts/{script_id}")
+def delete_script_permanently(script_id: int) -> dict[str, Any]:
+    script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
+    if not script:
+        raise HTTPException(status_code=404, detail="Script not found")
+
+    renders = sqlite_store.query_all(
+        "SELECT id FROM renders WHERE script_id = ?", (script_id,)
+    )
+    for r in renders:
+        _safe_rmtree(settings.out_dir / "qc_fix" / f"render_{int(r['id'])}")
+
+    sqlite_store.execute("DELETE FROM scripts WHERE id = ?", (script_id,))
+    _safe_rmtree(settings.out_dir / "audio" / f"script_{script_id}")
+    _safe_rmtree(settings.out_dir / "visuals" / f"script_{script_id}")
+    _safe_rmtree(settings.out_dir / "renders" / f"script_{script_id}")
+    _safe_rmtree(settings.assets_dir / "stock" / f"script_{script_id}")
+
+    return {"deleted": True, "script_id": script_id}
+
+
 @app.get("/api/media/{subpath:path}")
 def serve_out_media(subpath: str):
     """Safely serve generated MP4, JPG, PNG, MP3, WAV files from out/."""
@@ -267,6 +366,32 @@ def get_analytics() -> dict[str, Any]:
 @app.get("/api/jobs")
 def list_jobs(limit: int = 30) -> list[dict[str, Any]]:
     return sqlite_store.query_all("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,))
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: int) -> dict[str, Any]:
+    job = sqlite_store.query_one("SELECT * FROM jobs WHERE id = ?", (job_id,))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: int) -> dict[str, Any]:
+    sqlite_store.execute(
+        "UPDATE jobs SET status = 'failed', logs = logs || '\nCancelled by user', updated_at = ? WHERE id = ? AND status IN ('queued', 'running')",
+        (utcnow_iso(), job_id),
+    )
+    return {"cancelled": True, "job_id": job_id}
+
+
+@app.post("/api/jobs/clear")
+def clear_jobs(include_queued: bool = True) -> dict[str, Any]:
+    if include_queued:
+        sqlite_store.execute("DELETE FROM jobs WHERE status IN ('completed', 'failed', 'queued')")
+    else:
+        sqlite_store.execute("DELETE FROM jobs WHERE status IN ('completed', 'failed')")
+    return {"cleared": True}
 
 
 @app.get("/api/settings")

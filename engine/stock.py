@@ -171,7 +171,10 @@ def fetch_scene_broll(scene: dict[str, Any]) -> dict[str, Any]:
     if pexels:
         return pexels
 
-    if ai_router.has_gemini():
+    enable_img = get_runtime_setting(
+        "ENABLE_GEMINI_IMAGE", "true" if settings.enable_gemini_image else "false"
+    ).lower() in {"1", "true", "yes"}
+    if enable_img and ai_router.has_gemini():
         img_path = stock_dir / f"nano_scene_{scene['order_no']:02d}.png"
         try:
             ai_router.gemini_generate_image(

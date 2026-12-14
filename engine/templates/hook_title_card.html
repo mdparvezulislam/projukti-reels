@@ -1,35 +1,42 @@
 {% extends "_base.html" %}
 {% block extra_css %}
 <style>
+  @keyframes barExpand {
+    from { width: 0px; }
+    to   { width: 140px; }
+  }
   .hook-accent {
-    width: 112px;
+    width: 140px;
     height: 10px;
     border-radius: 999px;
-    background: #F59E0B;
-    margin-bottom: 36px;
+    background: var(--accent-bright);
+    margin-bottom: 34px;
+    animation: barExpand 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
   }
   .hook-title {
-    font-size: 74px;
-    line-height: 1.24;
+    font-size: 82px;
+    line-height: 1.18;
     font-weight: 800;
     color: #FFFFFF;
-    letter-spacing: -0.01em;
     margin-bottom: 34px;
     word-break: break-word;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
   }
   .hook-sub {
     font-size: 38px;
     line-height: 1.48;
-    color: #CBD5E1;
-    background: rgba(15, 23, 42, 0.84);
-    border-left: 6px solid #06B6D4;
+    color: #E2E8F0;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-left: 6px solid var(--accent);
     padding: 28px 34px;
     border-radius: 0 18px 18px 0;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">BREAKING TECH SIGNAL</div>
+  <div class="tag">{% if genre == 'story' %}STORY OPENING{% else %}BREAKING TECH SIGNAL{% endif %}</div>
   <div class="hook-accent"></div>
   <h1 class="hook-title">{{ headline }}</h1>
   {% if subtext %}

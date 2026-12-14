@@ -7,7 +7,7 @@ DEFAULT_SETTINGS = [
     ("PUBLISH_MODE", settings.publish_mode, False),
     ("AUTO_PUBLISH_ENABLED", "false", False),
     ("DEFAULT_LANGUAGE", settings.default_language, False),
-    ("DEFAULT_TTS_PROVIDER", settings.default_tts_provider, False),
+    ("DEFAULT_TTS_PROVIDER", "auto", False),
     ("DEFAULT_VOICE_BN", settings.default_voice_bn, False),
     ("DEFAULT_VOICE_EN", settings.default_voice_en, False),
     ("OLLAMA_MODEL", settings.ollama_model, False),

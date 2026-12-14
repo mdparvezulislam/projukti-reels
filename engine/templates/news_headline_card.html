@@ -2,11 +2,11 @@
 {% block extra_css %}
 <style>
   .news-card {
-    background: rgba(15, 23, 42, 0.90);
+    background: rgba(15, 23, 42, 0.88);
     border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 26px;
     padding: 46px 42px;
-    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
   .news-meta {
     display: flex;
@@ -15,12 +15,12 @@
     margin-bottom: 24px;
     font-family: 'ProjuktiMono', monospace;
     font-size: 22px;
-    color: #F59E0B;
+    color: var(--accent-bright);
     text-transform: uppercase;
   }
   .news-headline {
-    font-size: 62px;
-    line-height: 1.28;
+    font-size: 66px;
+    line-height: 1.22;
     font-weight: 800;
     color: #F8FAFC;
     margin-bottom: 28px;
@@ -33,12 +33,18 @@
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">TECH BRIEFING</div>
+  <div class="tag">{% if genre == 'story' %}CHAPTER {{ "%02d"|format(order_no) }}{% else %}TECH BRIEFING{% endif %}</div>
   <div class="news-card">
     <div class="news-meta">
-      <span>● LIVE BRIEF</span>
-      <span>•</span>
-      <span>VERIFIED SOURCE</span>
+      {% if genre == 'story' %}
+        <span>● STORY SCENE</span>
+        <span>•</span>
+        <span>NARRATIVE ARC</span>
+      {% else %}
+        <span>● LIVE BRIEF</span>
+        <span>•</span>
+        <span>VERIFIED SOURCE</span>
+      {% endif %}
     </div>
     <h2 class="news-headline">{{ headline }}</h2>
     {% if subtext %}

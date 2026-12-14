@@ -3,14 +3,15 @@
 <style>
   .cta-box {
     background: rgba(15, 23, 42, 0.92);
-    border: 2px solid #06B6D4;
+    border: 2px solid var(--accent);
     border-radius: 30px;
     padding: 54px 44px;
     text-align: left;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
   .cta-head {
-    font-size: 64px;
-    line-height: 1.24;
+    font-size: 66px;
+    line-height: 1.20;
     font-weight: 800;
     color: #FFFFFF;
     margin-bottom: 26px;
@@ -23,7 +24,7 @@
   }
   .cta-btn {
     display: inline-block;
-    background: #06B6D4;
+    background: var(--accent);
     color: #090D16;
     font-size: 32px;
     font-weight: 800;
@@ -33,10 +34,10 @@
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">DAILY TECH REELS</div>
+  <div class="tag">{% if genre == 'story' %}MORE STORIES{% else %}DAILY TECH REELS{% endif %}</div>
   <div class="cta-box">
     <h2 class="cta-head">{{ headline }}</h2>
-    <p class="cta-sub">{{ subtext or "প্রতিদিন নতুন টেক ও AI আপডেট পেতে ফলো করুন!" }}</p>
+    <p class="cta-sub">{{ subtext or "প্রতিদিন নতুন ভিডিও পেতে ফলো ও সাবস্ক্রাইব করুন!" }}</p>
     <div class="cta-btn">FOLLOW &amp; SUBSCRIBE →</div>
   </div>
 {% endblock %}

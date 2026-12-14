@@ -14,7 +14,7 @@ from agent.publisher import publish_render
 from agent.qc_agent import run_qc_for_render
 from agent.ranker import rank_pending_topics
 from agent.scraper import run_all_scrapers
-from agent.script_gen import generate_script_for_topic
+from agent.script_gen import generate_custom_script, generate_script_for_topic
 from core.ai_router import get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
@@ -32,6 +32,17 @@ class PipelineWorker:
         self.scheduler = AsyncIOScheduler(timezone=settings.timezone)
 
     def start(self) -> None:
+        # Recover any orphaned 'running' jobs left behind by a previous shutdown/restart
+        sqlite_store.execute(
+            """
+            UPDATE jobs
+            SET status = 'failed',
+                logs = CASE WHEN logs = '' THEN 'Interrupted by server restart' ELSE logs || char(10) || 'Interrupted by server restart' END,
+                updated_at = ?
+            WHERE status = 'running'
+            """,
+            (utcnow_iso(),),
+        )
         if self._task is None:
             self._stop_event.clear()
             self._task = asyncio.create_task(self._loop())
@@ -96,9 +107,31 @@ class PipelineWorker:
                 res = generate_script_for_topic(
                     topic_id=payload.get("topic_id"),
                     language=payload.get("language", "bn"),
+                    genre=payload.get("genre", "tech"),
                 )
                 sqlite_store.append_job_log(job_id, f"Generated script #{res['script_id']} via {res['provider']}")
                 if payload.get("auto_render"):
+                    sqlite_store.create_job(
+                        "render_script",
+                        {
+                            "script_id": res["script_id"],
+                            "tts_provider": payload.get("tts_provider"),
+                            "voice": payload.get("voice"),
+                        },
+                    )
+
+            elif jtype == "generate_custom":
+                res = generate_custom_script(
+                    title=payload["title"],
+                    details=payload["details"],
+                    genre=payload.get("genre", "story"),
+                    language=payload.get("language", "bn"),
+                    scene_count=int(payload.get("scene_count", 6)),
+                )
+                sqlite_store.append_job_log(
+                    job_id, f"Generated custom {res['genre']} script #{res['script_id']} via {res['provider']}"
+                )
+                if payload.get("auto_render", True):
                     sqlite_store.create_job(
                         "render_script",
                         {

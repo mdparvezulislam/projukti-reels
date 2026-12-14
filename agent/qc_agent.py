@@ -38,7 +38,10 @@ def extract_qc_frames(mp4_path: Path, duration_sec: float, out_dir: Path) -> lis
     for idx, ts in enumerate(timestamps, start=1):
         fp = out_dir / f"qc_frame_{idx}.jpg"
         subprocess.run(
-            ["ffmpeg", "-y", "-ss", str(ts), "-i", str(mp4_path), "-frames:v", "1", "-q:v", "3", str(fp)],
+            [
+                "ffmpeg", "-y", "-ss", str(ts), "-i", str(mp4_path),
+                "-vf", "scale=540:960", "-frames:v", "1", "-q:v", "4", str(fp),
+            ],
             capture_output=True,
             check=True,
         )
@@ -202,6 +205,7 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
                 ),
                 image_paths=frames,
                 schema_cls=QCVisualInspection,
+                model=settings.gemini_fast_model,
             )
             qc_score = round(
                 (inspection.sync_score + inspection.readability_score + inspection.copyright_safety_score)

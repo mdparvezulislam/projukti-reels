@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -133,13 +134,8 @@ def render_script_video(
     clips_dir = work_dir / "clips"
     clips_dir.mkdir(parents=True, exist_ok=True)
 
-    # Enable mlx-whisper automatically if any scene lacks Edge-TTS WordBoundary JSON
-    scene_audio_dir = settings.out_dir / "audio" / f"script_{script_id}"
-    missing_words = any(
-        not (scene_audio_dir / f"scene_{int(s['order_no']):02d}_words.json").exists()
-        for s in scenes
-    )
-    effective_whisper = use_mlx_whisper or missing_words
+    # Use proportional syllable-weighted captions unless explicit mlx-whisper alignment is requested
+    effective_whisper = use_mlx_whisper
 
     ass_path = build_ass_subtitles(
         script_id=script_id,
@@ -176,7 +172,7 @@ def render_script_video(
                 raise FileNotFoundError(f"Visual missing for scene {order_no}: {visual_src}")
 
             clip_mp4 = clips_dir / f"scene_{order_no:02d}.mp4"
-            if visual_src.suffix.lower() in {".mp4", ".mov", ".webm"} and hud_png.exists():
+            if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
                 # Composite transparent broadcast HUD over real moving Pexels videography!
                 _run_ffmpeg(
                     [
@@ -198,9 +194,13 @@ def render_script_video(
             elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
                 _run_ffmpeg(
                     [
-                        "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(visual_src),
+                        "ffmpeg", "-y", "-i", str(visual_src),
                         "-t", f"{clip_dur:.3f}",
-                        "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
+                        "-vf",
+                        (
+                            "scale=1080:1920:force_original_aspect_ratio=increase,"
+                            "crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=12,format=yuv420p"
+                        ),
                         "-an", "-c:v", "h264_videotoolbox", "-b:v", "6M",
                         str(clip_mp4),
                     ]
@@ -312,10 +312,11 @@ def render_script_video(
             font_scale=font_scale,
             use_mlx_whisper=effective_whisper,
         )
-        overlay_y = max(1220, 1920 - margin_v - 260)
+        overlay_y = max(1260, 1920 - margin_v - 210)
 
-        # Overlay captions + mux with VideoToolbox
-        final_mp4 = work_dir / f"projukti_reel_{script_id}.mp4"
+        # Overlay captions + mux with VideoToolbox (unique filename per render so deletes never break siblings)
+        render_uid = uuid.uuid4().hex[:6]
+        final_mp4 = work_dir / f"projukti_reel_{script_id}_{render_uid}.mp4"
         _run_ffmpeg(
             [
                 "ffmpeg", "-y",
@@ -325,7 +326,7 @@ def render_script_video(
                 "-filter_complex",
                 f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,format=yuv420p[vout]",
                 "-map", "[vout]", "-map", "2:a:0",
-                "-c:v", "h264_videotoolbox", "-b:v", "8M", "-pix_fmt", "yuv420p",
+                "-c:v", "h264_videotoolbox", "-b:v", "10M", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k",
                 "-movflags", "+faststart",
                 "-shortest",
@@ -334,7 +335,7 @@ def render_script_video(
         )
 
         # Thumbnail at 1.0s
-        thumb_jpg = work_dir / f"thumb_{script_id}.jpg"
+        thumb_jpg = work_dir / f"thumb_{script_id}_{render_uid}.jpg"
         _run_ffmpeg(
             [
                 "ffmpeg", "-y", "-ss", "1.0", "-i", str(final_mp4),

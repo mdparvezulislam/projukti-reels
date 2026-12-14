@@ -2,8 +2,8 @@
 {% block extra_css %}
 <style>
   .split-title {
-    font-size: 56px;
-    line-height: 1.28;
+    font-size: 60px;
+    line-height: 1.22;
     font-weight: 800;
     margin-bottom: 32px;
   }
@@ -17,12 +17,12 @@
     padding: 34px 36px;
   }
   .panel-old {
-    background: rgba(30, 41, 59, 0.72);
-    border: 1px solid rgba(239, 68, 68, 0.35);
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid rgba(239, 68, 68, 0.38);
   }
   .panel-new {
-    background: rgba(6, 78, 59, 0.35);
-    border: 1px solid rgba(16, 185, 129, 0.55);
+    background: rgba(6, 78, 59, 0.40);
+    border: 1px solid rgba(16, 185, 129, 0.58);
   }
   .panel-badge {
     font-family: 'ProjuktiMono', monospace;
@@ -34,23 +34,30 @@
   .panel-old .panel-badge { color: #FCA5A5; }
   .panel-new .panel-badge { color: #34D399; }
   .panel-text {
-    font-size: 34px;
+    font-size: 35px;
     line-height: 1.45;
     color: #F1F5F9;
   }
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">WORKFLOW SHIFT</div>
+  <div class="tag">{% if genre == 'story' %}TURNING POINT{% else %}WORKFLOW SHIFT{% endif %}</div>
   <h2 class="split-title">{{ headline }}</h2>
   <div class="split-stack">
-    <div class="panel panel-old">
-      <div class="panel-badge">BEFORE • MANUAL</div>
-      <div class="panel-text">Slow hand-editing, fragile tooling, high friction</div>
-    </div>
-    <div class="panel panel-new">
-      <div class="panel-badge">AFTER • AUTOMATED</div>
-      <div class="panel-text">{{ subtext or "Fast, reproducible, copyright-safe execution" }}</div>
-    </div>
+    {% if genre == 'story' %}
+      <div class="panel panel-new">
+        <div class="panel-badge">STORY CLIMAX</div>
+        <div class="panel-text">{{ subtext }}</div>
+      </div>
+    {% else %}
+      <div class="panel panel-old">
+        <div class="panel-badge">BEFORE • MANUAL</div>
+        <div class="panel-text">Slow hand-editing, fragile tooling, high friction</div>
+      </div>
+      <div class="panel panel-new">
+        <div class="panel-badge">AFTER • AUTOMATED</div>
+        <div class="panel-text">{{ subtext or "Fast, reproducible, copyright-safe execution" }}</div>
+      </div>
+    {% endif %}
   </div>
 {% endblock %}

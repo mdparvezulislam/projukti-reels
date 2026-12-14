@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS scripts (
     topic_id INTEGER REFERENCES topics(id) ON DELETE SET NULL,
     title TEXT NOT NULL,
     language TEXT NOT NULL DEFAULT 'bn',
+    genre TEXT NOT NULL DEFAULT 'tech',
     hook TEXT NOT NULL,
     seo_description TEXT NOT NULL DEFAULT '',
     hashtags_json TEXT NOT NULL DEFAULT '[]',
@@ -181,6 +182,14 @@ class SQLiteStore:
             conn = self._connect()
             try:
                 conn.executescript(SQLITE_SCHEMA)
+                cols = {
+                    row["name"]
+                    for row in conn.execute("PRAGMA table_info(scripts)").fetchall()
+                }
+                if "genre" not in cols:
+                    conn.execute(
+                        "ALTER TABLE scripts ADD COLUMN genre TEXT NOT NULL DEFAULT 'tech'"
+                    )
                 conn.commit()
             finally:
                 conn.close()

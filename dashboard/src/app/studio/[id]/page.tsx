@@ -228,6 +228,10 @@ export default function StudioDetailPage() {
       <div className="space-y-4">
         {scenes.map((scene) => {
           const mediaUrl = outMediaUrl(scene.visual_path);
+          const previewPngUrl =
+            mediaUrl && scene.visual_path.endsWith(".webm")
+              ? mediaUrl.replace(/\.webm$/, ".png")
+              : mediaUrl;
           const audioUrl = outMediaUrl(scene.audio_path);
           return (
             <section
@@ -238,10 +242,10 @@ export default function StudioDetailPage() {
               {/* Visual Preview Column */}
               <div className="space-y-2.5">
                 <div className="aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-[#1E293B] bg-[#090D16] flex items-center justify-center">
-                  {mediaUrl && scene.visual_path.endsWith(".png") ? (
+                  {previewPngUrl && (scene.visual_path.endsWith(".png") || scene.visual_path.endsWith(".webm")) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={`${mediaUrl}?t=${encodeURIComponent(scene.visual_path)}`}
+                      src={`${previewPngUrl}?t=${encodeURIComponent(scene.visual_path)}`}
                       alt={`Scene ${scene.order_no} card`}
                       className="h-full w-full object-cover"
                     />

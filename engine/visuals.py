@@ -1,8 +1,10 @@
-"""Playwright HTML-to-PNG 1080x1920 template renderer + cinematic backdrop & videography HUD support."""
+"""Playwright animated HTML5-to-WebM & PNG renderer + genre-aware motion templates."""
 
 from __future__ import annotations
 
 import base64
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +22,11 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 def _resolve_fonts() -> dict[str, str]:
     fonts_dir = settings.assets_dir / "fonts"
     candidates = {
+        "display": [
+            fonts_dir / "AnekBangla-Variable.ttf",
+            fonts_dir / "HindSiliguri-Bold.ttf",
+            fonts_dir / "NotoSansBengali-Bold.ttf",
+        ],
         "bengali": [
             fonts_dir / "HindSiliguri-Bold.ttf",
             fonts_dir / "NotoSansBengali-Bold.ttf",
@@ -47,7 +54,7 @@ def _file_to_data_uri(img_path: Path) -> str:
 
 
 def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
-    """Render 1080x1920 PNG cards/HUDs via Playwright and bind stock videography or studio backdrops."""
+    """Render animated 1080x1920 WebM scenes + PNG previews via Playwright."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
@@ -58,6 +65,7 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
     if not scenes:
         raise ValueError(f"No scenes found for script {script_id}")
 
+    genre = str(script.get("genre") or "tech")
     out_dir = settings.out_dir / "visuals" / f"script_{script_id}"
     out_dir.mkdir(parents=True, exist_ok=True)
     stock_dir = settings.assets_dir / "stock" / f"script_{script_id}"
@@ -74,7 +82,6 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
     with heavy_stage_lock:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
             try:
                 for scene in scenes:
                     order_no = int(scene["order_no"])
@@ -94,7 +101,6 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
                             broll_video_path = broll["path"]
                             transparent_hud = True
                     else:
-                        # Every scene gets a distinct studio depth-of-field bokeh backdrop
                         studio_bg = _cinematic_studio_backdrop(
                             stock_dir / f"studio_bg_{order_no:02d}.png", seed_idx=order_no
                         )
@@ -103,6 +109,7 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
                     tpl = env.get_template(template_name)
                     html = tpl.render(
                         language=script["language"],
+                        genre=genre,
                         fonts=fonts,
                         order_no=order_no,
                         total_scenes=total_scenes,
@@ -114,28 +121,53 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
 
                     html_path = out_dir / f"scene_{order_no:02d}.html"
                     png_path = out_dir / f"scene_{order_no:02d}.png"
+                    webm_path = out_dir / f"scene_{order_no:02d}.webm"
                     html_path.write_text(html, encoding="utf-8")
 
-                    page.goto(f"file://{html_path}", wait_until="load")
-                    page.evaluate("() => document.fonts.ready")
-                    page.screenshot(
-                        path=str(png_path),
-                        full_page=False,
-                        omit_background=transparent_hud,
-                    )
+                    if transparent_hud:
+                        page = browser.new_page(
+                            viewport={"width": 1080, "height": 1920}, device_scale_factor=1
+                        )
+                        page.goto(f"file://{html_path}", wait_until="load")
+                        page.evaluate("() => document.fonts.ready")
+                        page.wait_for_timeout(650)
+                        page.screenshot(path=str(png_path), full_page=False, omit_background=True)
+                        page.close()
+                        final_visual = broll_video_path
+                    else:
+                        with tempfile.TemporaryDirectory() as rec_dir:
+                            ctx = browser.new_context(
+                                viewport={"width": 1080, "height": 1920},
+                                device_scale_factor=1,
+                                record_video_dir=rec_dir,
+                                record_video_size={"width": 1080, "height": 1920},
+                            )
+                            page = ctx.new_page()
+                            page.goto(f"file://{html_path}", wait_until="load")
+                            page.evaluate("() => document.fonts.ready")
+                            page.wait_for_timeout(1350)
+                            page.screenshot(path=str(png_path), full_page=False)
+                            rec_ms = min(4000, max(1600, int(float(scene["duration_sec"]) * 1000) - 1000))
+                            page.wait_for_timeout(rec_ms)
+                            rec_video = page.video
+                            ctx.close()
+                            if rec_video:
+                                shutil.move(rec_video.path(), str(webm_path))
+                        final_visual = str(webm_path) if webm_path.exists() else str(png_path)
 
                     sqlite_store.execute(
                         "UPDATE scenes SET visual_path = ? WHERE id = ?",
-                        (broll_video_path or str(png_path), int(scene["id"])),
+                        (final_visual, int(scene["id"])),
                     )
                     sqlite_store.execute(
                         """
                         INSERT INTO assets (scene_id, asset_type, path, license_type, source_url, copyright_safe, created_at)
-                        VALUES (?, 'image', ?, 'original_template', ?, 1, ?)
+                        VALUES (?, ?, ?, 'original_template', ?, 1, ?)
                         """,
                         (
                             int(scene["id"]),
-                            str(png_path),
+                            "video" if final_visual.endswith(".webm") else "image",
+                            final_visual,
                             f"template://{template_name}",
                             utcnow_iso(),
                         ),
@@ -145,6 +177,7 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
                             "scene_id": int(scene["id"]),
                             "order_no": order_no,
                             "png_path": str(png_path),
+                            "visual_path": final_visual,
                             "broll_video_path": broll_video_path,
                         }
                     )

@@ -1,18 +1,22 @@
 {% extends "_base.html" %}
 {% block extra_css %}
 <style>
+  @keyframes blinkCursor {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
   .code-title {
-    font-size: 56px;
-    line-height: 1.28;
+    font-size: 60px;
+    line-height: 1.22;
     font-weight: 800;
     margin-bottom: 34px;
   }
   .terminal {
     background: #0B1120;
-    border: 1px solid rgba(6, 182, 212, 0.35);
+    border: 1px solid var(--accent-border);
     border-radius: 22px;
     overflow: hidden;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
   .term-bar {
     display: flex;
@@ -38,18 +42,55 @@
     white-space: pre-wrap;
     word-break: break-word;
   }
+  .cursor {
+    display: inline-block;
+    width: 14px;
+    height: 32px;
+    background: #22D3EE;
+    vertical-align: text-bottom;
+    margin-left: 6px;
+    animation: blinkCursor 0.9s infinite;
+  }
+  .quote-card {
+    background: rgba(15, 23, 42, 0.90);
+    border: 1px solid var(--accent-border);
+    border-radius: 26px;
+    padding: 46px 42px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .quote-mark {
+    font-size: 92px;
+    line-height: 0.7;
+    color: var(--accent-bright);
+    margin-bottom: 20px;
+    font-weight: 800;
+  }
+  .quote-text {
+    font-size: 40px;
+    line-height: 1.52;
+    color: #F8FAFC;
+  }
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">SYSTEM ARCHITECTURE</div>
-  <h2 class="code-title">{{ headline }}</h2>
-  <div class="terminal">
-    <div class="term-bar">
-      <span class="dot r"></span>
-      <span class="dot y"></span>
-      <span class="dot g"></span>
-      <span style="margin-left: 10px;">pipeline.py — M1 Native</span>
+  {% if genre == 'story' %}
+    <div class="tag">KEY MOMENT</div>
+    <h2 class="code-title">{{ headline }}</h2>
+    <div class="quote-card">
+      <div class="quote-mark">“</div>
+      <p class="quote-text">{{ subtext }}</p>
     </div>
-    <pre class="term-body">{{ subtext or "pipeline.run(target='1080x1920', hw='videotoolbox')" }}</pre>
-  </div>
+  {% else %}
+    <div class="tag">SYSTEM ARCHITECTURE</div>
+    <h2 class="code-title">{{ headline }}</h2>
+    <div class="terminal">
+      <div class="term-bar">
+        <span class="dot r"></span>
+        <span class="dot y"></span>
+        <span class="dot g"></span>
+        <span style="margin-left: 10px;">pipeline.py — M1 Native</span>
+      </div>
+      <pre class="term-body">{{ subtext or "pipeline.run(target='1080x1920', hw='videotoolbox')" }}<span class="cursor"></span></pre>
+    </div>
+  {% endif %}
 {% endblock %}

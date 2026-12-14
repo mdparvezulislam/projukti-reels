@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, Sparkles, Play } from "lucide-react";
+import { Clapperboard, Play, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import {
   apiFetch,
   type HealthInfo,
@@ -10,11 +10,15 @@ import {
   type ScriptItem,
   type TopicItem,
 } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 
 export default function QueuePage() {
+  const [activeTab, setActiveTab] = useState("scripts");
   const [topics, setTopics] = useState<TopicItem[]>([]);
   const [scripts, setScripts] = useState<ScriptItem[]>([]);
   const [jobs, setJobs] = useState<JobItem[]>([]);
@@ -23,6 +27,15 @@ export default function QueuePage() {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [notice, setNotice] = useState<string>("");
   const [error, setError] = useState<string>("");
+
+  // Custom Video / Story form state
+  const [customTitle, setCustomTitle] = useState("");
+  const [customDetails, setCustomDetails] = useState("");
+  const [customGenre, setCustomGenre] = useState<"story" | "tech" | "news" | "tutorial">("story");
+  const [customLang, setCustomLang] = useState<"bn" | "en">("bn");
+  const [customScenes, setCustomScenes] = useState(6);
+  const [customTts, setCustomTts] = useState<"auto" | "gemini" | "edge">("auto");
+  const [customAutoRender, setCustomAutoRender] = useState(true);
 
   const loadAll = useCallback(async () => {
     try {
@@ -94,6 +107,21 @@ export default function QueuePage() {
     }
   }
 
+  async function handleDeleteScript(scriptId: number) {
+    setBusyAction(`del-${scriptId}`);
+    setNotice("");
+    try {
+      await apiFetch(`/api/scripts/${scriptId}`, { method: "DELETE" });
+      setScripts((prev) => prev.filter((x) => x.id !== scriptId));
+      setNotice(`Script #${scriptId} and its media assets permanently deleted.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleGenerate(language: "bn" | "en", topicId?: number) {
     setBusyAction(topicId ? `topic-${topicId}` : `gen-${language}`);
     setNotice("");
@@ -103,6 +131,7 @@ export default function QueuePage() {
         body: JSON.stringify({
           topic_id: topicId ?? null,
           language,
+          genre: "tech",
           auto_render: true,
         }),
       });
@@ -117,6 +146,44 @@ export default function QueuePage() {
     }
   }
 
+  async function handleCustomSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!customTitle.trim() || customDetails.trim().length < 10) {
+      setError("Please enter a title and at least 10 characters of story or video details.");
+      return;
+    }
+    setBusyAction("custom");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ job_id?: number; script_id?: number }>("/api/scripts/custom", {
+        method: "POST",
+        body: JSON.stringify({
+          title: customTitle.trim(),
+          details: customDetails.trim(),
+          genre: customGenre,
+          language: customLang,
+          scene_count: Number(customScenes),
+          tts_provider: customTts,
+          auto_render: customAutoRender,
+        }),
+      });
+      setNotice(
+        res.job_id
+          ? `Custom ${customGenre} video queued (Job #${res.job_id}). Watch Worker Jobs or Renders & QC.`
+          : `Custom script #${res.script_id} created! Open Studio to review.`
+      );
+      setCustomTitle("");
+      setCustomDetails("");
+      setActiveTab(res.job_id ? "jobs" : "scripts");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Custom generation failed");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
@@ -125,11 +192,20 @@ export default function QueuePage() {
             Production Queue
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Scraped tech signals, ranked topics, and generated Bangla / English reel scripts.
+            Scraped tech signals, custom stories, ranked topics, and generated Bangla / English reels.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setActiveTab("custom")}
+            className="min-h-[44px] border-[#F59E0B]/50 bg-[#F59E0B]/10 text-[#FBBF24] hover:bg-[#F59E0B]/20"
+          >
+            <Clapperboard className="mr-2 h-4 w-4" />
+            Custom Video
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -201,12 +277,138 @@ export default function QueuePage() {
         </div>
       )}
 
-      <Tabs defaultValue="scripts" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="bg-[#101624] border border-[#1E293B]">
           <TabsTrigger value="scripts">Scripts ({scripts.length})</TabsTrigger>
+          <TabsTrigger value="custom">Custom Creator</TabsTrigger>
           <TabsTrigger value="topics">Topics ({topics.length})</TabsTrigger>
           <TabsTrigger value="jobs">Worker Jobs ({jobs.length})</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="custom">
+          <form
+            onSubmit={handleCustomSubmit}
+            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+          >
+            <div>
+              <h2 className="text-base font-semibold text-[#F8FAFC]">
+                Custom Story &amp; Topic Video Generator
+              </h2>
+              <p className="mt-1 text-xs text-[#94A3B8]">
+                Create any custom reel—from a story like &ldquo;Raisa and the Fox&rdquo; to custom tech tutorials or explainers.
+              </p>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-title">Video Title / Topic</Label>
+                <Input
+                  id="custom-title"
+                  required
+                  placeholder="e.g., Raisa and the Fox Story / রাইসা ও চালাক শিয়ালের গল্প"
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-genre">Visual Genre</Label>
+                  <select
+                    id="custom-genre"
+                    value={customGenre}
+                    onChange={(e) =>
+                      setCustomGenre(e.target.value as "story" | "tech" | "news" | "tutorial")
+                    }
+                    className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  >
+                    <option value="story">Story / Moral Reel</option>
+                    <option value="tech">Tech Explainer</option>
+                    <option value="news">News Briefing</option>
+                    <option value="tutorial">Tutorial / Guide</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="custom-lang">Language</Label>
+                  <select
+                    id="custom-lang"
+                    value={customLang}
+                    onChange={(e) => setCustomLang(e.target.value === "en" ? "en" : "bn")}
+                    className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  >
+                    <option value="bn">Bangla (bn-BD)</option>
+                    <option value="en">English (en-US)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="custom-details">Story Plot / Video Details &amp; Instructions</Label>
+              <Textarea
+                id="custom-details"
+                required
+                rows={4}
+                placeholder="Write characters, plot points, dialogue mood, moral, or specific points you want covered in each scene..."
+                value={customDetails}
+                onChange={(e) => setCustomDetails(e.target.value)}
+                className="bg-[#090D16] border-[#1E293B]"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-scenes">Scenes (4–8)</Label>
+                <Input
+                  id="custom-scenes"
+                  type="number"
+                  min={4}
+                  max={8}
+                  value={customScenes}
+                  onChange={(e) => setCustomScenes(Number(e.target.value))}
+                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-tts">Voice Engine</Label>
+                <select
+                  id="custom-tts"
+                  value={customTts}
+                  onChange={(e) => setCustomTts(e.target.value as "auto" | "gemini" | "edge")}
+                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                >
+                  <option value="auto">Auto (Gemini 3.8 Human Voice)</option>
+                  <option value="gemini">Gemini 3.8 Flash TTS</option>
+                  <option value="edge">Edge-TTS (Free Neural)</option>
+                </select>
+              </div>
+
+              <div className="flex items-end pb-2">
+                <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-[#CBD5E1] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={customAutoRender}
+                    onChange={(e) => setCustomAutoRender(e.target.checked)}
+                    className="h-4 w-4 accent-[#06B6D4]"
+                  />
+                  Auto-Render Full MP4 + QC
+                </label>
+              </div>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={busyAction !== null}
+              className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            >
+              <Clapperboard className="mr-2 h-4 w-4" />
+              {busyAction === "custom" ? "Submitting…" : "Generate Custom Video"}
+            </Button>
+          </form>
+        </TabsContent>
 
         <TabsContent value="scripts">
           {loading ? (
@@ -215,7 +417,7 @@ export default function QueuePage() {
             </div>
           ) : scripts.length === 0 ? (
             <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
-              No scripts generated yet. Scrape topics or click <strong>Auto Reel (BN)</strong> to start.
+              No scripts generated yet. Scrape topics, use <strong>Custom Video</strong>, or click <strong>Auto Reel (BN)</strong>.
             </div>
           ) : (
             <div className="divide-y divide-[#1E293B] rounded-md border border-[#1E293B] bg-[#101624]">
@@ -229,6 +431,11 @@ export default function QueuePage() {
                       <Badge variant="outline" className="border-[#334155] font-mono text-[11px] uppercase text-[#06B6D4]">
                         {s.language}
                       </Badge>
+                      {s.genre && (
+                        <Badge variant="outline" className="border-[#334155] font-mono text-[11px] uppercase text-[#FBBF24]">
+                          {s.genre}
+                        </Badge>
+                      )}
                       <Badge
                         variant="outline"
                         className={`font-mono text-[11px] uppercase ${
@@ -258,6 +465,16 @@ export default function QueuePage() {
                     >
                       Open Studio →
                     </Link>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busyAction !== null}
+                      onClick={() => handleDeleteScript(s.id)}
+                      aria-label={`Delete script ${s.id} permanently`}
+                      className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               ))}
