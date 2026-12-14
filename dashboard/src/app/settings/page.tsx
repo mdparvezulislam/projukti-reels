@@ -18,7 +18,7 @@ const SETTING_FIELDS: Array<{
   { key: "OLLAMA_MODEL", label: "Local Ollama Model (8GB M1)", group: "ai", placeholder: "qwen3.5:4b" },
   { key: "PEXELS_API_KEY", label: "Pexels API Key (Optional B-Roll)", group: "ai", secret: true },
   { key: "DEFAULT_LANGUAGE", label: "Default Language (bn / en)", group: "voice", placeholder: "bn" },
-  { key: "DEFAULT_TTS_PROVIDER", label: "TTS Provider (edge / gemini)", group: "voice", placeholder: "edge" },
+  { key: "DEFAULT_TTS_PROVIDER", label: "TTS Provider (auto / edge / gemini)", group: "voice", placeholder: "edge" },
   { key: "DEFAULT_VOICE_BN", label: "Bangla Voice (Edge-TTS)", group: "voice", placeholder: "bn-BD-NabanitaNeural" },
   { key: "DEFAULT_VOICE_EN", label: "English Voice (Edge-TTS)", group: "voice", placeholder: "en-US-GuyNeural" },
   { key: "PUBLISH_MODE", label: "Publish Mode (sandbox / live)", group: "publish", placeholder: "sandbox" },

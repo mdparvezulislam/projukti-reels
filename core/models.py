@@ -94,7 +94,7 @@ class GeneratePipelineRequest(BaseModel):
 
     topic_id: int | None = None
     language: Literal["bn", "en"] = "bn"
-    tts_provider: Literal["edge", "gemini"] | None = None
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None
     auto_render: bool = True
 

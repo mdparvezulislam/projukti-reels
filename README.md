@@ -11,13 +11,16 @@
 ### 1. Configure `.env`
 Edit `.env` (copied from `.env.example`) to add your `GEMINI_API_KEY`, optional `PEXELS_API_KEY`, and publishing credentials.
 
-### 2. Start Backend API & Async Worker
+### 2. Start & Stop Everything in One Command
 ```bash
-uv run uvicorn api.main:app --host 127.0.0.1 --port 8000
+./start.sh          # Starts FastAPI (127.0.0.1:8000) + Next.js (127.0.0.1:3000)
+./start.sh --open   # Starts both and opens http://127.0.0.1:3000 in browser
+./stop.sh           # Gracefully stops both backend and frontend
 ```
 
-### 3. Start Next.js 16 Studio Dashboard
+Or run them manually in separate terminals:
 ```bash
+uv run uvicorn api.main:app --host 127.0.0.1 --port 8000
 cd dashboard && pnpm dev
 ```
 Open `http://127.0.0.1:3000`.

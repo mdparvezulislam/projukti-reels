@@ -1,4 +1,4 @@
-"""FFmpeg M1 VideoToolbox video assembly, Ken Burns motion, sidechain BGM ducking, and caption overlay."""
+"""FFmpeg M1 VideoToolbox assembly: xfade transitions, videography HUD overlay, studio vocal EQ, BGM ducking & SFX."""
 
 from __future__ import annotations
 
@@ -13,6 +13,9 @@ from core.db import sqlite_store, utcnow_iso
 from engine.captions import build_ass_subtitles, build_caption_overlay_concat
 from engine.tts import probe_duration_sec
 
+XFADE_SEC = 0.22
+XFADE_TYPES = ["fade", "slideleft", "smoothleft", "fadeblack", "wipeleft"]
+
 
 def _zoompan_filter(motion: str, frames: int) -> str:
     """Return smooth 30fps 1080x1920 zoompan filter on upscaled 2160x3840 canvas."""
@@ -21,11 +24,11 @@ def _zoompan_filter(motion: str, frames: int) -> str:
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "pan_up":
-        expr = "1.12"
+        expr = "1.10"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = f"max(0,(ih-ih/zoom)*(1-on/{max(1, frames)}))"
     elif motion == "slide_left":
-        expr = "1.10"
+        expr = "1.09"
         x_expr = f"max(0,(iw-iw/zoom)*(1-on/{max(1, frames)}))"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "static_clean":
@@ -33,7 +36,7 @@ def _zoompan_filter(motion: str, frames: int) -> str:
         x_expr = "0"
         y_expr = "0"
     else:  # zoom_in_slow / pulse_glow
-        expr = "min(zoom+0.0012,1.12)"
+        expr = "min(zoom+0.0011,1.10)"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
 
@@ -66,13 +69,56 @@ def _run_ffmpeg(cmd: list[str]) -> None:
         raise RuntimeError(f"FFmpeg failed ({res.returncode}):\n{res.stderr[-1500:]}")
 
 
+def _concat_with_xfade(
+    clips: list[Path], scene_durations: list[float], out_mp4: Path
+) -> None:
+    """Join scene clips with smooth xfade transitions while preserving exact audio timeline."""
+    if len(clips) == 1:
+        _run_ffmpeg(["ffmpeg", "-y", "-i", str(clips[0]), "-c", "copy", str(out_mp4)])
+        return
+
+    cmd: list[str] = ["ffmpeg", "-y"]
+    for c in clips:
+        cmd.extend(["-i", str(c)])
+
+    filters: list[str] = []
+    cum_dur = scene_durations[0]
+    prev_label = "[0:v]"
+    for idx in range(1, len(clips)):
+        trans = XFADE_TYPES[(idx - 1) % len(XFADE_TYPES)]
+        out_label = "[vout]" if idx == len(clips) - 1 else f"[vx{idx}]"
+        offset = max(0.2, cum_dur - 0.0)
+        filters.append(
+            f"{prev_label}[{idx}:v]xfade=transition={trans}:duration={XFADE_SEC:.2f}:offset={offset:.3f}{out_label}"
+        )
+        prev_label = out_label
+        cum_dur += scene_durations[idx]
+
+    cmd.extend(
+        [
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "[vout]",
+            "-c:v",
+            "h264_videotoolbox",
+            "-b:v",
+            "7M",
+            "-pix_fmt",
+            "yuv420p",
+            str(out_mp4),
+        ]
+    )
+    _run_ffmpeg(cmd)
+
+
 def render_script_video(
     script_id: int,
     font_scale: float = 1.0,
     margin_v: int = 380,
     use_mlx_whisper: bool = False,
 ) -> dict[str, Any]:
-    """Assemble scenes, TTS audio, sidechain-ducked BGM, and Bangla/EN captions via VideoToolbox."""
+    """Assemble scenes, studio-mastered voice, BGM ducking, SFX, and Bangla/EN captions."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
@@ -87,38 +133,73 @@ def render_script_video(
     clips_dir = work_dir / "clips"
     clips_dir.mkdir(parents=True, exist_ok=True)
 
+    # Enable mlx-whisper automatically if any scene lacks Edge-TTS WordBoundary JSON
+    scene_audio_dir = settings.out_dir / "audio" / f"script_{script_id}"
+    missing_words = any(
+        not (scene_audio_dir / f"scene_{int(s['order_no']):02d}_words.json").exists()
+        for s in scenes
+    )
+    effective_whisper = use_mlx_whisper or missing_words
+
     ass_path = build_ass_subtitles(
         script_id=script_id,
         out_ass=work_dir / "captions.ass",
         font_scale=font_scale,
         margin_v=margin_v,
-        use_mlx_whisper=use_mlx_whisper,
+        use_mlx_whisper=effective_whisper,
     )
 
     scene_clips: list[Path] = []
+    scene_durations: list[float] = []
     voice_clips: list[Path] = []
+    transition_offsets_ms: list[int] = []
     total_duration = 0.0
 
     with heavy_stage_lock:
-        for scene in scenes:
+        for idx, scene in enumerate(scenes):
             order_no = int(scene["order_no"])
             dur = float(scene["duration_sec"])
+            scene_durations.append(dur)
+            if idx > 0:
+                transition_offsets_ms.append(int(round(total_duration * 1000)))
             total_duration += dur
-            frames = max(30, int(round(dur * 30)))
+
+            # Pad every non-final clip by XFADE_SEC so xfade overlap matches exact audio length
+            clip_dur = dur + (XFADE_SEC if idx < len(scenes) - 1 else 0.0)
+            frames = max(30, int(round(clip_dur * 30)))
 
             visual_src = Path(scene["visual_path"]) if scene.get("visual_path") else None
-            png_fallback = settings.out_dir / "visuals" / f"script_{script_id}" / f"scene_{order_no:02d}.png"
+            hud_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"scene_{order_no:02d}.png"
             if not visual_src or not visual_src.exists():
-                visual_src = png_fallback
+                visual_src = hud_png
             if not visual_src.exists():
                 raise FileNotFoundError(f"Visual missing for scene {order_no}: {visual_src}")
 
             clip_mp4 = clips_dir / f"scene_{order_no:02d}.mp4"
-            if visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
+            if visual_src.suffix.lower() in {".mp4", ".mov", ".webm"} and hud_png.exists():
+                # Composite transparent broadcast HUD over real moving Pexels videography!
+                _run_ffmpeg(
+                    [
+                        "ffmpeg", "-y",
+                        "-stream_loop", "-1", "-i", str(visual_src),
+                        "-loop", "1", "-i", str(hud_png),
+                        "-t", f"{clip_dur:.3f}",
+                        "-filter_complex",
+                        (
+                            "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+                            "crop=1080:1920,fps=30,eq=brightness=-0.04:saturation=0.95[bg];"
+                            "[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                        ),
+                        "-map", "[vout]", "-an",
+                        "-c:v", "h264_videotoolbox", "-b:v", "6M",
+                        str(clip_mp4),
+                    ]
+                )
+            elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(visual_src),
-                        "-t", f"{dur:.3f}",
+                        "-t", f"{clip_dur:.3f}",
                         "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
                         "-an", "-c:v", "h264_videotoolbox", "-b:v", "6M",
                         str(clip_mp4),
@@ -129,7 +210,7 @@ def render_script_video(
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y", "-loop", "1", "-i", str(visual_src),
-                        "-t", f"{dur:.3f}",
+                        "-t", f"{clip_dur:.3f}",
                         "-vf", vf,
                         "-an", "-c:v", "h264_videotoolbox", "-b:v", "6M",
                         str(clip_mp4),
@@ -158,61 +239,78 @@ def render_script_video(
                 )
             voice_clips.append(voice_wav)
 
-        # Concat video clips
-        v_list = work_dir / "video_concat.txt"
-        v_list.write_text("\n".join(f"file '{c.resolve()}'" for c in scene_clips), encoding="utf-8")
+        # Join scene clips with smooth xfade transitions
         raw_video = work_dir / "video_raw.mp4"
-        _run_ffmpeg(
-            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(v_list), "-c", "copy", str(raw_video)]
-        )
+        _concat_with_xfade(scene_clips, scene_durations, raw_video)
 
-        # Concat voice clips
+        # Concat voice clips + apply studio condenser vocal EQ & warm compression
         a_list = work_dir / "voice_concat.txt"
         a_list.write_text("\n".join(f"file '{a.resolve()}'" for a in voice_clips), encoding="utf-8")
         voice_mix = work_dir / "voice_full.wav"
         _run_ffmpeg(
-            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list), "-c", "copy", str(voice_mix)]
+            [
+                "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list),
+                "-af",
+                (
+                    "highpass=f=85,"
+                    "equalizer=f=210:t=q:w=1.2:g=2.5,"
+                    "equalizer=f=3200:t=q:w=1.5:g=1.8,"
+                    "acompressor=threshold=-18dB:ratio=2.8:attack=12:release=140,"
+                    "aresample=44100"
+                ),
+                "-c:a", "pcm_s16le",
+                str(voice_mix),
+            ]
         )
 
-        # Mix voice + sidechain-ducked BGM + loudnorm
+        # Build audio master: voice + sidechain-ducked BGM + subtle transition whoosh SFX + loudnorm
         bgm_track = _select_bgm_track()
+        whoosh_sfx = settings.assets_dir / "sfx" / "whoosh_transition.wav"
         mixed_audio = work_dir / "audio_master.wav"
-        if bgm_track and bgm_track.exists():
-            _run_ffmpeg(
-                [
-                    "ffmpeg", "-y",
-                    "-i", str(voice_mix),
-                    "-stream_loop", "-1", "-i", str(bgm_track),
-                    "-t", f"{total_duration:.3f}",
-                    "-filter_complex",
-                    (
-                        "[0:a]aresample=44100,asplit=2[v1][v2];"
-                        "[1:a]aresample=44100,volume=0.28[bgm];"
-                        "[bgm][v2]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[ducked];"
-                        "[v1][ducked]amix=inputs=2:duration=first:dropout_transition=2,"
-                        "loudnorm=I=-14:LRA=11:TP=-1.5,aresample=44100[outa]"
-                    ),
-                    "-map", "[outa]", "-c:a", "pcm_s16le",
-                    str(mixed_audio),
-                ]
-            )
-        else:
-            _run_ffmpeg(
-                [
-                    "ffmpeg", "-y", "-i", str(voice_mix),
-                    "-af", "loudnorm=I=-14:LRA=11:TP=-1.5,aresample=44100",
-                    "-c:a", "pcm_s16le",
-                    str(mixed_audio),
-                ]
-            )
 
-        # Build Chromium-shaped RGBA PNG caption overlay track (works without libass!)
+        audio_cmd = ["ffmpeg", "-y", "-i", str(voice_mix)]
+        filter_parts: list[str] = ["[0:a]aresample=44100,asplit=2[v1][v2]"]
+        mix_inputs = ["[v1]"]
+        next_in = 1
+
+        if bgm_track and bgm_track.exists():
+            audio_cmd.extend(["-stream_loop", "-1", "-i", str(bgm_track)])
+            filter_parts.append(
+                f"[{next_in}:a]aresample=44100,volume=0.26[bgm];"
+                f"[bgm][v2]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[ducked]"
+            )
+            mix_inputs.append("[ducked]")
+            next_in += 1
+
+        if whoosh_sfx.exists() and transition_offsets_ms:
+            for s_idx, delay_ms in enumerate(transition_offsets_ms):
+                audio_cmd.extend(["-i", str(whoosh_sfx)])
+                filter_parts.append(
+                    f"[{next_in}:a]aresample=44100,volume=0.35,adelay={delay_ms}|{delay_ms}[sfx{s_idx}]"
+                )
+                mix_inputs.append(f"[sfx{s_idx}]")
+                next_in += 1
+
+        audio_cmd.extend(["-t", f"{total_duration:.3f}"])
+        if len(mix_inputs) > 1:
+            filter_parts.append(
+                f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:duration=first:normalize=0,"
+                f"loudnorm=I=-14:LRA=11:TP=-1.5,aresample=44100[outa]"
+            )
+            audio_cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", "[outa]"])
+        else:
+            audio_cmd.extend(["-af", "loudnorm=I=-14:LRA=11:TP=-1.5,aresample=44100"])
+
+        audio_cmd.extend(["-c:a", "pcm_s16le", str(mixed_audio)])
+        _run_ffmpeg(audio_cmd)
+
+        # Build Chromium-shaped RGBA PNG caption overlay track
         cap_concat = build_caption_overlay_concat(
             script_id=script_id,
             out_dir=work_dir,
             total_duration=total_duration,
             font_scale=font_scale,
-            use_mlx_whisper=use_mlx_whisper,
+            use_mlx_whisper=effective_whisper,
         )
         overlay_y = max(1220, 1920 - margin_v - 260)
 

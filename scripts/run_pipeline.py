@@ -83,7 +83,10 @@ def main() -> None:
     if args.scrape:
         out["scrape"] = run_all_scrapers(include_youtube=True)
     if args.demo_seed:
-        out["demo_topic_id"] = _ensure_demo_topic()
+        demo_id = _ensure_demo_topic()
+        out["demo_topic_id"] = demo_id
+        if args.topic_id is None:
+            args.topic_id = demo_id
     if args.rank:
         out["rank"] = rank_pending_topics()
     if args.rerender_script is not None:

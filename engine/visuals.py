@@ -1,4 +1,4 @@
-"""Playwright HTML-to-PNG 1080x1920 template renderer + asset ledger tracking."""
+"""Playwright HTML-to-PNG 1080x1920 template renderer + cinematic backdrop & videography HUD support."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
-from engine.stock import fetch_scene_broll
+from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -47,7 +47,7 @@ def _file_to_data_uri(img_path: Path) -> str:
 
 
 def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
-    """Render 1080x1920 PNG cards via Playwright (and fetch B-roll when use_broll=1)."""
+    """Render 1080x1920 PNG cards/HUDs via Playwright and bind stock videography or studio backdrops."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
@@ -60,6 +60,8 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
 
     out_dir = settings.out_dir / "visuals" / f"script_{script_id}"
     out_dir.mkdir(parents=True, exist_ok=True)
+    stock_dir = settings.assets_dir / "stock" / f"script_{script_id}"
+    stock_dir.mkdir(parents=True, exist_ok=True)
 
     env = Environment(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
@@ -82,12 +84,21 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
 
                     broll_uri = ""
                     broll_video_path = ""
+                    transparent_hud = False
+
                     if int(scene.get("use_broll") or 0) == 1:
                         broll = fetch_scene_broll(scene)
                         if broll["kind"] == "image":
                             broll_uri = _file_to_data_uri(Path(broll["path"]))
                         else:
                             broll_video_path = broll["path"]
+                            transparent_hud = True
+                    else:
+                        # Every scene gets a distinct studio depth-of-field bokeh backdrop
+                        studio_bg = _cinematic_studio_backdrop(
+                            stock_dir / f"studio_bg_{order_no:02d}.png", seed_idx=order_no
+                        )
+                        broll_uri = _file_to_data_uri(studio_bg)
 
                     tpl = env.get_template(template_name)
                     html = tpl.render(
@@ -98,6 +109,7 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
                         headline=scene.get("on_screen_headline") or script["title"],
                         subtext=scene.get("on_screen_subtext") or scene["narration_text"][:130],
                         broll_image_uri=broll_uri,
+                        transparent_hud=transparent_hud,
                     )
 
                     html_path = out_dir / f"scene_{order_no:02d}.html"
@@ -106,7 +118,11 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
 
                     page.goto(f"file://{html_path}", wait_until="load")
                     page.evaluate("() => document.fonts.ready")
-                    page.screenshot(path=str(png_path), full_page=False)
+                    page.screenshot(
+                        path=str(png_path),
+                        full_page=False,
+                        omit_background=transparent_hud,
+                    )
 
                     sqlite_store.execute(
                         "UPDATE scenes SET visual_path = ? WHERE id = ?",
@@ -117,7 +133,12 @@ def render_scene_visuals(script_id: int) -> list[dict[str, Any]]:
                         INSERT INTO assets (scene_id, asset_type, path, license_type, source_url, copyright_safe, created_at)
                         VALUES (?, 'image', ?, 'original_template', ?, 1, ?)
                         """,
-                        (int(scene["id"]), str(png_path), f"template://{template_name}", utcnow_iso()),
+                        (
+                            int(scene["id"]),
+                            str(png_path),
+                            f"template://{template_name}",
+                            utcnow_iso(),
+                        ),
                     )
                     rendered.append(
                         {

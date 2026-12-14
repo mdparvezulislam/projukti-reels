@@ -53,7 +53,7 @@ class Settings(BaseSettings):
 
     # Defaults
     default_language: Literal["bn", "en"] = "bn"
-    default_tts_provider: Literal["edge", "gemini"] = "edge"
+    default_tts_provider: Literal["auto", "edge", "gemini"] = "edge"
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
     default_gemini_voice: str = "Kore"
