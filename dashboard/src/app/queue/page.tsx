@@ -2,7 +2,14 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Clapperboard, Play, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import {
+  Clapperboard,
+  Play,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from "lucide-react";
 import {
   apiFetch,
   type HealthInfo,
@@ -16,6 +23,47 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+
+const QUICK_TEMPLATES: Array<{
+  label: string;
+  genre: "story" | "tech" | "news" | "tutorial";
+  scenes: number;
+  title: string;
+  details: string;
+}> = [
+  {
+    label: "Moral Story (Bangla)",
+    genre: "story",
+    scenes: 6,
+    title: "রাইসা ও চালাক শিয়ালের গল্প",
+    details:
+      "রাইসা নামের এক বুদ্ধিমতী মেয়ে বিকেলে বনের পাশ দিয়ে বাড়ি ফিরছিল। হঠাৎ এক চালাক শিয়াল মিষ্টি কথায় তাকে ভুলিয়ে খাবার নিতে চাইল। রাইসা ভয় না পেয়ে বুদ্ধি খাটিয়ে শিয়ালকে বোকা বানিয়ে নিরাপদে বাড়ি ফিরে এল। শিক্ষা: বিপদে মাথা ঠান্ডা রাখলে বুদ্ধির জোরে সব ফাঁদ এড়ানো যায়।",
+  },
+  {
+    label: "AI Tool Breakdown",
+    genre: "tech",
+    scenes: 6,
+    title: "২০২৬ সালের সেরা ফ্রি AI অটোমেশন টুল",
+    details:
+      "১. কোন নতুন AI টুলটি এখন ডেভেলপার ও ক্রিয়েটরদের সময় বাঁচাচ্ছে। ২. পুরনো ম্যানুয়াল কাজের তুলনায় স্পিড ও কোয়ালিটি কেমন। ৩. কীভাবে লোকাল বা ক্লাউডে ফ্রি-তে শুরু করবেন।",
+  },
+  {
+    label: "Coding Tip",
+    genre: "tutorial",
+    scenes: 5,
+    title: "পাইথন ও FastAPI দিয়ে সুপার-ফাস্ট API টিপস",
+    details:
+      "কীভাবে async ওয়ার্কার এবং SQLite WAL মোড দিয়ে কোনো ভারী Redis সার্ভার ছাড়াই Mac Mini M1-এ ব্যাকগ্রাউন্ড জব প্রসেস করা যায়, ৩টি প্র্যাকটিক্যাল কোড ধাপসহ।",
+  },
+  {
+    label: "Before vs After",
+    genre: "tech",
+    scenes: 6,
+    title: "ম্যানুয়াল ভিডিও এডিটিং বনাম ১০০% অটোমেটেড AI স্টুডিও",
+    details:
+      "আগে ঘণ্টার পর ঘণ্টা স্ক্রিপ্ট, ভয়েসওভার আর সাবটাইটেল বসাতে লাগত। এখন ১ ক্লিকে স্ক্রিপ্ট, ন্যাচারাল ভয়েস, মোশন কার্ড ও ক্যাপশনসহ রিল তৈরি হয়—বাস্তব তুলনা ও লাভ।",
+  },
+];
 
 export default function QueuePage() {
   const [activeTab, setActiveTab] = useState("scripts");
@@ -84,7 +132,7 @@ export default function QueuePage() {
         });
     };
     sync();
-    const timer = setInterval(sync, 5000);
+    const timer = setInterval(sync, 4000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -122,6 +170,19 @@ export default function QueuePage() {
     }
   }
 
+  async function handleClearJobs() {
+    setBusyAction("clear-jobs");
+    try {
+      await apiFetch("/api/jobs/clear?include_queued=true", { method: "POST" });
+      setNotice("Cleared finished and queued jobs.");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to clear jobs");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleGenerate(language: "bn" | "en", topicId?: number) {
     setBusyAction(topicId ? `topic-${topicId}` : `gen-${language}`);
     setNotice("");
@@ -146,10 +207,38 @@ export default function QueuePage() {
     }
   }
 
+  async function handleExpandBrief() {
+    if (!customTitle.trim()) {
+      setError("Enter a video title first, then click AI Expand Title.");
+      return;
+    }
+    setBusyAction("expand");
+    setError("");
+    try {
+      const res = await apiFetch<{ details: string; provider: string }>(
+        "/api/scripts/expand-brief",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: customTitle.trim(),
+            genre: customGenre,
+            language: customLang,
+          }),
+        }
+      );
+      setCustomDetails(res.details);
+      setNotice(`Expanded story/script brief using ${res.provider}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to expand title");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleCustomSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!customTitle.trim() || customDetails.trim().length < 10) {
-      setError("Please enter a title and at least 10 characters of story or video details.");
+    if (!customTitle.trim()) {
+      setError("Please enter a title or topic.");
       return;
     }
     setBusyAction("custom");
@@ -170,7 +259,7 @@ export default function QueuePage() {
       });
       setNotice(
         res.job_id
-          ? `Custom ${customGenre} video queued (Job #${res.job_id}). Watch Worker Jobs or Renders & QC.`
+          ? `Custom ${customGenre} video queued (Job #${res.job_id}). Watch progress below.`
           : `Custom script #${res.script_id} created! Open Studio to review.`
       );
       setCustomTitle("");
@@ -192,7 +281,7 @@ export default function QueuePage() {
             Production Queue
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Scraped tech signals, custom stories, ranked topics, and generated Bangla / English reels.
+            Scraped tech signals, custom AI stories, ranked topics, and Bangla / English reels.
           </p>
         </div>
 
@@ -288,28 +377,63 @@ export default function QueuePage() {
         <TabsContent value="custom">
           <form
             onSubmit={handleCustomSubmit}
-            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            className="space-y-5 rounded-md border border-[#1E293B] bg-[#101624] p-5"
           >
             <div>
               <h2 className="text-base font-semibold text-[#F8FAFC]">
-                Custom Story &amp; Topic Video Generator
+                Custom Story &amp; AI Title-to-Video Creator
               </h2>
               <p className="mt-1 text-xs text-[#94A3B8]">
-                Create any custom reel—from a story like &ldquo;Raisa and the Fox&rdquo; to custom tech tutorials or explainers.
+                Pick a starter template or enter any title (even without details) and let Gemini generate scenes, voiceover, and motion graphics.
               </p>
+            </div>
+
+            {/* Quick One-Click Templates */}
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-[#94A3B8]">Quick Templates</div>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => {
+                      setCustomTitle(tpl.title);
+                      setCustomDetails(tpl.details);
+                      setCustomGenre(tpl.genre);
+                      setCustomScenes(tpl.scenes);
+                      setCustomLang("bn");
+                    }}
+                    className="min-h-[36px] rounded-md border border-[#334155] bg-[#090D16] px-3 text-xs font-medium text-[#CBD5E1] hover:border-[#06B6D4] hover:text-[#F8FAFC]"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="custom-title">Video Title / Topic</Label>
-                <Input
-                  id="custom-title"
-                  required
-                  placeholder="e.g., Raisa and the Fox Story / রাইসা ও চালাক শিয়ালের গল্প"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="custom-title"
+                    required
+                    placeholder="e.g., Raisa and the Fox Story / রাইসা ও চালাক শিয়ালের গল্প"
+                    value={customTitle}
+                    onChange={(e) => setCustomTitle(e.target.value)}
+                    className="h-11 bg-[#090D16] border-[#1E293B]"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyAction !== null}
+                    onClick={handleExpandBrief}
+                    className="h-11 shrink-0 border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE] hover:bg-[#06B6D4]/20"
+                  >
+                    <Wand2 className="mr-1.5 h-3.5 w-3.5" />
+                    {busyAction === "expand" ? "Expanding…" : "AI Expand"}
+                  </Button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -346,12 +470,13 @@ export default function QueuePage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="custom-details">Story Plot / Video Details &amp; Instructions</Label>
+              <Label htmlFor="custom-details">
+                Story Plot / Video Details (Optional — leave blank to auto-generate from Title)
+              </Label>
               <Textarea
                 id="custom-details"
-                required
                 rows={4}
-                placeholder="Write characters, plot points, dialogue mood, moral, or specific points you want covered in each scene..."
+                placeholder="Click 'AI Expand' above or write characters, plot points, dialogue, moral, or tech notes..."
                 value={customDetails}
                 onChange={(e) => setCustomDetails(e.target.value)}
                 className="bg-[#090D16] border-[#1E293B]"
@@ -540,7 +665,19 @@ export default function QueuePage() {
           )}
         </TabsContent>
 
-        <TabsContent value="jobs">
+        <TabsContent value="jobs" className="space-y-3">
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busyAction !== null || jobs.length === 0}
+              onClick={handleClearJobs}
+              className="min-h-[36px] border-[#334155] bg-[#101624] text-xs text-[#CBD5E1]"
+            >
+              Clear All Jobs
+            </Button>
+          </div>
           <div className="divide-y divide-[#1E293B] rounded-md border border-[#1E293B] bg-[#101624]">
             {jobs.length === 0 ? (
               <div className="p-8 text-center text-sm text-[#94A3B8]">No background jobs recorded.</div>

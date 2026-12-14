@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, ShieldCheck, Trash2, Wrench } from "lucide-react";
+import { Maximize2, RefreshCw, ShieldCheck, Trash2, Wrench } from "lucide-react";
 import { apiFetch, outMediaUrl, type RenderItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ export default function RendersPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<RenderItem | null>(null);
+  const [fullscreenItem, setFullscreenItem] = useState<RenderItem | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -112,7 +113,7 @@ export default function RendersPage() {
             Renders &amp; QC Guard
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            1080×1920 VideoToolbox MP4s, Gemini QC scores, pHash duplicate signatures, and permanent cleanup.
+            1080×1920 VideoToolbox MP4s, fullscreen preview, Gemini QC scores, pHash signatures, and permanent cleanup.
           </p>
         </div>
         <Button
@@ -202,6 +203,16 @@ export default function RendersPage() {
                 </div>
 
                 <div className="mt-auto flex flex-wrap items-center gap-2">
+                  {videoUrl && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setFullscreenItem(r)}
+                      className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                    >
+                      <Maximize2 className="mr-1.5 h-3.5 w-3.5" /> Fullscreen
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
@@ -245,6 +256,29 @@ export default function RendersPage() {
         </div>
       )}
 
+      {/* Fullscreen Theater Video Preview */}
+      <Dialog open={fullscreenItem !== null} onOpenChange={(open) => !open && setFullscreenItem(null)}>
+        <DialogContent className="max-w-lg border-[#1E293B] bg-[#090D16] p-4 text-[#F8FAFC]">
+          <DialogHeader>
+            <DialogTitle className="text-sm">
+              #{fullscreenItem?.id} — {fullscreenItem?.script_title || `Script #${fullscreenItem?.script_id}`}
+            </DialogTitle>
+          </DialogHeader>
+          {fullscreenItem && (
+            <div className="mx-auto aspect-[9/16] h-[78dvh] max-h-[820px] overflow-hidden rounded border border-[#1E293B] bg-black">
+              <video
+                controls
+                autoPlay
+                playsInline
+                src={outMediaUrl(fullscreenItem.final_mp4)}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Permanent Delete Confirmation */}
       <Dialog open={confirmDelete !== null} onOpenChange={(open) => !open && setConfirmDelete(null)}>
         <DialogContent className="border-[#1E293B] bg-[#101624] text-[#F8FAFC]">
           <DialogHeader>

@@ -210,3 +210,93 @@ def test_custom_story_script_endpoint(tmp_path: Path, monkeypatch: pytest.Monkey
         assert body["scene_count"] == 5
         row = test_store.query_one("SELECT genre, scene_count FROM scripts WHERE id = ?", (body["script_id"],))
         assert row is not None and row["genre"] == "story"
+
+
+def test_expand_brief_and_custom_empty_details(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    test_store = SQLiteStore(tmp_path / "expand.db")
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+
+    with TestClient(app) as client:
+        exp_res = client.post(
+            "/api/scripts/expand-brief",
+            json={"title": "Raisa and the Clever Fox", "genre": "story", "language": "bn"},
+        )
+        assert exp_res.status_code == 200
+        exp_body = exp_res.json()
+        assert len(exp_body["details"]) > 20
+        assert exp_body["provider"]
+
+        custom_res = client.post(
+            "/api/scripts/custom",
+            json={
+                "title": "Raisa and the Clever Fox",
+                "details": "",
+                "genre": "story",
+                "language": "bn",
+                "scene_count": 5,
+                "auto_render": False,
+            },
+        )
+        assert custom_res.status_code == 200
+        c_body = custom_res.json()
+        assert c_body["scene_count"] == 5
+        assert c_body["genre"] == "story"
+
+
+def test_shared_render_file_reference_and_job_recovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    test_store = SQLiteStore(tmp_path / "recovery.db")
+    out_renders = tmp_path / "out" / "renders" / "script_1"
+    out_renders.mkdir(parents=True, exist_ok=True)
+    shared_mp4 = out_renders / "projukti_reel_1_shared.mp4"
+    shared_mp4.write_bytes(b"mp4data")
+
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.settings.out_dir", tmp_path / "out")
+
+    sid = test_store.execute(
+        """
+        INSERT INTO scripts (title, language, hook, seo_description, hashtags_json, body_json, scene_count, status, created_at, updated_at)
+        VALUES ('SharedRef', 'bn', 'Hook', 'Desc', '[]', '{}', 1, 'rendered', ?, ?)
+        """,
+        (utcnow_iso(), utcnow_iso()),
+    )
+    rid1 = test_store.execute(
+        "INSERT INTO renders (script_id, final_mp4, thumbnail_path, duration_sec, resolution, qc_score, qc_passed, status, created_at) VALUES (?, ?, '', 10.0, '1080x1920', 90.0, 1, 'qc_passed', ?)",
+        (sid, str(shared_mp4), utcnow_iso()),
+    )
+    rid2 = test_store.execute(
+        "INSERT INTO renders (script_id, final_mp4, thumbnail_path, duration_sec, resolution, qc_score, qc_passed, status, created_at) VALUES (?, ?, '', 10.0, '1080x1920', 92.0, 1, 'qc_passed', ?)",
+        (sid, str(shared_mp4), utcnow_iso()),
+    )
+
+    # Seed an orphaned 'running' job and a 'queued' job before lifespan starts
+    orphaned_job_id = test_store.create_job("render_script", {"script_id": sid})
+    test_store.update_job(orphaned_job_id, status="running", logs="Started prior run")
+    queued_job_id = test_store.create_job("render_script", {"script_id": sid})
+
+    with TestClient(app) as client:
+        # Orphaned 'running' job should have been marked failed on worker start
+        j_res = client.get(f"/api/jobs/{orphaned_job_id}")
+        assert j_res.status_code == 200
+        assert j_res.json()["status"] == "failed"
+        assert "Interrupted by server restart" in j_res.json()["logs"]
+
+        # Deleting first sibling render keeps shared_mp4 intact
+        d1 = client.delete(f"/api/renders/{rid1}")
+        assert d1.status_code == 200
+        assert shared_mp4.exists()
+
+        # Deleting last render removes shared_mp4
+        d2 = client.delete(f"/api/renders/{rid2}")
+        assert d2.status_code == 200
+        assert not shared_mp4.exists()
+
+        # Clear all jobs clears both failed and queued jobs
+        clr = client.post("/api/jobs/clear?include_queued=true")
+        assert clr.status_code == 200
+        assert client.get(f"/api/jobs/{orphaned_job_id}").status_code == 404
+        assert client.get(f"/api/jobs/{queued_job_id}").status_code == 404

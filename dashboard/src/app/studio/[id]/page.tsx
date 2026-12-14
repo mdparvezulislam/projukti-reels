@@ -3,15 +3,30 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Check, Film, Image as ImageIcon, Volume2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Film,
+  Image as ImageIcon,
+  Maximize2,
+  Volume2,
+  X,
+} from "lucide-react";
 import {
   apiFetch,
   outMediaUrl,
+  type JobItem,
   type SceneItem,
   type ScriptItem,
 } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,6 +55,8 @@ export default function StudioDetailPage() {
   const [script, setScript] = useState<ScriptItem | null>(null);
   const [scenes, setScenes] = useState<SceneItem[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [renderJob, setRenderJob] = useState<JobItem | null>(null);
+  const [fullscreenUrl, setFullscreenUrl] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [error, setError] = useState<string>("");
 
@@ -72,6 +89,30 @@ export default function StudioDetailPage() {
       active = false;
     };
   }, [scriptId]);
+
+  // Poll active render job until completion or failure
+  useEffect(() => {
+    if (!renderJob || !["queued", "running"].includes(renderJob.status)) return;
+    let active = true;
+    const timer = setInterval(() => {
+      apiFetch<JobItem>(`/api/jobs/${renderJob.id}`)
+        .then((job) => {
+          if (!active) return;
+          setRenderJob(job);
+          if (job.status === "completed") {
+            setStatusMsg("Full reel rendered and QC verified! Preview below or in Renders & QC.");
+            load();
+          } else if (job.status === "failed") {
+            setError("Render job failed. Check logs below.");
+          }
+        })
+        .catch(() => {});
+    }, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [renderJob, load]);
 
   function updateLocalScene(sceneId: number, patch: Partial<SceneItem>) {
     setScenes((prev) => prev.map((s) => (s.id === sceneId ? { ...s, ...patch } : s)));
@@ -119,7 +160,7 @@ export default function StudioDetailPage() {
     try {
       await apiFetch(`/api/scenes/${sceneId}/regenerate-visual`, { method: "POST" });
       await load();
-      setStatusMsg("Playwright 1080×1920 visuals regenerated.");
+      setStatusMsg("Playwright 1080×1920 animated visuals regenerated.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Visual render failed");
     } finally {
@@ -129,11 +170,14 @@ export default function StudioDetailPage() {
 
   async function startFullRender() {
     setBusy("render");
+    setError("");
     try {
       const res = await apiFetch<{ job_id: number }>(`/api/renders/start/${scriptId}`, {
         method: "POST",
       });
-      setStatusMsg(`Full FFmpeg VideoToolbox render queued (Job #${res.job_id}). Check Renders & QC.`);
+      const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
+      setRenderJob(job);
+      setStatusMsg(`Render Job #${res.job_id} queued — tracking live progress below.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Render queue failed");
     } finally {
@@ -160,6 +204,9 @@ export default function StudioDetailPage() {
     );
   }
 
+  const latestRender = script.renders && script.renders.length > 0 ? script.renders[0] : null;
+  const latestVideoUrl = latestRender ? outMediaUrl(latestRender.final_mp4) : "";
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-start sm:justify-between">
@@ -177,7 +224,12 @@ export default function StudioDetailPage() {
             <Badge variant="outline" className="font-mono text-xs uppercase text-[#06B6D4]">
               {script.language}
             </Badge>
-            <Badge variant="outline" className="font-mono text-xs uppercase text-[#F59E0B]">
+            {script.genre && (
+              <Badge variant="outline" className="font-mono text-xs uppercase text-[#FBBF24]">
+                {script.genre}
+              </Badge>
+            )}
+            <Badge variant="outline" className="font-mono text-xs uppercase text-[#10B981]">
               {script.status}
             </Badge>
           </div>
@@ -206,13 +258,59 @@ export default function StudioDetailPage() {
           <Button
             type="button"
             onClick={startFullRender}
-            disabled={busy !== null}
+            disabled={busy !== null || (renderJob !== null && ["queued", "running"].includes(renderJob.status))}
             className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
           >
-            <Film className="mr-1.5 h-4 w-4" /> Render Full Reel
+            <Film className="mr-1.5 h-4 w-4" />
+            {renderJob && ["queued", "running"].includes(renderJob.status)
+              ? `Rendering (${renderJob.status})…`
+              : "Render Full Reel"}
           </Button>
         </div>
       </div>
+
+      {renderJob && (
+        <div className="space-y-2 rounded-md border border-[#1E293B] bg-[#101624] p-4">
+          <div className="flex items-center justify-between font-mono text-xs">
+            <span className="text-[#06B6D4]">RENDER JOB #{renderJob.id}</span>
+            <Badge variant="outline" className="uppercase">{renderJob.status}</Badge>
+          </div>
+          {renderJob.logs && (
+            <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">
+              {renderJob.logs}
+            </pre>
+          )}
+        </div>
+      )}
+
+      {latestRender && latestVideoUrl && (
+        <div className="flex flex-col items-start justify-between gap-4 rounded-md border border-[#10B981]/35 bg-[#101624] p-4 sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <div className="font-mono text-xs text-[#10B981]">
+              LATEST RENDER #{latestRender.id} • {latestRender.duration_sec.toFixed(1)}s • QC {latestRender.qc_score}
+            </div>
+            <div className="text-sm text-[#CBD5E1]">
+              {latestRender.llm_fix_notes || "Rendered and ready for review."}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setFullscreenUrl(latestVideoUrl)}
+              className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+            >
+              <Maximize2 className="mr-1.5 h-3.5 w-3.5" /> Fullscreen Preview
+            </Button>
+            <Link
+              href="/renders"
+              className="inline-flex min-h-[40px] items-center rounded-md bg-[#06B6D4] px-3.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            >
+              Open Renders &amp; QC →
+            </Link>
+          </div>
+        </div>
+      )}
 
       {statusMsg && (
         <div role="status" className="rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-4 py-2.5 text-sm text-[#67E8F9]">
@@ -421,6 +519,25 @@ export default function StudioDetailPage() {
           );
         })}
       </div>
+
+      <Dialog open={fullscreenUrl !== null} onOpenChange={(open) => !open && setFullscreenUrl(null)}>
+        <DialogContent className="max-w-lg border-[#1E293B] bg-[#090D16] p-4 text-[#F8FAFC]">
+          <DialogHeader>
+            <DialogTitle className="text-sm">{script.title}</DialogTitle>
+          </DialogHeader>
+          {fullscreenUrl && (
+            <div className="mx-auto aspect-[9/16] h-[78dvh] max-h-[820px] overflow-hidden rounded border border-[#1E293B] bg-black">
+              <video
+                controls
+                autoPlay
+                playsInline
+                src={fullscreenUrl}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
