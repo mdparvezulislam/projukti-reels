@@ -4,12 +4,19 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Check,
   Film,
   Image as ImageIcon,
   Maximize2,
+  Mic,
+  Plus,
+  Sparkles,
+  Trash2,
   Volume2,
+  Wand2,
   X,
 } from "lucide-react";
 import {
@@ -57,6 +64,11 @@ export default function StudioDetailPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [renderJob, setRenderJob] = useState<JobItem | null>(null);
   const [fullscreenUrl, setFullscreenUrl] = useState<string | null>(null);
+  const [quality, setQuality] = useState<"standard" | "high" | "ultra">("high");
+  const [ttsProvider, setTtsProvider] = useState<"auto" | "gemini" | "edge">("auto");
+  const [aiNotes, setAiNotes] = useState<Record<number, string>>({});
+  const [newSceneHint, setNewSceneHint] = useState("");
+  const [mediaTick, setMediaTick] = useState<number>(1);
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [error, setError] = useState<string>("");
 
@@ -65,6 +77,7 @@ export default function StudioDetailPage() {
       const data = await apiFetch<ScriptItem>(`/api/scripts/${scriptId}`);
       setScript(data);
       setScenes(data.scenes || []);
+      setMediaTick((t) => t + 1);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load script");
@@ -90,7 +103,7 @@ export default function StudioDetailPage() {
     };
   }, [scriptId]);
 
-  // Poll active render job until completion or failure
+  // Poll active render / auto-perfect job until completion or failure
   useEffect(() => {
     if (!renderJob || !["queued", "running"].includes(renderJob.status)) return;
     let active = true;
@@ -100,7 +113,9 @@ export default function StudioDetailPage() {
           if (!active) return;
           setRenderJob(job);
           if (job.status === "completed") {
-            setStatusMsg("Full reel rendered and QC verified! Preview below or in Renders & QC.");
+            setStatusMsg(
+              "Reel & QC finished successfully! Watch Fullscreen Preview below or open Renders & QC."
+            );
             load();
           } else if (job.status === "failed") {
             setError("Render job failed. Check logs below.");
@@ -120,6 +135,7 @@ export default function StudioDetailPage() {
 
   async function saveScene(scene: SceneItem) {
     setBusy(`save-${scene.id}`);
+    setError("");
     try {
       await apiFetch(`/api/scenes/${scene.id}`, {
         method: "PATCH",
@@ -144,10 +160,11 @@ export default function StudioDetailPage() {
 
   async function testVoice(sceneId: number) {
     setBusy(`voice-${sceneId}`);
+    setError("");
     try {
       await apiFetch(`/api/scenes/${sceneId}/preview-voice`, { method: "POST" });
       await load();
-      setStatusMsg("Voice audio synthesized.");
+      setStatusMsg("Voice audio synthesized and player updated.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Voice synthesis failed");
     } finally {
@@ -155,8 +172,105 @@ export default function StudioDetailPage() {
     }
   }
 
+  async function synthesizeAllVoices(onlyMissing: boolean) {
+    setBusy("all-voices");
+    setError("");
+    try {
+      await apiFetch(`/api/scripts/${scriptId}/synthesize-voices`, {
+        method: "POST",
+        body: JSON.stringify({
+          only_missing: onlyMissing,
+          tts_provider: ttsProvider,
+        }),
+      });
+      await load();
+      setStatusMsg(
+        onlyMissing
+          ? "Missing scene voices generated successfully!"
+          : "All scene voices regenerated!"
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Batch voice generation failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function aiUpgradeScene(sceneId: number) {
+    setBusy(`ai-${sceneId}`);
+    setError("");
+    try {
+      await apiFetch(`/api/scenes/${sceneId}/ai-rewrite`, {
+        method: "POST",
+        body: JSON.stringify({
+          instruction: aiNotes[sceneId] || "",
+          regenerate_media: true,
+        }),
+      });
+      setAiNotes((prev) => ({ ...prev, [sceneId]: "" }));
+      await load();
+      setStatusMsg("Scene upgraded with AI rewrite + fresh voice & visual.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI scene upgrade failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function moveScene(sceneId: number, direction: "up" | "down") {
+    setBusy(`move-${sceneId}`);
+    setError("");
+    try {
+      await apiFetch(`/api/scripts/${scriptId}/scenes/${sceneId}/move`, {
+        method: "POST",
+        body: JSON.stringify({ direction }),
+      });
+      await load();
+      setStatusMsg(`Scene moved ${direction}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reorder failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function removeScene(sceneId: number) {
+    setBusy(`del-${sceneId}`);
+    setError("");
+    try {
+      await apiFetch(`/api/scripts/${scriptId}/scenes/${sceneId}`, {
+        method: "DELETE",
+      });
+      await load();
+      setStatusMsg("Scene removed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete scene failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function addScene() {
+    setBusy("add-scene");
+    setError("");
+    try {
+      await apiFetch(`/api/scripts/${scriptId}/scenes`, {
+        method: "POST",
+        body: JSON.stringify({ instruction: newSceneHint }),
+      });
+      setNewSceneHint("");
+      await load();
+      setStatusMsg("New scene added — click Test Voice or Generate Missing Voices.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Add scene failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function regenerateVisuals(sceneId: number) {
     setBusy(`vis-${sceneId}`);
+    setError("");
     try {
       await apiFetch(`/api/scenes/${sceneId}/regenerate-visual`, { method: "POST" });
       await load();
@@ -168,18 +282,50 @@ export default function StudioDetailPage() {
     }
   }
 
-  async function startFullRender() {
+  async function startFullRender(regenVoices = false) {
     setBusy("render");
     setError("");
     try {
       const res = await apiFetch<{ job_id: number }>(`/api/renders/start/${scriptId}`, {
         method: "POST",
+        body: JSON.stringify({
+          quality,
+          tts_provider: ttsProvider,
+          regenerate_voices: regenVoices,
+          regenerate_visuals: true,
+        }),
       });
       const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
       setRenderJob(job);
-      setStatusMsg(`Render Job #${res.job_id} queued — tracking live progress below.`);
+      setStatusMsg(
+        `New ${quality.toUpperCase()} render Job #${res.job_id} queued — tracking progress below.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Render queue failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runAiAutoPerfect() {
+    setBusy("auto-perfect");
+    setError("");
+    try {
+      const res = await apiFetch<{ job_id: number }>(`/api/scripts/${scriptId}/ai-perfect`, {
+        method: "POST",
+        body: JSON.stringify({
+          auto_render: true,
+          quality: "ultra",
+          tts_provider: ttsProvider,
+        }),
+      });
+      const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
+      setRenderJob(job);
+      setStatusMsg(
+        `AI Auto-Perfect + Ultra Render Job #${res.job_id} started — upgrading flow, voice & 1080p visuals.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI Auto-Perfect failed");
     } finally {
       setBusy(null);
     }
@@ -206,10 +352,12 @@ export default function StudioDetailPage() {
 
   const latestRender = script.renders && script.renders.length > 0 ? script.renders[0] : null;
   const latestVideoUrl = latestRender ? outMediaUrl(latestRender.final_mp4) : "";
+  const missingVoiceCount = scenes.filter((s) => !s.audio_path).length;
+  const jobActive = renderJob !== null && ["queued", "running"].includes(renderJob.status);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5">
         <div className="space-y-2">
           <Link
             href="/queue"
@@ -236,35 +384,97 @@ export default function StudioDetailPage() {
           <p className="text-sm text-[#94A3B8]">{script.hook}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        {/* Studio Action & Quality Control Bar */}
+        <div className="flex flex-wrap items-end gap-2.5 rounded-md border border-[#1E293B] bg-[#101624] p-3.5">
+          <div className="space-y-1">
+            <Label htmlFor="studio-quality" className="text-[11px] uppercase text-[#94A3B8]">
+              Export Quality
+            </Label>
+            <select
+              id="studio-quality"
+              value={quality}
+              onChange={(e) => setQuality(e.target.value as "standard" | "high" | "ultra")}
+              className="h-10 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
+            >
+              <option value="standard">Standard 1080p (10M)</option>
+              <option value="high">Studio High 1080p (12M)</option>
+              <option value="ultra">Ultra Cinematic (15M)</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="studio-voice" className="text-[11px] uppercase text-[#94A3B8]">
+              Voice Engine
+            </Label>
+            <select
+              id="studio-voice"
+              value={ttsProvider}
+              onChange={(e) => setTtsProvider(e.target.value as "auto" | "gemini" | "edge")}
+              className="h-10 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
+            >
+              <option value="auto">Auto (Gemini 3.8 + Edge)</option>
+              <option value="gemini">Gemini 3.8 Human Voice</option>
+              <option value="edge">Edge Neural (Bn-Phonics)</option>
+            </select>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => synthesizeAllVoices(missingVoiceCount > 0)}
+            disabled={busy !== null}
+            className={`min-h-[40px] text-xs ${
+              missingVoiceCount > 0
+                ? "border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A] hover:bg-[#F59E0B]/25"
+                : "border-[#334155] bg-[#161F33]"
+            }`}
+          >
+            <Mic className="mr-1.5 h-3.5 w-3.5" />
+            {busy === "all-voices"
+              ? "Synthesizing…"
+              : missingVoiceCount > 0
+                ? `Fix ${missingVoiceCount} Missing Voices`
+                : "Regenerate All Voices"}
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={runAiAutoPerfect}
+            disabled={busy !== null || jobActive}
+            className="min-h-[40px] border-[#06B6D4]/45 bg-[#06B6D4]/10 text-xs font-medium text-[#67E8F9] hover:bg-[#06B6D4]/20"
+          >
+            <Wand2 className="mr-1.5 h-3.5 w-3.5" /> AI Auto-Perfect &amp; Render
+          </Button>
+
           <Button
             type="button"
             variant="outline"
             onClick={() => setScriptStatus("approved")}
             disabled={busy !== null}
-            className="min-h-[44px] border-[#10B981]/40 bg-[#101624] text-[#10B981] hover:bg-[#10B981]/10"
+            className="min-h-[40px] border-[#10B981]/40 bg-[#090D16] text-xs text-[#10B981] hover:bg-[#10B981]/10"
           >
-            <Check className="mr-1.5 h-4 w-4" /> Approve
+            <Check className="mr-1.5 h-3.5 w-3.5" /> Approve
           </Button>
+
           <Button
             type="button"
             variant="outline"
             onClick={() => setScriptStatus("rejected")}
             disabled={busy !== null}
-            className="min-h-[44px] border-[#EF4444]/40 bg-[#101624] text-[#FCA5A5] hover:bg-[#EF4444]/10"
+            className="min-h-[40px] border-[#EF4444]/40 bg-[#090D16] text-xs text-[#FCA5A5] hover:bg-[#EF4444]/10"
           >
-            <X className="mr-1.5 h-4 w-4" /> Reject
+            <X className="mr-1.5 h-3.5 w-3.5" /> Reject
           </Button>
+
           <Button
             type="button"
-            onClick={startFullRender}
-            disabled={busy !== null || (renderJob !== null && ["queued", "running"].includes(renderJob.status))}
-            className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            onClick={() => startFullRender(false)}
+            disabled={busy !== null || jobActive}
+            className="ml-auto min-h-[40px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
           >
             <Film className="mr-1.5 h-4 w-4" />
-            {renderJob && ["queued", "running"].includes(renderJob.status)
-              ? `Rendering (${renderJob.status})…`
-              : "Render Full Reel"}
+            {jobActive ? `Rendering (${renderJob.status})…` : "New Render Full Reel"}
           </Button>
         </div>
       </div>
@@ -273,7 +483,9 @@ export default function StudioDetailPage() {
         <div className="space-y-2 rounded-md border border-[#1E293B] bg-[#101624] p-4">
           <div className="flex items-center justify-between font-mono text-xs">
             <span className="text-[#06B6D4]">RENDER JOB #{renderJob.id}</span>
-            <Badge variant="outline" className="uppercase">{renderJob.status}</Badge>
+            <Badge variant="outline" className="uppercase">
+              {renderJob.status}
+            </Badge>
           </div>
           {renderJob.logs && (
             <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">
@@ -287,7 +499,8 @@ export default function StudioDetailPage() {
         <div className="flex flex-col items-start justify-between gap-4 rounded-md border border-[#10B981]/35 bg-[#101624] p-4 sm:flex-row sm:items-center">
           <div className="space-y-1">
             <div className="font-mono text-xs text-[#10B981]">
-              LATEST RENDER #{latestRender.id} • {latestRender.duration_sec.toFixed(1)}s • QC {latestRender.qc_score}
+              LATEST RENDER #{latestRender.id} • {latestRender.duration_sec.toFixed(1)}s • QC{" "}
+              {latestRender.qc_score}
             </div>
             <div className="text-sm text-[#CBD5E1]">
               {latestRender.llm_fix_notes || "Rendered and ready for review."}
@@ -313,24 +526,31 @@ export default function StudioDetailPage() {
       )}
 
       {statusMsg && (
-        <div role="status" className="rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-4 py-2.5 text-sm text-[#67E8F9]">
+        <div
+          role="status"
+          className="rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-4 py-2.5 text-sm text-[#67E8F9]"
+        >
           {statusMsg}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+        <div
+          role="alert"
+          className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]"
+        >
           {error}
         </div>
       )}
 
       <div className="space-y-4">
-        {scenes.map((scene) => {
+        {scenes.map((scene, idx) => {
           const mediaUrl = outMediaUrl(scene.visual_path);
           const previewPngUrl =
             mediaUrl && scene.visual_path.endsWith(".webm")
               ? mediaUrl.replace(/\.webm$/, ".png")
               : mediaUrl;
           const audioUrl = outMediaUrl(scene.audio_path);
+          const hasAudio = Boolean(audioUrl);
           return (
             <section
               key={scene.id}
@@ -339,11 +559,12 @@ export default function StudioDetailPage() {
             >
               {/* Visual Preview Column */}
               <div className="space-y-2.5">
-                <div className="aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-[#1E293B] bg-[#090D16] flex items-center justify-center">
-                  {previewPngUrl && (scene.visual_path.endsWith(".png") || scene.visual_path.endsWith(".webm")) ? (
+                <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-[#1E293B] bg-[#090D16] flex items-center justify-center">
+                  {previewPngUrl &&
+                  (scene.visual_path.endsWith(".png") || scene.visual_path.endsWith(".webm")) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={`${previewPngUrl}?t=${encodeURIComponent(scene.visual_path)}`}
+                      src={`${previewPngUrl}?v=${mediaTick}`}
                       alt={`Scene ${scene.order_no} card`}
                       className="h-full w-full object-cover"
                     />
@@ -360,7 +581,7 @@ export default function StudioDetailPage() {
                   size="sm"
                   disabled={busy !== null}
                   onClick={() => regenerateVisuals(scene.id)}
-                  className="w-full max-w-[220px] min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                  className="mx-auto flex w-full max-w-[220px] min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
                 >
                   <ImageIcon className="mr-1.5 h-3.5 w-3.5" /> Regenerate Visual
                 </Button>
@@ -369,12 +590,80 @@ export default function StudioDetailPage() {
               {/* Editor Column */}
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E293B] pb-3">
-                  <span className="font-mono text-xs font-semibold text-[#06B6D4]">
-                    SCENE {String(scene.order_no).padStart(2, "0")}
-                  </span>
-                  <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
-                    Duration: {scene.duration_sec}s
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-[#06B6D4]">
+                      SCENE {String(scene.order_no).padStart(2, "0")}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={`font-mono text-[10px] uppercase ${
+                        hasAudio
+                          ? "border-[#10B981]/40 text-[#10B981]"
+                          : "border-[#F59E0B]/40 text-[#FDE68A]"
+                      }`}
+                    >
+                      {hasAudio ? `Voice Ready · ${scene.duration_sec}s` : "Voice Missing"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy !== null || idx === 0}
+                      onClick={() => moveScene(scene.id, "up")}
+                      aria-label={`Move scene ${scene.order_no} up`}
+                      className="h-8 w-8 border-[#334155] bg-[#161F33] p-0"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy !== null || idx === scenes.length - 1}
+                      onClick={() => moveScene(scene.id, "down")}
+                      aria-label={`Move scene ${scene.order_no} down`}
+                      className="h-8 w-8 border-[#334155] bg-[#161F33] p-0"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </Button>
+                    {scenes.length > 2 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy !== null}
+                        onClick={() => removeScene(scene.id)}
+                        aria-label={`Delete scene ${scene.order_no}`}
+                        className="h-8 w-8 border-[#EF4444]/40 bg-[#EF4444]/10 p-0 text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick AI Change / Rewrite Bar */}
+                <div className="flex flex-col gap-2 rounded border border-[#1E293B] bg-[#090D16] p-2.5 sm:flex-row">
+                  <Input
+                    value={aiNotes[scene.id] || ""}
+                    onChange={(e) =>
+                      setAiNotes((prev) => ({ ...prev, [scene.id]: e.target.value }))
+                    }
+                    placeholder="Optional instruction to AI change this scene (e.g. make more dramatic or shorter)…"
+                    className="h-9 border-[#1E293B] bg-[#101624] text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy !== null}
+                    onClick={() => aiUpgradeScene(scene.id)}
+                    className="h-9 shrink-0 border-[#06B6D4]/40 bg-[#06B6D4]/10 px-3 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
+                  >
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                    {busy === `ai-${scene.id}` ? "Upgrading…" : "AI Change Scene"}
+                  </Button>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -498,7 +787,8 @@ export default function StudioDetailPage() {
                       onClick={() => testVoice(scene.id)}
                       className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
                     >
-                      <Volume2 className="mr-1.5 h-3.5 w-3.5" /> Test Voice
+                      <Volume2 className="mr-1.5 h-3.5 w-3.5" />
+                      {busy === `voice-${scene.id}` ? "Synthesizing…" : "Test Voice"}
                     </Button>
                     <Button
                       type="button"
@@ -511,13 +801,50 @@ export default function StudioDetailPage() {
                   </div>
                 </div>
 
-                {audioUrl && (
-                  <audio controls src={audioUrl} className="w-full h-9" preload="none" />
+                {audioUrl ? (
+                  <audio
+                    key={`audio-${scene.id}-${mediaTick}-${scene.audio_path}`}
+                    controls
+                    preload="metadata"
+                    src={`${audioUrl}?v=${mediaTick}`}
+                    className="w-full h-10"
+                  />
+                ) : (
+                  <div className="flex items-center justify-between rounded border border-dashed border-[#F59E0B]/40 bg-[#F59E0B]/5 px-3 py-2 text-xs text-[#FDE68A]">
+                    <span>Audio not generated yet for Scene {scene.order_no}.</span>
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => testVoice(scene.id)}
+                      className="font-semibold text-[#06B6D4] underline hover:text-[#67E8F9]"
+                    >
+                      Generate Now
+                    </button>
+                  </div>
                 )}
               </div>
             </section>
           );
         })}
+      </div>
+
+      {/* Add New Scene Footer */}
+      <div className="flex flex-col gap-3 rounded-md border border-dashed border-[#334155] bg-[#101624] p-4 sm:flex-row sm:items-center">
+        <Input
+          value={newSceneHint}
+          onChange={(e) => setNewSceneHint(e.target.value)}
+          placeholder="Add new scene topic/twist (or leave empty for AI continuation)…"
+          className="bg-[#090D16] border-[#1E293B]"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy !== null}
+          onClick={addScene}
+          className="min-h-[44px] shrink-0 border-[#06B6D4]/45 bg-[#161F33] text-xs text-[#67E8F9]"
+        >
+          <Plus className="mr-1.5 h-4 w-4" /> Add Scene
+        </Button>
       </div>
 
       <Dialog open={fullscreenUrl !== null} onOpenChange={(open) => !open && setFullscreenUrl(null)}>

@@ -14,7 +14,11 @@ from agent.publisher import publish_render
 from agent.qc_agent import run_qc_for_render
 from agent.ranker import rank_pending_topics
 from agent.scraper import run_all_scrapers
-from agent.script_gen import generate_custom_script, generate_script_for_topic
+from agent.script_gen import (
+    ai_auto_perfect_script,
+    generate_custom_script,
+    generate_script_for_topic,
+)
 from core.ai_router import get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
@@ -143,23 +147,60 @@ class PipelineWorker:
 
             elif jtype == "render_script":
                 script_id = int(payload["script_id"])
+                only_missing = not bool(payload.get("regenerate_voices", False))
                 synthesize_script_audio(
                     script_id,
                     tts_provider=payload.get("tts_provider"),
                     voice_override=payload.get("voice"),
+                    only_missing=only_missing,
                 )
-                sqlite_store.append_job_log(job_id, f"TTS audio synthesized for script #{script_id}")
-                render_scene_visuals(script_id)
-                sqlite_store.append_job_log(job_id, f"Playwright visuals rendered for script #{script_id}")
+                sqlite_store.append_job_log(job_id, f"TTS audio ready for all scenes of script #{script_id}")
+                scenes = sqlite_store.query_all(
+                    "SELECT visual_path FROM scenes WHERE script_id = ?", (script_id,)
+                )
+                need_visuals = bool(payload.get("regenerate_visuals", True)) or any(
+                    not s.get("visual_path") for s in scenes
+                )
+                if need_visuals:
+                    render_scene_visuals(script_id)
+                    sqlite_store.append_job_log(job_id, f"Playwright visuals rendered for script #{script_id}")
+                quality = str(payload.get("quality") or "high")
                 r_res = render_script_video(
                     script_id,
                     font_scale=float(payload.get("font_scale", 1.0)),
                     margin_v=int(payload.get("margin_v", 380)),
                     use_mlx_whisper=bool(payload.get("use_mlx_whisper", False)),
+                    quality=quality,  # type: ignore[arg-type]
                 )
-                sqlite_store.append_job_log(job_id, f"FFmpeg VideoToolbox render #{r_res['render_id']} complete")
+                sqlite_store.append_job_log(
+                    job_id, f"FFmpeg VideoToolbox ({quality}) render #{r_res['render_id']} complete"
+                )
                 qc_res = run_qc_for_render(int(r_res["render_id"]))
                 sqlite_store.append_job_log(job_id, f"QC finished: {qc_res['status']} ({qc_res['qc_score']})")
+
+            elif jtype == "auto_perfect_script":
+                script_id = int(payload["script_id"])
+                perf = ai_auto_perfect_script(script_id)
+                sqlite_store.append_job_log(
+                    job_id,
+                    f"AI Auto-Perfect updated {perf['scene_count']} scenes (upgraded={perf['upgraded']})",
+                )
+                if payload.get("regenerate_voices", True):
+                    synthesize_script_audio(
+                        script_id,
+                        tts_provider=payload.get("tts_provider"),
+                        only_missing=False,
+                    )
+                    sqlite_store.append_job_log(job_id, "Synthesized fresh human voices for all scenes")
+                if payload.get("auto_render", True):
+                    render_scene_visuals(script_id)
+                    quality = str(payload.get("quality") or "ultra")
+                    r_res = render_script_video(script_id, quality=quality)  # type: ignore[arg-type]
+                    sqlite_store.append_job_log(
+                        job_id, f"Upgraded {quality} render #{r_res['render_id']} complete"
+                    )
+                    qc_res = run_qc_for_render(int(r_res["render_id"]))
+                    sqlite_store.append_job_log(job_id, f"QC finished: {qc_res['status']} ({qc_res['qc_score']})")
 
             elif jtype == "run_qc":
                 qc_res = run_qc_for_render(int(payload["render_id"]))

@@ -16,20 +16,35 @@ from agent.publisher import publish_render
 from agent.qc_agent import run_qc_for_render
 from agent.ranker import rank_pending_topics
 from agent.scraper import run_all_scrapers
-from agent.script_gen import expand_custom_brief, generate_custom_script, generate_script_for_topic
+from agent.script_gen import (
+    add_script_scene,
+    ai_auto_perfect_script,
+    ai_rewrite_scene,
+    delete_script_scene,
+    expand_custom_brief,
+    generate_custom_script,
+    generate_script_for_topic,
+    move_script_scene,
+)
 from api.worker import worker
 from core.ai_router import ai_router
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.models import (
+    AddSceneRequest,
+    AutoPerfectRequest,
     CustomScriptRequest,
     ExpandBriefRequest,
     GeneratePipelineRequest,
+    MoveSceneRequest,
     PublishTriggerRequest,
+    RenderStartRequest,
+    SceneRewriteRequest,
     SceneUpdateRequest,
     SettingsUpdateRequest,
+    SynthesizeVoicesRequest,
 )
-from engine.tts import synthesize_scene_audio
+from engine.tts import synthesize_scene_audio, synthesize_script_audio
 from engine.visuals import render_scene_visuals
 
 SECRET_KEYS = {
@@ -203,6 +218,102 @@ def regenerate_script_visuals(scene_id: int) -> dict[str, Any]:
     return {"script_id": scene["script_id"], "rendered": res}
 
 
+@app.post("/api/scripts/{script_id}/synthesize-voices")
+def synthesize_all_script_voices(
+    script_id: int,
+    req: SynthesizeVoicesRequest | None = None,
+) -> dict[str, Any]:
+    """Synthesize TTS audio for missing or all scenes and return updated scene list."""
+    script = sqlite_store.query_one("SELECT id FROM scripts WHERE id = ?", (script_id,))
+    if not script:
+        raise HTTPException(status_code=404, detail="Script not found")
+    opts = req or SynthesizeVoicesRequest()
+    res = synthesize_script_audio(
+        script_id=script_id,
+        tts_provider=opts.tts_provider,
+        voice_override=opts.voice,
+        only_missing=opts.only_missing,
+    )
+    scenes = sqlite_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
+    )
+    return {"script_id": script_id, "synthesized": res, "scenes": scenes}
+
+
+@app.post("/api/scripts/{script_id}/ai-perfect")
+def trigger_ai_perfect_script(
+    script_id: int,
+    req: AutoPerfectRequest | None = None,
+) -> dict[str, Any]:
+    """AI-polish an entire script (story flow, Bangla naturalness, templates) and optionally render in Ultra."""
+    script = sqlite_store.query_one("SELECT id FROM scripts WHERE id = ?", (script_id,))
+    if not script:
+        raise HTTPException(status_code=404, detail="Script not found")
+    opts = req or AutoPerfectRequest()
+    if not opts.auto_render:
+        perf = ai_auto_perfect_script(script_id)
+        if opts.regenerate_voices:
+            synthesize_script_audio(script_id, tts_provider=opts.tts_provider, only_missing=False)
+        return {"status": "completed", **perf}
+    job_id = sqlite_store.create_job(
+        "auto_perfect_script",
+        {"script_id": script_id, **opts.model_dump()},
+    )
+    return {"status": "queued", "job_id": job_id, "script_id": script_id}
+
+
+@app.post("/api/scripts/{script_id}/scenes")
+def api_add_scene(script_id: int, req: AddSceneRequest | None = None) -> dict[str, Any]:
+    opts = req or AddSceneRequest()
+    try:
+        scene = add_script_scene(
+            script_id=script_id,
+            after_order_no=opts.after_order_no,
+            instruction=opts.instruction,
+        )
+        return {"scene": scene}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/scripts/{script_id}/scenes/{scene_id}/move")
+def api_move_scene(script_id: int, scene_id: int, req: MoveSceneRequest) -> dict[str, Any]:
+    try:
+        scenes = move_script_scene(script_id, scene_id, req.direction)
+        return {"scenes": scenes}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.delete("/api/scripts/{script_id}/scenes/{scene_id}")
+def api_delete_scene(script_id: int, scene_id: int) -> dict[str, Any]:
+    try:
+        scenes = delete_script_scene(script_id, scene_id)
+        return {"scenes": scenes}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/scenes/{scene_id}/ai-rewrite")
+def api_ai_rewrite_scene(
+    scene_id: int,
+    req: SceneRewriteRequest | None = None,
+) -> dict[str, Any]:
+    opts = req or SceneRewriteRequest()
+    try:
+        updated = ai_rewrite_scene(scene_id, instruction=opts.instruction)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    script_id = int(updated["script_id"])
+    if opts.regenerate_media:
+        script = sqlite_store.query_one("SELECT language FROM scripts WHERE id = ?", (script_id,))
+        lang = "en" if script and script["language"] == "en" else "bn"
+        synthesize_scene_audio(script_id, updated, lang)
+        render_scene_visuals(script_id)
+        updated = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,)) or updated
+    return {"scene": updated}
+
+
 @app.get("/api/renders")
 def list_renders(limit: int = 40) -> list[dict[str, Any]]:
     return sqlite_store.query_all(
@@ -218,12 +329,38 @@ def list_renders(limit: int = 40) -> list[dict[str, Any]]:
 
 
 @app.post("/api/renders/start/{script_id}")
-def start_render(script_id: int) -> dict[str, Any]:
+def start_render(
+    script_id: int,
+    req: RenderStartRequest | None = None,
+) -> dict[str, Any]:
     script = sqlite_store.query_one("SELECT id FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise HTTPException(status_code=404, detail="Script not found")
-    job_id = sqlite_store.create_job("render_script", {"script_id": script_id})
-    return {"status": "queued", "job_id": job_id, "script_id": script_id}
+    opts = req or RenderStartRequest()
+    job_id = sqlite_store.create_job(
+        "render_script",
+        {"script_id": script_id, **opts.model_dump()},
+    )
+    return {"status": "queued", "job_id": job_id, "script_id": script_id, "quality": opts.quality}
+
+
+@app.post("/api/renders/{render_id}/upgrade")
+def trigger_upgrade_render(render_id: int) -> dict[str, Any]:
+    """Queue a fresh Ultra-HD 15M VideoToolbox render preserving/healing audio and visuals."""
+    render = sqlite_store.query_one("SELECT * FROM renders WHERE id = ?", (render_id,))
+    if not render:
+        raise HTTPException(status_code=404, detail="Render not found")
+    script_id = int(render["script_id"])
+    job_id = sqlite_store.create_job(
+        "render_script",
+        {
+            "script_id": script_id,
+            "quality": "ultra",
+            "regenerate_voices": False,
+            "regenerate_visuals": True,
+        },
+    )
+    return {"status": "queued", "job_id": job_id, "script_id": script_id, "quality": "ultra"}
 
 
 @app.post("/api/renders/{render_id}/qc")

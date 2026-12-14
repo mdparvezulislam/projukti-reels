@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
@@ -84,7 +83,11 @@ def test_phash_duplicate_guard(tmp_path: Path) -> None:
     assert len(sig1) > 4
 
 
-def test_fastapi_health_and_settings_masking() -> None:
+def test_fastapi_health_and_settings_masking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    test_store = SQLiteStore(tmp_path / "health.db")
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+
     with TestClient(app) as client:
         res = client.get("/api/health")
         assert res.status_code == 200
@@ -97,10 +100,6 @@ def test_fastapi_health_and_settings_masking() -> None:
         masked = put_res.json()["GEMINI_API_KEY"]["value"]
         assert "1234567890" not in masked
         assert "..." in masked
-
-        # Restore empty key if none was set in env
-        if not os.environ.get("GEMINI_API_KEY"):
-            client.put("/api/settings", json={"updates": {"GEMINI_API_KEY": ""}})
 
 
 def test_sandbox_publish_validation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,6 +142,7 @@ def test_bangla_tts_acronym_transliteration() -> None:
 def test_permanent_delete_render_and_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     test_store = SQLiteStore(tmp_path / "del.db")
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("api.main.settings.out_dir", tmp_path / "out")
     monkeypatch.setattr("api.main.settings.assets_dir", tmp_path / "assets")
 
@@ -190,6 +190,7 @@ def test_custom_story_script_endpoint(tmp_path: Path, monkeypatch: pytest.Monkey
     test_store = SQLiteStore(tmp_path / "custom.db")
     monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
 
     with TestClient(app) as client:
@@ -275,8 +276,17 @@ def test_shared_render_file_reference_and_job_recovery(tmp_path: Path, monkeypat
 
     # Seed an orphaned 'running' job and a 'queued' job before lifespan starts
     orphaned_job_id = test_store.create_job("render_script", {"script_id": sid})
-    test_store.update_job(orphaned_job_id, status="running", logs="Started prior run")
+    test_store.execute(
+        "UPDATE jobs SET status = 'running', logs = 'Started prior run' WHERE id = ?",
+        (orphaned_job_id,),
+    )
     queued_job_id = test_store.create_job("render_script", {"script_id": sid})
+
+    # Prevent background worker loop from spawning real FFmpeg/Playwright during unit test
+    async def _noop_loop(self) -> None:
+        return None
+
+    monkeypatch.setattr("api.worker.PipelineWorker._loop", _noop_loop)
 
     with TestClient(app) as client:
         # Orphaned 'running' job should have been marked failed on worker start
@@ -300,3 +310,94 @@ def test_shared_render_file_reference_and_job_recovery(tmp_path: Path, monkeypat
         assert clr.status_code == 200
         assert client.get(f"/api/jobs/{orphaned_job_id}").status_code == 404
         assert client.get(f"/api/jobs/{queued_job_id}").status_code == 404
+
+
+def test_scene_crud_ai_rewrite_and_tts_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from engine.tts import synthesize_scene_audio
+
+    test_store = SQLiteStore(tmp_path / "studio.db")
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("engine.tts.sqlite_store", test_store)
+    monkeypatch.setattr("engine.tts.settings.out_dir", tmp_path / "out")
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+
+    async def _noop_loop(self) -> None:
+        return None
+
+    monkeypatch.setattr("api.worker.PipelineWorker._loop", _noop_loop)
+
+    with TestClient(app) as client:
+        c_res = client.post(
+            "/api/scripts/custom",
+            json={
+                "title": "Raisa Story Test",
+                "details": "Raisa finds a clever fox in the woods.",
+                "genre": "story",
+                "language": "bn",
+                "scene_count": 4,
+                "auto_render": False,
+            },
+        )
+        assert c_res.status_code == 200
+        sid = c_res.json()["script_id"]
+
+        # Add a 5th scene
+        add_res = client.post(f"/api/scripts/{sid}/scenes", json={"instruction": "Happy ending"})
+        assert add_res.status_code == 200
+        new_scene_id = add_res.json()["scene"]["id"]
+
+        # Move 5th scene up to position 4
+        mv_res = client.post(
+            f"/api/scripts/{sid}/scenes/{new_scene_id}/move",
+            json={"direction": "up"},
+        )
+        assert mv_res.status_code == 200
+        moved = [s for s in mv_res.json()["scenes"] if s["id"] == new_scene_id][0]
+        assert moved["order_no"] == 4
+
+        # AI rewrite single scene offline fallback without touching external media
+        rw_res = client.post(
+            f"/api/scenes/{new_scene_id}/ai-rewrite",
+            json={"instruction": "Make punchy finale", "regenerate_media": False},
+        )
+        assert rw_res.status_code == 200
+        assert "Make punchy finale" in rw_res.json()["scene"]["on_screen_subtext"]
+
+        # Delete scene cleanly and renumber back to 4 scenes
+        del_res = client.delete(f"/api/scripts/{sid}/scenes/{new_scene_id}")
+        assert del_res.status_code == 200
+        assert len(del_res.json()["scenes"]) == 4
+
+        # Queue quality-upgraded render
+        ren_res = client.post(
+            f"/api/renders/start/{sid}",
+            json={"quality": "ultra", "tts_provider": "edge"},
+        )
+        assert ren_res.status_code == 200
+        assert ren_res.json()["quality"] == "ultra"
+
+        # Test Gemini TTS -> Edge-TTS automatic fallback on rate limit/error
+        monkeypatch.setattr("engine.tts.ai_router.has_gemini", lambda: True)
+        monkeypatch.setattr(
+            "engine.tts._synthesize_gemini_scene",
+            lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("429 RESOURCE_EXHAUSTED")),
+        )
+
+        def _fake_edge(scene_dir, order_no, *args, **kwargs):
+            p = scene_dir / f"scene_{order_no:02d}.mp3"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b"ID3fake" * 300)
+            return p
+
+        monkeypatch.setattr("engine.tts._synthesize_edge_scene", _fake_edge)
+        monkeypatch.setattr("engine.tts.probe_duration_sec", lambda p: 4.5)
+
+        sc = test_store.query_one("SELECT * FROM scenes WHERE script_id = ? LIMIT 1", (sid,))
+        assert sc is not None
+        tts_out = synthesize_scene_audio(sid, sc, "bn", tts_provider="gemini")
+        assert tts_out["audio_duration"] == 4.5
+        assert tts_out["audio_path"].endswith(".mp3")

@@ -6,16 +6,32 @@ import json
 import subprocess
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
 from engine.captions import build_ass_subtitles, build_caption_overlay_concat
-from engine.tts import probe_duration_sec
+from engine.tts import probe_duration_sec, synthesize_script_audio
 
 XFADE_SEC = 0.22
 XFADE_TYPES = ["fade", "slideleft", "smoothleft", "fadeblack", "wipeleft"]
+
+QUALITY_PRESETS: dict[str, dict[str, str]] = {
+    "standard": {"clip": "6M", "concat": "8M", "final": "10M", "grade": ""},
+    "high": {
+        "clip": "8M",
+        "concat": "10M",
+        "final": "12M",
+        "grade": "unsharp=3:3:0.25:3:3:0.0,eq=contrast=1.02:saturation=1.04,",
+    },
+    "ultra": {
+        "clip": "10M",
+        "concat": "13M",
+        "final": "15M",
+        "grade": "unsharp=3:3:0.4:3:3:0.0,eq=contrast=1.04:saturation=1.07,",
+    },
+}
 
 
 def _zoompan_filter(motion: str, frames: int) -> str:
@@ -71,7 +87,7 @@ def _run_ffmpeg(cmd: list[str]) -> None:
 
 
 def _concat_with_xfade(
-    clips: list[Path], scene_durations: list[float], out_mp4: Path
+    clips: list[Path], scene_durations: list[float], out_mp4: Path, bitrate: str = "10M"
 ) -> None:
     """Join scene clips with smooth xfade transitions while preserving exact audio timeline."""
     if len(clips) == 1:
@@ -104,7 +120,7 @@ def _concat_with_xfade(
             "-c:v",
             "h264_videotoolbox",
             "-b:v",
-            "7M",
+            bitrate,
             "-pix_fmt",
             "yuv420p",
             str(out_mp4),
@@ -118,8 +134,10 @@ def render_script_video(
     font_scale: float = 1.0,
     margin_v: int = 380,
     use_mlx_whisper: bool = False,
+    quality: Literal["standard", "high", "ultra"] = "high",
 ) -> dict[str, Any]:
     """Assemble scenes, studio-mastered voice, BGM ducking, SFX, and Bangla/EN captions."""
+    preset = QUALITY_PRESETS.get(quality, QUALITY_PRESETS["high"])
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
@@ -129,6 +147,20 @@ def render_script_video(
     )
     if not scenes:
         raise ValueError(f"No scenes found for script {script_id}")
+
+    # Auto-heal missing scene audio so no trailing scene ever renders silent
+    missing_audio = [
+        s
+        for s in scenes
+        if not s.get("audio_path")
+        or not Path(str(s["audio_path"])).exists()
+        or Path(str(s["audio_path"])).stat().st_size < 1000
+    ]
+    if missing_audio:
+        synthesize_script_audio(script_id, only_missing=True)
+        scenes = sqlite_store.query_all(
+            "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
+        )
 
     work_dir = settings.out_dir / "renders" / f"script_{script_id}"
     clips_dir = work_dir / "clips"
@@ -187,7 +219,7 @@ def render_script_video(
                             "[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
                         ),
                         "-map", "[vout]", "-an",
-                        "-c:v", "h264_videotoolbox", "-b:v", "6M",
+                        "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
                         str(clip_mp4),
                     ]
                 )
@@ -201,7 +233,7 @@ def render_script_video(
                             "scale=1080:1920:force_original_aspect_ratio=increase,"
                             "crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=12,format=yuv420p"
                         ),
-                        "-an", "-c:v", "h264_videotoolbox", "-b:v", "6M",
+                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
                         str(clip_mp4),
                     ]
                 )
@@ -212,7 +244,7 @@ def render_script_video(
                         "ffmpeg", "-y", "-loop", "1", "-i", str(visual_src),
                         "-t", f"{clip_dur:.3f}",
                         "-vf", vf,
-                        "-an", "-c:v", "h264_videotoolbox", "-b:v", "6M",
+                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
                         str(clip_mp4),
                     ]
                 )
@@ -241,7 +273,7 @@ def render_script_video(
 
         # Join scene clips with smooth xfade transitions
         raw_video = work_dir / "video_raw.mp4"
-        _concat_with_xfade(scene_clips, scene_durations, raw_video)
+        _concat_with_xfade(scene_clips, scene_durations, raw_video, bitrate=preset["concat"])
 
         # Concat voice clips + apply studio condenser vocal EQ & warm compression
         a_list = work_dir / "voice_concat.txt"
@@ -324,9 +356,9 @@ def render_script_video(
                 "-f", "concat", "-safe", "0", "-i", str(cap_concat),
                 "-i", str(mixed_audio),
                 "-filter_complex",
-                f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,format=yuv420p[vout]",
+                f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,{preset['grade']}format=yuv420p[vout]",
                 "-map", "[vout]", "-map", "2:a:0",
-                "-c:v", "h264_videotoolbox", "-b:v", "10M", "-pix_fmt", "yuv420p",
+                "-c:v", "h264_videotoolbox", "-b:v", preset["final"], "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "192k",
                 "-movflags", "+faststart",
                 "-shortest",

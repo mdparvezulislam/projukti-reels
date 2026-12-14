@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any, TypeVar
@@ -219,7 +220,7 @@ class AIRouter:
 
     def gemini_tts(self, text: str, out_wav: Path, voice: str = "Kore", style: str = "") -> Path:
         """Synthesize expressive TTS audio via gemini-3.8-flash-tts (v1beta)."""
-        client = self._gemini_v1beta()
+        client = self._gemini_v1beta(timeout_ms=35_000)
         ann: list[dict[str, Any]] = []
         if style:
             ann.append({"type": "speech_metadata", "style": style})
@@ -237,8 +238,13 @@ class AIRouter:
         )
         if not interaction.output_audio or not interaction.output_audio.data:
             raise RuntimeError("Gemini TTS did not return audio data.")
+        raw_bytes = base64.b64decode(interaction.output_audio.data)
+        if len(raw_bytes) < 1200:
+            raise RuntimeError("Gemini TTS returned truncated audio payload.")
         out_wav.parent.mkdir(parents=True, exist_ok=True)
-        out_wav.write_bytes(base64.b64decode(interaction.output_audio.data))
+        tmp_wav = out_wav.with_suffix(".wav.tmp")
+        tmp_wav.write_bytes(raw_bytes)
+        os.replace(tmp_wav, out_wav)
         return out_wav
 
     def gemini_generate_image(

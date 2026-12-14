@@ -149,3 +149,53 @@ class SettingsUpdateRequest(BaseModel):
     """Settings update map from dashboard."""
 
     updates: dict[str, str]
+
+
+RenderQuality = Literal["standard", "high", "ultra"]
+
+
+class RenderStartRequest(BaseModel):
+    """Options for queuing a fresh render in Studio or Renders & QC."""
+
+    quality: RenderQuality = "high"
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    voice: str | None = None
+    regenerate_voices: bool = False
+    regenerate_visuals: bool = False
+    use_mlx_whisper: bool = False
+
+
+class SceneRewriteRequest(BaseModel):
+    """AI rewrite / upgrade request for a single scene."""
+
+    instruction: str = Field(default="", max_length=600)
+    regenerate_media: bool = True
+
+
+class MoveSceneRequest(BaseModel):
+    """Reorder a scene up or down inside a script."""
+
+    direction: Literal["up", "down"]
+
+
+class AddSceneRequest(BaseModel):
+    """Insert a new scene at the end or after an order index."""
+
+    after_order_no: int | None = None
+    instruction: str = Field(default="", max_length=400)
+
+
+class SynthesizeVoicesRequest(BaseModel):
+    """Synthesize missing or all scene audios for a script."""
+
+    only_missing: bool = False
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None
+    voice: str | None = None
+
+
+class AutoPerfectRequest(BaseModel):
+    """AI polish entire script (hooks, templates, Bangla voice pacing) and optionally render."""
+
+    auto_render: bool = True
+    quality: RenderQuality = "ultra"
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None

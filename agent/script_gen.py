@@ -607,3 +607,335 @@ def expand_custom_brief(
         ),
         "provider": "template_fallback",
     }
+
+
+def _renumber_scenes(script_id: int) -> list[dict[str, Any]]:
+    """Renumber scenes 1..N sequentially and update scripts.scene_count."""
+    rows = sqlite_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC, id ASC", (script_id,)
+    )
+    with sqlite_store.write_conn() as conn:
+        conn.execute(
+            "UPDATE scenes SET order_no = -(order_no + 1000) WHERE script_id = ?",
+            (script_id,),
+        )
+        for idx, row in enumerate(rows, start=1):
+            conn.execute("UPDATE scenes SET order_no = ? WHERE id = ?", (idx, int(row["id"])))
+        conn.execute(
+            "UPDATE scripts SET scene_count = ?, updated_at = ? WHERE id = ?",
+            (len(rows), utcnow_iso(), script_id),
+        )
+    return sqlite_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
+    )
+
+
+def add_script_scene(
+    script_id: int, after_order_no: int | None = None, instruction: str = ""
+) -> dict[str, Any]:
+    """Insert a fresh editable scene (with optional AI draft) into an existing script."""
+    script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
+    if not script:
+        raise ValueError(f"Script {script_id} not found")
+    existing = sqlite_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
+    )
+    insert_pos = (
+        min(len(existing) + 1, max(1, after_order_no + 1))
+        if after_order_no is not None
+        else len(existing) + 1
+    )
+    lang = "en" if script["language"] == "en" else "bn"
+    genre = str(script.get("genre") or "tech")
+
+    draft = SceneDraft(
+        order_no=insert_pos,
+        duration_sec=5.0,
+        narration_text=(
+            f"এবার গল্পের এই নতুন অংশে আসুন দেখি কী ঘটল — {instruction or script['title']}!"
+            if lang == "bn"
+            else f"Here is the next key turn in {instruction or script['title']}!"
+        ),
+        on_screen_headline="নতুন মোড় ও দৃশ্য" if lang == "bn" else "NEXT KEY BEAT",
+        on_screen_subtext=smart_truncate(instruction or script["title"], 90),
+        template_type="news_headline_card" if genre == "story" else "metric_counter_card",
+        visual_prompt=f"cinematic atmospheric {genre} dark lighting dramatic close up",
+        use_broll=False,
+        motion="zoom_in_slow",
+    )
+
+    if ai_router.has_gemini():
+        lang_txt = "natural conversational Bangladeshi Bangla (bn-BD)" if lang == "bn" else "crisp English"
+        prompt = (
+            f"Create 1 strong vertical Reel scene to insert at position #{insert_pos} inside an existing {genre} reel.\n"
+            f"Script Title: {script['title']}\n"
+            f"Language: {lang_txt}\n"
+            f"User Goal / Instruction: {instruction or 'Add an engaging extra beat that elevates the flow'}\n"
+            f"Return SceneDraft JSON with order_no={insert_pos}, expressive narration_text (<= 22 words), punchy headline, and clean visual_prompt."
+        )
+        try:
+            draft = ai_router.gemini_structured(
+                prompt=prompt, schema_cls=SceneDraft, model=settings.gemini_fast_model
+            )
+            draft.order_no = insert_pos
+        except Exception:
+            pass
+
+    with sqlite_store.write_conn() as conn:
+        conn.execute(
+            "UPDATE scenes SET order_no = -(order_no + 1) WHERE script_id = ? AND order_no >= ?",
+            (script_id, insert_pos),
+        )
+        conn.execute(
+            "UPDATE scenes SET order_no = -order_no WHERE script_id = ? AND order_no < 0",
+            (script_id,),
+        )
+        cur = conn.execute(
+            """
+            INSERT INTO scenes (
+                script_id, order_no, narration_text, on_screen_headline,
+                on_screen_subtext, visual_prompt, template_type, motion,
+                use_broll, duration_sec
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                script_id,
+                insert_pos,
+                draft.narration_text,
+                smart_truncate(draft.on_screen_headline, 72),
+                smart_truncate(draft.on_screen_subtext, 140),
+                draft.visual_prompt,
+                draft.template_type,
+                draft.motion,
+                1 if draft.use_broll else 0,
+                draft.duration_sec,
+            ),
+        )
+        new_id = int(cur.lastrowid or 0)
+    _renumber_scenes(script_id)
+    return sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (new_id,)) or {}
+
+
+def move_script_scene(
+    script_id: int, scene_id: int, direction: Literal["up", "down"]
+) -> list[dict[str, Any]]:
+    """Swap a scene with its previous/next neighbor cleanly."""
+    scenes = sqlite_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC, id ASC", (script_id,)
+    )
+    idx = next((i for i, s in enumerate(scenes) if int(s["id"]) == scene_id), -1)
+    if idx == -1:
+        raise ValueError("Scene not found")
+    target_idx = idx - 1 if direction == "up" else idx + 1
+    if 0 <= target_idx < len(scenes):
+        a, b = scenes[idx], scenes[target_idx]
+        with sqlite_store.write_conn() as conn:
+            conn.execute("UPDATE scenes SET order_no = -9999 WHERE id = ?", (int(a["id"]),))
+            conn.execute("UPDATE scenes SET order_no = ? WHERE id = ?", (int(a["order_no"]), int(b["id"])))
+            conn.execute("UPDATE scenes SET order_no = ? WHERE id = ?", (int(b["order_no"]), int(a["id"])))
+    return _renumber_scenes(script_id)
+
+
+def delete_script_scene(script_id: int, scene_id: int) -> list[dict[str, Any]]:
+    """Delete an unwanted scene (keeping at least 2 scenes) and renumber."""
+    scenes = sqlite_store.query_all(
+        "SELECT id FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
+    )
+    if len(scenes) <= 2:
+        raise ValueError("At least 2 scenes are required for a valid Reel.")
+    sqlite_store.execute(
+        "DELETE FROM scenes WHERE id = ? AND script_id = ?", (scene_id, script_id)
+    )
+    return _renumber_scenes(script_id)
+
+
+def ai_rewrite_scene(scene_id: int, instruction: str = "") -> dict[str, Any]:
+    """Use Gemini (with clean offline fallback) to rewrite & upgrade an individual scene."""
+    scene = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,))
+    if not scene:
+        raise ValueError(f"Scene {scene_id} not found")
+    script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (int(scene["script_id"]),))
+    if not script:
+        raise ValueError("Parent script not found")
+
+    order_no = int(scene["order_no"])
+    lang = "en" if script["language"] == "en" else "bn"
+    genre = str(script.get("genre") or "tech")
+    neighbors = sqlite_store.query_all(
+        "SELECT order_no, narration_text, template_type FROM scenes WHERE script_id = ? ORDER BY order_no ASC",
+        (int(script["id"]),),
+    )
+    context_lines = "\n".join(
+        f"Scene {n['order_no']} ({n['template_type']}): {n['narration_text']}" for n in neighbors
+    )
+
+    draft = SceneDraft(
+        order_no=order_no,
+        duration_sec=float(scene["duration_sec"]),
+        narration_text=str(scene["narration_text"]),
+        on_screen_headline=str(scene["on_screen_headline"]) or ("উন্নত দৃশ্য" if lang == "bn" else "UPGRADED SCENE"),
+        on_screen_subtext=str(scene["on_screen_subtext"]),
+        template_type=scene["template_type"],
+        visual_prompt=str(scene["visual_prompt"]),
+        use_broll=bool(scene["use_broll"]),
+        motion=scene["motion"],
+    )
+
+    if ai_router.has_gemini():
+        lang_guide = (
+            "Natural spoken Bangladeshi Bangla (bn-BD), punchy and human-like without stiff translation tone."
+            if lang == "bn"
+            else "Punchy conversational creator English."
+        )
+        goal = instruction.strip() or (
+            "Elevate hook energy, make narration crisp & expressive, pick the ideal visual template & motion, and write a vivid watermark-free visual_prompt."
+        )
+        prompt = (
+            f"Upgrade Scene #{order_no} of this {genre} vertical Reel.\n"
+            f"Title: {script['title']}\n"
+            f"Current Full Storyboard:\n{context_lines}\n\n"
+            f"Target Scene Currently:\n"
+            f"- template: {scene['template_type']}, motion: {scene['motion']}\n"
+            f"- headline: {scene['on_screen_headline']}\n"
+            f"- subtext: {scene['on_screen_subtext']}\n"
+            f"- narration: {scene['narration_text']}\n\n"
+            f"User Upgrade Instruction: {goal}\n"
+            f"Language Rule: {lang_guide}\n"
+            f"Return improved SceneDraft JSON with order_no={order_no}."
+        )
+        try:
+            draft = ai_router.gemini_structured(
+                prompt=prompt, schema_cls=SceneDraft, model=settings.gemini_fast_model
+            )
+            draft.order_no = order_no
+        except Exception:
+            pass
+    else:
+        if instruction.strip():
+            draft.on_screen_subtext = smart_truncate(instruction.strip(), 110)
+
+    sqlite_store.execute(
+        """
+        UPDATE scenes
+        SET narration_text = ?,
+            on_screen_headline = ?,
+            on_screen_subtext = ?,
+            visual_prompt = ?,
+            template_type = ?,
+            motion = ?,
+            use_broll = ?,
+            duration_sec = ?,
+            audio_path = ''
+        WHERE id = ?
+        """,
+        (
+            draft.narration_text,
+            smart_truncate(draft.on_screen_headline, 72),
+            smart_truncate(draft.on_screen_subtext, 140),
+            draft.visual_prompt,
+            draft.template_type,
+            draft.motion,
+            1 if draft.use_broll else 0,
+            draft.duration_sec,
+            scene_id,
+        ),
+    )
+    sqlite_store.execute(
+        "UPDATE scripts SET updated_at = ? WHERE id = ?", (utcnow_iso(), int(script["id"]))
+    )
+    return sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (scene_id,)) or {}
+
+
+def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
+    """Use Gemini to polish hook, titles, visual variety, and all scene narrations of an existing script."""
+    script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
+    if not script:
+        raise ValueError(f"Script {script_id} not found")
+    scenes = sqlite_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
+    )
+    lang: Literal["bn", "en"] = "en" if script["language"] == "en" else "bn"
+    genre = str(script.get("genre") or "tech")
+
+    current_summary = "\n".join(
+        f"{s['order_no']}. [{s['template_type']}] {s['on_screen_headline']} | {s['narration_text']}"
+        for s in scenes
+    )
+    target_count = max(4, min(8, len(scenes) or 6))
+
+    upgraded: GeneratedScript | None = None
+    if ai_router.has_gemini():
+        lang_txt = (
+            "Authentic Bangladeshi Bangla podcast/storytelling cadence (warm, conversational, clear English tech words only where natural)."
+            if lang == "bn"
+            else "Crisp, high-retention creator English."
+        )
+        prompt = (
+            f"Auto-perfect this existing {target_count}-scene {genre} Reel for maximum viewer retention and audio/visual harmony.\n"
+            f"Current Title: {script['title']}\n"
+            f"Current Hook: {script['hook']}\n"
+            f"Current Scenes:\n{current_summary}\n\n"
+            f"Rules:\n"
+            f"1. Preserve the core topic/storyline cleanly while elevating emotional pacing and clarity.\n"
+            f"2. Language: {lang_txt}\n"
+            f"3. Return strictly {target_count} scenes (total 35-52s). Scene 1 must be hook_title_card (use_broll=false); final scene must be cta_outro_card.\n"
+            f"4. Vary templates across scenes (hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card) and mix motions.\n"
+            f"5. Ensure every scene's narration_text ends cleanly with proper punctuation and natural pause cadence for TTS.\n"
+        )
+        try:
+            upgraded = ai_router.gemini_structured(
+                prompt=prompt, schema_cls=GeneratedScript, model=settings.gemini_script_model
+            )
+            upgraded = _enforce_safety_constraints(upgraded)
+        except Exception:
+            upgraded = None
+
+    if upgraded is not None:
+        now = utcnow_iso()
+        with sqlite_store.write_conn() as conn:
+            conn.execute(
+                """
+                UPDATE scripts
+                SET title = ?, hook = ?, seo_description = ?, hashtags_json = ?,
+                    body_json = ?, scene_count = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    upgraded.title,
+                    upgraded.hook,
+                    upgraded.seo_description,
+                    json.dumps(upgraded.hashtags, ensure_ascii=False),
+                    upgraded.model_dump_json(),
+                    len(upgraded.scenes),
+                    now,
+                    script_id,
+                ),
+            )
+            conn.execute("DELETE FROM scenes WHERE script_id = ?", (script_id,))
+            for scene in upgraded.scenes:
+                conn.execute(
+                    """
+                    INSERT INTO scenes (
+                        script_id, order_no, narration_text, on_screen_headline,
+                        on_screen_subtext, visual_prompt, template_type, motion,
+                        use_broll, duration_sec
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        script_id,
+                        scene.order_no,
+                        scene.narration_text,
+                        scene.on_screen_headline,
+                        scene.on_screen_subtext,
+                        scene.visual_prompt,
+                        scene.template_type,
+                        scene.motion,
+                        1 if scene.use_broll else 0,
+                        scene.duration_sec,
+                    ),
+                )
+    return {
+        "script_id": script_id,
+        "upgraded": upgraded is not None,
+        "scene_count": len(upgraded.scenes) if upgraded else len(scenes),
+    }

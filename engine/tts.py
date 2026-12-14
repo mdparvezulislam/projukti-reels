@@ -216,6 +216,62 @@ def _synthesize_edge_with_retries(
     raise RuntimeError(f"Edge-TTS failed after {len(attempts)} attempts: {last_exc}")
 
 
+def _synthesize_edge_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    language: Literal["bn", "en"],
+    voice_override: str | None,
+    words_json: Path,
+) -> Path:
+    """Synthesize a single scene using Bangla-phonetic Edge-TTS with retries."""
+    out_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
+    default_voice = (
+        get_runtime_setting("DEFAULT_VOICE_BN", settings.default_voice_bn)
+        if language == "bn"
+        else get_runtime_setting("DEFAULT_VOICE_EN", settings.default_voice_en)
+    )
+    voice = voice_override or default_voice
+    spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
+    _synthesize_edge_with_retries(spoken, voice, language, out_mp3, words_json)
+    stale_wav = scene_dir / f"scene_{order_no:02d}.wav"
+    stale_wav.unlink(missing_ok=True)
+    return out_mp3
+
+
+def _synthesize_gemini_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    language: Literal["bn", "en"],
+    voice_override: str | None,
+    words_json: Path,
+) -> Path:
+    """Synthesize expressive Gemini 3.8 Flash TTS audio with retries."""
+    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+    voice = voice_override or settings.default_gemini_voice
+    style = (
+        "Warm, confident Bangladeshi tech creator or storyteller speaking naturally, "
+        "conversational Bangladeshi Bangla cadence, clear pronunciation, expressive pacing"
+        if language == "bn"
+        else "Warm, engaging creator speaking naturally on a podcast mic, crisp conversational cadence"
+    )
+    spoken = _humanize_gemini_text(narration)
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
+            stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
+            stale_mp3.unlink(missing_ok=True)
+            if words_json.exists():
+                words_json.unlink()
+            return out_wav
+        except Exception as exc:
+            last_exc = exc
+            time.sleep(1.2 * (attempt + 1))
+    raise RuntimeError(f"Gemini TTS failed after retries: {last_exc}")
+
+
 def synthesize_scene_audio(
     script_id: int,
     scene: dict[str, Any],
@@ -239,48 +295,25 @@ def synthesize_scene_audio(
         use_gemini = False
 
     if use_gemini:
-        out_wav = scene_dir / f"scene_{order_no:02d}.wav"
-        voice = voice_override or settings.default_gemini_voice
-        style = (
-            "Warm, confident Bangladeshi tech podcast host speaking naturally to a friend, "
-            "conversational Bangladeshi Bangla cadence, clear English tech terms, expressive pacing"
-            if language == "bn"
-            else "Warm, engaging tech creator speaking naturally on a podcast mic, crisp conversational cadence"
-        )
-        ai_router.gemini_tts(
-            text=_humanize_gemini_text(narration),
-            out_wav=out_wav,
-            voice=voice,
-            style=style,
-        )
-        audio_path = out_wav
-        # Keep display narration words separate from TTS if Gemini was used; captions uses mlx-whisper or proportional
-        if words_json.exists():
-            words_json.unlink()
-    else:
-        out_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
-        default_voice = (
-            get_runtime_setting("DEFAULT_VOICE_BN", settings.default_voice_bn)
-            if language == "bn"
-            else get_runtime_setting("DEFAULT_VOICE_EN", settings.default_voice_en)
-        )
-        voice = voice_override or default_voice
-        spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
         try:
-            _synthesize_edge_with_retries(spoken, voice, language, out_mp3, words_json)
-            audio_path = out_mp3
+            audio_path = _synthesize_gemini_scene(
+                scene_dir, order_no, narration, language, voice_override, words_json
+            )
+        except Exception:
+            # Never leave trailing scenes silent when Gemini hits RPM rate limits
+            audio_path = _synthesize_edge_scene(
+                scene_dir, order_no, narration, language, None, words_json
+            )
+    else:
+        try:
+            audio_path = _synthesize_edge_scene(
+                scene_dir, order_no, narration, language, voice_override, words_json
+            )
         except Exception:
             if ai_router.has_gemini():
-                out_wav = scene_dir / f"scene_{order_no:02d}.wav"
-                ai_router.gemini_tts(
-                    text=_humanize_gemini_text(narration),
-                    out_wav=out_wav,
-                    voice=settings.default_gemini_voice,
-                    style="Warm, conversational Bangladeshi tech podcast narration",
+                audio_path = _synthesize_gemini_scene(
+                    scene_dir, order_no, narration, language, None, words_json
                 )
-                audio_path = out_wav
-                if words_json.exists():
-                    words_json.unlink()
             else:
                 raise
 
@@ -305,8 +338,9 @@ def synthesize_script_audio(
     script_id: int,
     tts_provider: Literal["auto", "edge", "gemini"] | None = None,
     voice_override: str | None = None,
+    only_missing: bool = False,
 ) -> list[dict[str, Any]]:
-    """Synthesize TTS for all scenes of a script."""
+    """Synthesize TTS for all (or only missing) scenes of a script."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
@@ -314,7 +348,22 @@ def synthesize_script_audio(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
     )
     language: Literal["bn", "en"] = "en" if script["language"] == "en" else "bn"
-    return [
-        synthesize_scene_audio(script_id, s, language, tts_provider, voice_override)
-        for s in scenes
-    ]
+    results: list[dict[str, Any]] = []
+    for idx, s in enumerate(scenes):
+        existing = Path(s["audio_path"]) if s.get("audio_path") else None
+        if only_missing and existing and existing.exists() and existing.stat().st_size >= 1000:
+            results.append(
+                {
+                    "scene_id": int(s["id"]),
+                    "order_no": int(s["order_no"]),
+                    "audio_path": str(existing),
+                    "skipped": True,
+                }
+            )
+            continue
+        if idx > 0:
+            time.sleep(0.35)
+        results.append(
+            synthesize_scene_audio(script_id, s, language, tts_provider, voice_override)
+        )
+    return results

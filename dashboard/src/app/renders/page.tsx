@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Maximize2, RefreshCw, ShieldCheck, Trash2, Wrench } from "lucide-react";
-import { apiFetch, outMediaUrl, type RenderItem } from "@/lib/api";
+import { Maximize2, RefreshCw, ShieldCheck, Sparkles, Trash2, Wrench } from "lucide-react";
+import { apiFetch, outMediaUrl, type JobItem, type RenderItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,7 @@ export default function RendersPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<RenderItem | null>(null);
   const [fullscreenItem, setFullscreenItem] = useState<RenderItem | null>(null);
+  const [activeJob, setActiveJob] = useState<JobItem | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -73,6 +74,29 @@ export default function RendersPage() {
     }
   }
 
+  useEffect(() => {
+    if (!activeJob || !["queued", "running"].includes(activeJob.status)) return;
+    let active = true;
+    const timer = setInterval(() => {
+      apiFetch<JobItem>(`/api/jobs/${activeJob.id}`)
+        .then((job) => {
+          if (!active) return;
+          setActiveJob(job);
+          if (job.status === "completed") {
+            setNotice(`Render Job #${job.id} finished!`);
+            load();
+          } else if (job.status === "failed") {
+            setError(`Job #${job.id} failed. Check logs below.`);
+          }
+        })
+        .catch(() => {});
+    }, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [activeJob, load]);
+
   async function fixRerender(renderId: number) {
     setBusyId(renderId);
     try {
@@ -80,10 +104,28 @@ export default function RendersPage() {
         `/api/renders/${renderId}/fix-rerender`,
         { method: "POST" }
       );
+      const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
+      setActiveJob(job);
       setNotice(`Fix & re-render queued (Job #${res.job_id}).`);
-      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Fix & re-render failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function upgradeUltraRender(renderId: number) {
+    setBusyId(renderId);
+    try {
+      const res = await apiFetch<{ job_id: number }>(
+        `/api/renders/${renderId}/upgrade`,
+        { method: "POST" }
+      );
+      const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
+      setActiveJob(job);
+      setNotice(`Ultra 15M quality new render queued (Job #${res.job_id}).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upgrade render failed");
     } finally {
       setBusyId(null);
     }
@@ -134,6 +176,20 @@ export default function RendersPage() {
       {error && (
         <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
           {error}
+        </div>
+      )}
+
+      {activeJob && (
+        <div className="space-y-2 rounded-md border border-[#1E293B] bg-[#101624] p-4">
+          <div className="flex items-center justify-between font-mono text-xs">
+            <span className="text-[#06B6D4]">RENDER JOB #{activeJob.id}</span>
+            <Badge variant="outline" className="uppercase">{activeJob.status}</Badge>
+          </div>
+          {activeJob.logs && (
+            <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">
+              {activeJob.logs}
+            </pre>
+          )}
         </div>
       )}
 
@@ -226,11 +282,26 @@ export default function RendersPage() {
                     type="button"
                     variant="outline"
                     disabled={busyId === r.id}
+                    onClick={() => upgradeUltraRender(r.id)}
+                    className="min-h-[40px] border-[#06B6D4]/45 bg-[#06B6D4]/10 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
+                  >
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5" /> New Ultra Render
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyId === r.id}
                     onClick={() => fixRerender(r.id)}
                     className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
                   >
                     <Wrench className="mr-1.5 h-3.5 w-3.5" /> Fix &amp; Re-render
                   </Button>
+                  <Link
+                    href={`/studio/${r.script_id}`}
+                    className="inline-flex min-h-[40px] items-center rounded-md border border-[#334155] bg-[#161F33] px-3 text-xs text-[#E2E8F0] hover:bg-[#1E293B]"
+                  >
+                    Edit Scenes
+                  </Link>
                   <Button
                     type="button"
                     variant="outline"
