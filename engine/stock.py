@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import math
 import random
 import re
 from io import BytesIO
@@ -93,72 +92,63 @@ def _fetch_pexels_vertical(query: str, out_dir: Path, scene_id: int) -> dict[str
     return None
 
 
-def _cinematic_studio_backdrop(out_path: Path, seed_idx: int = 0) -> Path:
-    """Render a rich 1080x1920 depth-of-field bokeh & volumetric light studio backdrop."""
+def _cinematic_studio_backdrop(
+    out_path: Path, seed_idx: int = 0, palette: dict[str, str] | None = None
+) -> Path:
+    """Render a rich 1080x1920 depth-of-field bokeh & volumetric light studio backdrop matched to scene palette."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     rng = random.Random(1000 + seed_idx * 73)
 
-    palettes = [
-        ((9, 14, 24), (6, 182, 212), (245, 158, 11)),
-        ((10, 15, 26), (16, 185, 129), (56, 189, 248)),
-        ((11, 14, 22), (245, 158, 11), (14, 165, 233)),
-    ]
-    base_rgb, pri_rgb, sec_rgb = palettes[seed_idx % len(palettes)]
+    def _hex_rgb(h: str) -> tuple[int, int, int]:
+        h = h.lstrip("#")
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+    if palette and palette.get("bg_mid") and palette.get("primary") and palette.get("bright"):
+        base_rgb = _hex_rgb(palette["bg_mid"])
+        pri_rgb = _hex_rgb(palette["primary"])
+        sec_rgb = _hex_rgb(palette["bright"])
+    else:
+        palettes = [
+            ((24, 8, 16), (244, 63, 94), (253, 164, 175)),
+            ((6, 26, 20), (16, 185, 129), (110, 231, 183)),
+            ((28, 16, 6), (245, 158, 11), (253, 230, 138)),
+            ((8, 19, 44), (59, 130, 246), (147, 197, 253)),
+            ((22, 10, 38), (168, 85, 247), (233, 213, 255)),
+        ]
+        base_rgb, pri_rgb, sec_rgb = palettes[seed_idx % len(palettes)]
 
     img = Image.new("RGB", (1080, 1920), base_rgb)
 
-    # Soft bokeh & volumetric glow layer
+    # Rich multi-layer anamorphic spotlight & bokeh depth field
     glow = Image.new("RGB", (1080, 1920), base_rgb)
     gdraw = ImageDraw.Draw(glow)
 
-    # Diagonal volumetric studio beam
+    # Sweeping volumetric light beams (varied angles per seed)
+    x_shift = ((seed_idx % 3) - 1) * 180
     gdraw.polygon(
-        [(-120, 260), (620, -80), (1240, 1280), (420, 1620)],
+        [(-140 + x_shift, 180), (680 + x_shift, -120), (1260, 1340), (360, 1740)],
         fill=(
-            min(255, base_rgb[0] + pri_rgb[0] // 7),
-            min(255, base_rgb[1] + pri_rgb[1] // 7),
-            min(255, base_rgb[2] + pri_rgb[2] // 7),
+            min(255, base_rgb[0] + pri_rgb[0] // 4),
+            min(255, base_rgb[1] + pri_rgb[1] // 4),
+            min(255, base_rgb[2] + pri_rgb[2] // 4),
         ),
     )
 
-    for i in range(14):
-        cx = rng.randint(60, 1020)
-        cy = rng.randint(180, 1740)
-        r = rng.randint(60, 240)
+    for i in range(18):
+        cx = rng.randint(40, 1040)
+        cy = rng.randint(120, 1800)
+        r = rng.randint(80, 310)
         col = pri_rgb if i % 2 == 0 else sec_rgb
+        mix = 0.42 if i % 3 == 0 else 0.28
         tint = (
-            int(base_rgb[0] * 0.65 + col[0] * 0.35),
-            int(base_rgb[1] * 0.65 + col[1] * 0.35),
-            int(base_rgb[2] * 0.65 + col[2] * 0.35),
+            min(255, int(base_rgb[0] * (1 - mix) + col[0] * mix)),
+            min(255, int(base_rgb[1] * (1 - mix) + col[1] * mix)),
+            min(255, int(base_rgb[2] * (1 - mix) + col[2] * mix)),
         )
         gdraw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=tint)
 
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=68))
-    img = Image.blend(img, glow, alpha=0.82)
-
-    # Crisp geometric perspective telemetry lines + subtle depth rings
-    draw = ImageDraw.Draw(img)
-    grid_col = (26, 38, 58)
-    for x in range(0, 1080, 90):
-        draw.line([(x, 0), (x, 1920)], fill=grid_col, width=1)
-    for y in range(0, 1920, 90):
-        draw.line([(0, y), (1080, y)], fill=grid_col, width=1)
-
-    # Subtle orbital focal rings
-    cx, cy = 540, 880 + ((seed_idx % 3) - 1) * 90
-    for rad in (220, 340, 480):
-        step = 18
-        for deg in range(0, 360, step):
-            a1 = math.radians(deg)
-            a2 = math.radians(deg + step * 0.55)
-            draw.line(
-                [
-                    (cx + rad * math.cos(a1), cy + rad * math.sin(a1)),
-                    (cx + rad * math.cos(a2), cy + rad * math.sin(a2)),
-                ],
-                fill=(45, 72, 104),
-                width=2,
-            )
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=82))
+    img = Image.blend(img, glow, alpha=0.90)
 
     img.save(out_path, format="PNG")
     return out_path
@@ -199,20 +189,29 @@ def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[st
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
 
     with httpx.Client(timeout=10.0, headers=headers, follow_redirects=True) as client:
-        # 1. Openverse public CC image search (commercial/modification safe)
-        for q_try in (search_q, " ".join(search_q.split()[:2]), "technology abstract light"):
+        # 1. Openverse public CC image search (strictly on-topic check via title/tags)
+        req_tokens = [w for w in search_q.split() if len(w) >= 3]
+        for q_try in (search_q, " ".join(search_q.split()[:2])):
+            if not q_try.strip():
+                continue
             try:
                 resp = client.get(
                     "https://api.openverse.org/v1/images/",
                     params={
                         "q": q_try,
-                        "page_size": 5,
+                        "page_size": 8,
                         "license_type": "commercial,modification",
                     },
                 )
                 if resp.status_code != 200:
                     continue
                 for item in resp.json().get("results", []):
+                    meta_txt = " ".join(
+                        [str(item.get("title") or "")]
+                        + [str(t.get("name") or "") for t in (item.get("tags") or []) if isinstance(t, dict)]
+                    ).lower()
+                    if req_tokens and not any(tok in meta_txt for tok in req_tokens):
+                        continue
                     img_url = str(item.get("url") or item.get("thumbnail") or "")
                     if not img_url.startswith("http"):
                         continue

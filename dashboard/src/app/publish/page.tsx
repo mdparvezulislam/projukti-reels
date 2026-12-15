@@ -224,14 +224,14 @@ function PublishWorkspace() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-            Publish, Multi-Page &amp; Group Share Kit
+            Publish
           </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            YouTube Shorts, Multi-Page Facebook Reels (Graph API v27.0) with First-Comment Links &amp; Anti-Spam Group Share Queue.
+          <p className="text-xs text-[#94A3B8]">
+            YouTube Shorts, multi-page Facebook Reels &amp; Group Share Kit
           </p>
         </div>
 
@@ -240,10 +240,10 @@ function PublishWorkspace() {
           variant="outline"
           disabled={syncing}
           onClick={handleSyncInsights}
-          className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:bg-[#161F33]"
+          className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#F8FAFC] hover:bg-[#161F33]"
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-          Sync FB Insights
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+          Sync Insights
         </Button>
       </div>
 

@@ -303,13 +303,13 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="border-b border-[#1E293B] pb-5">
+    <div className="space-y-6">
+      <div className="border-b border-[#1E293B] pb-4">
         <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-          Studio Settings &amp; Voice Persona Lab
+          Settings &amp; Voices
         </h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
-          Gemini 3.8 Voice Style Matching, consent-verified personal voice replication, API credentials, and platform tokens.
+        <p className="text-xs text-[#94A3B8]">
+          Gemini 3.1/4/3.8 Human Voices, Ollama local config, storage &amp; API credentials
         </p>
       </div>
 

@@ -42,14 +42,14 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-            DuckDB Hook &amp; Facebook Reels Reach Analytics
+            Analytics
           </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            Vectorized n-gram hook mining across ingested videos plus live Facebook Reels reach by Hook Framework and posting hour.
+          <p className="text-xs text-[#94A3B8]">
+            DuckDB hook candidates &amp; Facebook Reels reach telemetry
           </p>
         </div>
 
@@ -58,10 +58,10 @@ export default function AnalyticsPage() {
           variant="outline"
           disabled={syncing}
           onClick={handleSync}
-          className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:bg-[#161F33]"
+          className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#F8FAFC] hover:bg-[#161F33]"
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-          Sync FB Reels Reach
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+          Sync Reach
         </Button>
       </div>
 

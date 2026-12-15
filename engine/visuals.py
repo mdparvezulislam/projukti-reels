@@ -12,6 +12,7 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from playwright.sync_api import sync_playwright
 
+from agent.scene_director import direct_script_scenes
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
@@ -102,6 +103,7 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
         autoescape=select_autoescape(["html"]),
     )
     fonts = _resolve_fonts()
+    art_plan = direct_script_scenes(all_scenes, str(script.get("title") or ""), genre=genre)
     rendered: list[dict[str, Any]] = []
 
     with heavy_stage_lock:
@@ -150,6 +152,7 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                         rendered.append({"scene_id": int(scene["id"]), "visual_path": source_clip})
                         continue
 
+                    art = art_plan.get(order_no)
                     if source_clip and Path(source_clip).exists():
                         broll_video_path = source_clip
                         transparent_hud = True
@@ -162,7 +165,9 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                             transparent_hud = True
                     else:
                         studio_bg = _cinematic_studio_backdrop(
-                            stock_dir / f"studio_bg_{order_no:02d}.png", seed_idx=order_no
+                            stock_dir / f"studio_bg_{order_no:02d}.png",
+                            seed_idx=order_no + script_id * 7,
+                            palette=art["palette"] if art else None,
                         )
                         broll_uri = _file_to_data_uri(studio_bg)
 
@@ -180,6 +185,7 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                         transparent_hud=transparent_hud,
                         clean_cinema=clean_cinema,
                         product=product_ctx,
+                        art=art,
                     )
 
                     html_path = out_dir / f"scene_{order_no:02d}.html"

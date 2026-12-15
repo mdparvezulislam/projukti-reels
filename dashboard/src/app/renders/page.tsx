@@ -159,23 +159,23 @@ export default function RendersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-            Renders &amp; QC Guard
+            Renders &amp; QC
           </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            1080×1920 VideoToolbox MP4s, fullscreen preview, Gemini QC scores, pHash signatures, and permanent cleanup.
+          <p className="text-xs text-[#94A3B8]">
+            1080×1920 VideoToolbox exports • Gemini QC &amp; pHash verified
           </p>
         </div>
         <Button
           type="button"
           variant="outline"
           onClick={load}
-          className="min-h-[44px] border-[#334155] bg-[#101624]"
+          className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs"
         >
-          <RefreshCw className="mr-2 h-4 w-4" /> Refresh
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
         </Button>
       </div>
 
@@ -217,41 +217,41 @@ export default function RendersPage() {
           .
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {renders.map((r) => {
             const videoUrl = outMediaUrl(r.final_mp4);
             const posterUrl = outMediaUrl(r.thumbnail_path);
             return (
               <article
                 key={r.id}
-                className="min-w-0 flex flex-col gap-4 rounded-md border border-[#1E293B] bg-[#101624] p-4"
+                className="min-w-0 flex flex-col gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-3.5"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs text-[#94A3B8]">#{r.id}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] text-[#64748B]">#{r.id}</span>
                       <Badge
                         variant="outline"
-                        className={`font-mono text-[11px] uppercase ${
+                        className={`font-mono text-[10px] uppercase ${
                           r.qc_passed
                             ? "border-[#10B981]/40 text-[#10B981]"
                             : "border-[#F59E0B]/40 text-[#F59E0B]"
                         }`}
                       >
-                        {r.status} • QC {r.qc_score}
+                        QC {r.qc_score}
                       </Badge>
                     </div>
-                    <h2 className="mt-1 truncate text-sm font-semibold text-[#F8FAFC]">
+                    <h2 className="mt-1 truncate text-sm font-medium text-[#F8FAFC]">
                       {r.script_title || `Script #${r.script_id}`}
                     </h2>
                   </div>
-                  <span className="shrink-0 font-mono text-xs tabular-nums text-[#94A3B8]">
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#94A3B8]">
                     {r.duration_sec.toFixed(1)}s
                   </span>
                 </div>
 
                 {videoUrl && (
-                  <div className="mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded border border-[#1E293B] bg-black">
+                  <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-[#1E293B] bg-black">
                     <video
                       controls
                       playsInline
@@ -263,21 +263,21 @@ export default function RendersPage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5 rounded bg-[#090D16] p-3 font-mono text-[11px] text-[#94A3B8]">
-                  <div>Resolution: {r.resolution}</div>
-                  <div className="truncate">pHash: {r.phash_signature || "—"}</div>
-                  <div className="text-[#CBD5E1]">{r.llm_fix_notes || "Awaiting QC"}</div>
+                <div className="flex items-center justify-between rounded bg-[#090D16] px-2.5 py-1.5 font-mono text-[10px] text-[#94A3B8]">
+                  <span>{r.resolution}</span>
+                  <span className="truncate pl-2">{r.llm_fix_notes || "QC Ready"}</span>
                 </div>
 
-                <div className="mt-auto flex flex-wrap items-center gap-2">
+                <div className="mt-auto flex flex-wrap items-center gap-1.5">
                   {videoUrl && (
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => setFullscreenItem(r)}
-                      className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                      aria-label={`Fullscreen preview render ${r.id}`}
+                      className="min-h-[38px] border-[#1E293B] bg-[#090D16] px-2.5 text-xs"
                     >
-                      <Maximize2 className="mr-1.5 h-3.5 w-3.5" /> Fullscreen
+                      <Maximize2 className="h-3.5 w-3.5" />
                     </Button>
                   )}
                   <Button
@@ -285,33 +285,33 @@ export default function RendersPage() {
                     variant="outline"
                     disabled={busyId === r.id}
                     onClick={() => runQc(r.id)}
-                    className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                    className="min-h-[38px] border-[#1E293B] bg-[#090D16] px-2.5 text-xs"
                   >
-                    <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Run QC
+                    <ShieldCheck className="mr-1 h-3.5 w-3.5" /> QC
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busyId === r.id}
                     onClick={() => upgradeUltraRender(r.id)}
-                    className="min-h-[40px] border-[#06B6D4]/45 bg-[#06B6D4]/10 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
+                    className="min-h-[38px] border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2.5 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
                   >
-                    <Sparkles className="mr-1.5 h-3.5 w-3.5" /> New Ultra Render
+                    <Sparkles className="mr-1 h-3.5 w-3.5" /> Ultra
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busyId === r.id}
                     onClick={() => fixRerender(r.id)}
-                    className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                    className="min-h-[38px] border-[#1E293B] bg-[#090D16] px-2.5 text-xs"
                   >
-                    <Wrench className="mr-1.5 h-3.5 w-3.5" /> Fix &amp; Re-render
+                    <Wrench className="mr-1 h-3.5 w-3.5" /> Fix
                   </Button>
                   <Link
                     href={`/studio/${r.script_id}`}
-                    className="inline-flex min-h-[40px] items-center rounded-md border border-[#334155] bg-[#161F33] px-3 text-xs text-[#E2E8F0] hover:bg-[#1E293B]"
+                    className="inline-flex min-h-[38px] items-center rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#E2E8F0] hover:bg-[#161F33]"
                   >
-                    Edit Scenes
+                    Edit
                   </Link>
                   <Button
                     type="button"
@@ -319,14 +319,14 @@ export default function RendersPage() {
                     disabled={busyId === r.id}
                     onClick={() => setConfirmDelete(r)}
                     aria-label={`Delete render ${r.id} permanently`}
-                    className="min-h-[40px] border-[#EF4444]/40 bg-[#EF4444]/10 text-xs text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                    className="min-h-[38px] border-[#EF4444]/40 bg-[#EF4444]/10 px-2.5 text-xs text-[#FCA5A5] hover:bg-[#EF4444]/20"
                   >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                   {r.qc_passed === 1 && (
                     <Link
                       href={`/publish?render_id=${r.id}`}
-                      className="ml-auto inline-flex min-h-[40px] items-center rounded-md bg-[#06B6D4] px-3.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                      className="ml-auto inline-flex min-h-[38px] items-center rounded-md bg-[#06B6D4] px-3 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
                     >
                       Publish →
                     </Link>

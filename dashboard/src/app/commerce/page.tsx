@@ -357,14 +357,14 @@ export default function CommercePage() {
   const pageDestinations = destinations.filter((d) => d.dest_type !== "facebook_group");
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-            E-Commerce, Pages &amp; Daily Auto-Pilot
+            Commerce
           </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            Manage your product offers, multiple Facebook Pages, compliant Group Share targets, and all-time daily posting schedules.
+          <p className="text-xs text-[#94A3B8]">
+            Products, social destinations &amp; automated daily schedule
           </p>
         </div>
 
@@ -373,10 +373,10 @@ export default function CommercePage() {
           variant="outline"
           disabled={busy !== null}
           onClick={handleSetupUniqueStore}
-          className="min-h-[44px] border-[#06B6D4]/50 bg-[#06B6D4]/10 text-xs font-semibold text-[#22D3EE] hover:bg-[#06B6D4]/20"
+          className="min-h-[40px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs font-medium text-[#22D3EE] hover:bg-[#06B6D4]/20"
         >
-          <ShoppingBag className="mr-2 h-4 w-4" />
-          Setup Unique Store BD (uniquestorebd.top)
+          <ShoppingBag className="mr-1.5 h-3.5 w-3.5" />
+          Setup Unique Store BD
         </Button>
       </div>
 

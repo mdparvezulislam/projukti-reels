@@ -463,14 +463,14 @@ export default function QueuePage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 border-b border-[#1E293B] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-            Production Queue
+            Queue
           </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            YouTube/Facebook viral hook remixer, scraped tech signals, custom AI stories, and Bangla / English reels.
+          <p className="text-xs text-[#94A3B8]">
+            Auto research, custom stories, video remix &amp; script pipeline
           </p>
         </div>
 
@@ -479,18 +479,18 @@ export default function QueuePage() {
             type="button"
             variant="outline"
             onClick={() => setActiveTab("link_hook")}
-            className="min-h-[44px] border-[#06B6D4]/50 bg-[#06B6D4]/10 text-[#22D3EE] hover:bg-[#06B6D4]/20"
+            className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#E2E8F0] hover:bg-[#161F33]"
           >
-            <Link2 className="mr-2 h-4 w-4" />
-            Video Link → Hook
+            <Link2 className="mr-1.5 h-3.5 w-3.5 text-[#06B6D4]" />
+            Video Remix
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => setActiveTab("custom")}
-            className="min-h-[44px] border-[#F59E0B]/50 bg-[#F59E0B]/10 text-[#FBBF24] hover:bg-[#F59E0B]/20"
+            className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#E2E8F0] hover:bg-[#161F33]"
           >
-            <Clapperboard className="mr-2 h-4 w-4" />
+            <Clapperboard className="mr-1.5 h-3.5 w-3.5 text-[#F59E0B]" />
             Custom Video
           </Button>
           <Button
@@ -498,18 +498,18 @@ export default function QueuePage() {
             variant="outline"
             onClick={handleScrape}
             disabled={busyAction !== null}
-            className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:bg-[#161F33]"
+            className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#F8FAFC] hover:bg-[#161F33]"
           >
-            <RefreshCw className={`mr-2 h-4 w-4 ${busyAction === "scrape" ? "animate-spin" : ""}`} />
-            Scrape &amp; Rank
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busyAction === "scrape" ? "animate-spin" : ""}`} />
+            Scrape
           </Button>
           <Button
             type="button"
             onClick={() => handleGenerate("bn")}
             disabled={busyAction !== null}
-            className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            className="min-h-[40px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
           >
-            <Sparkles className="mr-2 h-4 w-4" />
+            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
             Auto Reel (BN)
           </Button>
           <Button
@@ -517,7 +517,7 @@ export default function QueuePage() {
             variant="secondary"
             onClick={() => handleGenerate("en")}
             disabled={busyAction !== null}
-            className="min-h-[44px] bg-[#161F33] text-[#F8FAFC] hover:bg-[#1E293B]"
+            className="min-h-[40px] bg-[#161F33] text-xs text-[#F8FAFC] hover:bg-[#1E293B]"
           >
             <Play className="mr-2 h-4 w-4" />
             Auto Reel (EN)

@@ -679,3 +679,28 @@ def test_gender_inference_pure_gemini_live_and_voice_propagation(
     assert "নারী" in seen["sys"]
     assert dsp_calls == 0  # Native human Gemini audio is never stretched with FFmpeg atempo
     ai_router.clear_tts_cooldown()
+
+
+def test_scene_director_bespoke_palettes_and_motifs(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent.scene_director import direct_script_scenes
+
+    monkeypatch.setattr("agent.scene_director.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.scene_director.ai_router.ollama_generate_json", lambda *a, **kw: None)
+
+    scenes = [
+        {"order_no": 1, "on_screen_headline": "AI Hacking Threat", "visual_prompt": "cyber security warning dark", "emotion": "angry"},
+        {"order_no": 2, "on_screen_headline": "3D Neural Video", "visual_prompt": "3d wireframe model futuristic", "emotion": "excited"},
+        {"order_no": 3, "on_screen_headline": "Fast Code Pipeline", "visual_prompt": "python terminal api code", "emotion": "neutral"},
+        {"order_no": 4, "on_screen_headline": "Raisa Forest Story", "visual_prompt": "twilight forest lantern", "emotion": "sad"},
+    ]
+    plan = direct_script_scenes(scenes, "Tech & Story Mix", genre="tech")
+    assert len(plan) == 4
+    assert plan[1]["motif_name"] == "cyber_shield"
+    assert plan[2]["motif_name"] == "wireframe_3d"
+    assert plan[3]["motif_name"] == "code_stream"
+    assert plan[4]["motif_name"] == "forest_lantern"
+    for i in range(1, 4):
+        assert plan[i]["palette_name"] != plan[i + 1]["palette_name"]
+        assert plan[i]["layout"] != plan[i + 1]["layout"]
+        assert "<svg" in plan[i]["motif_svg"]
+
