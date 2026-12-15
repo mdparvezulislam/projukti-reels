@@ -1,35 +1,83 @@
-# Environments & Secrets
-.env
-.env.local
-*.pem
-client_secret*.json
-youtube_token.json
+# ==============================================================================
+# Projukti Reels — Clean GitHub Repository .gitignore
+# Excludes all runtime outputs, local DBs, secrets, caches, virtualenvs & models
+# ==============================================================================
 
-# Python
+# --- Environments & Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+client_secret*.json
+youtube_token*.json
+credentials*.json
+
+# --- Python & Packaging ---
 .venv/
+venv/
+env/
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+pip-wheel-metadata/
 
-# Node / Next.js
+# --- Node.js / Next.js Dashboard ---
+node_modules/
 dashboard/node_modules/
 dashboard/.next/
 dashboard/out/
-dashboard/.env*
+dashboard/build/
+dashboard/*.tsbuildinfo
+dashboard/next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Databases & Generated Media
+# --- Playwright / QA Artifacts ---
+.playwright-mcp/
+playwright-report/
+test-results/
+
+# --- Databases & Logs ---
 db/*.db
-db/*.db-shm
-db/*.db-wal
-db/*.duckdb
-db/*.duckdb.wal
+db/*.db-*
+db/*.sqlite*
+db/*.duckdb*
+*.log
+logs/
+
+# --- Generated Outputs, Renders, Stock & Model Binaries ---
 out/
 assets/stock/
+assets/products/
+assets/voices/
+assets/bgm/*.wav
+assets/sfx/*.wav
 !assets/bgm/.gitkeep
+!assets/bgm/manifest.json
 !assets/fonts/.gitkeep
 !assets/sfx/.gitkeep
-!out/.gitkeep
 
-# macOS
+# --- Temp, Scratch, IDE & macOS ---
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+tmp/
 .DS_Store
+._*
+.vscode/
+.idea/
