@@ -173,10 +173,11 @@ def render_scene_visuals(
                     if source_clip and Path(source_clip).exists():
                         broll_video_path = source_clip
                         transparent_hud = True
-                    elif int(scene.get("use_broll") or 0) == 1:
+                    elif int(scene.get("use_broll") or 0) == 1 or order_no == 1:
+                        # First 3s hook (Scene 1) and B-roll scenes always fetch crisp topic imagery
                         pack = fetch_scene_broll_pack(
                             scene,
-                            count=3,
+                            count=2 if order_no == 1 else 3,
                             palette=art["palette"] if art else None,
                             exclude_urls=used_broll_urls,
                         )
@@ -248,7 +249,7 @@ def render_scene_visuals(
                             page.evaluate("() => document.fonts.ready")
                             page.wait_for_timeout(750)
                             page.screenshot(path=str(png_path), full_page=False)
-                            page.wait_for_timeout(4400)
+                            page.wait_for_timeout(7200)
                             rec_video = page.video
                             ctx.close()
                             if rec_video:

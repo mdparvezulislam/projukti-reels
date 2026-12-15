@@ -120,14 +120,14 @@
       transform: translateX(-50%);
       width: 560px;
       height: 560px;
-      opacity: 0.92;
+      opacity: 0.94;
     {% else %}
       top: 50%;
       right: -40px;
       transform: translateY(-54%);
       width: 660px;
       height: 660px;
-      opacity: 0.44;
+      opacity: 0.62;
     {% endif %}
     z-index: 1;
     pointer-events: none;
@@ -146,24 +146,22 @@
     width: calc(100% + 120px);
     height: calc(100% + 120px);
     object-fit: cover;
-    opacity: 0.86;
-    filter: saturate(1.22) contrast(1.08) brightness(0.92);
-    animation: bgDrift 4.4s ease-in-out infinite alternate;
+    opacity: 0.88;
+    filter: saturate(1.20) contrast(1.08) brightness(0.92);
+    animation: bgDrift 10.0s ease-in-out forwards;
     z-index: 0;
   }
 
   @keyframes multiShotA {
-    0%, 46%   { opacity: 0.88; transform: scale(1.0) translate3d(0, 0, 0); }
-    52%, 96%  { opacity: 0.0;  transform: scale(1.10) translate3d(-18px, -16px, 0); }
-    100%      { opacity: 0.88; transform: scale(1.0) translate3d(0, 0, 0); }
+    0%, 36%   { opacity: 0.90; transform: scale(1.0) translate3d(0, 0, 0); }
+    54%, 100% { opacity: 0.0;  transform: scale(1.07) translate3d(-14px, -12px, 0); }
   }
   @keyframes multiShotB {
-    0%, 46%   { opacity: 0.0;  transform: scale(1.08) translate3d(16px, -12px, 0); }
-    52%, 96%  { opacity: 0.88; transform: scale(1.01) translate3d(-8px, 8px, 0); }
-    100%      { opacity: 0.0;  transform: scale(1.08) translate3d(16px, -12px, 0); }
+    0%, 36%   { opacity: 0.0;  transform: scale(1.08) translate3d(14px, -10px, 0); }
+    54%, 100% { opacity: 0.90; transform: scale(1.01) translate3d(-6px, 6px, 0); }
   }
-  .bg-shot-a { animation: multiShotA 4.4s ease-in-out infinite !important; }
-  .bg-shot-b { animation: multiShotB 4.4s ease-in-out infinite !important; }
+  .bg-shot-a { animation: multiShotA 10.0s cubic-bezier(0.4, 0, 0.2, 1) forwards !important; }
+  .bg-shot-b { animation: multiShotB 10.0s cubic-bezier(0.4, 0, 0.2, 1) forwards !important; }
 
   .ae-light-sweep {
     position: absolute;
