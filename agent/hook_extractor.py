@@ -13,16 +13,29 @@ from core.db import sqlite_store
 from core.models import ViralIngestAnalysis, ViralMomentCandidate
 
 
-def _sample_video_frames(video_path: Path, duration_sec: float, out_dir: Path, count: int = 6) -> list[Path]:
-    """Sample evenly spaced JPG keyframes for multimodal hook & subject-center analysis."""
+def _sample_video_frames(
+    video_path: Path,
+    duration_sec: float,
+    out_dir: Path,
+    count: int = 6,
+    scene_cuts: list[float] | None = None,
+) -> tuple[list[Path], list[float]]:
+    """Sample evenly spaced + scene-cut JPG keyframes with timestamps for voiced or silent videos."""
     if not video_path.exists():
-        return []
+        return [], []
     out_dir.mkdir(parents=True, exist_ok=True)
     dur = max(4.0, duration_sec)
+    raw_ts = [round(max(0.5, min(dur - 0.5, (dur * (idx + 0.5)) / count)), 2) for idx in range(count)]
+    for c in (scene_cuts or [])[:4]:
+        c_ts = round(max(0.5, min(dur - 0.5, float(c) + 0.4)), 2)
+        if all(abs(c_ts - t) >= 2.0 for t in raw_ts):
+            raw_ts.append(c_ts)
+    timestamps = sorted(raw_ts)[:8]
+
     frames: list[Path] = []
-    for idx in range(count):
-        ts = round(max(0.5, min(dur - 0.5, (dur * (idx + 0.5)) / count)), 2)
-        fp = out_dir / f"probe_{idx + 1:02d}.jpg"
+    kept_ts: list[float] = []
+    for idx, ts in enumerate(timestamps, start=1):
+        fp = out_dir / f"probe_{idx:02d}.jpg"
         try:
             subprocess.run(
                 [
@@ -33,11 +46,11 @@ def _sample_video_frames(video_path: Path, duration_sec: float, out_dir: Path, c
                     "-i",
                     str(video_path),
                     "-vf",
-                    "scale=640:-2",
+                    "scale=480:-2",
                     "-frames:v",
                     "1",
                     "-q:v",
-                    "5",
+                    "6",
                     str(fp),
                 ],
                 capture_output=True,
@@ -45,9 +58,10 @@ def _sample_video_frames(video_path: Path, duration_sec: float, out_dir: Path, c
             )
             if fp.exists():
                 frames.append(fp)
+                kept_ts.append(ts)
         except Exception:
             continue
-    return frames
+    return frames, kept_ts
 
 
 def _fallback_viral_analysis(ingest: dict[str, Any]) -> ViralIngestAnalysis:
@@ -75,6 +89,23 @@ def _fallback_viral_analysis(ingest: dict[str, Any]) -> ViralIngestAnalysis:
                 suggested_hook_en=f"Wait for this part — {title[:50]}",
             )
         )
+
+    if not moments and meta.get("scene_cuts"):
+        for idx, cut_t in enumerate(meta["scene_cuts"][:3]):
+            s_t = max(0.0, float(cut_t))
+            e_t = min(dur, max(s_t + 6.0, min(s_t + 12.0, dur)))
+            moments.append(
+                ViralMomentCandidate(
+                    start_sec=round(s_t, 2),
+                    end_sec=round(e_t, 2),
+                    viral_score=round(86.0 - idx * 4.0, 1),
+                    hook_type="Visual Scene Transition",
+                    focus_x_pct=50.0,
+                    why_it_hooks="Strong visual cut / product reveal moment detected in video.",
+                    suggested_hook_bn=f"দেখুন দারুণ এই প্রোডাক্ট — {title[:42]}!",
+                    suggested_hook_en=f"Look at this visual reveal — {title[:45]}!",
+                )
+            )
 
     if not moments:
         win = min(14.0, max(5.0, dur * 0.45))
@@ -116,11 +147,12 @@ def analyze_ingest_for_viral_hooks(
         raise ValueError(f"Ingest #{ingest_id} not found")
 
     video_path = Path(str(ingest.get("local_video_path") or ""))
-    audio_path = Path(str(ingest.get("local_audio_path") or ""))
     duration_sec = float(ingest.get("duration_sec") or 0.0)
     transcript = str(ingest.get("transcript_text") or "")
     segments = json.loads(ingest.get("transcript_segments_json") or "[]")
     meta = json.loads(ingest.get("analysis_json") or "{}")
+    has_voice = bool(meta.get("has_voice", bool(transcript.strip())))
+    scene_cuts = meta.get("scene_cuts") or []
 
     product_ctx = ""
     if product_id is not None:
@@ -129,9 +161,11 @@ def analyze_ingest_for_viral_hooks(
             product_ctx = (
                 f"\nAttached E-Commerce Product:\n"
                 f"- Name: {prod['name']}\n"
+                f"- Brand: {prod['brand_name']}\n"
                 f"- Regular Price: {prod['regular_price']} {prod['currency']}, Offer Price: {prod['offer_price']} {prod['currency']}\n"
                 f"- Benefits: {prod['benefits_json']}\n"
                 f"- CTA Keyword: {prod['cta_keyword']}\n"
+                f"- Order URL: {prod['order_url']}\n"
             )
 
     seg_preview = "\n".join(
@@ -142,36 +176,49 @@ def analyze_ingest_for_viral_hooks(
     analysis: ViralIngestAnalysis | None = None
     if ai_router.has_gemini():
         frames_dir = settings.out_dir / "ingests" / f"ingest_{ingest_id}" / "frames"
-        frames = _sample_video_frames(video_path, duration_sec, frames_dir, count=6)
+        frames, frame_ts = _sample_video_frames(
+            video_path, duration_sec, frames_dir, count=5, scene_cuts=scene_cuts
+        )
+        frame_map = ", ".join(f"Frame {i + 1} @ {t:.1f}s" for i, t in enumerate(frame_ts))
+        voice_note = (
+            f"Timestamped Transcript:\n{seg_preview or transcript[:4500]}"
+            if has_voice
+            else (
+                "IMPORTANT: This video has NO spoken voice (silent or music-only product showcase). "
+                "Rely heavily on the visual keyframes, on-screen text/labels in the images, video title, and visual scene cuts "
+                f"({scene_cuts}) to describe the product/action and select the best visual hook segments!"
+            )
+        )
         prompt = (
             f"Analyze this {ingest['platform']} video to extract the BEST viral hook segments & product/story details "
             f"for a high-reach Facebook Reel (9:16 vertical, e-commerce growth focus).\n"
             f"Title: {ingest['title']}\n"
             f"Duration: {duration_sec:.1f}s\n"
             f"Description: {meta.get('description', '')[:800]}\n"
-            f"Audio Energy Peaks: {peaks_preview}\n"
-            f"Timestamped Transcript:\n{seg_preview or transcript[:4500]}\n"
+            f"Sampled Keyframe Timestamps: {frame_map}\n"
+            f"Audio Energy Peaks: {peaks_preview} | Visual Scene Cuts: {scene_cuts}\n"
+            f"{voice_note}\n"
             f"{product_ctx}\n"
             f"Instructions:\n"
             f"1. Identify 1 to 3 highest-retention moments (each 6 to 18 seconds long, strictly within 0..{max(10.0, duration_sec):.1f}s) "
-            f"that demonstrate the biggest reveal, problem-solution, shock value, or product proof.\n"
+            f"that demonstrate the biggest reveal, problem-solution, shock value, or visual product proof.\n"
             f"2. Estimate focus_x_pct (15..85) where the main subject/product is horizontally centered in the frames.\n"
             f"3. Provide both a punchy Dhaka-Bangla 3-second hook (suggested_hook_bn) and English hook (suggested_hook_en) for each moment.\n"
             f"4. Pick the strongest recommended_framework for Facebook Reels reach."
         )
-        try:
-            # Upload short videos directly (<= 35 MB) for full temporal motion understanding; otherwise audio + frames
-            use_video = video_path.exists() and video_path.stat().st_size <= 35 * 1024 * 1024
-            analysis = ai_router.gemini_analyze_media_structured(
-                prompt=prompt,
-                schema_cls=ViralIngestAnalysis,
-                video_path=video_path if use_video else None,
-                audio_path=audio_path if (not use_video and audio_path.exists()) else None,
-                image_paths=frames,
-                model=settings.gemini_vision_model,
-            )
-        except Exception:
-            analysis = None
+        # Fast-fail model cascade: gemini-4-hydrogen (frames+text) -> gemini-3.5-flash-lite (frames+text)
+        for candidate_model in (settings.gemini_vision_model, settings.gemini_fast_model):
+            try:
+                analysis = ai_router.gemini_analyze_media_structured(
+                    prompt=prompt,
+                    schema_cls=ViralIngestAnalysis,
+                    image_paths=frames,
+                    model=candidate_model,
+                    fast_fail=True,
+                )
+                break
+            except Exception:
+                analysis = None
 
     if analysis is None:
         analysis = _fallback_viral_analysis(ingest)

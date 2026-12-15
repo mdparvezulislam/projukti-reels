@@ -10,9 +10,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
 from agent.hook_extractor import analyze_ingest_for_viral_hooks
 from agent.publisher import (
@@ -98,6 +98,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/", include_in_schema=False)
+def root(request: Request):
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept:
+        return RedirectResponse(url="http://127.0.0.1:3000/queue", status_code=307)
+    return JSONResponse(
+        {
+            "status": "ok",
+            "service": "Projukti Reels Studio API",
+            "dashboard_url": "http://127.0.0.1:3000/queue",
+            "docs_url": "http://127.0.0.1:8000/docs",
+        }
+    )
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)
 
 
 @app.get("/api/health")
@@ -621,9 +641,12 @@ def api_ingest_video_link(req: VideoLinkIngestRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if req.sync:
-        row = ingest_video_link(req.url, use_mlx_whisper=req.use_mlx_whisper)
-        analyzed = analyze_ingest_for_viral_hooks(int(row["id"]), product_id=req.product_id)
-        return {"mode": "sync", "ingest": _hydrate_ingest(analyzed)}
+        try:
+            row = ingest_video_link(req.url, use_mlx_whisper=req.use_mlx_whisper)
+            analyzed = analyze_ingest_for_viral_hooks(int(row["id"]), product_id=req.product_id)
+            return {"mode": "sync", "ingest": _hydrate_ingest(analyzed)}
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     ingest_id = sqlite_store.execute(
         """
@@ -791,6 +814,58 @@ async def upload_product_image(
 def delete_product(product_id: int) -> dict[str, Any]:
     sqlite_store.execute("DELETE FROM products WHERE id = ?", (product_id,))
     return {"deleted": True, "product_id": product_id}
+
+
+@app.post("/api/products/from-url")
+def extract_product_from_url(payload: dict[str, str]) -> dict[str, Any]:
+    """Fetch public store/product OpenGraph & meta details (e.g., https://uniquestorebd.top/) cleanly."""
+    from urllib.parse import urlparse
+
+    import httpx
+    from bs4 import BeautifulSoup
+
+    url = (payload.get("url") or "").strip()
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="Enter a valid http(s) store or product URL.")
+
+    try:
+        with httpx.Client(timeout=12.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as client:
+            resp = client.get(url)
+            resp.raise_for_status()
+        soup = BeautifulSoup(resp.text, "html.parser")
+        og_title = soup.find("meta", property="og:title")
+        og_desc = soup.find("meta", property="og:description")
+        og_site = soup.find("meta", property="og:site_name")
+        meta_desc = soup.find("meta", attrs={"name": "description"})
+        price_meta = soup.find("meta", property="product:price:amount")
+
+        title = (
+            (og_title.get("content") if og_title else None)
+            or (soup.title.string if soup.title and soup.title.string else "")
+            or parsed.netloc
+        ).strip()
+        desc = (
+            (og_desc.get("content") if og_desc else None)
+            or (meta_desc.get("content") if meta_desc else None)
+            or ""
+        ).strip()
+        brand = (
+            (og_site.get("content") if og_site else None)
+            or title.split("—")[0].split("|")[0].strip()
+        )[:80]
+        price = str(price_meta.get("content") or "").strip() if price_meta else ""
+        benefits = [b.strip()[:90] for b in desc.replace("।", ".").split(".") if b.strip()][:3]
+        return {
+            "name": title[:140],
+            "brand_name": brand,
+            "order_url": url,
+            "offer_price": price,
+            "benefits": benefits,
+            "description": desc[:400],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not read store URL: {exc}") from exc
 
 
 # --- Multi-Page & Group Destinations + Daily Auto-Pilot + Group Share Kit ---

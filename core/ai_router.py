@@ -45,12 +45,17 @@ class AIRouter:
         self._client_lock = threading.Lock()
         self._clients: dict[tuple[str, str, str], genai.Client] = {}
         self._tts_cooldown_until: float = 0.0
+        self._tts31_cooldown_until: float = 0.0
 
     def is_tts_rate_limited(self) -> bool:
         return time.monotonic() < self._tts_cooldown_until
 
+    def is_tts31_rate_limited(self) -> bool:
+        return time.monotonic() < self._tts31_cooldown_until
+
     def clear_tts_cooldown(self) -> None:
         self._tts_cooldown_until = 0.0
+        self._tts31_cooldown_until = 0.0
 
     def gemini_api_key(self) -> str:
         return get_runtime_setting("GEMINI_API_KEY", settings.gemini_api_key)
@@ -58,17 +63,21 @@ class AIRouter:
     def has_gemini(self) -> bool:
         return bool(self.gemini_api_key().strip())
 
-    def _get_client(self, api_version: str = "v1", timeout_ms: int = 60_000) -> genai.Client:
+    def _get_client(
+        self, api_version: str = "v1", timeout_ms: int = 60_000, fast_fail: bool = False
+    ) -> genai.Client:
         key = self.gemini_api_key().strip()
         if not key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
-        cache_key = (key, api_version, str(timeout_ms))
+        cache_key = (key, api_version, f"{timeout_ms}:{int(fast_fail)}")
         with self._client_lock:
             client = self._clients.get(cache_key)
             if client is None:
                 opts: dict[str, Any] = {"timeout": timeout_ms}
                 if api_version != "v1":
                     opts["api_version"] = api_version
+                if fast_fail:
+                    opts["retry_options"] = {"attempts": 1}
                 client = genai.Client(api_key=key, http_options=opts)
                 self._clients[cache_key] = client
             return client
@@ -291,6 +300,65 @@ class AIRouter:
         os.replace(tmp_wav, out_wav)
         return out_wav
 
+    def gemini_tts_31(
+        self,
+        text: str,
+        out_wav: Path,
+        voice: str = "Puck",
+        style: str = "lively, warm, conversational",
+        gender: str = "male",
+        language: str = "bn",
+    ) -> Path:
+        """High-emotion studio voice via gemini-3.1-flash-tts-preview (24kHz PCM WAV)."""
+        if self.is_tts31_rate_limited():
+            raise RuntimeError("Gemini 3.1 TTS quota cooldown active; using fast fallback.")
+        client = self._gemini_v1beta(timeout_ms=35_000)
+        lang_hint = "natural Bangladeshi Bengali" if language == "bn" else "natural American English"
+        prompt = f"Speak as a {gender} narrator in a {style} voice in {lang_hint}: {text}"
+        try:
+            resp = client.models.generate_content(
+                model="gemini-3.1-flash-tts-preview",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_modalities=["AUDIO"],
+                    speech_config=types.SpeechConfig(
+                        voice_config=types.VoiceConfig(
+                            prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)
+                        )
+                    ),
+                ),
+            )
+        except Exception as exc:
+            err_s = str(exc)
+            if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
+                self._tts31_cooldown_until = time.monotonic() + 600.0
+            raise
+
+        pcm_data = b""
+        candidates = getattr(resp, "candidates", None) or []
+        if candidates and getattr(candidates[0], "content", None):
+            for part in candidates[0].content.parts or []:
+                inline = getattr(part, "inline_data", None)
+                if inline and getattr(inline, "data", None):
+                    pcm_data = inline.data
+                    break
+        if len(pcm_data) < 2000:
+            raise RuntimeError("Gemini 3.1 Flash TTS returned empty audio payload.")
+
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        tmp_wav = out_wav.with_suffix(".wav.tmp")
+        try:
+            with wave.open(str(tmp_wav), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(24000)
+                wf.writeframes(pcm_data)
+            os.replace(tmp_wav, out_wav)
+        except BaseException:
+            tmp_wav.unlink(missing_ok=True)
+            raise
+        return out_wav
+
     def gemini_live_tts(
         self,
         text: str,
@@ -404,9 +472,10 @@ class AIRouter:
         audio_path: Path | None = None,
         image_paths: list[Path] | None = None,
         model: str | None = None,
+        fast_fail: bool = True,
     ) -> T:
-        """Analyze video/audio/frames with Gemini 4 Hydrogen and return strict Pydantic JSON."""
-        client = self._get_client("v1", timeout_ms=120_000)
+        """Analyze video/audio/frames with Gemini and return strict Pydantic JSON."""
+        client = self._get_client("v1", timeout_ms=45_000, fast_fail=fast_fail)
         model_name = model or get_runtime_setting(
             "GEMINI_VISION_MODEL", settings.gemini_vision_model
         )

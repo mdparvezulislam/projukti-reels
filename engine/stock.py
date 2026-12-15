@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 import random
+import re
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import httpx
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
@@ -161,8 +164,127 @@ def _cinematic_studio_backdrop(out_path: Path, seed_idx: int = 0) -> Path:
     return out_path
 
 
+def _extract_stock_query(prompt: str) -> str:
+    """Distill clean 3-4 keyword visual search query from a detailed English scene prompt."""
+    stop = {
+        "the", "a", "an", "in", "on", "at", "with", "of", "for", "and", "or", "to", "from",
+        "vertical", "portrait", "cinematic", "dark", "studio", "shot", "scene", "lighting",
+        "resolution", "macro", "9:16", "realistic", "moody", "dramatic", "looking", "showing",
+    }
+    words = [w for w in re.findall(r"[a-zA-Z]{3,}", prompt.lower()) if w not in stop]
+    return " ".join(words[:4]) or "technology studio dark"
+
+
+def _crop_to_portrait_png(raw_bytes: bytes, out_path: Path) -> bool:
+    """Validate downloaded image, center-crop cleanly to 1080x1920 vertical PNG."""
+    try:
+        with Image.open(BytesIO(raw_bytes)) as im:
+            im.load()
+            if im.width < 320 or im.height < 320:
+                return False
+            rgb = ImageOps.exif_transpose(im).convert("RGB")
+            fitted = ImageOps.fit(rgb, (1080, 1920), method=Image.Resampling.LANCZOS)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            fitted.save(out_path, format="PNG")
+        return out_path.exists() and out_path.stat().st_size > 2_000
+    except Exception:
+        return False
+
+
+def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[str, Any] | None:
+    """Zero-API-key copyright-safe B-roll via Openverse (CC) & Wikimedia Commons."""
+    search_q = _extract_stock_query(query)
+    q_hash = hashlib.md5(search_q.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
+    out_path = out_dir / f"open_stock_{scene_id}_{q_hash}.png"
+    headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
+
+    with httpx.Client(timeout=10.0, headers=headers, follow_redirects=True) as client:
+        # 1. Openverse public CC image search (commercial/modification safe)
+        for q_try in (search_q, " ".join(search_q.split()[:2]), "technology abstract light"):
+            try:
+                resp = client.get(
+                    "https://api.openverse.org/v1/images/",
+                    params={
+                        "q": q_try,
+                        "page_size": 5,
+                        "license_type": "commercial,modification",
+                    },
+                )
+                if resp.status_code != 200:
+                    continue
+                for item in resp.json().get("results", []):
+                    img_url = str(item.get("url") or item.get("thumbnail") or "")
+                    if not img_url.startswith("http"):
+                        continue
+                    try:
+                        dl = client.get(img_url)
+                        if dl.status_code == 200 and _crop_to_portrait_png(dl.content, out_path):
+                            src_url = str(item.get("foreign_landing_url") or img_url)
+                            _record_asset(
+                                scene_id=scene_id,
+                                asset_type="image",
+                                path=out_path,
+                                license_type="openverse_cc_safe",
+                                source_url=src_url,
+                            )
+                            return {
+                                "path": str(out_path),
+                                "kind": "image",
+                                "license": "openverse_cc_safe",
+                            }
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+
+        # 2. Wikimedia Commons fallback
+        try:
+            r2 = client.get(
+                "https://commons.wikimedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": f"{search_q} filetype:bitmap",
+                    "gsrnamespace": 6,
+                    "gsrlimit": 5,
+                    "prop": "imageinfo",
+                    "iiprop": "url|size|mime",
+                    "format": "json",
+                },
+            )
+            if r2.status_code == 200:
+                pages = (r2.json().get("query") or {}).get("pages") or {}
+                for page in pages.values():
+                    info = (page.get("imageinfo") or [{}])[0]
+                    mime = str(info.get("mime") or "")
+                    w = int(info.get("width") or 0)
+                    img_url = str(info.get("url") or "")
+                    if "image" not in mime or w < 500 or not img_url.startswith("http"):
+                        continue
+                    try:
+                        dl = client.get(img_url)
+                        if dl.status_code == 200 and _crop_to_portrait_png(dl.content, out_path):
+                            _record_asset(
+                                scene_id=scene_id,
+                                asset_type="image",
+                                path=out_path,
+                                license_type="wikimedia_commons_safe",
+                                source_url=img_url,
+                            )
+                            return {
+                                "path": str(out_path),
+                                "kind": "image",
+                                "license": "wikimedia_commons_safe",
+                            }
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+    return None
+
+
 def fetch_scene_broll(scene: dict[str, Any]) -> dict[str, Any]:
-    """Resolve copyright-safe videography/B-roll (Pexels MP4 -> Nano Banana 2.1 -> Cinematic studio)."""
+    """Resolve copyright-safe videography/B-roll (Pexels MP4 -> Gemini Image -> Openverse/Wikimedia -> Studio)."""
     scene_id = int(scene["id"])
     stock_dir = settings.assets_dir / "stock" / f"script_{scene['script_id']}"
     stock_dir.mkdir(parents=True, exist_ok=True)
@@ -199,6 +321,10 @@ def fetch_scene_broll(scene: dict[str, Any]) -> dict[str, Any]:
             }
         except Exception:
             pass
+
+    open_stock = _fetch_open_stock_broll(scene["visual_prompt"], stock_dir, scene_id)
+    if open_stock:
+        return open_stock
 
     proc_path = _cinematic_studio_backdrop(
         stock_dir / f"studio_scene_{scene['order_no']:02d}.png", seed_idx=int(scene["order_no"])

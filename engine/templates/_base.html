@@ -43,10 +43,10 @@
   }
 
   :root {
-    --accent: {% if genre == 'story' %}#F59E0B{% else %}#06B6D4{% endif %};
-    --accent-bright: {% if genre == 'story' %}#FBBF24{% else %}#22D3EE{% endif %};
-    --accent-soft: {% if genre == 'story' %}rgba(245, 158, 11, 0.16){% else %}rgba(6, 182, 212, 0.16){% endif %};
-    --accent-border: {% if genre == 'story' %}rgba(245, 158, 11, 0.45){% else %}rgba(6, 182, 212, 0.45){% endif %};
+    --accent: {% if emotion in ('angry', 'loud') %}#EF4444{% elif emotion == 'sad' %}#60A5FA{% elif genre == 'story' %}#F59E0B{% else %}#06B6D4{% endif %};
+    --accent-bright: {% if emotion in ('angry', 'loud') %}#F87171{% elif emotion == 'sad' %}#93C5FD{% elif genre == 'story' %}#FBBF24{% else %}#22D3EE{% endif %};
+    --accent-soft: {% if emotion in ('angry', 'loud') %}rgba(239, 68, 68, 0.18){% elif emotion == 'sad' %}rgba(96, 165, 250, 0.16){% elif genre == 'story' %}rgba(245, 158, 11, 0.16){% else %}rgba(6, 182, 212, 0.16){% endif %};
+    --accent-border: {% if emotion in ('angry', 'loud') %}rgba(239, 68, 68, 0.52){% elif emotion == 'sad' %}rgba(96, 165, 250, 0.42){% elif genre == 'story' %}rgba(245, 158, 11, 0.45){% else %}rgba(6, 182, 212, 0.45){% endif %};
   }
 
   @keyframes bgDrift {
@@ -275,13 +275,17 @@
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       const isStory = {{ 'true' if genre == 'story' else 'false' }};
-      const count = isStory ? 28 : 34;
+      const emotion = {{ (emotion or 'neutral')|tojson }};
+      const isIntense = emotion === 'angry' || emotion === 'loud';
+      const isSad = emotion === 'sad';
+      const count = isIntense ? 42 : (isStory ? 30 : 34);
+      const speedMul = isIntense ? 2.1 : (isSad ? 0.55 : 1.0);
       const nodes = Array.from({ length: count }, (_, i) => ({
         x: ((i * 197 + 83) % 1040) + 20,
         y: ((i * 313 + 127) % 1860) + 30,
-        r: isStory ? (3 + (i % 5) * 2.2) : (2 + (i % 3) * 1.4),
-        vx: ((i % 7) - 3) * 0.35,
-        vy: isStory ? -(0.4 + (i % 4) * 0.25) : ((i % 5) - 2) * 0.35,
+        r: isStory ? (3 + (i % 5) * 2.2) : (2 + (i % 3) * 1.6),
+        vx: ((i % 7) - 3) * 0.35 * speedMul,
+        vy: (isSad ? (0.45 + (i % 4) * 0.2) : (isStory ? -(0.4 + (i % 4) * 0.25) : ((i % 5) - 2) * 0.35)) * speedMul,
         alpha: 0.25 + (i % 4) * 0.14
       }));
 
@@ -293,9 +297,13 @@
           n.y = (n.y + n.vy + 1920) % 1920;
           ctx.beginPath();
           ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-          ctx.fillStyle = isStory
-            ? `rgba(251, 191, 36, ${n.alpha})`
-            : `rgba(34, 211, 238, ${n.alpha})`;
+          ctx.fillStyle = isIntense
+            ? `rgba(248, 113, 113, ${n.alpha})`
+            : isSad
+              ? `rgba(147, 197, 253, ${n.alpha})`
+              : isStory
+                ? `rgba(251, 191, 36, ${n.alpha})`
+                : `rgba(34, 211, 238, ${n.alpha})`;
           ctx.fill();
 
           if (!isStory) {
@@ -308,7 +316,9 @@
                 ctx.beginPath();
                 ctx.moveTo(n.x, n.y);
                 ctx.lineTo(m.x, m.y);
-                ctx.strokeStyle = `rgba(6, 182, 212, ${0.11 * (1 - d2 / 42000)})`;
+                ctx.strokeStyle = isIntense
+                  ? `rgba(239, 68, 68, ${0.14 * (1 - d2 / 42000)})`
+                  : `rgba(6, 182, 212, ${0.11 * (1 - d2 / 42000)})`;
                 ctx.lineWidth = 1.2;
                 ctx.stroke();
               }

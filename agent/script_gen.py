@@ -1059,6 +1059,14 @@ def generate_scripts_from_ingest(
         ]
 
     chosen = moments[min(moment_index, len(moments) - 1)]
+    has_voice = bool(meta.get("has_voice", bool(str(ingest.get("transcript_text") or "").strip())))
+    has_audio_stream = bool(meta.get("has_audio_stream", True))
+    effective_audio_mix: AudioMixMode = audio_mix_mode
+    if not has_voice and effective_audio_mix == "source_original":
+        effective_audio_mix = "tts_only"
+    elif not has_audio_stream and effective_audio_mix != "tts_only":
+        effective_audio_mix = "tts_only"
+
     prod = (
         sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (product_id,))
         if product_id is not None
@@ -1135,6 +1143,7 @@ def generate_scripts_from_ingest(
         prompt = (
             f"Create a {scene_target}-scene Facebook Reels viral hook storyboard (variant #{v_idx}, strictly 28-48 seconds total).\n"
             f"Source Platform: {ingest['platform']} | Title: {ingest['title']}\n"
+            f"Voice Track: {'Has spoken narration' if has_voice else 'SILENT / MUSIC-ONLY VISUAL VIDEO — write rich natural voiceover describing what is shown on screen!'}\n"
             f"Summary: {meta.get('summary') or str(ingest.get('transcript_text') or '')[:1400]}\n"
             f"Key Details: {json.dumps(meta.get('key_details') or [], ensure_ascii=False)}\n"
             f"Winning Viral Moment ({chosen.get('start_sec')}s - {chosen.get('end_sec')}s): {chosen.get('why_it_hooks')}\n"
@@ -1295,7 +1304,7 @@ def generate_scripts_from_ingest(
                         "source_end_sec": e_sec,
                         "framing_mode": framing_mode,
                         "focus_x_pct": float(chosen.get("focus_x_pct") or 50.0),
-                        "audio_mix_mode": audio_mix_mode,
+                        "audio_mix_mode": effective_audio_mix,
                         "license_type": "transformed_editorial_remix",
                         "source_url": str(ingest["source_url"]),
                     }

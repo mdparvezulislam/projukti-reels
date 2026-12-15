@@ -41,6 +41,7 @@ export default function CommercePage() {
   const [pOrderUrl, setPOrderUrl] = useState("");
   const [pBrand, setPBrand] = useState("");
   const [pFile, setPFile] = useState<File | null>(null);
+  const [pImportUrl, setPImportUrl] = useState("");
 
   // Destination form
   const [dType, setDType] = useState<"facebook_page" | "facebook_group" | "youtube_channel">("facebook_page");
@@ -102,6 +103,34 @@ export default function CommercePage() {
       active = false;
     };
   }, []);
+
+  async function handleImportProductUrl() {
+    if (!pImportUrl.trim()) return;
+    setBusy("import-url");
+    setError("");
+    try {
+      const info = await apiFetch<{
+        name: string;
+        brand_name: string;
+        order_url: string;
+        offer_price: string;
+        benefits: string[];
+      }>("/api/products/from-url", {
+        method: "POST",
+        body: JSON.stringify({ url: pImportUrl.trim() }),
+      });
+      if (!pName && info.name) setPName(info.name);
+      if (info.brand_name) setPBrand(info.brand_name);
+      if (info.order_url) setPOrderUrl(info.order_url);
+      if (info.offer_price) setPOfferPrice(info.offer_price);
+      if (!pBenefits && info.benefits?.length) setPBenefits(info.benefits.join("\n"));
+      setNotice(`Imported store details from ${info.brand_name || info.order_url}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to import URL");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function handleCreateProduct(e: React.FormEvent) {
     e.preventDefault();
@@ -346,6 +375,27 @@ export default function CommercePage() {
             <div className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
               <ShoppingBag className="h-4 w-4 text-[#06B6D4]" />
               Add E-Commerce Product Offer
+            </div>
+            <div className="flex flex-col gap-2 rounded border border-[#1E293B] bg-[#090D16] p-3 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-1">
+                <Label htmlFor="prod-import-url">Auto-Fill from Store or Product URL (Optional)</Label>
+                <Input
+                  id="prod-import-url"
+                  placeholder="https://uniquestorebd.top/ or product URL"
+                  value={pImportUrl}
+                  onChange={(e) => setPImportUrl(e.target.value)}
+                  className="h-10 bg-[#101624] border-[#1E293B]"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy !== null || !pImportUrl.trim()}
+                onClick={handleImportProductUrl}
+                className="h-10 border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE]"
+              >
+                {busy === "import-url" ? "Fetching…" : "Fetch Store Info"}
+              </Button>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-1.5">

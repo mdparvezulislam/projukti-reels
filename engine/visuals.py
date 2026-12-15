@@ -138,6 +138,7 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                     html = tpl.render(
                         language=script["language"],
                         genre=genre,
+                        emotion=str(scene.get("emotion") or "neutral"),
                         fonts=fonts,
                         order_no=order_no,
                         total_scenes=total_scenes,

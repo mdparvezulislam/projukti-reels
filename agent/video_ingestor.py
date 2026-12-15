@@ -57,10 +57,33 @@ def _parse_json3_segments(raw_json: str) -> tuple[str, list[dict[str, Any]]]:
         return "", []
 
 
-def _extract_audio_wav(video_path: Path, out_wav: Path) -> Path:
-    """Extract 16 kHz mono WAV audio track for local Whisper / Gemini STT and peak analysis."""
+def _has_audio_stream(video_path: Path) -> bool:
+    """Return True if the video file contains at least one audio stream."""
+    res = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "a",
+            "-show_entries",
+            "stream=index",
+            "-of",
+            "csv=p=0",
+            str(video_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return bool((res.stdout or "").strip())
+
+
+def _extract_audio_wav(video_path: Path, out_wav: Path) -> Path | None:
+    """Extract 16 kHz mono WAV audio track if an audio stream exists (handles silent videos safely)."""
+    if not _has_audio_stream(video_path):
+        return None
     out_wav.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
+    res = subprocess.run(
         [
             "ffmpeg",
             "-y",
@@ -76,9 +99,39 @@ def _extract_audio_wav(video_path: Path, out_wav: Path) -> Path:
             str(out_wav),
         ],
         capture_output=True,
-        check=True,
     )
-    return out_wav
+    return out_wav if res.returncode == 0 and out_wav.exists() else None
+
+
+def _detect_scene_cuts(video_path: Path, duration_sec: float) -> list[float]:
+    """Detect visual shot/scene transition timestamps via FFmpeg (vital for silent product videos)."""
+    if not video_path.exists() or duration_sec <= 2.0:
+        return []
+    res = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-i",
+            str(video_path),
+            "-vf",
+            "fps=2,select='gt(scene,0.25)',showinfo",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    cuts: list[float] = []
+    for line in (res.stderr or "").splitlines():
+        m = re.search(r"pts_time:([0-9.]+)", line)
+        if m:
+            ts = round(float(m.group(1)), 2)
+            if not cuts or (ts - cuts[-1]) >= 2.5:
+                cuts.append(ts)
+            if len(cuts) >= 12:
+                break
+    return cuts
 
 
 def _probe_duration(media_path: Path) -> float:
@@ -229,10 +282,8 @@ def ingest_video_link(
         "format": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best",
         "merge_output_format": "mp4",
         "outtmpl": str(work_dir / "source.%(ext)s"),
-        "writesubtitles": True,
-        "writeautomaticsub": True,
-        "subtitleslangs": ["bn", "en"],
-        "subtitlesformat": "json3",
+        "writesubtitles": False,
+        "writeautomaticsub": False,
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
@@ -247,6 +298,30 @@ def ingest_video_link(
                 info = info["entries"][0]
             if not isinstance(info, dict):
                 raise RuntimeError("yt-dlp did not return video metadata.")
+
+        # Best-effort subtitle fetch (never fail or stall on YouTube timedtext 429)
+        sub_opts: dict[str, Any] = {
+            "skip_download": True,
+            "writesubtitles": True,
+            "writeautomaticsub": True,
+            "subtitleslangs": ["bn", "en"],
+            "subtitlesformat": "json3",
+            "outtmpl": str(work_dir / "subs.%(ext)s"),
+            "noplaylist": True,
+            "ignoreerrors": True,
+            "retries": 0,
+            "extractor_retries": 0,
+            "socket_timeout": 8,
+            "quiet": True,
+            "no_warnings": True,
+        }
+        if platform == "facebook" and cookies_path and Path(cookies_path).exists():
+            sub_opts["cookiefile"] = cookies_path
+        try:
+            with yt_dlp.YoutubeDL(sub_opts) as sub_ydl:
+                sub_ydl.extract_info(clean_url, download=True)
+        except Exception:
+            pass
 
         mp4_candidates = sorted(work_dir.glob("source*.mp4")) + sorted(work_dir.glob("source*.mkv")) + sorted(work_dir.glob("source*.webm"))
         if not mp4_candidates:
@@ -271,24 +346,32 @@ def ingest_video_link(
                 segments = t_segs
                 break
 
-        # 2. Local mlx-whisper if no subtitles found
-        if not transcript_text and use_mlx_whisper:
+        # 2. Local mlx-whisper if audio exists and no subtitles found
+        if not transcript_text and audio_wav and use_mlx_whisper:
             transcript_text, segments = _transcribe_local_whisper(audio_wav)
 
-        # 3. Gemini 3.5 Transcribe cloud fallback
-        if not transcript_text and ai_router.has_gemini():
+        # 3. Gemini 3.5 Transcribe cloud fallback (only when audio exists)
+        if not transcript_text and audio_wav and ai_router.has_gemini():
             try:
                 transcript_text = ai_router.gemini_transcribe_audio(audio_wav, language_hint="bn")
             except Exception:
                 transcript_text = ""
 
+        # Filter non-speech noise/music placeholders from silent videos
+        clean_speech = re.sub(r"\[[^\]]+\]", "", transcript_text).strip()
+        has_voice = len(clean_speech) >= 15
+
         if not transcript_text and description:
             transcript_text = description[:4000]
 
-        audio_peaks = _detect_audio_energy_peaks(audio_wav, duration_sec)
+        audio_peaks = _detect_audio_energy_peaks(audio_wav, duration_sec) if audio_wav else []
+        scene_cuts = _detect_scene_cuts(video_path, duration_sec)
         analysis_meta = {
             "description": description[:2000],
             "audio_peaks": audio_peaks,
+            "scene_cuts": scene_cuts,
+            "has_audio_stream": audio_wav is not None,
+            "has_voice": has_voice,
             "view_count": int(info.get("view_count") or 0),
             "like_count": int(info.get("like_count") or 0),
         }
@@ -321,7 +404,7 @@ def ingest_video_link(
                 author[:140],
                 duration_sec,
                 str(video_path),
-                str(audio_wav),
+                str(audio_wav) if audio_wav else "",
                 transcript_text[:20000],
                 json.dumps(segments[:250], ensure_ascii=False),
                 json.dumps(analysis_meta, ensure_ascii=False),

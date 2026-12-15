@@ -561,6 +561,48 @@ def _resolve_live_voice(voice_override: str | None) -> str:
     return "Puck"
 
 
+def _resolve_studio_tts31_voice(voice_override: str | None) -> str:
+    """Resolve user/profile voice to a verified expressive prebuilt voice for Gemini 3.1 Flash TTS."""
+    v = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
+    if v in {"Puck", "Kore", "Charon", "Fenrir", "Orus", "Zephyr", "Aoede", "Leda"}:
+        return v
+    if v == "bn-in-podcaster-1":
+        return "Charon"
+    if _infer_voice_gender(voice_override, v) == "female":
+        return "Kore"
+    return "Puck"
+
+
+def _synthesize_gemini_31_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    language: Literal["bn", "en"],
+    voice_override: str | None,
+    words_json: Path,
+    emotion: str = "neutral",
+) -> Path:
+    """High-emotion expressive studio acting via gemini-3.1-flash-tts-preview (Male/Female + Emotion)."""
+    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+    voice = _resolve_studio_tts31_voice(voice_override)
+    gender = _infer_voice_gender(voice_override, voice)
+    spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
+    prof = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
+    style = str(prof["gemini_style"])
+    ai_router.gemini_tts_31(
+        text=spoken,
+        out_wav=out_wav,
+        voice=voice,
+        style=style,
+        gender=gender,
+        language=language,
+    )
+    scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
+    if words_json.exists():
+        words_json.unlink()
+    return out_wav
+
+
 def _synthesize_gemini_live_scene(
     scene_dir: Path,
     order_no: int,
@@ -672,7 +714,10 @@ def synthesize_scene_audio(
                 scene_dir, order_no, narration, language, None, words_json, emotion=emotion
             )
     else:
-        if ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
+        raw_voice = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
+        is_custom_voice = raw_voice.startswith("voice_") or raw_voice.startswith("voicekey_")
+
+        if is_custom_voice and ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
             try:
                 audio_path = _synthesize_gemini_scene(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
@@ -682,6 +727,24 @@ def synthesize_scene_audio(
                 audio_path = None  # type: ignore[assignment]
         else:
             audio_path = None  # type: ignore[assignment]
+
+        if audio_path is None and ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
+            try:
+                audio_path = _synthesize_gemini_31_scene(
+                    scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                )
+                provider_used = "gemini_31"
+            except Exception:
+                audio_path = None  # type: ignore[assignment]
+
+        if audio_path is None and ai_router.has_gemini() and not is_custom_voice and not ai_router.is_tts_rate_limited():
+            try:
+                audio_path = _synthesize_gemini_scene(
+                    scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                )
+                provider_used = "gemini"
+            except Exception:
+                audio_path = None  # type: ignore[assignment]
 
         if audio_path is None:
             if ai_router.has_gemini():

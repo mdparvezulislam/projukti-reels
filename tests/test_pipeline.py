@@ -393,6 +393,10 @@ def test_scene_crud_ai_rewrite_and_tts_fallback(
             lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("429 RESOURCE_EXHAUSTED")),
         )
         monkeypatch.setattr(
+            "engine.tts._synthesize_gemini_31_scene",
+            lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
+        )
+        monkeypatch.setattr(
             "engine.tts._synthesize_gemini_live_scene",
             lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
         )
@@ -495,6 +499,10 @@ def test_tts_429_fail_fast_and_parallel_script_synthesis(
 
     monkeypatch.setattr("core.ai_router.httpx.post", _fake_post)
     monkeypatch.setattr(
+        "engine.tts._synthesize_gemini_31_scene",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
+    )
+    monkeypatch.setattr(
         "engine.tts._synthesize_gemini_live_scene",
         lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline test")),
     )
@@ -518,7 +526,7 @@ def test_tts_429_fail_fast_and_parallel_script_synthesis(
     persisted = _persist_script(None, draft, "story", "fallback")
     sid = int(persisted["script_id"])
 
-    out = synthesize_script_audio(sid, tts_provider="auto")
+    out = synthesize_script_audio(sid, tts_provider="auto", voice_override="voice_demo_style")
     assert len(out) == 4
     # Fail-fast circuit breaker guarantees Gemini is probed ONCE (0.0s overhead on scenes 2-4!)
     assert gemini_calls == 1
@@ -611,8 +619,38 @@ def test_gender_inference_pure_gemini_live_and_voice_propagation(
         nonlocal dsp_calls
         dsp_calls += 1
 
-    ai_router._tts_rate_limited_until = 9e12
+    from io import BytesIO
+
+    from PIL import Image
+
+    from engine.stock import _crop_to_portrait_png, _extract_stock_query
+
+    q = _extract_stock_query("Cinematic dark 9:16 vertical forest fox glowing lantern")
+    assert "forest" in q and "fox" in q
+
+    buf = BytesIO()
+    Image.new("RGB", (800, 600), (18, 45, 72)).save(buf, format="PNG")
+    cropped = tmp_path / "cropped.png"
+    assert _crop_to_portrait_png(buf.getvalue(), cropped)
+    with Image.open(cropped) as out_im:
+        assert out_im.size == (1080, 1920)
+
+    seen_31: dict[str, str] = {}
+
+    def _fake_31_tts(
+        text: str, out_wav: Path, voice: str = "Puck", style: str = "", gender: str = "male", language: str = "bn"
+    ) -> Path:
+        seen_31["voice"] = voice
+        seen_31["gender"] = gender
+        seen_31["style"] = style
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        out_wav.write_bytes(b"RIFF" + b"\x00" * 4000)
+        return out_wav
+
+    ai_router._tts_cooldown_until = 9e12
+    ai_router._tts31_cooldown_until = 0.0
     monkeypatch.setattr("engine.tts.ai_router.has_gemini", lambda: True)
+    monkeypatch.setattr("engine.tts.ai_router.gemini_tts_31", _fake_31_tts)
     monkeypatch.setattr("engine.tts.ai_router.gemini_live_tts", _fake_live_tts)
     monkeypatch.setattr("engine.tts._apply_emotion_dsp", _track_dsp)
     monkeypatch.setattr("engine.tts.probe_duration_sec", lambda p: 4.2)
@@ -623,11 +661,21 @@ def test_gender_inference_pure_gemini_live_and_voice_propagation(
     sid = int(persisted["script_id"])
     scene = test_store.query_one("SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC LIMIT 1", (sid,))
     assert scene is not None
-    scene["emotion"] = "sad"
+    scene["emotion"] = "angry"
 
+    res31 = synthesize_scene_audio(sid, scene, "bn", tts_provider="auto", voice_override="Charon")
+    assert res31["provider_used"] == "gemini_31"
+    assert seen_31["voice"] == "Charon"
+    assert seen_31["gender"] == "male"
+    assert "angry" in seen_31["style"]
+    assert dsp_calls == 0
+
+    # Verify fallback to Gemini 4 Live preserves gender cue & skips DSP too
+    ai_router._tts31_cooldown_until = 9e12
+    scene["emotion"] = "sad"
     res = synthesize_scene_audio(sid, scene, "bn", tts_provider="auto", voice_override="Kore")
     assert res["provider_used"] == "gemini_live"
     assert seen["voice_name"] == "Kore"
     assert "নারী" in seen["sys"]
-    assert dsp_calls == 0  # Native human Gemini Live audio is never stretched with FFmpeg atempo
+    assert dsp_calls == 0  # Native human Gemini audio is never stretched with FFmpeg atempo
     ai_router.clear_tts_cooldown()

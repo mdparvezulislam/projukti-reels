@@ -187,6 +187,79 @@ def test_ingest_hook_analysis_and_ab_variant_generation(
     assert any(s["audio_mix_mode"] == "voiceover_over_ducked_source" for s in scenes)
 
 
+def test_silent_no_voice_video_ingest_forces_tts_and_uses_scene_cuts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent.video_ingestor import _has_audio_stream
+
+    test_store = SQLiteStore(tmp_path / "silent.db")
+    monkeypatch.setattr("agent.hook_extractor.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("agent.hook_extractor.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.settings.out_dir", tmp_path / "out")
+
+    # Create a completely silent (no audio stream) product demo video with a scene transition
+    silent_mp4 = tmp_path / "silent_product.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=#06B6D4:s=720x1280:d=3.0",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=#F59E0B:s=720x1280:d=3.0",
+            "-filter_complex",
+            "[0:v][1:v]concat=n=2:v=1:a=0[v]",
+            "-map",
+            "[v]",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            str(silent_mp4),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    assert _has_audio_stream(silent_mp4) is False
+
+    ingest_id = test_store.execute(
+        """
+        INSERT INTO source_ingests (
+            source_url, platform, video_id, title, author, duration_sec,
+            local_video_path, transcript_text, analysis_json, status, created_at
+        ) VALUES (?, 'youtube', 'silent1', 'Silent Gadget Showcase', 'Store', 6.0, ?, '', ?, 'ingested', ?)
+        """,
+        (
+            "https://www.youtube.com/shorts/silent1",
+            str(silent_mp4),
+            json.dumps({"has_audio_stream": False, "has_voice": False, "audio_peaks": [], "scene_cuts": [3.0]}),
+            utcnow_iso(),
+        ),
+    )
+
+    analyzed = analyze_ingest_for_viral_hooks(ingest_id)
+    moments = json.loads(analyzed["viral_moments_json"])
+    assert moments[0]["hook_type"] == "Visual Scene Transition"
+
+    scripts = generate_scripts_from_ingest(
+        ingest_id=ingest_id,
+        mode="hybrid_hook_clip",
+        audio_mix_mode="source_original",
+        language="bn",
+    )
+    scenes = test_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC",
+        (scripts[0]["script_id"],),
+    )
+    assert all(s["audio_mix_mode"] == "tts_only" for s in scenes)
+
+
 def test_ecommerce_multipage_publish_autopilot_and_group_share(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

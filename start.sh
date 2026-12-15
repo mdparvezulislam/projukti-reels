@@ -56,7 +56,7 @@ else
   echo "Starting Next.js 16 dashboard on http://127.0.0.1:$WEB_PORT ..."
   (
     cd "$ROOT_DIR/dashboard"
-    nohup env NODE_ENV=development pnpm dev --hostname 127.0.0.1 --port "$WEB_PORT" \
+    nohup env NODE_ENV=development ./node_modules/.bin/next dev --hostname 127.0.0.1 --port "$WEB_PORT" \
       > "$LOG_DIR/dashboard.log" 2>&1 < /dev/null &
     echo $! > "$PID_DIR/dashboard.pid"
   )
