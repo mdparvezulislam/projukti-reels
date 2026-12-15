@@ -1,0 +1,46 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .content {
+    margin-top: 14px !important;
+    margin-bottom: auto !important;
+  }
+  .split-top-card {
+    background: rgba(9, 13, 22, 0.92);
+    border: 2px solid var(--accent);
+    border-radius: 24px;
+    padding: 28px 34px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+  }
+  .split-badge {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent-bright);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  .split-head {
+    font-size: 54px;
+    line-height: 1.18;
+    font-weight: 800;
+    color: #FFFFFF;
+    margin-bottom: 12px;
+  }
+  .split-sub {
+    font-size: 30px;
+    line-height: 1.38;
+    color: #CBD5E1;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="split-top-card">
+    <div class="split-badge">WATCH UNTIL THE END • {{ "%02d"|format(order_no) }}/{{ "%02d"|format(total_scenes) }}</div>
+    <h1 class="split-head">{{ headline }}</h1>
+    {% if subtext %}
+      <p class="split-sub">{{ subtext }}</p>
+    {% endif %}
+  </div>
+{% endblock %}

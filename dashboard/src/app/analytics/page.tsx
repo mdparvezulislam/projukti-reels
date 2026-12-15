@@ -1,36 +1,82 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { apiFetch, type AnalyticsResponse } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsResponse | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const load = useCallback(() => {
     apiFetch<AnalyticsResponse>("/api/analytics")
-      .then(setData)
+      .then((d) => {
+        setData(d);
+        setError("");
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load DuckDB analytics"));
   }, []);
 
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleSync() {
+    setSyncing(true);
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ checked: number; synced: number }>("/api/publish/sync-insights", {
+        method: "POST",
+      });
+      setNotice(`Synced ${res.synced}/${res.checked} live Facebook Reel insight(s).`);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Insights sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#1E293B] pb-5">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-          DuckDB Hook &amp; Word Candidates
-        </h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
-          Vectorized n-gram hook strength mining across scraped tech feeds and YouTube transcripts.
-        </p>
+      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+            DuckDB Hook &amp; Facebook Reels Reach Analytics
+          </h1>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Vectorized n-gram hook mining across ingested videos plus live Facebook Reels reach by Hook Framework and posting hour.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          disabled={syncing}
+          onClick={handleSync}
+          className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:bg-[#161F33]"
+        >
+          <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+          Sync FB Reels Reach
+        </Button>
       </div>
 
+      {notice && (
+        <div role="status" className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-sm text-[#34D399]">
+          {notice}
+        </div>
+      )}
       {error && (
         <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+      <div className="grid grid-cols-3 gap-3 sm:max-w-xl">
         <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
           <div className="text-xs text-[#94A3B8]">Subtitle Corpus</div>
           <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#F8FAFC]">
@@ -43,11 +89,90 @@ export default function AnalyticsPage() {
             {data?.corpus?.word_candidates ?? 0}
           </div>
         </div>
+        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
+          <div className="text-xs text-[#94A3B8]">Reach Records</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#10B981]">
+            {data?.corpus?.reach_metrics ?? 0}
+          </div>
+        </div>
       </div>
+
+      {/* Facebook Reels Reach by Hook Framework */}
+      {data?.reach && data.reach.by_hook.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]">
+            <div className="border-b border-[#1E293B] px-4 py-3 text-sm font-semibold text-[#F8FAFC]">
+              Reach by Hook Framework
+            </div>
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#1E293B] text-xs text-[#94A3B8]">
+                  <th className="px-4 py-2.5">Framework</th>
+                  <th className="px-3 py-2.5 text-right">Posts</th>
+                  <th className="px-3 py-2.5 text-right">Plays</th>
+                  <th className="px-4 py-2.5 text-right">Avg Reach</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E293B]">
+                {data.reach.by_hook.map((row) => (
+                  <tr key={row.hook_framework}>
+                    <td className="px-4 py-2.5 font-mono text-xs text-[#F8FAFC]">
+                      {row.hook_framework}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                      {row.posts}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#CBD5E1]">
+                      {row.total_plays}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#10B981]">
+                      {row.avg_reach.toFixed(1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]">
+            <div className="border-b border-[#1E293B] px-4 py-3 text-sm font-semibold text-[#F8FAFC]">
+              Best Posting Hours (Local Time)
+            </div>
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#1E293B] text-xs text-[#94A3B8]">
+                  <th className="px-4 py-2.5">Hour</th>
+                  <th className="px-3 py-2.5 text-right">Posts</th>
+                  <th className="px-3 py-2.5 text-right">Total Plays</th>
+                  <th className="px-4 py-2.5 text-right">Avg Reach</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E293B]">
+                {data.reach.by_hour.map((row) => (
+                  <tr key={row.hour}>
+                    <td className="px-4 py-2.5 font-mono text-xs text-[#F8FAFC]">
+                      {String(row.hour).padStart(2, "0")}:00
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                      {row.posts}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#CBD5E1]">
+                      {row.total_plays}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#06B6D4]">
+                      {row.avg_reach.toFixed(1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {!data || data.top_hooks.length === 0 ? (
         <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
-          No word candidates mined yet. Run <strong>Scrape &amp; Rank</strong> from the Queue view.
+          No word candidates mined yet. Run <strong>Scrape &amp; Rank</strong> or ingest a <strong>Video Link</strong> from the Queue view.
         </div>
       ) : (
         <div

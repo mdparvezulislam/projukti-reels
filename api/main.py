@@ -8,13 +8,19 @@ import shutil
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from agent.publisher import publish_render
+from agent.hook_extractor import analyze_ingest_for_viral_hooks
+from agent.publisher import (
+    mask_token,
+    publish_render,
+    run_autopilot_rule,
+    sync_facebook_insights,
+)
 from agent.qc_agent import run_qc_for_render
 from agent.ranker import rank_pending_topics
 from agent.scraper import run_all_scrapers
@@ -26,8 +32,10 @@ from agent.script_gen import (
     expand_custom_brief,
     generate_custom_script,
     generate_script_for_topic,
+    generate_scripts_from_ingest,
     move_script_scene,
 )
+from agent.video_ingestor import detect_video_platform, ingest_video_link
 from agent.voice_stylist import (
     activate_voice_profile,
     delete_voice_profile,
@@ -42,11 +50,16 @@ from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.models import (
     AddSceneRequest,
     AutoPerfectRequest,
+    AutopilotRuleRequest,
     CustomScriptRequest,
     DesignVoiceRequest,
+    DestinationCreateRequest,
     ExpandBriefRequest,
+    GenerateFromIngestRequest,
     GeneratePipelineRequest,
+    GroupShareUpdateRequest,
     MoveSceneRequest,
+    ProductCreateRequest,
     PublishTriggerRequest,
     RenderStartRequest,
     ReplicateVoiceRequest,
@@ -54,6 +67,7 @@ from core.models import (
     SceneUpdateRequest,
     SettingsUpdateRequest,
     SynthesizeVoicesRequest,
+    VideoLinkIngestRequest,
 )
 from engine.tts import synthesize_scene_audio, synthesize_script_audio
 from engine.visuals import render_scene_visuals
@@ -99,6 +113,10 @@ def health() -> dict[str, Any]:
             "scripts": sqlite_store.query_one("SELECT COUNT(*) AS c FROM scripts")["c"],
             "renders": sqlite_store.query_one("SELECT COUNT(*) AS c FROM renders")["c"],
             "publications": sqlite_store.query_one("SELECT COUNT(*) AS c FROM publications")["c"],
+            "ingests": sqlite_store.query_one("SELECT COUNT(*) AS c FROM source_ingests")["c"],
+            "products": sqlite_store.query_one("SELECT COUNT(*) AS c FROM products")["c"],
+            "destinations": sqlite_store.query_one("SELECT COUNT(*) AS c FROM destinations")["c"],
+            "pending_group_shares": sqlite_store.query_one("SELECT COUNT(*) AS c FROM group_share_tasks WHERE status = 'pending'")["c"],
             "queued_jobs": sqlite_store.query_one("SELECT COUNT(*) AS c FROM jobs WHERE status IN ('queued','running')")["c"],
         },
     }
@@ -521,10 +539,11 @@ def serve_out_media(subpath: str):
 def list_publications(limit: int = 50) -> list[dict[str, Any]]:
     return sqlite_store.query_all(
         """
-        SELECT p.*, r.final_mp4, s.title AS script_title
+        SELECT p.*, r.final_mp4, s.title AS script_title, d.name AS destination_name
         FROM publications p
         JOIN renders r ON p.render_id = r.id
         JOIN scripts s ON r.script_id = s.id
+        LEFT JOIN destinations d ON p.destination_id = d.id
         ORDER BY p.id DESC
         LIMIT ?
         """,
@@ -538,10 +557,14 @@ def trigger_publish(req: PublishTriggerRequest) -> dict[str, Any]:
         res = publish_render(
             render_id=req.render_id,
             platforms=req.platforms,
+            destination_ids=req.destination_ids or None,
             mode=req.mode,
             scheduled_for=req.scheduled_for,
             title_override=req.title_override,
             description_override=req.description_override,
+            first_comment=req.first_comment,
+            spin_captions=req.spin_captions,
+            create_group_shares=req.create_group_shares,
         )
         return {"results": res}
     except ValueError as exc:
@@ -550,12 +573,425 @@ def trigger_publish(req: PublishTriggerRequest) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.post("/api/publish/sync-insights")
+def api_sync_insights() -> dict[str, Any]:
+    return sync_facebook_insights(limit=30)
+
+
 @app.get("/api/analytics")
 def get_analytics() -> dict[str, Any]:
     return {
         "corpus": analytics_db.corpus_stats(),
         "top_hooks": analytics_db.top_hook_candidates(limit=30),
+        "reach": analytics_db.reach_summary(),
     }
+
+
+# --- Video Link Ingest & Viral Hook Extraction ---
+
+
+def _hydrate_ingest(row: dict[str, Any]) -> dict[str, Any]:
+    row["transcript_segments"] = json.loads(row.get("transcript_segments_json") or "[]")
+    row["viral_moments"] = json.loads(row.get("viral_moments_json") or "[]")
+    row["analysis"] = json.loads(row.get("analysis_json") or "{}")
+    return row
+
+
+@app.get("/api/ingest")
+def list_ingests(limit: int = 30) -> list[dict[str, Any]]:
+    rows = sqlite_store.query_all(
+        "SELECT * FROM source_ingests ORDER BY id DESC LIMIT ?", (limit,)
+    )
+    return [_hydrate_ingest(r) for r in rows]
+
+
+@app.get("/api/ingest/{ingest_id}")
+def get_ingest(ingest_id: int) -> dict[str, Any]:
+    row = sqlite_store.query_one("SELECT * FROM source_ingests WHERE id = ?", (ingest_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Ingest not found")
+    return _hydrate_ingest(row)
+
+
+@app.post("/api/ingest/video-link")
+def api_ingest_video_link(req: VideoLinkIngestRequest) -> dict[str, Any]:
+    try:
+        platform = detect_video_platform(req.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if req.sync:
+        row = ingest_video_link(req.url, use_mlx_whisper=req.use_mlx_whisper)
+        analyzed = analyze_ingest_for_viral_hooks(int(row["id"]), product_id=req.product_id)
+        return {"mode": "sync", "ingest": _hydrate_ingest(analyzed)}
+
+    ingest_id = sqlite_store.execute(
+        """
+        INSERT INTO source_ingests (source_url, platform, status, created_at)
+        VALUES (?, ?, 'queued', ?)
+        """,
+        (req.url.strip(), platform, utcnow_iso()),
+    )
+    job_id = sqlite_store.create_job(
+        "ingest_video_link",
+        {
+            "ingest_id": ingest_id,
+            "url": req.url.strip(),
+            "use_mlx_whisper": req.use_mlx_whisper,
+            "product_id": req.product_id,
+        },
+    )
+    return {"mode": "queued", "ingest_id": ingest_id, "job_id": job_id, "platform": platform}
+
+
+@app.post("/api/ingest/{ingest_id}/reanalyze")
+def api_reanalyze_ingest(ingest_id: int, product_id: int | None = None) -> dict[str, Any]:
+    try:
+        analyzed = analyze_ingest_for_viral_hooks(ingest_id, product_id=product_id)
+        return {"ingest": _hydrate_ingest(analyzed)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/ingest/{ingest_id}/generate-reels")
+def api_generate_from_ingest(ingest_id: int, req: GenerateFromIngestRequest) -> dict[str, Any]:
+    row = sqlite_store.query_one("SELECT id FROM source_ingests WHERE id = ?", (ingest_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Ingest not found")
+    if not req.auto_render:
+        created = generate_scripts_from_ingest(
+            ingest_id=ingest_id,
+            mode=req.mode,
+            hook_framework=req.hook_framework,
+            framing_mode=req.framing_mode,
+            audio_mix_mode=req.audio_mix_mode,
+            product_id=req.product_id,
+            language=req.language,
+            generate_ab_variants=req.generate_ab_variants,
+            moment_index=req.moment_index,
+            scene_count=req.scene_count,
+            use_gemini_omni=req.use_gemini_omni,
+        )
+        return {"status": "completed", "scripts": created}
+
+    job_id = sqlite_store.create_job(
+        "generate_from_ingest",
+        {"ingest_id": ingest_id, **req.model_dump()},
+    )
+    return {"status": "queued", "job_id": job_id, "ingest_id": ingest_id}
+
+
+@app.delete("/api/ingest/{ingest_id}")
+def delete_ingest(ingest_id: int) -> dict[str, Any]:
+    sqlite_store.execute("DELETE FROM source_ingests WHERE id = ?", (ingest_id,))
+    _safe_rmtree(settings.out_dir / "ingests" / f"ingest_{ingest_id}")
+    return {"deleted": True, "ingest_id": ingest_id}
+
+
+# --- E-Commerce Product Catalog ---
+
+
+def _hydrate_product(row: dict[str, Any]) -> dict[str, Any]:
+    row["benefits"] = json.loads(row.get("benefits_json") or "[]")
+    return row
+
+
+@app.get("/api/products")
+def list_products() -> list[dict[str, Any]]:
+    rows = sqlite_store.query_all("SELECT * FROM products ORDER BY id DESC")
+    return [_hydrate_product(r) for r in rows]
+
+
+@app.post("/api/products")
+def create_product(req: ProductCreateRequest) -> dict[str, Any]:
+    now = utcnow_iso()
+    pid = sqlite_store.execute(
+        """
+        INSERT INTO products (
+            name, category, regular_price, offer_price, currency,
+            benefits_json, cta_keyword, order_url, brand_name, image_path,
+            created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            req.name.strip(),
+            req.category.strip(),
+            req.regular_price.strip(),
+            req.offer_price.strip(),
+            req.currency.strip() or "BDT",
+            json.dumps([b.strip() for b in req.benefits if b.strip()], ensure_ascii=False),
+            req.cta_keyword.strip() or "DAM",
+            req.order_url.strip(),
+            req.brand_name.strip(),
+            req.image_path.strip(),
+            now,
+            now,
+        ),
+    )
+    row = sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (pid,))
+    return _hydrate_product(row or {})
+
+
+@app.put("/api/products/{product_id}")
+def update_product(product_id: int, req: ProductCreateRequest) -> dict[str, Any]:
+    existing = sqlite_store.query_one("SELECT id FROM products WHERE id = ?", (product_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Product not found")
+    sqlite_store.execute(
+        """
+        UPDATE products
+        SET name = ?, category = ?, regular_price = ?, offer_price = ?, currency = ?,
+            benefits_json = ?, cta_keyword = ?, order_url = ?, brand_name = ?,
+            image_path = ?, updated_at = ?
+        WHERE id = ?
+        """,
+        (
+            req.name.strip(),
+            req.category.strip(),
+            req.regular_price.strip(),
+            req.offer_price.strip(),
+            req.currency.strip() or "BDT",
+            json.dumps([b.strip() for b in req.benefits if b.strip()], ensure_ascii=False),
+            req.cta_keyword.strip() or "DAM",
+            req.order_url.strip(),
+            req.brand_name.strip(),
+            req.image_path.strip(),
+            utcnow_iso(),
+            product_id,
+        ),
+    )
+    row = sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (product_id,))
+    return _hydrate_product(row or {})
+
+
+@app.post("/api/products/{product_id}/image")
+async def upload_product_image(
+    product_id: int, file: Annotated[UploadFile, File(...)]
+) -> dict[str, Any]:
+    existing = sqlite_store.query_one("SELECT id FROM products WHERE id = ?", (product_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Product not found")
+    ext = ".png" if (file.filename or "").lower().endswith(".png") else ".jpg"
+    dest_dir = settings.out_dir / "products"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    out_path = dest_dir / f"product_{product_id}{ext}"
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Product image must be under 10 MB")
+    out_path.write_bytes(data)
+    sqlite_store.execute(
+        "UPDATE products SET image_path = ?, updated_at = ? WHERE id = ?",
+        (str(out_path), utcnow_iso(), product_id),
+    )
+    row = sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (product_id,))
+    return _hydrate_product(row or {})
+
+
+@app.delete("/api/products/{product_id}")
+def delete_product(product_id: int) -> dict[str, Any]:
+    sqlite_store.execute("DELETE FROM products WHERE id = ?", (product_id,))
+    return {"deleted": True, "product_id": product_id}
+
+
+# --- Multi-Page & Group Destinations + Daily Auto-Pilot + Group Share Kit ---
+
+
+def _safe_destination_view(row: dict[str, Any]) -> dict[str, Any]:
+    out = dict(row)
+    out["access_token"] = mask_token(str(row.get("access_token") or ""))
+    out["has_token"] = bool(str(row.get("access_token") or "").strip())
+    out["enabled"] = bool(int(row.get("enabled") or 0))
+    return out
+
+
+@app.get("/api/destinations")
+def list_destinations() -> list[dict[str, Any]]:
+    rows = sqlite_store.query_all("SELECT * FROM destinations ORDER BY id DESC")
+    return [_safe_destination_view(r) for r in rows]
+
+
+@app.post("/api/destinations")
+def create_destination(req: DestinationCreateRequest) -> dict[str, Any]:
+    did = sqlite_store.execute(
+        """
+        INSERT INTO destinations (
+            dest_type, name, external_id, url, access_token,
+            niche, language, daily_limit, default_hashtags, default_cta, enabled, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            req.dest_type,
+            req.name.strip(),
+            req.external_id.strip(),
+            req.url.strip(),
+            req.access_token.strip(),
+            req.niche.strip(),
+            req.language,
+            req.daily_limit,
+            req.default_hashtags.strip(),
+            req.default_cta.strip(),
+            1 if req.enabled else 0,
+            utcnow_iso(),
+        ),
+    )
+    row = sqlite_store.query_one("SELECT * FROM destinations WHERE id = ?", (did,))
+    return _safe_destination_view(row or {})
+
+
+@app.put("/api/destinations/{dest_id}")
+def update_destination(dest_id: int, req: DestinationCreateRequest) -> dict[str, Any]:
+    existing = sqlite_store.query_one("SELECT * FROM destinations WHERE id = ?", (dest_id,))
+    if not existing:
+        raise HTTPException(status_code=404, detail="Destination not found")
+    token = req.access_token.strip()
+    if "••••" in token or "..." in token:
+        token = str(existing.get("access_token") or "")
+    sqlite_store.execute(
+        """
+        UPDATE destinations
+        SET dest_type = ?, name = ?, external_id = ?, url = ?, access_token = ?,
+            niche = ?, language = ?, daily_limit = ?, default_hashtags = ?, default_cta = ?, enabled = ?
+        WHERE id = ?
+        """,
+        (
+            req.dest_type,
+            req.name.strip(),
+            req.external_id.strip(),
+            req.url.strip(),
+            token,
+            req.niche.strip(),
+            req.language,
+            req.daily_limit,
+            req.default_hashtags.strip(),
+            req.default_cta.strip(),
+            1 if req.enabled else 0,
+            dest_id,
+        ),
+    )
+    row = sqlite_store.query_one("SELECT * FROM destinations WHERE id = ?", (dest_id,))
+    return _safe_destination_view(row or {})
+
+
+@app.post("/api/destinations/{dest_id}/test")
+def test_destination_token(dest_id: int) -> dict[str, Any]:
+    row = sqlite_store.query_one("SELECT * FROM destinations WHERE id = ?", (dest_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Destination not found")
+    if row["dest_type"] == "facebook_group":
+        return {"ok": True, "note": "Group Share Kit destination ready (uses Page-first compliant share queue)."}
+    if row["dest_type"] == "youtube_channel":
+        return {"ok": True, "note": "Uses global YouTube OAuth settings."}
+    token = str(row.get("access_token") or "").strip()
+    page_id = str(row.get("external_id") or "").strip()
+    if not token or not page_id:
+        raise HTTPException(status_code=400, detail="Page ID and Page Access Token are required.")
+    version = settings.meta_graph_version or "v27.0"
+    import httpx
+
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            resp = client.get(
+                f"https://graph.facebook.com/{version}/{page_id}",
+                params={"fields": "id,name,fan_count", "access_token": token},
+            )
+            resp.raise_for_status()
+            return {"ok": True, "page": resp.json()}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Meta API check failed: {exc}") from exc
+
+
+@app.delete("/api/destinations/{dest_id}")
+def delete_destination(dest_id: int) -> dict[str, Any]:
+    sqlite_store.execute("DELETE FROM destinations WHERE id = ?", (dest_id,))
+    return {"deleted": True, "destination_id": dest_id}
+
+
+def _hydrate_rule(row: dict[str, Any]) -> dict[str, Any]:
+    row["destination_ids"] = json.loads(row.get("destination_ids_json") or "[]")
+    row["enabled"] = bool(int(row.get("enabled") or 0))
+    row["auto_first_comment"] = bool(int(row.get("auto_first_comment") or 0))
+    return row
+
+
+@app.get("/api/autopilot")
+def list_autopilot_rules() -> list[dict[str, Any]]:
+    rows = sqlite_store.query_all("SELECT * FROM autopilot_rules ORDER BY id DESC")
+    return [_hydrate_rule(r) for r in rows]
+
+
+@app.post("/api/autopilot")
+def create_autopilot_rule(req: AutopilotRuleRequest) -> dict[str, Any]:
+    rid = sqlite_store.execute(
+        """
+        INSERT INTO autopilot_rules (
+            name, destination_ids_json, slots_csv, jitter_minutes, cooldown_days,
+            language, auto_first_comment, enabled, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            req.name.strip(),
+            json.dumps(req.destination_ids),
+            req.slots_csv.strip(),
+            req.jitter_minutes,
+            req.cooldown_days,
+            req.language,
+            1 if req.auto_first_comment else 0,
+            1 if req.enabled else 0,
+            utcnow_iso(),
+        ),
+    )
+    row = sqlite_store.query_one("SELECT * FROM autopilot_rules WHERE id = ?", (rid,))
+    return _hydrate_rule(row or {})
+
+
+@app.post("/api/autopilot/{rule_id}/run-now")
+def trigger_autopilot_now(rule_id: int) -> dict[str, Any]:
+    try:
+        return run_autopilot_rule(rule_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.patch("/api/autopilot/{rule_id}/toggle")
+def toggle_autopilot_rule(rule_id: int, enabled: bool) -> dict[str, Any]:
+    sqlite_store.execute(
+        "UPDATE autopilot_rules SET enabled = ? WHERE id = ?", (1 if enabled else 0, rule_id)
+    )
+    row = sqlite_store.query_one("SELECT * FROM autopilot_rules WHERE id = ?", (rule_id,))
+    return _hydrate_rule(row or {})
+
+
+@app.delete("/api/autopilot/{rule_id}")
+def delete_autopilot_rule(rule_id: int) -> dict[str, Any]:
+    sqlite_store.execute("DELETE FROM autopilot_rules WHERE id = ?", (rule_id,))
+    return {"deleted": True, "rule_id": rule_id}
+
+
+@app.get("/api/group-shares")
+def list_group_shares(limit: int = 50) -> list[dict[str, Any]]:
+    return sqlite_store.query_all(
+        """
+        SELECT g.*, d.name AS group_name, d.url AS group_url,
+               r.final_mp4, s.title AS script_title
+        FROM group_share_tasks g
+        JOIN destinations d ON g.destination_id = d.id
+        JOIN renders r ON g.render_id = r.id
+        JOIN scripts s ON r.script_id = s.id
+        ORDER BY CASE WHEN g.status = 'pending' THEN 0 ELSE 1 END, g.id DESC
+        LIMIT ?
+        """,
+        (limit,),
+    )
+
+
+@app.patch("/api/group-shares/{task_id}")
+def update_group_share_status(task_id: int, req: GroupShareUpdateRequest) -> dict[str, Any]:
+    shared_at = utcnow_iso() if req.status == "shared" else ""
+    sqlite_store.execute(
+        "UPDATE group_share_tasks SET status = ?, shared_at = ? WHERE id = ?",
+        (req.status, shared_at, task_id),
+    )
+    return sqlite_store.query_one("SELECT * FROM group_share_tasks WHERE id = ?", (task_id,)) or {}
 
 
 @app.get("/api/jobs")

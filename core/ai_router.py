@@ -379,5 +379,185 @@ class AIRouter:
         out_path.write_bytes(base64.b64decode(interaction.output_image.data))
         return out_path
 
+    def _upload_and_wait(self, client: genai.Client, file_path: Path, mime_type: str | None = None) -> Any:
+        """Upload media file to Gemini Files API and poll until ACTIVE."""
+        uploaded = client.files.upload(
+            file=str(file_path),
+            config={"mime_type": mime_type} if mime_type else None,
+        )
+        deadline = time.monotonic() + 120.0
+        while time.monotonic() < deadline:
+            info = client.files.get(name=uploaded.name)
+            state_str = str(getattr(info.state, "name", info.state) or "").upper()
+            if "ACTIVE" in state_str:
+                return info
+            if "FAILED" in state_str:
+                raise RuntimeError(f"Gemini file processing failed for {file_path.name}")
+            time.sleep(1.5)
+        return uploaded
+
+    def gemini_analyze_media_structured(
+        self,
+        prompt: str,
+        schema_cls: type[T],
+        video_path: Path | None = None,
+        audio_path: Path | None = None,
+        image_paths: list[Path] | None = None,
+        model: str | None = None,
+    ) -> T:
+        """Analyze video/audio/frames with Gemini 4 Hydrogen and return strict Pydantic JSON."""
+        client = self._get_client("v1", timeout_ms=120_000)
+        model_name = model or get_runtime_setting(
+            "GEMINI_VISION_MODEL", settings.gemini_vision_model
+        )
+        content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+        uploaded_names: list[str] = []
+        try:
+            if video_path and video_path.exists():
+                up = self._upload_and_wait(client, video_path, mime_type="video/mp4")
+                uploaded_names.append(up.name)
+                content.append(
+                    {
+                        "type": "video",
+                        "uri": up.uri,
+                        "mime_type": "video/mp4",
+                        "processing": "agentic",
+                    }
+                )
+            if audio_path and audio_path.exists():
+                size_mb = audio_path.stat().st_size / (1024 * 1024)
+                mime = "audio/wav" if audio_path.suffix.lower() == ".wav" else "audio/mp3"
+                if size_mb <= 8.0:
+                    b64 = base64.b64encode(audio_path.read_bytes()).decode("utf-8")
+                    content.append({"type": "audio", "mime_type": mime, "data": b64})
+                else:
+                    up_a = self._upload_and_wait(client, audio_path, mime_type=mime)
+                    uploaded_names.append(up_a.name)
+                    content.append({"type": "audio", "uri": up_a.uri, "mime_type": mime})
+
+            for img_path in image_paths or []:
+                if img_path.exists():
+                    b64 = base64.b64encode(img_path.read_bytes()).decode("utf-8")
+                    mime = "image/png" if img_path.suffix.lower() == ".png" else "image/jpeg"
+                    content.append({"type": "image", "mime_type": mime, "data": b64})
+
+            interaction = client.interactions.create(
+                model=model_name,
+                input=[{"type": "user_input", "content": content}],
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": schema_cls.model_json_schema(),
+                },
+                store=False,
+            )
+            if not interaction.output_text:
+                raise RuntimeError(f"Empty multimodal analysis from {model_name}")
+            return schema_cls.model_validate_json(interaction.output_text)
+        finally:
+            for name in uploaded_names:
+                try:
+                    client.files.delete(name=name)
+                except Exception:
+                    pass
+
+    def gemini_transcribe_audio(self, audio_path: Path, language_hint: str = "bn") -> str:
+        """Transcribe speech via gemini-3.5-transcribe when local mlx-whisper is unavailable."""
+        client = self._get_client("v1", timeout_ms=90_000)
+        model_name = get_runtime_setting(
+            "GEMINI_TRANSCRIBE_MODEL", settings.gemini_transcribe_model
+        )
+        mime = "audio/wav" if audio_path.suffix.lower() == ".wav" else "audio/mp3"
+        uploaded_name: str | None = None
+        try:
+            size_mb = audio_path.stat().st_size / (1024 * 1024)
+            if size_mb <= 8.0:
+                b64 = base64.b64encode(audio_path.read_bytes()).decode("utf-8")
+                audio_part: dict[str, Any] = {"type": "audio", "mime_type": mime, "data": b64}
+            else:
+                up = self._upload_and_wait(client, audio_path, mime_type=mime)
+                uploaded_name = up.name
+                audio_part = {"type": "audio", "uri": up.uri, "mime_type": mime}
+
+            interaction = client.interactions.create(
+                model=model_name,
+                input=[
+                    {
+                        "type": "user_input",
+                        "content": [
+                            audio_part,
+                            {
+                                "type": "text",
+                                "text": (
+                                    f"Transcribe this audio accurately (language hint: {language_hint}). "
+                                    "Preserve natural Bangla, Banglish, or English words verbatim."
+                                ),
+                            },
+                        ],
+                    }
+                ],
+                store=False,
+            )
+            return (interaction.output_text or "").strip()
+        finally:
+            if uploaded_name:
+                try:
+                    client.files.delete(name=uploaded_name)
+                except Exception:
+                    pass
+
+    def gemini_generate_video_clip(
+        self,
+        prompt: str,
+        out_mp4: Path,
+        duration_sec: int = 4,
+        aspect_ratio: str = "9:16",
+        resolution: str = "720p",
+    ) -> Path:
+        """Generate a short 9:16 pattern-interrupt clip via Gemini Omni 1.2 Flash."""
+        client = self._get_client("v1", timeout_ms=300_000)
+        model_name = get_runtime_setting("GEMINI_VIDEO_MODEL", settings.gemini_video_model)
+        dur = max(3, min(15, int(duration_sec)))
+        interaction = client.interactions.create(
+            model=model_name,
+            input=prompt,
+            response_format={
+                "type": "video",
+                "aspect_ratio": aspect_ratio,
+                "duration": dur,
+                "resolution": resolution,
+            },
+            store=False,
+        )
+        out_video = getattr(interaction, "output_video", None)
+        if not out_video:
+            raise RuntimeError("Gemini Omni returned empty video output.")
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        if getattr(out_video, "data", None):
+            out_mp4.write_bytes(base64.b64decode(out_video.data))
+            return out_mp4
+        if getattr(out_video, "uri", None):
+            data = client.files.download(file=out_video)
+            out_mp4.write_bytes(data)
+            return out_mp4
+        raise RuntimeError("Gemini Omni returned neither video bytes nor file URI.")
+
+    def gemini_generate_music(self, prompt: str, out_audio: Path) -> Path:
+        """Generate a royalty-free background music track via Lyria 3.5."""
+        client = self._get_client("v1", timeout_ms=120_000)
+        model_name = get_runtime_setting("GEMINI_MUSIC_MODEL", settings.gemini_music_model)
+        interaction = client.interactions.create(
+            model=model_name,
+            input=prompt,
+            response_modalities=["audio"],
+            store=False,
+        )
+        out_audio_obj = getattr(interaction, "output_audio", None)
+        if not out_audio_obj or not getattr(out_audio_obj, "data", None):
+            raise RuntimeError("Lyria returned empty audio output.")
+        out_audio.parent.mkdir(parents=True, exist_ok=True)
+        out_audio.write_bytes(base64.b64decode(out_audio_obj.data))
+        return out_audio
+
 
 ai_router = AIRouter()

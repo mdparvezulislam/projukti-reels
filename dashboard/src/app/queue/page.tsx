@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Clapperboard,
+  Link2,
   Play,
   RefreshCw,
+  Scissors,
   Sparkles,
   Trash2,
   Wand2,
@@ -14,7 +16,9 @@ import {
   apiFetch,
   type HealthInfo,
   type JobItem,
+  type ProductItem,
   type ScriptItem,
+  type SourceIngestItem,
   type TopicItem,
   type VoiceListResponse,
   type VoiceProfileItem,
@@ -89,14 +93,32 @@ export default function QueuePage() {
   const [customVoice, setCustomVoice] = useState<string>("");
   const [customAutoRender, setCustomAutoRender] = useState(true);
 
+  // Video Link -> Viral Hook Remixer state
+  const [ingests, setIngests] = useState<SourceIngestItem[]>([]);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkUseWhisper, setLinkUseWhisper] = useState(true);
+  const [linkProductId, setLinkProductId] = useState<string>("");
+  const [selectedMomentIdx, setSelectedMomentIdx] = useState<Record<number, number>>({});
+  const [remixMode, setRemixMode] = useState<"hybrid_hook_clip" | "best_part_remix" | "ai_original">("hybrid_hook_clip");
+  const [remixFramework, setRemixFramework] = useState<string>("auto");
+  const [remixFraming, setRemixFraming] = useState<"blur_pad" | "smart_crop" | "split_stack">("blur_pad");
+  const [remixAudioMix, setRemixAudioMix] = useState<"voiceover_over_ducked_source" | "tts_only" | "source_original">("voiceover_over_ducked_source");
+  const [remixLang, setRemixLang] = useState<"bn" | "en">("bn");
+  const [remixVariants, setRemixVariants] = useState<number>(1);
+  const [remixOmni, setRemixOmni] = useState<boolean>(false);
+  const [remixAutoRender, setRemixAutoRender] = useState<boolean>(true);
+
   const loadAll = useCallback(async () => {
     try {
-      const [t, s, j, h, v] = await Promise.all([
+      const [t, s, j, h, v, ing, prods] = await Promise.all([
         apiFetch<TopicItem[]>("/api/topics"),
         apiFetch<ScriptItem[]>("/api/scripts"),
         apiFetch<JobItem[]>("/api/jobs"),
         apiFetch<HealthInfo>("/api/health"),
         apiFetch<VoiceListResponse>("/api/voices"),
+        apiFetch<SourceIngestItem[]>("/api/ingest"),
+        apiFetch<ProductItem[]>("/api/products"),
       ]);
       setTopics(t);
       setScripts(s);
@@ -104,6 +126,8 @@ export default function QueuePage() {
       setHealth(h);
       setVoices(v.profiles || []);
       setCustomVoice((prev) => prev || v.active_voice || "");
+      setIngests(ing);
+      setProducts(prods);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load queue");
@@ -127,13 +151,17 @@ export default function QueuePage() {
         apiFetch<ScriptItem[]>("/api/scripts"),
         apiFetch<JobItem[]>("/api/jobs"),
         apiFetch<HealthInfo>("/api/health"),
+        apiFetch<SourceIngestItem[]>("/api/ingest"),
+        apiFetch<ProductItem[]>("/api/products"),
       ])
-        .then(([t, s, j, h]) => {
+        .then(([t, s, j, h, ing, prods]) => {
           if (!active) return;
           setTopics(t);
           setScripts(s);
           setJobs(j);
           setHealth(h);
+          setIngests(ing);
+          setProducts(prods);
           setError("");
         })
         .catch((err) => {
@@ -290,6 +318,93 @@ export default function QueuePage() {
     }
   }
 
+  async function handleIngestSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!linkUrl.trim()) {
+      setError("Paste a YouTube or Facebook video/reel link first.");
+      return;
+    }
+    setBusyAction("ingest");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ ingest_id?: number; job_id?: number; platform?: string }>(
+        "/api/ingest/video-link",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            url: linkUrl.trim(),
+            sync: false,
+            use_mlx_whisper: linkUseWhisper,
+            product_id: linkProductId ? Number(linkProductId) : null,
+          }),
+        }
+      );
+      setNotice(
+        `Queued ${res.platform?.toUpperCase() || "video"} extraction & viral hook mining (Ingest #${res.ingest_id}, Job #${res.job_id}).`
+      );
+      setLinkUrl("");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Video link extraction failed");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleGenerateFromIngest(ingestId: number) {
+    setBusyAction(`remix-${ingestId}`);
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ job_id?: number; status: string }>(
+        `/api/ingest/${ingestId}/generate-reels`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            mode: remixMode,
+            hook_framework: remixFramework,
+            framing_mode: remixFraming,
+            audio_mix_mode: remixAudioMix,
+            product_id: linkProductId ? Number(linkProductId) : null,
+            language: remixLang,
+            generate_ab_variants: Number(remixVariants),
+            moment_index: selectedMomentIdx[ingestId] ?? 0,
+            scene_count: 5,
+            tts_provider: customTts,
+            voice: customVoice || undefined,
+            auto_render: remixAutoRender,
+            use_gemini_omni: remixOmni,
+          }),
+        }
+      );
+      setNotice(
+        res.job_id
+          ? `Queued ${remixVariants} viral hook Reel(s) from Ingest #${ingestId} (Job #${res.job_id}).`
+          : `Generated viral hook script(s) from Ingest #${ingestId}.`
+      );
+      setActiveTab(remixAutoRender ? "jobs" : "scripts");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Viral hook generation failed");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleDeleteIngest(ingestId: number) {
+    setBusyAction(`del-ing-${ingestId}`);
+    try {
+      await apiFetch(`/api/ingest/${ingestId}`, { method: "DELETE" });
+      setIngests((prev) => prev.filter((x) => x.id !== ingestId));
+      setNotice(`Deleted Ingest #${ingestId}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
@@ -298,11 +413,20 @@ export default function QueuePage() {
             Production Queue
           </h1>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Scraped tech signals, custom AI stories, ranked topics, and Bangla / English reels.
+            YouTube/Facebook viral hook remixer, scraped tech signals, custom AI stories, and Bangla / English reels.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setActiveTab("link_hook")}
+            className="min-h-[44px] border-[#06B6D4]/50 bg-[#06B6D4]/10 text-[#22D3EE] hover:bg-[#06B6D4]/20"
+          >
+            <Link2 className="mr-2 h-4 w-4" />
+            Video Link → Hook
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -386,10 +510,316 @@ export default function QueuePage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-[#101624] border border-[#1E293B] p-1 sm:w-fit">
           <TabsTrigger value="scripts">Scripts ({scripts.length})</TabsTrigger>
+          <TabsTrigger value="link_hook">Link → Viral Hook ({ingests.length})</TabsTrigger>
           <TabsTrigger value="custom">Custom Creator</TabsTrigger>
           <TabsTrigger value="topics">Topics ({topics.length})</TabsTrigger>
           <TabsTrigger value="jobs">Worker Jobs ({jobs.length})</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="link_hook" className="space-y-5">
+          <form
+            onSubmit={handleIngestSubmit}
+            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+          >
+            <div>
+              <h2 className="text-base font-semibold text-[#F8FAFC]">
+                YouTube / Facebook Video → Viral Hook &amp; Best-Part Remixer
+              </h2>
+              <p className="mt-1 text-xs text-[#94A3B8]">
+                Paste any YouTube or Facebook Video/Reel link. Our local M1 engine + Gemini 4 Hydrogen extracts speech, detects top viral hook moments, and builds 1–3 high-reach 9:16 Facebook Reels.
+              </p>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-1.5 md:col-span-2">
+                <Label htmlFor="ingest-url">YouTube or Facebook Video URL</Label>
+                <Input
+                  id="ingest-url"
+                  type="url"
+                  required
+                  placeholder="https://www.youtube.com/watch?v=... or https://www.facebook.com/reel/..."
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ingest-product">Attach E-Commerce Product (Optional)</Label>
+                <select
+                  id="ingest-product"
+                  value={linkProductId}
+                  onChange={(e) => setLinkProductId(e.target.value)}
+                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                >
+                  <option value="">No Product Attached</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={String(p.id)}>
+                      {p.name} {p.offer_price ? `(${p.offer_price} ${p.currency})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-[#CBD5E1] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={linkUseWhisper}
+                  onChange={(e) => setLinkUseWhisper(e.target.checked)}
+                  className="h-4 w-4 accent-[#06B6D4]"
+                />
+                Use M1 GPU Whisper STT (for videos without subtitles)
+              </label>
+
+              <Button
+                type="submit"
+                disabled={busyAction !== null}
+                className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              >
+                <Link2 className="mr-2 h-4 w-4" />
+                {busyAction === "ingest" ? "Queuing…" : "Extract Video & Viral Hooks"}
+              </Button>
+            </div>
+          </form>
+
+          {/* Remix Generation Settings */}
+          <div className="grid gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="remix-mode">Creation Mode</Label>
+              <select
+                id="remix-mode"
+                value={remixMode}
+                onChange={(e) =>
+                  setRemixMode(e.target.value as "hybrid_hook_clip" | "best_part_remix" | "ai_original")
+                }
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="hybrid_hook_clip">Hybrid: 3s Viral Hook + Best Clip (Recommended)</option>
+                <option value="best_part_remix">Best Part Remix + Hook Banner</option>
+                <option value="ai_original">100% AI Original From Details</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="remix-fw">Hook Framework</Label>
+              <select
+                id="remix-fw"
+                value={remixFramework}
+                onChange={(e) => setRemixFramework(e.target.value)}
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="auto">Auto Pick Highest Reach</option>
+                <option value="curiosity_secret">Curiosity / Secret Reveal</option>
+                <option value="price_offer_shock">Price / Offer Shock</option>
+                <option value="problem_agitate_solve">Problem → Agitate → Solve</option>
+                <option value="before_after">Before vs After</option>
+                <option value="social_proof_viral">Social Proof / Viral Alert</option>
+                <option value="mistake_warning">Mistake / Warning Hook</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="remix-frame">9:16 Framing</Label>
+              <select
+                id="remix-frame"
+                value={remixFraming}
+                onChange={(e) =>
+                  setRemixFraming(e.target.value as "blur_pad" | "smart_crop" | "split_stack")
+                }
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="blur_pad">Blur Pad + Top Hook Banner</option>
+                <option value="smart_crop">Smart Subject 9:16 Crop</option>
+                <option value="split_stack">Split Hook Top + Demo Bottom</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="remix-audio">Audio Mix</Label>
+              <select
+                id="remix-audio"
+                value={remixAudioMix}
+                onChange={(e) =>
+                  setRemixAudioMix(
+                    e.target.value as "voiceover_over_ducked_source" | "tts_only" | "source_original"
+                  )
+                }
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="voiceover_over_ducked_source">Bangla/EN Voice Over Ducked Clip</option>
+                <option value="tts_only">Fresh Studio TTS Voice Only</option>
+                <option value="source_original">Original Clip Audio (Cleaned)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="remix-lang">Output Language</Label>
+              <select
+                id="remix-lang"
+                value={remixLang}
+                onChange={(e) => setRemixLang(e.target.value === "en" ? "en" : "bn")}
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="bn">Bangla (bn-BD)</option>
+                <option value="en">English (en-US)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="remix-ab">A/B Hook Variants (for multi-page)</Label>
+              <select
+                id="remix-ab"
+                value={String(remixVariants)}
+                onChange={(e) => setRemixVariants(Number(e.target.value))}
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="1">1 Viral Reel</option>
+                <option value="2">2 Hook Variants (Distinct pHash)</option>
+                <option value="3">3 Hook Variants (Multi-Page)</option>
+              </select>
+            </div>
+
+            <div className="flex items-end pb-1">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={remixOmni}
+                  onChange={(e) => setRemixOmni(e.target.checked)}
+                  className="h-4 w-4 accent-[#06B6D4]"
+                />
+                Gemini Omni 4s AI Opener
+              </label>
+            </div>
+
+            <div className="flex items-end pb-1">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={remixAutoRender}
+                  onChange={(e) => setRemixAutoRender(e.target.checked)}
+                  className="h-4 w-4 accent-[#06B6D4]"
+                />
+                Auto-Render 1080×1920 + QC
+              </label>
+            </div>
+          </div>
+
+          {/* Extracted Ingests List */}
+          {ingests.length === 0 ? (
+            <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+              No YouTube or Facebook links ingested yet. Paste a link above to extract its best viral hook moments.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {ingests.map((ing) => {
+                const chosenIdx = selectedMomentIdx[ing.id] ?? 0;
+                return (
+                  <div
+                    key={ing.id}
+                    className="space-y-3 rounded-md border border-[#1E293B] bg-[#101624] p-4"
+                  >
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className="border-[#334155] font-mono text-[11px] uppercase text-[#06B6D4]">
+                            {ing.platform}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={`font-mono text-[11px] uppercase ${
+                              ing.status === "analyzed"
+                                ? "border-[#10B981]/40 text-[#10B981]"
+                                : ing.status === "failed"
+                                ? "border-[#EF4444]/40 text-[#EF4444]"
+                                : "border-[#F59E0B]/40 text-[#F59E0B]"
+                            }`}
+                          >
+                            {ing.status}
+                          </Badge>
+                          <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
+                            {ing.duration_sec.toFixed(1)}s
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                          {ing.title || ing.source_url}
+                        </h3>
+                        {ing.analysis?.summary && (
+                          <p className="line-clamp-2 text-xs text-[#94A3B8]">
+                            {ing.analysis.summary}
+                          </p>
+                        )}
+                        {ing.error_message && (
+                          <p className="text-xs text-[#FCA5A5]">{ing.error_message}</p>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          disabled={busyAction !== null || ing.status !== "analyzed"}
+                          onClick={() => handleGenerateFromIngest(ing.id)}
+                          className="min-h-[44px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                        >
+                          <Scissors className="mr-1.5 h-3.5 w-3.5" />
+                          {busyAction === `remix-${ing.id}` ? "Generating…" : "Create Viral Hook Reel"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busyAction !== null}
+                          onClick={() => handleDeleteIngest(ing.id)}
+                          aria-label={`Delete ingest ${ing.id}`}
+                          className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs text-[#FCA5A5]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    {ing.viral_moments?.length > 0 && (
+                      <div className="grid gap-2 md:grid-cols-3">
+                        {ing.viral_moments.map((m, idx) => {
+                          const selected = chosenIdx === idx;
+                          return (
+                            <button
+                              key={`${ing.id}-m-${idx}`}
+                              type="button"
+                              onClick={() =>
+                                setSelectedMomentIdx((prev) => ({ ...prev, [ing.id]: idx }))
+                              }
+                              className={`rounded-md border p-3 text-left transition-colors ${
+                                selected
+                                  ? "border-[#06B6D4] bg-[#161F33]"
+                                  : "border-[#1E293B] bg-[#090D16] hover:border-[#334155]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between font-mono text-[11px]">
+                                <span className="text-[#06B6D4]">
+                                  {m.start_sec.toFixed(1)}s – {m.end_sec.toFixed(1)}s
+                                </span>
+                                <span className="tabular-nums text-[#10B981]">
+                                  Score {m.viral_score.toFixed(0)}
+                                </span>
+                              </div>
+                              <div className="mt-1 text-xs font-semibold text-[#F8FAFC]">
+                                {m.hook_type}
+                              </div>
+                              <div className="mt-1 line-clamp-2 text-[11px] text-[#94A3B8]">
+                                {remixLang === "bn" ? m.suggested_hook_bn || m.why_it_hooks : m.suggested_hook_en || m.why_it_hooks}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
 
         <TabsContent value="custom">
           <form

@@ -10,6 +10,7 @@ import {
   Menu,
   Send,
   Settings,
+  Store,
   X,
 } from "lucide-react";
 import { apiFetch, type HealthInfo } from "@/lib/api";
@@ -17,6 +18,7 @@ import { apiFetch, type HealthInfo } from "@/lib/api";
 const NAV_ITEMS = [
   { href: "/queue", label: "Queue & Topics", icon: ListChecks },
   { href: "/renders", label: "Renders & QC", icon: Film },
+  { href: "/commerce", label: "Commerce & Pages", icon: Store },
   { href: "/publish", label: "Publish", icon: Send },
   { href: "/analytics", label: "DuckDB Hooks", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },

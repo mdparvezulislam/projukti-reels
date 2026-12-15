@@ -4,12 +4,21 @@ from __future__ import annotations
 
 import json
 import uuid
+from pathlib import Path
 from typing import Any, Literal
 
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
-from core.models import GeneratedScript, SceneDraft
+from core.models import (
+    AudioMixMode,
+    FramingMode,
+    GeneratedScript,
+    HookFramework,
+    RemixMode,
+    SceneDraft,
+)
+from engine.clipper import extract_reframed_clip
 
 
 def smart_truncate(text: str, max_len: int) -> str:
@@ -327,15 +336,23 @@ def _persist_script(
     script: GeneratedScript,
     genre: str,
     provider: str,
+    product_id: int | None = None,
+    source_ingest_id: int | None = None,
+    hook_framework: str = "auto",
+    source_mode: str = "ai_original",
+    scene_extras: dict[int, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     now = utcnow_iso()
+    extras = scene_extras or {}
     with sqlite_store.write_conn() as conn:
         cur = conn.execute(
             """
             INSERT INTO scripts (
                 topic_id, title, language, genre, hook, seo_description,
-                hashtags_json, body_json, scene_count, status, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
+                hashtags_json, body_json, scene_count, status,
+                product_id, source_ingest_id, hook_framework, source_mode,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)
             """,
             (
                 topic_id,
@@ -347,19 +364,26 @@ def _persist_script(
                 json.dumps(script.hashtags, ensure_ascii=False),
                 script.model_dump_json(),
                 len(script.scenes),
+                product_id,
+                source_ingest_id,
+                hook_framework,
+                source_mode,
                 now,
                 now,
             ),
         )
         script_id = int(cur.lastrowid or 0)
         for scene in script.scenes:
-            conn.execute(
+            ex = extras.get(scene.order_no, {})
+            cur_scene = conn.execute(
                 """
                 INSERT INTO scenes (
                     script_id, order_no, narration_text, on_screen_headline,
                     on_screen_subtext, visual_prompt, template_type, motion,
-                    emotion, use_broll, duration_sec
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    emotion, use_broll, duration_sec,
+                    source_clip_path, source_start_sec, source_end_sec,
+                    framing_mode, focus_x_pct, audio_mix_mode
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     script_id,
@@ -373,8 +397,29 @@ def _persist_script(
                     scene.emotion,
                     1 if scene.use_broll else 0,
                     scene.duration_sec,
+                    str(ex.get("source_clip_path") or ""),
+                    float(ex.get("source_start_sec") or 0.0),
+                    float(ex.get("source_end_sec") or 0.0),
+                    str(ex.get("framing_mode") or "blur_pad"),
+                    float(ex.get("focus_x_pct") or 50.0),
+                    str(ex.get("audio_mix_mode") or "tts_only"),
                 ),
             )
+            scene_id = int(cur_scene.lastrowid or 0)
+            if ex.get("source_clip_path") and scene_id:
+                conn.execute(
+                    """
+                    INSERT INTO assets (scene_id, asset_type, path, license_type, source_url, copyright_safe, created_at)
+                    VALUES (?, 'video', ?, ?, ?, 1, ?)
+                    """,
+                    (
+                        scene_id,
+                        str(ex["source_clip_path"]),
+                        str(ex.get("license_type") or "transformed_editorial_remix"),
+                        str(ex.get("source_url") or "ingest://video_link"),
+                        now,
+                    ),
+                )
         if topic_id is not None:
             conn.execute("UPDATE topics SET status = 'scripted' WHERE id = ?", (topic_id,))
 
@@ -384,6 +429,8 @@ def _persist_script(
         "title": script.title,
         "language": script.language,
         "genre": genre,
+        "hook_framework": hook_framework,
+        "source_mode": source_mode,
         "scene_count": len(script.scenes),
         "provider": provider,
     }
@@ -947,3 +994,323 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
         "upgraded": upgraded is not None,
         "scene_count": len(upgraded.scenes) if upgraded else len(scenes),
     }
+
+
+FRAMEWORK_PROMPTS: dict[str, tuple[str, str]] = {
+    "problem_agitate_solve": (
+        "এখনো কি এই সমস্যায় ভুগছেন?",
+        "Start with a relatable daily pain point in the first 2 seconds, agitate why old fixes fail, then show the instant solution.",
+    ),
+    "curiosity_secret": (
+        "৯০% মানুষই এটা জানে না!",
+        "Open with an irresistible curiosity gap or hidden trick so viewers stay until the reveal.",
+    ),
+    "price_offer_shock": (
+        "বিশ্বাস করবেন না এই দাম!",
+        "Lead immediately with unbelievable value, offer price comparison, and limited-time urgency.",
+    ),
+    "before_after": (
+        "আগে বনাম এখন — পার্থক্য দেখুন!",
+        "Contrast the messy before-state against the dramatic after-result right in frame 1.",
+    ),
+    "social_proof_viral": (
+        "ফেসবুকে ঝড় তোলা সেই জিনিস!",
+        "Leverage viral social proof and why thousands are ordering or talking about this right now.",
+    ),
+    "mistake_warning": (
+        "এই ভুলটা একদমই করবেন না!",
+        "Trigger loss-aversion warning in the opening 2 seconds before showing the smart alternative.",
+    ),
+}
+
+
+def generate_scripts_from_ingest(
+    ingest_id: int,
+    mode: RemixMode = "hybrid_hook_clip",
+    hook_framework: HookFramework = "auto",
+    framing_mode: FramingMode = "blur_pad",
+    audio_mix_mode: AudioMixMode = "voiceover_over_ducked_source",
+    product_id: int | None = None,
+    language: Literal["bn", "en"] = "bn",
+    generate_ab_variants: int = 1,
+    moment_index: int = 0,
+    scene_count: int = 5,
+    use_gemini_omni: bool = False,
+) -> list[dict[str, Any]]:
+    """Create 1..3 viral Facebook Reels script variants from an analyzed YouTube/Facebook video ingest."""
+    ingest = sqlite_store.query_one("SELECT * FROM source_ingests WHERE id = ?", (ingest_id,))
+    if not ingest:
+        raise ValueError(f"Ingest #{ingest_id} not found")
+
+    moments = json.loads(ingest.get("viral_moments_json") or "[]")
+    meta = json.loads(ingest.get("analysis_json") or "{}")
+    if not moments:
+        moments = [
+            {
+                "start_sec": 0.0,
+                "end_sec": min(14.0, max(6.0, float(ingest.get("duration_sec") or 12.0))),
+                "viral_score": 85.0,
+                "hook_type": "Opening Highlight",
+                "focus_x_pct": 50.0,
+                "why_it_hooks": "Primary feature highlight.",
+                "suggested_hook_bn": f"দেখুন আসল চমক — {str(ingest.get('title') or '')[:42]}",
+                "suggested_hook_en": f"Wait until you see this — {str(ingest.get('title') or '')[:45]}",
+            }
+        ]
+
+    chosen = moments[min(moment_index, len(moments) - 1)]
+    prod = (
+        sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (product_id,))
+        if product_id is not None
+        else None
+    )
+
+    base_fw = (
+        str(meta.get("recommended_framework") or "curiosity_secret")
+        if hook_framework == "auto"
+        else hook_framework
+    )
+    variant_frameworks = [base_fw]
+    if generate_ab_variants > 1:
+        alt_pool = [
+            fw
+            for fw in ("curiosity_secret", "price_offer_shock", "problem_agitate_solve", "mistake_warning")
+            if fw != base_fw
+        ]
+        variant_frameworks.extend(alt_pool[: generate_ab_variants - 1])
+
+    source_video = Path(str(ingest.get("local_video_path") or ""))
+    clip_dir = settings.out_dir / "ingests" / f"ingest_{ingest_id}" / "clips"
+    clip_dir.mkdir(parents=True, exist_ok=True)
+
+    # Extract 2 contiguous sub-clips from the winning viral moment when remixing footage
+    extracted_clips: list[tuple[Path, float, float]] = []
+    if mode in {"hybrid_hook_clip", "best_part_remix"} and source_video.exists():
+        st = float(chosen.get("start_sec") or 0.0)
+        en = float(chosen.get("end_sec") or (st + 12.0))
+        mid = round(st + (en - st) * 0.48, 2)
+        focus_x = float(chosen.get("focus_x_pct") or 50.0)
+
+        for idx, (s_seg, e_seg) in enumerate([(st, mid), (mid, en)], start=1):
+            out_clip = clip_dir / f"m{moment_index}_{framing_mode}_part{idx}.mp4"
+            if not out_clip.exists():
+                extract_reframed_clip(
+                    source_video=source_video,
+                    start_sec=s_seg,
+                    end_sec=e_seg,
+                    out_mp4=out_clip,
+                    framing_mode=framing_mode,
+                    focus_x_pct=focus_x,
+                    keep_audio=True,
+                )
+            extracted_clips.append((out_clip, s_seg, e_seg))
+
+    prod_desc = ""
+    if prod:
+        benefits_list = json.loads(prod.get("benefits_json") or "[]")
+        prod_desc = (
+            f"\nE-Commerce Product Offer:\n"
+            f"- Product: {prod['name']} ({prod['category']})\n"
+            f"- Regular Price: {prod['regular_price']} {prod['currency']}, Offer Price: {prod['offer_price']} {prod['currency']}\n"
+            f"- Key Benefits: {', '.join(benefits_list)}\n"
+            f"- Comment CTA Keyword: {prod['cta_keyword']}\n"
+        )
+
+    created: list[dict[str, Any]] = []
+    for v_idx, fw in enumerate(variant_frameworks, start=1):
+        fw_bn_lead, fw_guide = FRAMEWORK_PROMPTS.get(
+            fw, ("৯০% মানুষ এটা জানে না!", "Open with a sharp scroll-stopping hook.")
+        )
+        scene_target = max(4, min(7, scene_count))
+        banner_tpl: str = (
+            "split_reaction_hook" if framing_mode == "split_stack" else "viral_hook_banner"
+        )
+
+        lang_txt = (
+            "Natural spoken Bangladeshi Dhaka Bangla (bn-BD), conversational e-commerce creator style. "
+            "Keep English brand/tech words as spaced uppercase or clean Bangla."
+            if language == "bn"
+            else "Punchy high-converting conversational creator English."
+        )
+        prompt = (
+            f"Create a {scene_target}-scene Facebook Reels viral hook storyboard (variant #{v_idx}, strictly 28-48 seconds total).\n"
+            f"Source Platform: {ingest['platform']} | Title: {ingest['title']}\n"
+            f"Summary: {meta.get('summary') or str(ingest.get('transcript_text') or '')[:1400]}\n"
+            f"Key Details: {json.dumps(meta.get('key_details') or [], ensure_ascii=False)}\n"
+            f"Winning Viral Moment ({chosen.get('start_sec')}s - {chosen.get('end_sec')}s): {chosen.get('why_it_hooks')}\n"
+            f"Hook Framework ({fw}): {fw_guide}\n"
+            f"{prod_desc}\n"
+            f"Rules:\n"
+            f"1. {lang_txt}\n"
+            f"2. Scene 1 MUST be a 3-second scroll-stopping hook using template_type='hook_title_card' (or '{banner_tpl}') and emotion='excited'.\n"
+            f"3. Middle scenes should explain/demonstrate the best part clearly and build urgency.\n"
+            f"4. {'Include one product_showcase_card scene highlighting the offer price & benefits.' if prod else 'Include one metric_counter_card or comparison_split_card scene.'}\n"
+            f"5. Final scene MUST be cta_outro_card telling viewers to comment '{prod['cta_keyword'] if prod else 'LINK'}' or message for order/details.\n"
+            f"6. Include #Reels #Bangladesh #Viral in seo_description (WITHOUT external URLs inside the caption — links go in First Comment!).\n"
+        )
+
+        used_provider = "fallback_ingest"
+        script_obj: GeneratedScript | None = None
+        if ai_router.has_gemini():
+            try:
+                script_obj = ai_router.gemini_structured(
+                    prompt=prompt,
+                    schema_cls=GeneratedScript,
+                    model=settings.gemini_script_model,
+                )
+                used_provider = settings.gemini_script_model
+            except Exception:
+                script_obj = None
+
+        if script_obj is None:
+            hook_line = (
+                chosen.get("suggested_hook_bn") or f"{fw_bn_lead} {smart_truncate(str(ingest['title']), 42)}"
+                if language == "bn"
+                else chosen.get("suggested_hook_en") or f"Stop scrolling — {smart_truncate(str(ingest['title']), 46)}"
+            )
+            kw = prod["cta_keyword"] if prod else "LINK"
+            prod_name = prod["name"] if prod else smart_truncate(str(ingest["title"]), 50)
+            offer_txt = (
+                f"অফার মূল্য মাত্র {prod['offer_price']} {prod['currency']}"
+                if prod and prod.get("offer_price") and language == "bn"
+                else (
+                    f"Special Offer: {prod['offer_price']} {prod['currency']}"
+                    if prod and prod.get("offer_price")
+                    else smart_truncate(str(meta.get("summary") or ingest["title"]), 100)
+                )
+            )
+            scenes = [
+                SceneDraft(
+                    order_no=1,
+                    duration_sec=3.6,
+                    narration_text=hook_line,
+                    on_screen_headline=smart_truncate(fw_bn_lead if language == "bn" else "STOP SCROLLING!", 60),
+                    on_screen_subtext=smart_truncate(prod_name, 100),
+                    template_type="hook_title_card",
+                    visual_prompt="dramatic studio product spotlight dark obsidian",
+                    use_broll=False,
+                    motion="zoom_in_fast",
+                    emotion="excited",
+                ),
+                SceneDraft(
+                    order_no=2,
+                    duration_sec=6.2,
+                    narration_text=(
+                        f"এই ক্লিপের সেরা অংশটা দেখুন — {smart_truncate(str(meta.get('summary') or ingest['title']), 95)}।"
+                        if language == "bn"
+                        else f"Watch this exact moment — {smart_truncate(str(meta.get('summary') or ingest['title']), 95)}."
+                    ),
+                    on_screen_headline="আসল প্রমাণ দেখুন" if language == "bn" else "WATCH THE PROOF",
+                    on_screen_subtext=smart_truncate(str(chosen.get("why_it_hooks") or ""), 110),
+                    template_type=banner_tpl,  # type: ignore[arg-type]
+                    visual_prompt="product demonstration close up high contrast",
+                    use_broll=(mode == "ai_original"),
+                    motion="zoom_in_slow",
+                    emotion="excited",
+                ),
+                SceneDraft(
+                    order_no=3,
+                    duration_sec=6.0,
+                    narration_text=(
+                        "কেন সবাই এটা খুঁজছে? কারণ এর পারফরম্যান্স আর কোয়ালিটি সত্যিই দারুণ।"
+                        if language == "bn"
+                        else "Here is why everyone is sharing this right now."
+                    ),
+                    on_screen_headline="মূল সুবিধাগুলো" if language == "bn" else "WHY IT GOES VIRAL",
+                    on_screen_subtext=offer_txt,
+                    template_type="product_showcase_card" if prod else banner_tpl,  # type: ignore[arg-type]
+                    visual_prompt="clean ecommerce showcase dark modern backdrop",
+                    use_broll=False,
+                    motion="pulse_glow",
+                    emotion="warm",
+                ),
+                SceneDraft(
+                    order_no=4,
+                    duration_sec=4.2,
+                    narration_text=(
+                        f"অর্ডার করতে বা দাম জানতে এখনই কমেন্টে '{kw}' লিখুন অথবা ইনবক্স করুন!"
+                        if language == "bn"
+                        else f"Comment '{kw}' below or message us to grab yours before stock runs out!"
+                    ),
+                    on_screen_headline="এখনই অর্ডার করুন!" if language == "bn" else "GRAB YOURS NOW",
+                    on_screen_subtext=f"কমেন্টে '{kw}' লিখুন • First Comment-এ লিংক" if language == "bn" else f"Comment '{kw}' • Link in First Comment",
+                    template_type="cta_outro_card",
+                    visual_prompt="minimalist studio cta card",
+                    use_broll=False,
+                    motion="static_clean",
+                    emotion="excited",
+                ),
+            ]
+            script_obj = GeneratedScript(
+                title=f"{smart_truncate(prod_name, 65)} ({fw})",
+                language=language,
+                hook=hook_line,
+                seo_description=f"{prod_name}\n\n{offer_txt}\n\n#Reels #FacebookReels #Viral #Bangladesh #Shorts",
+                hashtags=["#Reels", "#FacebookReels", "#Viral", "#Bangladesh", "#Offer"],
+                scenes=scenes,
+            )
+
+        script_obj = _enforce_safety_constraints(script_obj)
+        scene_extras: dict[int, dict[str, Any]] = {}
+
+        # Optional Gemini Omni 1.2 Flash 4s pattern-interrupt opener on Scene 1
+        omni_enabled = use_gemini_omni or (
+            get_runtime_setting(
+                "ENABLE_GEMINI_OMNI", "true" if settings.enable_gemini_omni else "false"
+            ).lower()
+            in {"1", "true", "yes"}
+        )
+        if omni_enabled and ai_router.has_gemini():
+            omni_clip = clip_dir / f"omni_hook_v{v_idx}.mp4"
+            try:
+                if not omni_clip.exists():
+                    ai_router.gemini_generate_video_clip(
+                        prompt=f"Vertical 9:16 ultra-engaging scroll-stopping product hook shot, {script_obj.scenes[0].visual_prompt}, dramatic lighting, no text",
+                        out_mp4=omni_clip,
+                        duration_sec=4,
+                        aspect_ratio="9:16",
+                    )
+                scene_extras[1] = {
+                    "source_clip_path": str(omni_clip),
+                    "framing_mode": framing_mode,
+                    "audio_mix_mode": "tts_only",
+                    "license_type": "gemini_omni_generated",
+                    "source_url": "gemini://gemini-omni-1.2-flash",
+                }
+            except Exception:
+                pass
+
+        # Attach extracted & reframed video clips to middle scenes
+        if mode in {"hybrid_hook_clip", "best_part_remix"} and extracted_clips:
+            target_orders = [2, 3] if mode == "hybrid_hook_clip" else [1, 2]
+            for clip_idx, order_no in enumerate(target_orders):
+                if order_no <= len(script_obj.scenes) and clip_idx < len(extracted_clips):
+                    c_path, s_sec, e_sec = extracted_clips[clip_idx]
+                    # Override template to HUD-friendly overlay when real video plays behind it
+                    if script_obj.scenes[order_no - 1].template_type not in {"product_showcase_card", "cta_outro_card"}:
+                        script_obj.scenes[order_no - 1].template_type = banner_tpl  # type: ignore[assignment]
+                    scene_extras[order_no] = {
+                        "source_clip_path": str(c_path),
+                        "source_start_sec": s_sec,
+                        "source_end_sec": e_sec,
+                        "framing_mode": framing_mode,
+                        "focus_x_pct": float(chosen.get("focus_x_pct") or 50.0),
+                        "audio_mix_mode": audio_mix_mode,
+                        "license_type": "transformed_editorial_remix",
+                        "source_url": str(ingest["source_url"]),
+                    }
+
+        persisted = _persist_script(
+            topic_id=None,
+            script=script_obj,
+            genre="tech" if not prod else "news",
+            provider=used_provider,
+            product_id=product_id,
+            source_ingest_id=ingest_id,
+            hook_framework=fw,
+            source_mode=mode,
+            scene_extras=scene_extras,
+        )
+        created.append(persisted)
+
+    return created

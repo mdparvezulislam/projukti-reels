@@ -29,6 +29,9 @@ export interface SceneItem {
   duration_sec: number;
   audio_path: string;
   visual_path: string;
+  source_clip_path?: string;
+  framing_mode?: string;
+  audio_mix_mode?: string;
 }
 
 export interface ScriptItem {
@@ -42,6 +45,10 @@ export interface ScriptItem {
   hashtags: string[];
   scene_count: number;
   status: string;
+  product_id?: number | null;
+  source_ingest_id?: number | null;
+  hook_framework?: string;
+  source_mode?: string;
   created_at: string;
   updated_at: string;
   scenes?: SceneItem[];
@@ -70,6 +77,8 @@ export interface RenderItem {
 export interface PublicationItem {
   id: number;
   render_id: number;
+  destination_id?: number | null;
+  destination_name?: string | null;
   script_title?: string;
   final_mp4?: string;
   platform: "youtube" | "facebook";
@@ -80,6 +89,12 @@ export interface PublicationItem {
   posted_at: string;
   status: string;
   error_message: string;
+  first_comment_status?: string;
+  plays_count?: number;
+  reach_count?: number;
+  likes_count?: number;
+  comments_count?: number;
+  shares_count?: number;
 }
 
 export interface JobItem {
@@ -105,18 +120,23 @@ export interface HealthInfo {
   analytics: {
     subtitles: number;
     word_candidates: number;
+    reach_metrics?: number;
   };
   counts: {
     topics: number;
     scripts: number;
     renders: number;
     publications: number;
+    ingests?: number;
+    products?: number;
+    destinations?: number;
+    pending_group_shares?: number;
     queued_jobs: number;
   };
 }
 
 export interface AnalyticsResponse {
-  corpus: { subtitles: number; word_candidates: number };
+  corpus: { subtitles: number; word_candidates: number; reach_metrics?: number };
   top_hooks: Array<{
     phrase: string;
     ngram_size: number;
@@ -124,6 +144,117 @@ export interface AnalyticsResponse {
     avg_hook_strength: number;
     occurrences: number;
   }>;
+  reach?: {
+    by_hook: Array<{
+      hook_framework: string;
+      posts: number;
+      total_plays: number;
+      avg_reach: number;
+      total_comments: number;
+      total_shares: number;
+    }>;
+    by_hour: Array<{
+      hour: number;
+      posts: number;
+      avg_reach: number;
+      total_plays: number;
+    }>;
+  };
+}
+
+export interface ProductItem {
+  id: number;
+  name: string;
+  category: string;
+  regular_price: string;
+  offer_price: string;
+  currency: string;
+  benefits: string[];
+  cta_keyword: string;
+  order_url: string;
+  brand_name: string;
+  image_path: string;
+  created_at: string;
+}
+
+export interface ViralMoment {
+  start_sec: number;
+  end_sec: number;
+  viral_score: number;
+  hook_type: string;
+  focus_x_pct: number;
+  why_it_hooks: string;
+  suggested_hook_bn: string;
+  suggested_hook_en: string;
+}
+
+export interface SourceIngestItem {
+  id: number;
+  source_url: string;
+  platform: "youtube" | "facebook";
+  video_id: string;
+  title: string;
+  author: string;
+  duration_sec: number;
+  transcript_text: string;
+  viral_moments: ViralMoment[];
+  analysis: {
+    summary?: string;
+    product_or_topic?: string;
+    key_details?: string[];
+    emotional_tone?: string;
+    recommended_framework?: string;
+  };
+  status: string;
+  error_message: string;
+  created_at: string;
+}
+
+export interface DestinationItem {
+  id: number;
+  dest_type: "facebook_page" | "facebook_group" | "youtube_channel";
+  name: string;
+  external_id: string;
+  url: string;
+  access_token: string;
+  has_token?: boolean;
+  niche: string;
+  language: "bn" | "en";
+  daily_limit: number;
+  default_hashtags: string;
+  default_cta: string;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface AutopilotRuleItem {
+  id: number;
+  name: string;
+  destination_ids: number[];
+  slots_csv: string;
+  jitter_minutes: number;
+  cooldown_days: number;
+  language: "bn" | "en" | "any";
+  auto_first_comment: boolean;
+  enabled: boolean;
+  last_run_at: string;
+  created_at: string;
+}
+
+export interface GroupShareTaskItem {
+  id: number;
+  render_id: number;
+  destination_id: number;
+  group_name: string;
+  group_url: string;
+  page_post_url: string;
+  spun_caption: string;
+  hashtags: string;
+  final_mp4: string;
+  script_title: string;
+  status: "pending" | "shared" | "skipped";
+  shared_at: string;
+  created_at: string;
 }
 
 export type SettingsMap = Record<

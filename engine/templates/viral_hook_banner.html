@@ -1,0 +1,77 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .content {
+    margin-top: 26px !important;
+    margin-bottom: auto !important;
+  }
+  .hook-banner {
+    background: rgba(9, 13, 22, 0.90);
+    border: 2px solid var(--accent-bright);
+    border-radius: 22px;
+    padding: 26px 32px;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+  }
+  .hook-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #041016;
+    background: var(--accent-bright);
+    padding: 6px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+  .hook-banner-title {
+    font-size: 56px;
+    line-height: 1.18;
+    font-weight: 800;
+    color: #FFFFFF;
+    margin-bottom: 12px;
+    word-break: break-word;
+  }
+  .hook-banner-sub {
+    font-size: 30px;
+    line-height: 1.38;
+    color: #E2E8F0;
+  }
+  .offer-strip {
+    margin-top: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid rgba(16, 185, 129, 0.55);
+    color: #6EE7B7;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: 10px;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="hook-banner">
+    <div class="hook-kicker">
+      {% if product and product.brand_name %}{{ product.brand_name }}{% else %}VIRAL REEL HOOK{% endif %}
+    </div>
+    <h1 class="hook-banner-title">{{ headline }}</h1>
+    {% if subtext %}
+      <p class="hook-banner-sub">{{ subtext }}</p>
+    {% endif %}
+    {% if product and product.offer_price %}
+      <div class="offer-strip">
+        <span>OFFER: {{ product.offer_price }} {{ product.currency }}</span>
+        {% if product.cta_keyword %}
+          <span>• COMMENT "{{ product.cta_keyword }}"</span>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

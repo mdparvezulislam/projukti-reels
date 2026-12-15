@@ -144,12 +144,90 @@ CREATE TABLE IF NOT EXISTS voice_profiles (
     sample_audio_path TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Tech & Gadgets',
+    regular_price TEXT NOT NULL DEFAULT '',
+    offer_price TEXT NOT NULL DEFAULT '',
+    currency TEXT NOT NULL DEFAULT 'BDT',
+    benefits_json TEXT NOT NULL DEFAULT '[]',
+    cta_keyword TEXT NOT NULL DEFAULT 'DAM',
+    order_url TEXT NOT NULL DEFAULT '',
+    brand_name TEXT NOT NULL DEFAULT '',
+    image_path TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS source_ingests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_url TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    video_id TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    author TEXT NOT NULL DEFAULT '',
+    duration_sec REAL NOT NULL DEFAULT 0.0,
+    local_video_path TEXT NOT NULL DEFAULT '',
+    local_audio_path TEXT NOT NULL DEFAULT '',
+    transcript_text TEXT NOT NULL DEFAULT '',
+    transcript_segments_json TEXT NOT NULL DEFAULT '[]',
+    viral_moments_json TEXT NOT NULL DEFAULT '[]',
+    analysis_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'pending',
+    error_message TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS destinations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dest_type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    external_id TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    access_token TEXT NOT NULL DEFAULT '',
+    niche TEXT NOT NULL DEFAULT 'ecommerce',
+    language TEXT NOT NULL DEFAULT 'bn',
+    daily_limit INTEGER NOT NULL DEFAULT 5,
+    default_hashtags TEXT NOT NULL DEFAULT '#Reels #Bangladesh #Viral #Offer',
+    default_cta TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS autopilot_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    destination_ids_json TEXT NOT NULL DEFAULT '[]',
+    slots_csv TEXT NOT NULL DEFAULT '09:30,13:00,18:30,21:30',
+    jitter_minutes INTEGER NOT NULL DEFAULT 10,
+    cooldown_days INTEGER NOT NULL DEFAULT 3,
+    language TEXT NOT NULL DEFAULT 'any',
+    auto_first_comment INTEGER NOT NULL DEFAULT 1,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    last_run_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS group_share_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    render_id INTEGER NOT NULL REFERENCES renders(id) ON DELETE CASCADE,
+    destination_id INTEGER NOT NULL REFERENCES destinations(id) ON DELETE CASCADE,
+    page_post_url TEXT NOT NULL DEFAULT '',
+    spun_caption TEXT NOT NULL DEFAULT '',
+    hashtags TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    shared_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
 """
 
 
 DUCKDB_SCHEMA = """
 CREATE SEQUENCE IF NOT EXISTS seq_subtitle_id START 1;
 CREATE SEQUENCE IF NOT EXISTS seq_word_candidate_id START 1;
+CREATE SEQUENCE IF NOT EXISTS seq_reach_metric_id START 1;
 
 CREATE TABLE IF NOT EXISTS subtitle_corpus (
     id BIGINT PRIMARY KEY DEFAULT nextval('seq_subtitle_id'),
@@ -171,6 +249,22 @@ CREATE TABLE IF NOT EXISTS word_candidates (
     timestamp_sec DOUBLE NOT NULL DEFAULT 0.0,
     source_subtitle_id BIGINT,
     created_at TIMESTAMP NOT NULL DEFAULT current_timestamp
+);
+
+CREATE TABLE IF NOT EXISTS reach_metrics (
+    id BIGINT PRIMARY KEY DEFAULT nextval('seq_reach_metric_id'),
+    publication_id BIGINT NOT NULL,
+    render_id BIGINT NOT NULL,
+    hook_framework VARCHAR NOT NULL DEFAULT 'auto',
+    source_mode VARCHAR NOT NULL DEFAULT 'ai_original',
+    language VARCHAR NOT NULL DEFAULT 'bn',
+    post_hour_local INTEGER NOT NULL DEFAULT 12,
+    plays INTEGER NOT NULL DEFAULT 0,
+    reach INTEGER NOT NULL DEFAULT 0,
+    likes INTEGER NOT NULL DEFAULT 0,
+    comments INTEGER NOT NULL DEFAULT 0,
+    shares INTEGER NOT NULL DEFAULT 0,
+    recorded_at TIMESTAMP NOT NULL DEFAULT current_timestamp
 );
 """
 
@@ -204,6 +298,19 @@ class SQLiteStore:
                     conn.execute(
                         "ALTER TABLE scripts ADD COLUMN genre TEXT NOT NULL DEFAULT 'tech'"
                     )
+                if "product_id" not in cols:
+                    conn.execute("ALTER TABLE scripts ADD COLUMN product_id INTEGER")
+                if "source_ingest_id" not in cols:
+                    conn.execute("ALTER TABLE scripts ADD COLUMN source_ingest_id INTEGER")
+                if "hook_framework" not in cols:
+                    conn.execute(
+                        "ALTER TABLE scripts ADD COLUMN hook_framework TEXT NOT NULL DEFAULT 'auto'"
+                    )
+                if "source_mode" not in cols:
+                    conn.execute(
+                        "ALTER TABLE scripts ADD COLUMN source_mode TEXT NOT NULL DEFAULT 'ai_original'"
+                    )
+
                 scene_cols = {
                     row["name"]
                     for row in conn.execute("PRAGMA table_info(scenes)").fetchall()
@@ -212,6 +319,49 @@ class SQLiteStore:
                     conn.execute(
                         "ALTER TABLE scenes ADD COLUMN emotion TEXT NOT NULL DEFAULT 'neutral'"
                     )
+                if "source_clip_path" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN source_clip_path TEXT NOT NULL DEFAULT ''"
+                    )
+                if "source_start_sec" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN source_start_sec REAL NOT NULL DEFAULT 0.0"
+                    )
+                if "source_end_sec" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN source_end_sec REAL NOT NULL DEFAULT 0.0"
+                    )
+                if "framing_mode" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN framing_mode TEXT NOT NULL DEFAULT 'blur_pad'"
+                    )
+                if "focus_x_pct" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN focus_x_pct REAL NOT NULL DEFAULT 50.0"
+                    )
+                if "audio_mix_mode" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN audio_mix_mode TEXT NOT NULL DEFAULT 'tts_only'"
+                    )
+
+                pub_cols = {
+                    row["name"]
+                    for row in conn.execute("PRAGMA table_info(publications)").fetchall()
+                }
+                for col_sql in (
+                    "destination_id INTEGER",
+                    "first_comment_id TEXT NOT NULL DEFAULT ''",
+                    "first_comment_status TEXT NOT NULL DEFAULT ''",
+                    "plays_count INTEGER NOT NULL DEFAULT 0",
+                    "reach_count INTEGER NOT NULL DEFAULT 0",
+                    "likes_count INTEGER NOT NULL DEFAULT 0",
+                    "comments_count INTEGER NOT NULL DEFAULT 0",
+                    "shares_count INTEGER NOT NULL DEFAULT 0",
+                    "insights_synced_at TEXT NOT NULL DEFAULT ''",
+                ):
+                    col_name = col_sql.split()[0]
+                    if col_name not in pub_cols:
+                        conn.execute(f"ALTER TABLE publications ADD COLUMN {col_sql}")
                 conn.commit()
             finally:
                 conn.close()
@@ -406,7 +556,112 @@ class DuckDBAnalytics:
             try:
                 sub_count = conn.execute("SELECT COUNT(*) FROM subtitle_corpus").fetchone()[0]
                 word_count = conn.execute("SELECT COUNT(*) FROM word_candidates").fetchone()[0]
-                return {"subtitles": int(sub_count), "word_candidates": int(word_count)}
+                reach_count = conn.execute("SELECT COUNT(*) FROM reach_metrics").fetchone()[0]
+                return {
+                    "subtitles": int(sub_count),
+                    "word_candidates": int(word_count),
+                    "reach_metrics": int(reach_count),
+                }
+            finally:
+                conn.close()
+
+    def record_reach_metric(
+        self,
+        publication_id: int,
+        render_id: int,
+        hook_framework: str,
+        source_mode: str,
+        language: str,
+        post_hour_local: int,
+        plays: int,
+        reach: int,
+        likes: int,
+        comments: int,
+        shares: int,
+    ) -> None:
+        with self._lock:
+            conn = duckdb.connect(str(self.db_path))
+            try:
+                conn.execute(
+                    "DELETE FROM reach_metrics WHERE publication_id = ?",
+                    [publication_id],
+                )
+                conn.execute(
+                    """
+                    INSERT INTO reach_metrics (
+                        publication_id, render_id, hook_framework, source_mode,
+                        language, post_hour_local, plays, reach, likes, comments, shares
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        publication_id,
+                        render_id,
+                        hook_framework,
+                        source_mode,
+                        language,
+                        post_hour_local,
+                        plays,
+                        reach,
+                        likes,
+                        comments,
+                        shares,
+                    ],
+                )
+            finally:
+                conn.close()
+
+    def reach_summary(self) -> dict[str, Any]:
+        with self._lock:
+            conn = duckdb.connect(str(self.db_path))
+            try:
+                by_hook = conn.execute(
+                    """
+                    SELECT
+                        hook_framework,
+                        COUNT(*) AS posts,
+                        SUM(plays) AS total_plays,
+                        AVG(reach) AS avg_reach,
+                        SUM(comments) AS total_comments,
+                        SUM(shares) AS total_shares
+                    FROM reach_metrics
+                    GROUP BY hook_framework
+                    ORDER BY avg_reach DESC, total_plays DESC
+                    """
+                ).fetchall()
+                by_hour = conn.execute(
+                    """
+                    SELECT
+                        post_hour_local,
+                        COUNT(*) AS posts,
+                        AVG(reach) AS avg_reach,
+                        SUM(plays) AS total_plays
+                    FROM reach_metrics
+                    GROUP BY post_hour_local
+                    ORDER BY avg_reach DESC
+                    """
+                ).fetchall()
+                return {
+                    "by_hook": [
+                        {
+                            "hook_framework": r[0],
+                            "posts": int(r[1]),
+                            "total_plays": int(r[2] or 0),
+                            "avg_reach": round(float(r[3] or 0.0), 1),
+                            "total_comments": int(r[4] or 0),
+                            "total_shares": int(r[5] or 0),
+                        }
+                        for r in by_hook
+                    ],
+                    "by_hour": [
+                        {
+                            "hour": int(r[0]),
+                            "posts": int(r[1]),
+                            "avg_reach": round(float(r[2] or 0.0), 1),
+                            "total_plays": int(r[3] or 0),
+                        }
+                        for r in by_hour
+                    ],
+                }
             finally:
                 conn.close()
 

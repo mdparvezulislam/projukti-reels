@@ -148,13 +148,20 @@ def render_script_video(
     if not scenes:
         raise ValueError(f"No scenes found for script {script_id}")
 
-    # Auto-heal missing scene audio so no trailing scene ever renders silent
+    # Auto-heal missing scene audio (skip scenes explicitly set to source_original if source WAV exists)
     missing_audio = [
         s
         for s in scenes
-        if not s.get("audio_path")
-        or not Path(str(s["audio_path"])).exists()
-        or Path(str(s["audio_path"])).stat().st_size < 1000
+        if (
+            s.get("audio_mix_mode") != "source_original"
+            or not s.get("source_clip_path")
+            or not Path(str(s["source_clip_path"])).with_suffix(".wav").exists()
+        )
+        and (
+            not s.get("audio_path")
+            or not Path(str(s["audio_path"])).exists()
+            or Path(str(s["audio_path"])).stat().st_size < 1000
+        )
     ]
     if missing_audio:
         synthesize_script_audio(script_id, only_missing=True)
@@ -251,8 +258,39 @@ def render_script_video(
             scene_clips.append(clip_mp4)
 
             audio_src = Path(scene["audio_path"]) if scene.get("audio_path") else None
+            source_clip = Path(scene["source_clip_path"]) if scene.get("source_clip_path") else None
+            source_wav = source_clip.with_suffix(".wav") if source_clip else None
+            audio_mix_mode = str(scene.get("audio_mix_mode") or "tts_only")
             voice_wav = clips_dir / f"voice_{order_no:02d}.wav"
-            if audio_src and audio_src.exists():
+
+            has_tts = bool(audio_src and audio_src.exists())
+            has_src_wav = bool(source_wav and source_wav.exists())
+
+            if audio_mix_mode == "source_original" and has_src_wav:
+                _run_ffmpeg(
+                    [
+                        "ffmpeg", "-y", "-i", str(source_wav),
+                        "-af", f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100",
+                        "-ac", "2", "-c:a", "pcm_s16le",
+                        str(voice_wav),
+                    ]
+                )
+            elif audio_mix_mode == "voiceover_over_ducked_source" and has_tts and has_src_wav:
+                _run_ffmpeg(
+                    [
+                        "ffmpeg", "-y", "-i", str(audio_src), "-i", str(source_wav),
+                        "-filter_complex",
+                        (
+                            f"[0:a]apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100,asplit=2[t1][t2];"
+                            f"[1:a]apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100,volume=0.35[src];"
+                            f"[src][t2]sidechaincompress=threshold=0.02:ratio=6:attack=35:release=300[sduck];"
+                            f"[t1][sduck]amix=inputs=2:duration=first:normalize=0[outa]"
+                        ),
+                        "-map", "[outa]", "-ac", "2", "-c:a", "pcm_s16le",
+                        str(voice_wav),
+                    ]
+                )
+            elif has_tts:
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y", "-i", str(audio_src),

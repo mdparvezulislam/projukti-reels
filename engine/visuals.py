@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -70,6 +71,26 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
         raise ValueError(f"Scene {scene_id} not found for script {script_id}")
 
     genre = str(script.get("genre") or "tech")
+    product_ctx: dict[str, Any] | None = None
+    if script.get("product_id"):
+        prod = sqlite_store.query_one(
+            "SELECT * FROM products WHERE id = ?", (int(script["product_id"]),)
+        )
+        if prod:
+            prod_img_uri = ""
+            if prod.get("image_path"):
+                prod_img_uri = _file_to_data_uri(Path(str(prod["image_path"])))
+            product_ctx = {
+                "name": prod.get("name") or "",
+                "regular_price": prod.get("regular_price") or "",
+                "offer_price": prod.get("offer_price") or "",
+                "currency": prod.get("currency") or "BDT",
+                "benefits": json.loads(prod.get("benefits_json") or "[]"),
+                "cta_keyword": prod.get("cta_keyword") or "DAM",
+                "brand_name": prod.get("brand_name") or "",
+                "image_uri": prod_img_uri,
+            }
+
     out_dir = settings.out_dir / "visuals" / f"script_{script_id}"
     out_dir.mkdir(parents=True, exist_ok=True)
     stock_dir = settings.assets_dir / "stock" / f"script_{script_id}"
@@ -96,7 +117,11 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                     broll_video_path = ""
                     transparent_hud = False
 
-                    if int(scene.get("use_broll") or 0) == 1:
+                    source_clip = str(scene.get("source_clip_path") or "").strip()
+                    if source_clip and Path(source_clip).exists():
+                        broll_video_path = source_clip
+                        transparent_hud = True
+                    elif int(scene.get("use_broll") or 0) == 1:
                         broll = fetch_scene_broll(scene)
                         if broll["kind"] == "image":
                             broll_uri = _file_to_data_uri(Path(broll["path"]))
@@ -120,6 +145,7 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                         subtext=scene.get("on_screen_subtext") or scene["narration_text"][:130],
                         broll_image_uri=broll_uri,
                         transparent_hud=transparent_hud,
+                        product=product_ctx,
                     )
 
                     html_path = out_dir / f"scene_{order_no:02d}.html"

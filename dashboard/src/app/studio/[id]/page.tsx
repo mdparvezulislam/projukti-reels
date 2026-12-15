@@ -42,6 +42,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 const TEMPLATES = [
   "hook_title_card",
+  "viral_hook_banner",
+  "product_showcase_card",
+  "split_reaction_hook",
   "news_headline_card",
   "code_diff_card",
   "metric_counter_card",

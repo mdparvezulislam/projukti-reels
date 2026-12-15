@@ -2,9 +2,19 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Calendar, Send } from "lucide-react";
+import {
+  Calendar,
+  Check,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+  Send,
+  Share2,
+} from "lucide-react";
 import {
   apiFetch,
+  type DestinationItem,
+  type GroupShareTaskItem,
   type PublicationItem,
   type RenderItem,
 } from "@/lib/api";
@@ -19,20 +29,31 @@ function PublishWorkspace() {
 
   const [renders, setRenders] = useState<RenderItem[]>([]);
   const [pubs, setPubs] = useState<PublicationItem[]>([]);
+  const [destinations, setDestinations] = useState<DestinationItem[]>([]);
+  const [groupShares, setGroupShares] = useState<GroupShareTaskItem[]>([]);
+
   const [selectedRenderId, setSelectedRenderId] = useState<number>(initialRenderId);
+  const [selectedDestIds, setSelectedDestIds] = useState<number[]>([]);
   const [ytChecked, setYtChecked] = useState(true);
   const [fbChecked, setFbChecked] = useState(true);
   const [mode, setMode] = useState<"sandbox" | "live">("sandbox");
   const [scheduledFor, setScheduledFor] = useState("");
+  const [firstComment, setFirstComment] = useState("");
+  const [spinCaptions, setSpinCaptions] = useState(true);
+  const [createGroupShares, setCreateGroupShares] = useState(true);
+
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const [r, p] = await Promise.all([
+      const [r, p, d, gs] = await Promise.all([
         apiFetch<RenderItem[]>("/api/renders"),
         apiFetch<PublicationItem[]>("/api/publish"),
+        apiFetch<DestinationItem[]>("/api/destinations"),
+        apiFetch<GroupShareTaskItem[]>("/api/group-shares"),
       ]);
       const passed = r.filter((x) => x.qc_passed === 1);
       setRenders(passed);
@@ -40,6 +61,8 @@ function PublishWorkspace() {
         setSelectedRenderId(passed[0].id);
       }
       setPubs(p);
+      setDestinations(d);
+      setGroupShares(gs);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load publish data");
@@ -51,13 +74,20 @@ function PublishWorkspace() {
     Promise.all([
       apiFetch<RenderItem[]>("/api/renders"),
       apiFetch<PublicationItem[]>("/api/publish"),
+      apiFetch<DestinationItem[]>("/api/destinations"),
+      apiFetch<GroupShareTaskItem[]>("/api/group-shares"),
     ])
-      .then(([r, p]) => {
+      .then(([r, p, d, gs]) => {
         if (!active) return;
         const passed = r.filter((x) => x.qc_passed === 1);
         setRenders(passed);
-        setSelectedRenderId((prev) => (prev || (passed.length > 0 ? passed[0].id : 0)));
+        setSelectedRenderId((prev) => prev || (passed.length > 0 ? passed[0].id : 0));
         setPubs(p);
+        setDestinations(d);
+        setGroupShares(gs);
+        setSelectedDestIds(
+          d.filter((x) => x.enabled && x.dest_type !== "facebook_group").map((x) => x.id)
+        );
         setError("");
       })
       .catch((err) => {
@@ -70,33 +100,46 @@ function PublishWorkspace() {
     };
   }, []);
 
+  const postableDests = destinations.filter((d) => d.dest_type !== "facebook_group");
+
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
     const platforms: Array<"youtube" | "facebook"> = [];
     if (ytChecked) platforms.push("youtube");
     if (fbChecked) platforms.push("facebook");
-    if (!selectedRenderId || platforms.length === 0) {
-      setError("Select a QC-passed render and at least one platform.");
+
+    if (!selectedRenderId) {
+      setError("Select a QC-passed render first.");
       return;
     }
+    if (postableDests.length > 0 && selectedDestIds.length === 0 && platforms.length === 0) {
+      setError("Select at least one Page/Channel destination or platform.");
+      return;
+    }
+
     setBusy(true);
     setNotice("");
     setError("");
     try {
-      const res = await apiFetch<{ results: Array<{ platform: string; status: string }> }>(
-        "/api/publish",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            render_id: selectedRenderId,
-            platforms,
-            mode,
-            scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
-          }),
-        }
-      );
+      const res = await apiFetch<{
+        results: Array<{ platform: string; destination_name?: string; status: string }>;
+      }>("/api/publish", {
+        method: "POST",
+        body: JSON.stringify({
+          render_id: selectedRenderId,
+          platforms,
+          destination_ids: selectedDestIds.length > 0 ? selectedDestIds : [],
+          mode,
+          scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
+          first_comment: firstComment.trim() ? firstComment.trim() : null,
+          spin_captions: spinCaptions,
+          create_group_shares: createGroupShares,
+        }),
+      });
       setNotice(
-        `Processed ${res.results.map((x) => `${x.platform}: ${x.status}`).join(", ")}`
+        `Processed ${res.results
+          .map((x) => `${x.destination_name || x.platform}: ${x.status}`)
+          .join(", ")}`
       );
       await load();
     } catch (err) {
@@ -106,15 +149,66 @@ function PublishWorkspace() {
     }
   }
 
+  async function handleSyncInsights() {
+    setSyncing(true);
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ checked: number; synced: number }>("/api/publish/sync-insights", {
+        method: "POST",
+      });
+      setNotice(`Synced Facebook Reels insights: ${res.synced}/${res.checked} live Reel(s).`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Insights sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handleCopy(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(`Copied ${label} to clipboard.`);
+    } catch {
+      setError("Clipboard permission denied.");
+    }
+  }
+
+  async function handleUpdateGroupTask(taskId: number, status: "shared" | "skipped" | "pending") {
+    try {
+      await apiFetch(`/api/group-shares/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update group share task");
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#1E293B] pb-5">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-          Publish &amp; Schedule
-        </h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
-          YouTube Shorts (Data API v3) and Facebook Page Reels (Graph API v27.0) with Sandbox guard.
-        </p>
+      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+            Publish, Multi-Page &amp; Group Share Kit
+          </h1>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            YouTube Shorts, Multi-Page Facebook Reels (Graph API v27.0) with First-Comment Links &amp; Anti-Spam Group Share Queue.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          disabled={syncing}
+          onClick={handleSyncInsights}
+          className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:bg-[#161F33]"
+        >
+          <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+          Sync FB Insights
+        </Button>
       </div>
 
       <form
@@ -158,27 +252,60 @@ function PublishWorkspace() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <fieldset className="space-y-2 rounded border border-[#1E293B] bg-[#090D16] p-3">
-            <legend className="px-1 text-xs font-medium text-[#94A3B8]">Target Platforms</legend>
-            <div className="flex flex-wrap gap-5 pt-1">
-              <label className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={ytChecked}
-                  onChange={(e) => setYtChecked(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
-                />
-                YouTube Shorts
-              </label>
-              <label className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={fbChecked}
-                  onChange={(e) => setFbChecked(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
-                />
-                Facebook Page Reels
-              </label>
-            </div>
+            <legend className="px-1 text-xs font-medium text-[#94A3B8]">
+              {postableDests.length > 0 ? "Target Pages / Channels" : "Target Platforms"}
+            </legend>
+            {postableDests.length > 0 ? (
+              <div className="flex flex-wrap gap-4 pt-1">
+                {postableDests.map((d) => {
+                  const checked = selectedDestIds.includes(d.id);
+                  return (
+                    <label
+                      key={d.id}
+                      className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setSelectedDestIds((prev) =>
+                            e.target.checked
+                              ? [...prev, d.id]
+                              : prev.filter((x) => x !== d.id)
+                          )
+                        }
+                        className="h-4 w-4 accent-[#06B6D4]"
+                      />
+                      <span>{d.name}</span>
+                      <span className="font-mono text-[10px] uppercase text-[#64748B]">
+                        ({d.dest_type === "facebook_page" ? "FB" : "YT"})
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-5 pt-1">
+                <label className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={ytChecked}
+                    onChange={(e) => setYtChecked(e.target.checked)}
+                    className="h-4 w-4 accent-[#06B6D4]"
+                  />
+                  YouTube Shorts
+                </label>
+                <label className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fbChecked}
+                    onChange={(e) => setFbChecked(e.target.checked)}
+                    className="h-4 w-4 accent-[#06B6D4]"
+                  />
+                  Facebook Page Reels
+                </label>
+              </div>
+            )}
           </fieldset>
 
           <div className="space-y-1.5">
@@ -190,6 +317,42 @@ function PublishWorkspace() {
               onChange={(e) => setScheduledFor(e.target.value)}
               className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-sm"
             />
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="first-comment">
+              First-Comment Order Link / CTA Override (Optional — auto-fills from Product)
+            </Label>
+            <Input
+              id="first-comment"
+              placeholder="e.g., অর্ডার লিংক: https://... অথবা ইনবক্স করুন!"
+              value={firstComment}
+              onChange={(e) => setFirstComment(e.target.value)}
+              className="h-11 bg-[#090D16] border-[#1E293B]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-end gap-5 pb-2">
+            <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={spinCaptions}
+                onChange={(e) => setSpinCaptions(e.target.checked)}
+                className="h-4 w-4 accent-[#06B6D4]"
+              />
+              Spin Unique Captions Per Page/Group
+            </label>
+            <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={createGroupShares}
+                onChange={(e) => setCreateGroupShares(e.target.checked)}
+                className="h-4 w-4 accent-[#06B6D4]"
+              />
+              Queue Group Share Kit Tasks
+            </label>
           </div>
         </div>
 
@@ -221,6 +384,94 @@ function PublishWorkspace() {
         </Button>
       </form>
 
+      {/* Compliant Facebook Group Share Kit Queue */}
+      <section aria-label="Group Share Kit Queue" className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Share2 className="h-4 w-4 text-[#06B6D4]" />
+          <h2 className="text-sm font-semibold text-[#F8FAFC]">
+            Facebook Group Share Kit Queue ({groupShares.filter((g) => g.status === "pending").length} Pending)
+          </h2>
+        </div>
+        {groupShares.length === 0 ? (
+          <div className="rounded-md border border-[#1E293B] bg-[#101624] p-6 text-center text-sm text-[#94A3B8]">
+            No Group Share Kit tasks yet. Add Facebook Groups in <strong>Commerce &amp; Pages</strong> and publish a Reel to generate unique anti-spam captions.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {groupShares.map((task) => (
+              <div
+                key={task.id}
+                className="flex flex-col gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[#F8FAFC]">{task.group_name}</span>
+                    <Badge
+                      variant="outline"
+                      className={`font-mono text-[11px] uppercase ${
+                        task.status === "shared"
+                          ? "border-[#10B981]/40 text-[#10B981]"
+                          : task.status === "skipped"
+                          ? "border-[#64748B]/40 text-[#94A3B8]"
+                          : "border-[#F59E0B]/40 text-[#F59E0B]"
+                      }`}
+                    >
+                      {task.status}
+                    </Badge>
+                    <span className="text-xs text-[#94A3B8]">{task.script_title}</span>
+                  </div>
+                  <p className="whitespace-pre-line text-xs text-[#CBD5E1]">
+                    {task.spun_caption}
+                  </p>
+                  {task.hashtags && (
+                    <div className="font-mono text-[11px] text-[#06B6D4]">{task.hashtags}</div>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleCopy(
+                        `${task.spun_caption}\n\n${task.hashtags}${task.page_post_url ? `\n\n${task.page_post_url}` : ""}`,
+                        "caption"
+                      )
+                    }
+                    className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs text-[#F8FAFC]"
+                  >
+                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    Copy Text
+                  </Button>
+                  {task.group_url && (
+                    <a
+                      href={task.group_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[40px] items-center rounded-md border border-[#334155] bg-[#090D16] px-3 text-xs font-medium text-[#22D3EE] hover:bg-[#161F33]"
+                    >
+                      Open Group <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  {task.status === "pending" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleUpdateGroupTask(task.id, "shared")}
+                      className="min-h-[40px] bg-[#10B981] text-xs font-semibold text-[#041016] hover:bg-[#34D399]"
+                    >
+                      <Check className="mr-1 h-3.5 w-3.5" />
+                      Mark Shared
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section aria-label="Publication history">
         <h2 className="mb-3 text-sm font-semibold text-[#F8FAFC]">Publication Ledger</h2>
         {pubs.length === 0 ? (
@@ -238,10 +489,12 @@ function PublishWorkspace() {
               <thead>
                 <tr className="border-b border-[#1E293B] text-xs font-medium text-[#94A3B8]">
                   <th className="px-4 py-3">Reel</th>
-                  <th className="px-3 py-3">Platform</th>
+                  <th className="px-3 py-3">Destination</th>
                   <th className="px-3 py-3">Mode</th>
                   <th className="px-3 py-3">Status</th>
-                  <th className="px-4 py-3">URL / Note</th>
+                  <th className="px-3 py-3 text-right">Plays</th>
+                  <th className="px-3 py-3 text-right">Reach</th>
+                  <th className="px-4 py-3">URL / First Comment</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E293B]">
@@ -250,8 +503,8 @@ function PublishWorkspace() {
                     <td className="px-4 py-3 font-medium text-[#F8FAFC]">
                       {p.script_title || `Render #${p.render_id}`}
                     </td>
-                    <td className="px-3 py-3 font-mono text-xs uppercase text-[#CBD5E1]">
-                      {p.platform}
+                    <td className="px-3 py-3 font-mono text-xs text-[#CBD5E1]">
+                      {p.destination_name || p.platform.toUpperCase()}
                     </td>
                     <td className="px-3 py-3">
                       <Badge variant="outline" className="font-mono text-[11px] uppercase">
@@ -261,8 +514,19 @@ function PublishWorkspace() {
                     <td className="px-3 py-3 font-mono text-xs text-[#10B981]">
                       {p.status}
                     </td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums text-[#CBD5E1]">
+                      {p.plays_count ?? 0}
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums text-[#06B6D4]">
+                      {p.reach_count ?? 0}
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-[#94A3B8]">
-                      {p.error_message || p.url || p.scheduled_for || "—"}
+                      <div>{p.error_message || p.url || p.scheduled_for || "—"}</div>
+                      {p.first_comment_status && (
+                        <div className="text-[11px] text-[#10B981]">
+                          1st Comment: {p.first_comment_status}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}

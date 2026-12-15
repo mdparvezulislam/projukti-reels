@@ -28,11 +28,20 @@ class Settings(BaseSettings):
     # Gemini API
     gemini_api_key: str = ""
     gemini_script_model: str = "gemini-3.5-flash-lite"
+    gemini_vision_model: str = "gemini-4-hydrogen"
     gemini_fast_model: str = "gemini-3.5-flash-lite"
     gemini_decision_model: str = "gemini-decision-1"
+    gemini_transcribe_model: str = "gemini-3.5-transcribe"
     gemini_tts_model: str = "gemini-3.8-flash-lite-tts"
     gemini_image_model: str = "gemini-nano-banana-2.1"
+    gemini_video_model: str = "gemini-omni-1.2-flash"
+    gemini_music_model: str = "lyria-3.5"
     enable_gemini_image: bool = False
+    enable_gemini_omni: bool = False
+    enable_lyria_bgm: bool = False
+
+    # Link Ingestion (YouTube / Facebook)
+    facebook_cookies_path: str = ""
 
     # Local Ollama (8GB M1 optimized)
     ollama_base_url: str = "http://127.0.0.1:11434"

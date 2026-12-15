@@ -7,10 +7,16 @@ import json
 import subprocess
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from agent.publisher import publish_render
+from agent.hook_extractor import analyze_ingest_for_viral_hooks
+from agent.publisher import (
+    compute_slot_with_jitter,
+    publish_render,
+    run_autopilot_rule,
+)
 from agent.qc_agent import run_qc_for_render
 from agent.ranker import rank_pending_topics
 from agent.scraper import run_all_scrapers
@@ -18,7 +24,9 @@ from agent.script_gen import (
     ai_auto_perfect_script,
     generate_custom_script,
     generate_script_for_topic,
+    generate_scripts_from_ingest,
 )
+from agent.video_ingestor import ingest_video_link
 from core.ai_router import get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
@@ -52,6 +60,7 @@ class PipelineWorker:
             self._task = asyncio.create_task(self._loop())
         if not self.scheduler.running:
             self.scheduler.add_job(self._check_scheduled_publications, "interval", seconds=30, id="pub_tick", replace_existing=True)
+            self.scheduler.add_job(self._check_autopilot_rules, "interval", seconds=60, id="autopilot_tick", replace_existing=True)
             self.scheduler.start()
 
     async def stop(self) -> None:
@@ -75,9 +84,42 @@ class PipelineWorker:
         for row in due:
             sqlite_store.create_job(
                 "publish_due",
-                {"publication_id": row["id"], "render_id": row["render_id"], "platform": row["platform"], "mode": row["mode"]},
+                {
+                    "publication_id": row["id"],
+                    "render_id": row["render_id"],
+                    "platform": row["platform"],
+                    "destination_id": row.get("destination_id"),
+                    "mode": row["mode"],
+                },
             )
             sqlite_store.execute("UPDATE publications SET status = 'queued' WHERE id = ?", (row["id"],))
+
+    async def _check_autopilot_rules(self) -> None:
+        tz_name = get_runtime_setting("TIMEZONE", settings.timezone) or "Asia/Dhaka"
+        try:
+            now_local = datetime.now(ZoneInfo(tz_name))
+        except Exception:
+            now_local = datetime.now(UTC)
+        date_str = now_local.strftime("%Y-%m-%d")
+        hhmm_now = now_local.strftime("%H:%M")
+
+        rules = sqlite_store.query_all("SELECT * FROM autopilot_rules WHERE enabled = 1")
+        for rule in rules:
+            rule_id = int(rule["id"])
+            jitter = int(rule.get("jitter_minutes") or 0)
+            slots = [s.strip() for s in str(rule.get("slots_csv") or "").split(",") if ":" in s]
+            for slot in slots:
+                try:
+                    eff_hhmm = compute_slot_with_jitter(rule_id, slot, date_str, jitter)
+                except Exception:
+                    continue
+                if eff_hhmm != hhmm_now:
+                    continue
+                slot_key = f"AUTOPILOT_FIRED_{rule_id}_{date_str}_{slot}"
+                if sqlite_store.get_setting(slot_key, ""):
+                    continue
+                sqlite_store.set_setting(slot_key, utcnow_iso(), is_secret=False)
+                sqlite_store.create_job("autopilot_run", {"rule_id": rule_id, "slot": slot})
 
     async def _loop(self) -> None:
         while not self._stop_event.is_set():
@@ -224,12 +266,65 @@ class PipelineWorker:
                 pub_id = int(payload["publication_id"])
                 mode = "live" if get_runtime_setting("PUBLISH_MODE", settings.publish_mode) == "live" else "sandbox"
                 sqlite_store.execute("DELETE FROM publications WHERE id = ?", (pub_id,))
+                dest_id = payload.get("destination_id")
                 res = publish_render(
                     render_id=int(payload["render_id"]),
                     platforms=[payload["platform"]],
+                    destination_ids=[int(dest_id)] if dest_id else None,
                     mode=mode,
                 )
                 sqlite_store.append_job_log(job_id, f"Scheduled publish complete: {json.dumps(res)}")
+
+            elif jtype == "ingest_video_link":
+                ingest = ingest_video_link(
+                    url=str(payload["url"]),
+                    use_mlx_whisper=bool(payload.get("use_mlx_whisper", True)),
+                    ingest_id=payload.get("ingest_id"),
+                )
+                sqlite_store.append_job_log(
+                    job_id, f"Ingested {ingest['platform']} video #{ingest['id']}: {ingest['title']}"
+                )
+                analyzed = analyze_ingest_for_viral_hooks(
+                    ingest_id=int(ingest["id"]),
+                    product_id=payload.get("product_id"),
+                )
+                moments = json.loads(analyzed.get("viral_moments_json") or "[]")
+                sqlite_store.append_job_log(
+                    job_id, f"Extracted {len(moments)} viral hook moment(s) for ingest #{ingest['id']}"
+                )
+
+            elif jtype == "generate_from_ingest":
+                scripts_created = generate_scripts_from_ingest(
+                    ingest_id=int(payload["ingest_id"]),
+                    mode=payload.get("mode", "hybrid_hook_clip"),
+                    hook_framework=payload.get("hook_framework", "auto"),
+                    framing_mode=payload.get("framing_mode", "blur_pad"),
+                    audio_mix_mode=payload.get("audio_mix_mode", "voiceover_over_ducked_source"),
+                    product_id=payload.get("product_id"),
+                    language=payload.get("language", "bn"),
+                    generate_ab_variants=int(payload.get("generate_ab_variants", 1)),
+                    moment_index=int(payload.get("moment_index", 0)),
+                    scene_count=int(payload.get("scene_count", 5)),
+                    use_gemini_omni=bool(payload.get("use_gemini_omni", False)),
+                )
+                sqlite_store.append_job_log(
+                    job_id,
+                    f"Created {len(scripts_created)} viral hook script(s): {[s['script_id'] for s in scripts_created]}",
+                )
+                if payload.get("auto_render", True):
+                    for s_item in scripts_created:
+                        sqlite_store.create_job(
+                            "render_script",
+                            {
+                                "script_id": s_item["script_id"],
+                                "tts_provider": payload.get("tts_provider"),
+                                "voice": payload.get("voice"),
+                            },
+                        )
+
+            elif jtype == "autopilot_run":
+                res = run_autopilot_rule(int(payload["rule_id"]))
+                sqlite_store.append_job_log(job_id, f"Autopilot run result: {json.dumps(res)}")
 
             sqlite_store.execute(
                 "UPDATE jobs SET status = 'completed', updated_at = ? WHERE id = ?",

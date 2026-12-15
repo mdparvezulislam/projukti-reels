@@ -11,7 +11,23 @@ TemplateType = Literal[
     "metric_counter_card",
     "comparison_split_card",
     "cta_outro_card",
+    "viral_hook_banner",
+    "product_showcase_card",
+    "split_reaction_hook",
 ]
+
+FramingMode = Literal["smart_crop", "blur_pad", "split_stack"]
+AudioMixMode = Literal["tts_only", "source_original", "voiceover_over_ducked_source"]
+HookFramework = Literal[
+    "auto",
+    "problem_agitate_solve",
+    "curiosity_secret",
+    "price_offer_shock",
+    "before_after",
+    "social_proof_viral",
+    "mistake_warning",
+]
+RemixMode = Literal["hybrid_hook_clip", "best_part_remix", "ai_original"]
 
 MotionType = Literal[
     "zoom_in_fast",
@@ -153,11 +169,116 @@ class PublishTriggerRequest(BaseModel):
     """Publish or schedule request for a rendered MP4."""
 
     render_id: int
-    platforms: list[Literal["youtube", "facebook"]]
+    platforms: list[Literal["youtube", "facebook"]] = Field(default_factory=lambda: ["facebook"])
+    destination_ids: list[int] = Field(default_factory=list)
     mode: Literal["sandbox", "live"] | None = None
     scheduled_for: str | None = None
     title_override: str | None = None
     description_override: str | None = None
+    first_comment: str | None = None
+    spin_captions: bool = True
+    create_group_shares: bool = True
+
+
+class ViralMomentCandidate(BaseModel):
+    """A high-retention hook/highlight segment extracted from a YouTube or Facebook video."""
+
+    start_sec: float = Field(ge=0.0)
+    end_sec: float = Field(gt=0.5)
+    viral_score: float = Field(ge=0.0, le=100.0)
+    hook_type: str = Field(max_length=80)
+    focus_x_pct: float = Field(default=50.0, ge=10.0, le=90.0)
+    why_it_hooks: str = Field(max_length=260)
+    suggested_hook_bn: str = Field(default="", max_length=180)
+    suggested_hook_en: str = Field(default="", max_length=180)
+
+
+class ViralIngestAnalysis(BaseModel):
+    """Structured multimodal analysis of a YouTube or Facebook video."""
+
+    summary: str = Field(max_length=1200)
+    product_or_topic: str = Field(max_length=240)
+    key_details: list[str] = Field(default_factory=list, max_length=8)
+    emotional_tone: str = Field(default="excited", max_length=80)
+    recommended_framework: HookFramework = "curiosity_secret"
+    viral_moments: list[ViralMomentCandidate] = Field(min_length=1, max_length=4)
+
+
+class VideoLinkIngestRequest(BaseModel):
+    """Ingest a YouTube or Facebook video URL for hook mining and remixing."""
+
+    url: str = Field(min_length=8, max_length=600)
+    sync: bool = False
+    use_mlx_whisper: bool = True
+    product_id: int | None = None
+
+
+class GenerateFromIngestRequest(BaseModel):
+    """Generate 1 to 3 viral hook Reels from an ingested YouTube/Facebook video."""
+
+    mode: RemixMode = "hybrid_hook_clip"
+    hook_framework: HookFramework = "auto"
+    framing_mode: FramingMode = "blur_pad"
+    audio_mix_mode: AudioMixMode = "voiceover_over_ducked_source"
+    product_id: int | None = None
+    language: Literal["bn", "en"] = "bn"
+    generate_ab_variants: int = Field(default=1, ge=1, le=3)
+    moment_index: int = Field(default=0, ge=0, le=3)
+    scene_count: int = Field(default=5, ge=3, le=8)
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    voice: str | None = None
+    auto_render: bool = True
+    use_gemini_omni: bool = False
+
+
+class ProductCreateRequest(BaseModel):
+    """Create or update an e-commerce product card for Reels CTA & overlays."""
+
+    name: str = Field(min_length=2, max_length=140)
+    category: str = Field(default="Tech & Gadgets", max_length=80)
+    regular_price: str = Field(default="", max_length=40)
+    offer_price: str = Field(default="", max_length=40)
+    currency: str = Field(default="BDT", max_length=12)
+    benefits: list[str] = Field(default_factory=list, max_length=5)
+    cta_keyword: str = Field(default="DAM", max_length=40)
+    order_url: str = Field(default="", max_length=400)
+    brand_name: str = Field(default="", max_length=80)
+    image_path: str = Field(default="", max_length=400)
+
+
+class DestinationCreateRequest(BaseModel):
+    """Register a Facebook Page, Facebook Group (Share Kit), or YouTube channel."""
+
+    dest_type: Literal["facebook_page", "facebook_group", "youtube_channel"]
+    name: str = Field(min_length=2, max_length=120)
+    external_id: str = Field(default="", max_length=120)
+    url: str = Field(default="", max_length=400)
+    access_token: str = Field(default="", max_length=1000)
+    niche: str = Field(default="ecommerce", max_length=80)
+    language: Literal["bn", "en"] = "bn"
+    daily_limit: int = Field(default=5, ge=1, le=30)
+    default_hashtags: str = Field(default="#Reels #Bangladesh #Viral #Offer", max_length=300)
+    default_cta: str = Field(default="", max_length=240)
+    enabled: bool = True
+
+
+class AutopilotRuleRequest(BaseModel):
+    """Configure daily multi-slot Facebook Page Auto-Pilot + Group Share Kit generation."""
+
+    name: str = Field(min_length=2, max_length=120)
+    destination_ids: list[int] = Field(min_length=1)
+    slots_csv: str = Field(default="09:30,13:00,18:30,21:30", max_length=120)
+    jitter_minutes: int = Field(default=10, ge=0, le=45)
+    cooldown_days: int = Field(default=3, ge=0, le=30)
+    language: Literal["bn", "en", "any"] = "any"
+    auto_first_comment: bool = True
+    enabled: bool = True
+
+
+class GroupShareUpdateRequest(BaseModel):
+    """Mark a Group Share Kit task as shared or skipped."""
+
+    status: Literal["pending", "shared", "skipped"]
 
 
 class SettingsUpdateRequest(BaseModel):
