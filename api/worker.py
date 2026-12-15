@@ -154,6 +154,7 @@ class PipelineWorker:
                     topic_id=payload.get("topic_id"),
                     language=payload.get("language", "bn"),
                     genre=payload.get("genre", "tech"),
+                    scene_count=payload.get("scene_count"),
                 )
                 sqlite_store.append_job_log(job_id, f"Generated script #{res['script_id']} via {res['provider']}")
                 if payload.get("auto_render"):
@@ -167,12 +168,13 @@ class PipelineWorker:
                     )
 
             elif jtype == "generate_custom":
+                sc_raw = payload.get("scene_count")
                 res = generate_custom_script(
                     title=payload["title"],
                     details=payload["details"],
                     genre=payload.get("genre", "story"),
                     language=payload.get("language", "bn"),
-                    scene_count=int(payload.get("scene_count", 6)),
+                    scene_count=int(sc_raw) if sc_raw else None,
                 )
                 sqlite_store.append_job_log(
                     job_id, f"Generated custom {res['genre']} script #{res['script_id']} via {res['provider']}"

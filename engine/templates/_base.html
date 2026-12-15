@@ -59,8 +59,8 @@
   }
 
   @keyframes slideUpIn {
-    0%   { opacity: 0; transform: translateY(46px) scale(0.95); filter: blur(6px); }
-    65%  { opacity: 1; transform: translateY(-4px) scale(1.01); filter: blur(0px); }
+    0%   { opacity: 1; transform: translateY(14px) scale(0.988); filter: blur(0px); }
+    65%  { opacity: 1; transform: translateY(-2px) scale(1.005); filter: blur(0px); }
     100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px); }
   }
 
@@ -146,11 +146,24 @@
     width: calc(100% + 120px);
     height: calc(100% + 120px);
     object-fit: cover;
-    opacity: 0.84;
-    filter: saturate(1.20) contrast(1.08) brightness(0.92);
+    opacity: 0.86;
+    filter: saturate(1.22) contrast(1.08) brightness(0.92);
     animation: bgDrift 4.4s ease-in-out infinite alternate;
     z-index: 0;
   }
+
+  @keyframes multiShotA {
+    0%, 46%   { opacity: 0.88; transform: scale(1.0) translate3d(0, 0, 0); }
+    52%, 96%  { opacity: 0.0;  transform: scale(1.10) translate3d(-18px, -16px, 0); }
+    100%      { opacity: 0.88; transform: scale(1.0) translate3d(0, 0, 0); }
+  }
+  @keyframes multiShotB {
+    0%, 46%   { opacity: 0.0;  transform: scale(1.08) translate3d(16px, -12px, 0); }
+    52%, 96%  { opacity: 0.88; transform: scale(1.01) translate3d(-8px, 8px, 0); }
+    100%      { opacity: 0.0;  transform: scale(1.08) translate3d(16px, -12px, 0); }
+  }
+  .bg-shot-a { animation: multiShotA 4.4s ease-in-out infinite !important; }
+  .bg-shot-b { animation: multiShotB 4.4s ease-in-out infinite !important; }
 
   .ae-light-sweep {
     position: absolute;
@@ -248,7 +261,10 @@
   <div class="canvas">
     {% if not transparent_hud %}
       <div class="bg-grid"></div>
-      {% if broll_image_uri %}
+      {% if broll_image_uris and broll_image_uris|length > 1 %}
+        <img class="bg-broll bg-shot-a" src="{{ broll_image_uris[0] }}" alt="" />
+        <img class="bg-broll bg-shot-b" src="{{ broll_image_uris[1] }}" alt="" />
+      {% elif broll_image_uri %}
         <img class="bg-broll" src="{{ broll_image_uri }}" alt="" />
       {% endif %}
       {% if art and art.motif_svg and not clean_cinema %}

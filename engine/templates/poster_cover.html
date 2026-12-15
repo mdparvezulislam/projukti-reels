@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8" />
+<style>
+  {% if fonts.display %}
+  @font-face {
+    font-family: 'ProjuktiDisplay';
+    src: url('file://{{ fonts.display }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.bengali %}
+  @font-face {
+    font-family: 'ProjuktiBengali';
+    src: url('file://{{ fonts.bengali }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.inter %}
+  @font-face {
+    font-family: 'ProjuktiSans';
+    src: url('file://{{ fonts.inter }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.mono %}
+  @font-face {
+    font-family: 'ProjuktiMono';
+    src: url('file://{{ fonts.mono }}') format('truetype');
+    font-weight: 400 700;
+    font-display: block;
+  }
+  {% endif %}
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  :root {
+    --bg-top: {{ palette.bg_top }};
+    --bg-mid: {{ palette.bg_mid }};
+    --bg-bot: {{ palette.bg_bot }};
+    --accent: {{ palette.primary }};
+    --accent-bright: {{ palette.bright }};
+    --accent-soft: {{ palette.soft }};
+    --accent-border: {{ palette.border }};
+  }
+
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #090D16;
+    color: #F8FAFC;
+    font-family: 'ProjuktiBengali', 'ProjuktiSans', 'Bangla MN', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .poster {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    background: radial-gradient(circle at 72% 24%, var(--bg-top), var(--bg-mid) 56%, var(--bg-bot) 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 130px 84px 165px 84px;
+  }
+
+  .poster-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.72;
+    filter: saturate(1.26) contrast(1.12) brightness(0.84);
+    z-index: 0;
+  }
+
+  .poster-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 78% 28%, var(--accent-soft), transparent 52%),
+      linear-gradient(180deg, rgba(6, 10, 18, 0.74) 0%, rgba(6, 10, 18, 0.28) 42%, rgba(6, 10, 18, 0.90) 84%, rgba(6, 10, 18, 0.96) 100%);
+    z-index: 1;
+  }
+
+  .motif-layer {
+    position: absolute;
+    top: 230px;
+    right: -40px;
+    width: 680px;
+    height: 680px;
+    opacity: 0.42;
+    z-index: 1;
+    filter: drop-shadow(0 0 56px var(--accent-soft));
+  }
+
+  .motif-layer svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .top-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .genre-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #06101B;
+    background: var(--accent-bright);
+    padding: 14px 28px;
+    border-radius: 999px;
+    box-shadow: 0 12px 34px var(--accent-soft);
+  }
+
+  .brand-chip {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #E2E8F0;
+    background: rgba(9, 13, 22, 0.72);
+    border: 1.5px solid var(--accent-border);
+    padding: 12px 24px;
+    border-radius: 999px;
+  }
+
+  .center-hero {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    margin: auto 0;
+  }
+
+  .accent-bar {
+    width: 128px;
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent-bright), var(--accent));
+    box-shadow: 0 0 28px var(--accent-soft);
+  }
+
+  .title-text {
+    font-family: 'ProjuktiDisplay', 'ProjuktiBengali', 'ProjuktiSans', sans-serif;
+    font-size: 86px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #FFFFFF;
+    text-shadow: 0 10px 36px rgba(0, 0, 0, 0.72);
+    letter-spacing: -0.015em;
+  }
+
+  .hook-panel {
+    background: rgba(8, 13, 24, 0.74);
+    border-left: 8px solid var(--accent-bright);
+    border-radius: 16px;
+    padding: 28px 34px;
+    backdrop-filter: blur(18px);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+  }
+
+  .hook-text {
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 1.38;
+    color: #E2E8F0;
+  }
+
+  .bottom-cta {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 32px;
+    border-radius: 22px;
+    background: rgba(9, 13, 22, 0.78);
+    border: 1.5px solid var(--accent-border);
+  }
+
+  .watch-hint {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--accent-bright);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .play-orb {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    background: var(--accent-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 32px var(--accent-soft);
+  }
+</style>
+</head>
+<body>
+  <div class="poster">
+    {% if broll_image_uri %}
+      <img class="poster-bg" src="{{ broll_image_uri }}" alt="" />
+    {% endif %}
+    {% if motif_svg %}
+      <div class="motif-layer" aria-hidden="true">{{ motif_svg | safe }}</div>
+    {% endif %}
+    <div class="poster-scrim"></div>
+
+    <div class="top-row">
+      <div class="genre-pill">{{ kicker }}</div>
+      <div class="brand-chip">PROJUKTI REELS</div>
+    </div>
+
+    <div class="center-hero">
+      <div class="accent-bar"></div>
+      <h1 class="title-text">{{ title }}</h1>
+      {% if hook %}
+        <div class="hook-panel">
+          <p class="hook-text">{{ hook }}</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="bottom-cta">
+      <span class="watch-hint">{{ watch_label }}</span>
+      <div class="play-orb" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="#06101B">
+          <polygon points="6,4 20,12 6,20" />
+        </svg>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -155,14 +155,17 @@ def _cinematic_studio_backdrop(
 
 
 def _extract_stock_query(prompt: str) -> str:
-    """Distill clean 3-4 keyword visual search query from a detailed English scene prompt."""
+    """Distill concrete 2-3 visual noun keywords from a detailed English scene prompt."""
     stop = {
         "the", "a", "an", "in", "on", "at", "with", "of", "for", "and", "or", "to", "from",
         "vertical", "portrait", "cinematic", "dark", "studio", "shot", "scene", "lighting",
         "resolution", "macro", "9:16", "realistic", "moody", "dramatic", "looking", "showing",
+        "split", "screen", "comparing", "slow", "fast", "manual", "instant", "processing",
+        "process", "review", "advanced", "clean", "minimalist", "glowing", "neon", "setup",
+        "modern", "displaying", "light", "bright", "style", "effect", "under", "pressure",
     }
     words = [w for w in re.findall(r"[a-zA-Z]{3,}", prompt.lower()) if w not in stop]
-    return " ".join(words[:4]) or "technology studio dark"
+    return " ".join(words[:3]) or "computer technology"
 
 
 def _crop_to_portrait_png(raw_bytes: bytes, out_path: Path) -> bool:
@@ -181,31 +184,36 @@ def _crop_to_portrait_png(raw_bytes: bytes, out_path: Path) -> bool:
         return False
 
 
-def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[str, Any] | None:
-    """Zero-API-key copyright-safe B-roll via Openverse (CC) & Wikimedia Commons."""
+def _fetch_open_stock_pack(
+    query: str, out_dir: Path, scene_id: int, max_images: int = 3
+) -> list[dict[str, Any]]:
+    """Zero-API-key copyright-safe multi-shot B-roll pack via Openverse (CC) & Wikimedia Commons."""
     search_q = _extract_stock_query(query)
     q_hash = hashlib.md5(search_q.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
-    out_path = out_dir / f"open_stock_{scene_id}_{q_hash}.png"
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
+    collected: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
 
     with httpx.Client(timeout=10.0, headers=headers, follow_redirects=True) as client:
         # 1. Openverse public CC image search (strictly on-topic check via title/tags)
         req_tokens = [w for w in search_q.split() if len(w) >= 3]
         for q_try in (search_q, " ".join(search_q.split()[:2])):
-            if not q_try.strip():
+            if not q_try.strip() or len(collected) >= max_images:
                 continue
             try:
                 resp = client.get(
                     "https://api.openverse.org/v1/images/",
                     params={
                         "q": q_try,
-                        "page_size": 8,
+                        "page_size": 10,
                         "license_type": "commercial,modification",
                     },
                 )
                 if resp.status_code != 200:
                     continue
                 for item in resp.json().get("results", []):
+                    if len(collected) >= max_images:
+                        break
                     meta_txt = " ".join(
                         [str(item.get("title") or "")]
                         + [str(t.get("name") or "") for t in (item.get("tags") or []) if isinstance(t, dict)]
@@ -213,8 +221,10 @@ def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[st
                     if req_tokens and not any(tok in meta_txt for tok in req_tokens):
                         continue
                     img_url = str(item.get("url") or item.get("thumbnail") or "")
-                    if not img_url.startswith("http"):
+                    if not img_url.startswith("http") or img_url in seen_urls:
                         continue
+                    seen_urls.add(img_url)
+                    out_path = out_dir / f"open_stock_{scene_id}_{q_hash}_{len(collected)+1}.png"
                     try:
                         dl = client.get(img_url)
                         if dl.status_code == 200 and _crop_to_portrait_png(dl.content, out_path):
@@ -226,60 +236,135 @@ def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[st
                                 license_type="openverse_cc_safe",
                                 source_url=src_url,
                             )
-                            return {
-                                "path": str(out_path),
-                                "kind": "image",
-                                "license": "openverse_cc_safe",
-                            }
+                            collected.append(
+                                {
+                                    "path": str(out_path),
+                                    "kind": "image",
+                                    "license": "openverse_cc_safe",
+                                }
+                            )
                     except Exception:
                         continue
             except Exception:
                 continue
 
-        # 2. Wikimedia Commons fallback
+        # 2. Wikimedia Commons fallback to fill remaining shot slots
+        if len(collected) < max_images:
+            try:
+                r2 = client.get(
+                    "https://commons.wikimedia.org/w/api.php",
+                    params={
+                        "action": "query",
+                        "generator": "search",
+                        "gsrsearch": f"{search_q} filetype:bitmap",
+                        "gsrnamespace": 6,
+                        "gsrlimit": 8,
+                        "prop": "imageinfo",
+                        "iiprop": "url|size|mime",
+                        "format": "json",
+                    },
+                )
+                if r2.status_code == 200:
+                    pages = (r2.json().get("query") or {}).get("pages") or {}
+                    for page in pages.values():
+                        if len(collected) >= max_images:
+                            break
+                        info = (page.get("imageinfo") or [{}])[0]
+                        mime = str(info.get("mime") or "")
+                        w = int(info.get("width") or 0)
+                        img_url = str(info.get("url") or "")
+                        if "image" not in mime or w < 500 or not img_url.startswith("http") or img_url in seen_urls:
+                            continue
+                        seen_urls.add(img_url)
+                        out_path = out_dir / f"open_stock_{scene_id}_{q_hash}_{len(collected)+1}.png"
+                        try:
+                            dl = client.get(img_url)
+                            if dl.status_code == 200 and _crop_to_portrait_png(dl.content, out_path):
+                                _record_asset(
+                                    scene_id=scene_id,
+                                    asset_type="image",
+                                    path=out_path,
+                                    license_type="wikimedia_commons_safe",
+                                    source_url=img_url,
+                                )
+                                collected.append(
+                                    {
+                                        "path": str(out_path),
+                                        "kind": "image",
+                                        "license": "wikimedia_commons_safe",
+                                    }
+                                )
+                        except Exception:
+                            continue
+            except Exception:
+                pass
+    return collected
+
+
+def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[str, Any] | None:
+    pack = _fetch_open_stock_pack(query, out_dir, scene_id, max_images=1)
+    return pack[0] if pack else None
+
+
+def fetch_scene_broll_pack(
+    scene: dict[str, Any], count: int = 3, palette: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
+    """Resolve 2-3 distinct visual shots for one scene (Pexels MP4 / Nano Banana / Openverse Pack + AI Studio)."""
+    scene_id = int(scene["id"])
+    stock_dir = settings.assets_dir / "stock" / f"script_{scene['script_id']}"
+    stock_dir.mkdir(parents=True, exist_ok=True)
+    items: list[dict[str, Any]] = []
+
+    pexels = _fetch_pexels_vertical(scene["visual_prompt"], stock_dir, scene_id)
+    if pexels:
+        items.append(pexels)
+        return items
+
+    enable_img = get_runtime_setting(
+        "ENABLE_GEMINI_IMAGE", "true" if settings.enable_gemini_image else "false"
+    ).lower() in {"1", "true", "yes"}
+    if enable_img and ai_router.has_gemini():
+        img_path = stock_dir / f"nano_scene_{scene['order_no']:02d}.png"
         try:
-            r2 = client.get(
-                "https://commons.wikimedia.org/w/api.php",
-                params={
-                    "action": "query",
-                    "generator": "search",
-                    "gsrsearch": f"{search_q} filetype:bitmap",
-                    "gsrnamespace": 6,
-                    "gsrlimit": 5,
-                    "prop": "imageinfo",
-                    "iiprop": "url|size|mime",
-                    "format": "json",
-                },
+            ai_router.gemini_generate_image(
+                prompt=(
+                    f"Cinematic 35mm shallow depth-of-field editorial photography, {scene['visual_prompt']}, "
+                    "dark studio lighting, rich realistic textures, no text, no logos, no watermarks, 9:16 vertical"
+                ),
+                out_path=img_path,
+                aspect_ratio="9:16",
             )
-            if r2.status_code == 200:
-                pages = (r2.json().get("query") or {}).get("pages") or {}
-                for page in pages.values():
-                    info = (page.get("imageinfo") or [{}])[0]
-                    mime = str(info.get("mime") or "")
-                    w = int(info.get("width") or 0)
-                    img_url = str(info.get("url") or "")
-                    if "image" not in mime or w < 500 or not img_url.startswith("http"):
-                        continue
-                    try:
-                        dl = client.get(img_url)
-                        if dl.status_code == 200 and _crop_to_portrait_png(dl.content, out_path):
-                            _record_asset(
-                                scene_id=scene_id,
-                                asset_type="image",
-                                path=out_path,
-                                license_type="wikimedia_commons_safe",
-                                source_url=img_url,
-                            )
-                            return {
-                                "path": str(out_path),
-                                "kind": "image",
-                                "license": "wikimedia_commons_safe",
-                            }
-                    except Exception:
-                        continue
+            _record_asset(
+                scene_id=scene_id,
+                asset_type="image",
+                path=img_path,
+                license_type="gemini_nano_banana_generated",
+                source_url="gemini://gemini-nano-banana-2.1",
+            )
+            items.append({"path": str(img_path), "kind": "image", "license": "gemini_nano_banana_generated"})
         except Exception:
             pass
-    return None
+
+    if len(items) < count:
+        items.extend(_fetch_open_stock_pack(scene["visual_prompt"], stock_dir, scene_id, max_images=count - len(items)))
+
+    # Guarantee multi-angle studio lighting cuts so a single scene never feels static
+    while len(items) < min(2, count):
+        idx_k = len(items) + 1
+        proc_path = _cinematic_studio_backdrop(
+            stock_dir / f"studio_scene_{scene['order_no']:02d}_v{idx_k}.png",
+            seed_idx=int(scene["order_no"]) + idx_k * 17,
+            palette=palette,
+        )
+        _record_asset(
+            scene_id=scene_id,
+            asset_type="image",
+            path=proc_path,
+            license_type="procedural_original",
+            source_url="local://cinematic-studio-backdrop",
+        )
+        items.append({"path": str(proc_path), "kind": "image", "license": "procedural_original"})
+    return items
 
 
 def fetch_scene_broll(scene: dict[str, Any]) -> dict[str, Any]:

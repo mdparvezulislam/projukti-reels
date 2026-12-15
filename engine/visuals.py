@@ -16,7 +16,7 @@ from agent.scene_director import direct_script_scenes
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
-from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll
+from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -104,6 +104,9 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
     )
     fonts = _resolve_fonts()
     art_plan = direct_script_scenes(all_scenes, str(script.get("title") or ""), genre=genre)
+    poster_bg_uri = (
+        str(product_ctx["image_uri"]) if product_ctx and product_ctx.get("image_uri") else ""
+    )
     rendered: list[dict[str, Any]] = []
 
     with heavy_stage_lock:
@@ -116,10 +119,11 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                     if not (TEMPLATES_DIR / template_name).exists():
                         template_name = "news_headline_card.html"
 
-                    broll_uri = ""
+                    broll_uris: list[str] = []
                     broll_video_path = ""
                     transparent_hud = False
                     source_clip = str(scene.get("source_clip_path") or "").strip()
+                    art = art_plan.get(order_no)
 
                     # In pro_video_edit clean cinema mode, body scenes keep pure unobstructed footage
                     if (
@@ -152,24 +156,34 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                         rendered.append({"scene_id": int(scene["id"]), "visual_path": source_clip})
                         continue
 
-                    art = art_plan.get(order_no)
                     if source_clip and Path(source_clip).exists():
                         broll_video_path = source_clip
                         transparent_hud = True
                     elif int(scene.get("use_broll") or 0) == 1:
-                        broll = fetch_scene_broll(scene)
-                        if broll["kind"] == "image":
-                            broll_uri = _file_to_data_uri(Path(broll["path"]))
-                        else:
-                            broll_video_path = broll["path"]
-                            transparent_hud = True
-                    else:
-                        studio_bg = _cinematic_studio_backdrop(
-                            stock_dir / f"studio_bg_{order_no:02d}.png",
-                            seed_idx=order_no + script_id * 7,
-                            palette=art["palette"] if art else None,
+                        pack = fetch_scene_broll_pack(
+                            scene, count=3, palette=art["palette"] if art else None
                         )
-                        broll_uri = _file_to_data_uri(studio_bg)
+                        for b in pack:
+                            if b["kind"] == "video" and not broll_video_path:
+                                broll_video_path = b["path"]
+                                transparent_hud = True
+                            elif b["kind"] == "image":
+                                uri = _file_to_data_uri(Path(b["path"]))
+                                if uri:
+                                    broll_uris.append(uri)
+                    else:
+                        for v_idx in (1, 2):
+                            studio_bg = _cinematic_studio_backdrop(
+                                stock_dir / f"studio_bg_{order_no:02d}_v{v_idx}.png",
+                                seed_idx=order_no + script_id * 7 + v_idx * 19,
+                                palette=art["palette"] if art else None,
+                            )
+                            uri = _file_to_data_uri(studio_bg)
+                            if uri:
+                                broll_uris.append(uri)
+
+                    if broll_uris and not poster_bg_uri:
+                        poster_bg_uri = broll_uris[0]
 
                     tpl = env.get_template(template_name)
                     html = tpl.render(
@@ -181,7 +195,8 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                         total_scenes=total_scenes,
                         headline=scene.get("on_screen_headline") or script["title"],
                         subtext=scene.get("on_screen_subtext") or scene["narration_text"][:130],
-                        broll_image_uri=broll_uri,
+                        broll_image_uri=broll_uris[0] if broll_uris else "",
+                        broll_image_uris=broll_uris,
                         transparent_hud=transparent_hud,
                         clean_cinema=clean_cinema,
                         product=product_ctx,
@@ -249,6 +264,57 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                             "broll_video_path": broll_video_path,
                         }
                     )
+
+                # Generate bespoke 1080x1920 high-CTR cover poster matching video title & visual tone
+                if scene_id is None and (TEMPLATES_DIR / "poster_cover.html").exists():
+                    art1 = art_plan.get(1) or next(iter(art_plan.values()))
+                    if not poster_bg_uri:
+                        fallback_bg = _cinematic_studio_backdrop(
+                            stock_dir / "poster_studio_bg.png",
+                            seed_idx=script_id * 17 + 3,
+                            palette=art1["palette"],
+                        )
+                        poster_bg_uri = _file_to_data_uri(fallback_bg)
+                    raw_title = str(script.get("title") or "").replace("#Shorts", "").strip()
+                    raw_hook = str(script.get("hook") or "").strip()
+                    if not raw_hook and all_scenes:
+                        raw_hook = str(all_scenes[0].get("on_screen_subtext") or "")[:110]
+                    kicker_map = {
+                        "story": "FEATURED STORY" if script["language"] == "en" else "স্পেশাল গল্প",
+                        "news": "TECH UPDATE" if script["language"] == "en" else "টেক আপডেট",
+                        "tutorial": "PRO GUIDE" if script["language"] == "en" else "প্রো গাইড",
+                    }
+                    kicker = kicker_map.get(
+                        genre, "TECH BRIEF" if script["language"] == "en" else "ব্রেকিং টেক"
+                    )
+                    watch_label = (
+                        "TAP TO WATCH REEL"
+                        if script["language"] == "en"
+                        else "পুরো রিলটি দেখুন ▶"
+                    )
+                    poster_tpl = env.get_template("poster_cover.html")
+                    poster_html = poster_tpl.render(
+                        language=script["language"],
+                        fonts=fonts,
+                        palette=art1["palette"],
+                        motif_svg=art1.get("motif_svg", ""),
+                        broll_image_uri=poster_bg_uri,
+                        title=raw_title[:90],
+                        hook=raw_hook[:115],
+                        kicker=kicker,
+                        watch_label=watch_label,
+                    )
+                    poster_html_path = out_dir / f"poster_{script_id}.html"
+                    poster_png_path = out_dir / f"poster_{script_id}.png"
+                    poster_html_path.write_text(poster_html, encoding="utf-8")
+                    p_page = browser.new_page(
+                        viewport={"width": 1080, "height": 1920}, device_scale_factor=1
+                    )
+                    p_page.goto(f"file://{poster_html_path}", wait_until="load")
+                    p_page.evaluate("() => document.fonts.ready")
+                    p_page.wait_for_timeout(350)
+                    p_page.screenshot(path=str(poster_png_path), full_page=False)
+                    p_page.close()
             finally:
                 browser.close()
 

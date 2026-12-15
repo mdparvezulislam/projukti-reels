@@ -106,7 +106,11 @@ def spin_caption_variation(
 
 
 def _publish_youtube_live(
-    mp4_path: Path, title: str, description: str, tags: list[str]
+    mp4_path: Path,
+    title: str,
+    description: str,
+    tags: list[str],
+    thumb_path: Path | None = None,
 ) -> tuple[str, str]:
     secrets_path = get_runtime_setting(
         "YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path
@@ -169,6 +173,20 @@ def _publish_youtube_live(
         )
         up_resp.raise_for_status()
         vid = up_resp.json()["id"]
+        if thumb_path and thumb_path.exists():
+            try:
+                thumb_mime = "image/png" if thumb_path.suffix.lower() == ".png" else "image/jpeg"
+                client.post(
+                    "https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
+                    params={"videoId": vid, "uploadType": "media"},
+                    headers={
+                        "Authorization": f"Bearer {creds.token}",
+                        "Content-Type": thumb_mime,
+                    },
+                    content=thumb_path.read_bytes(),
+                )
+            except Exception:
+                pass
         return vid, f"https://youtube.com/shorts/{vid}"
 
 
@@ -177,6 +195,7 @@ def _publish_facebook_live(
     description: str,
     page_id: str | None = None,
     access_token: str | None = None,
+    thumb_path: Path | None = None,
 ) -> tuple[str, str]:
     eff_page_id = (page_id or get_runtime_setting("META_PAGE_ID", settings.meta_page_id)).strip()
     eff_token = (
@@ -223,6 +242,16 @@ def _publish_facebook_live(
             },
         )
         fin_resp.raise_for_status()
+        if thumb_path and thumb_path.exists():
+            try:
+                # Attach custom cover thumbnail to the uploaded Graph video object when permitted
+                client.post(
+                    f"https://graph.facebook.com/{version}/{video_id}/thumbnails",
+                    data={"is_preferred": "true", "access_token": eff_token},
+                    files={"source": (thumb_path.name, thumb_path.read_bytes(), "image/jpeg")},
+                )
+            except Exception:
+                pass
         return video_id, f"https://www.facebook.com/reel/{video_id}"
 
 
@@ -329,6 +358,8 @@ def publish_render(
     mp4_path = Path(render["final_mp4"])
     if not mp4_path.exists():
         raise FileNotFoundError(f"MP4 file missing: {mp4_path}")
+    thumb_raw = str(render.get("thumbnail_path") or "").strip()
+    thumb_path = Path(thumb_raw) if thumb_raw else None
 
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (render["script_id"],))
     if not script:
@@ -470,7 +501,9 @@ def publish_render(
 
         try:
             if platform == "youtube":
-                post_id, post_url = _publish_youtube_live(mp4_path, title, desc, tags)
+                post_id, post_url = _publish_youtube_live(
+                    mp4_path, title, desc, tags, thumb_path=thumb_path
+                )
                 cmt_id, cmt_status = "", ""
             else:
                 eff_token = str(
@@ -482,6 +515,7 @@ def publish_render(
                     desc,
                     page_id=target.get("page_id"),
                     access_token=eff_token,
+                    thumb_path=thumb_path,
                 )
                 latest_fb_url = latest_fb_url or post_url
                 cmt_id, cmt_status = "", ""

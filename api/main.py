@@ -202,7 +202,10 @@ def get_script(script_id: int) -> dict[str, Any]:
 def trigger_generate_script(req: GeneratePipelineRequest) -> dict[str, Any]:
     if not req.auto_render:
         return generate_script_for_topic(
-            topic_id=req.topic_id, language=req.language, genre=req.genre
+            topic_id=req.topic_id,
+            language=req.language,
+            genre=req.genre,
+            scene_count=req.scene_count,
         )
     job_id = sqlite_store.create_job("generate_script", req.model_dump())
     return {"status": "queued", "job_id": job_id}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import uuid
 from pathlib import Path
@@ -275,24 +276,54 @@ def render_script_video(
                     ]
                 )
             elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
-                vf_body = (
-                    f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                    f"{ae_motion},fps=30,format=yuv420p"
-                    if is_source_clip
-                    else (
-                        "scale=1080:1920:force_original_aspect_ratio=increase,"
-                        f"crop=1080:1920,setsar=1,{ae_motion},fps=30,format=yuv420p"
+                is_webm = visual_src.suffix.lower() == ".webm"
+                if clip_dur >= 3.0:
+                    # Premiere Pro multi-angle camera cuts inside scenes with smooth xfade
+                    sub_count = 3 if clip_dur >= 8.5 else 2
+                    sub_durs = [clip_dur / sub_count] * sub_count
+                    sub_clips: list[Path] = []
+                    for s_i, s_dur in enumerate(sub_durs):
+                        sub_pad = s_dur + (XFADE_SEC if s_i < sub_count - 1 else 0.0)
+                        sub_mp4 = clips_dir / f"scene_{order_no:02d}_sub{s_i+1}.mp4"
+                        seek_sec = (
+                            1.15 + ((s_i * 1.05) % 2.1)
+                            if is_webm
+                            else (s_i * 1.4) % 3.2
+                        )
+                        if s_i % 3 == 0:
+                            cam = f"scale=w='1080+90*min(1\\,t/{max(0.8, sub_pad):.2f})':h='1920+160*min(1\\,t/{max(0.8, sub_pad):.2f})':eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
+                        elif s_i % 3 == 1:
+                            cam = f"scale=w='1080+110*(1-min(1\\,t/{max(0.8, sub_pad):.2f}))':h='1920+196*(1-min(1\\,t/{max(0.8, sub_pad):.2f}))':eval=frame,crop=1080:1920:(iw-1080)/3:(ih-1920)/2,eq=contrast=1.05:saturation=1.10,vignette=PI/6"
+                        else:
+                            cam = f"scale=w='1080+96*min(1\\,t/{max(0.8, sub_pad):.2f})':h='1920+170*min(1\\,t/{max(0.8, sub_pad):.2f})':eval=frame,crop=1080:1920:2*(iw-1080)/3:(ih-1920)/2,eq=contrast=1.07:saturation=1.12,vignette=PI/6.5"
+                        _run_ffmpeg(
+                            [
+                                "ffmpeg", "-y", "-stream_loop", "-1",
+                                "-ss", f"{seek_sec:.2f}", "-i", str(visual_src),
+                                "-t", f"{sub_pad:.3f}",
+                                "-vf", f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,{cam},fps=30,format=yuv420p",
+                                "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                                str(sub_mp4),
+                            ]
+                        )
+                        sub_clips.append(sub_mp4)
+                    _concat_with_xfade(sub_clips, sub_durs, clip_mp4, bitrate=preset["clip"])
+                else:
+                    vf_body = (
+                        f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+                        f"{ae_motion},fps=30,format=yuv420p"
                     )
-                )
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(visual_src),
-                        "-t", f"{clip_dur:.3f}",
-                        "-vf", vf_body,
-                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
-                        str(clip_mp4),
-                    ]
-                )
+                    seek_single = 1.15 if is_webm else 0.0
+                    _run_ffmpeg(
+                        [
+                            "ffmpeg", "-y", "-stream_loop", "-1",
+                            "-ss", f"{seek_single:.2f}", "-i", str(visual_src),
+                            "-t", f"{clip_dur:.3f}",
+                            "-vf", vf_body,
+                            "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                            str(clip_mp4),
+                        ]
+                    )
             else:
                 vf = _zoompan_filter(str(scene.get("motion") or "zoom_in_slow"), frames)
                 _run_ffmpeg(
@@ -304,6 +335,43 @@ def render_script_video(
                         str(clip_mp4),
                     ]
                 )
+
+            # Prepend crisp 0.04s + 0.20s dissolve cover poster frame on Scene 1 so upload/share Frame 0 is never blank
+            poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
+            if order_no == 1 and poster_png.exists():
+                poster_clip = clips_dir / "poster_intro.mp4"
+                clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
+                _run_ffmpeg(
+                    [
+                        "ffmpeg", "-y", "-loop", "1", "-i", str(poster_png),
+                        "-t", "0.280",
+                        "-vf", (
+                            "scale=w='1080+28*min(1\\,t/0.28)':h='1920+50*min(1\\,t/0.28)':eval=frame,"
+                            "crop=1080:1920:(iw-1080)/2:(ih-1920)/2,fps=30,format=yuv420p"
+                        ),
+                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                        str(poster_clip),
+                    ]
+                )
+                body_trimmed = clips_dir / "scene_01_body_trim.mp4"
+                body_dur = max(0.8, clip_dur - 0.04)
+                _run_ffmpeg(
+                    [
+                        "ffmpeg", "-y", "-i", str(clip_mp4),
+                        "-t", f"{body_dur:.3f}",
+                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                        str(body_trimmed),
+                    ]
+                )
+                _run_ffmpeg(
+                    [
+                        "ffmpeg", "-y", "-i", str(poster_clip), "-i", str(body_trimmed),
+                        "-filter_complex", "[0:v][1:v]xfade=transition=fadefast:duration=0.20:offset=0.04,fps=30,format=yuv420p[vout]",
+                        "-map", "[vout]", "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                        str(clip_with_poster),
+                    ]
+                )
+                shutil.move(str(clip_with_poster), str(clip_mp4))
             scene_clips.append(clip_mp4)
 
             audio_src = Path(scene["audio_path"]) if scene.get("audio_path") else None
@@ -445,6 +513,8 @@ def render_script_video(
                     f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,{preset['grade']}format=yuv420p[vout]",
                     "-map", "[vout]", "-map", "2:a:0",
                     "-c:v", "h264_videotoolbox", "-b:v", preset["final"], "-pix_fmt", "yuv420p",
+                    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+                    "-g", "30", "-keyint_min", "30",
                     "-c:a", "aac", "-b:a", "192k",
                     "-movflags", "+faststart",
                     "-shortest",
@@ -461,6 +531,8 @@ def render_script_video(
                     "-vf", f"{preset['grade']}format=yuv420p",
                     "-map", "0:v:0", "-map", "1:a:0",
                     "-c:v", "h264_videotoolbox", "-b:v", preset["final"], "-pix_fmt", "yuv420p",
+                    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+                    "-g", "30", "-keyint_min", "30",
                     "-c:a", "aac", "-b:a", "192k",
                     "-movflags", "+faststart",
                     "-shortest",
@@ -468,15 +540,25 @@ def render_script_video(
                 ]
             )
 
-        # Thumbnail at 1.0s
+        # High-CTR cover thumbnail matching video title (poster cover or frame 0)
         thumb_jpg = work_dir / f"thumb_{script_id}_{render_uid}.jpg"
-        _run_ffmpeg(
-            [
-                "ffmpeg", "-y", "-ss", "1.0", "-i", str(final_mp4),
-                "-frames:v", "1", "-q:v", "2",
-                str(thumb_jpg),
-            ]
-        )
+        poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
+        if poster_png.exists():
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-i", str(poster_png),
+                    "-frames:v", "1", "-q:v", "2", "-update", "1",
+                    str(thumb_jpg),
+                ]
+            )
+        else:
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-ss", "0.0", "-i", str(final_mp4),
+                    "-frames:v", "1", "-q:v", "2", "-update", "1",
+                    str(thumb_jpg),
+                ]
+            )
 
     final_dur = probe_duration_sec(final_mp4)
     render_id = sqlite_store.execute(

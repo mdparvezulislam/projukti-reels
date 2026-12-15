@@ -89,7 +89,7 @@ export default function QueuePage() {
   const [customDetails, setCustomDetails] = useState("");
   const [customGenre, setCustomGenre] = useState<"story" | "tech" | "news" | "tutorial">("story");
   const [customLang, setCustomLang] = useState<"bn" | "en">("bn");
-  const [customScenes, setCustomScenes] = useState(6);
+  const [customScenes, setCustomScenes] = useState(0);
   const [customTts, setCustomTts] = useState<"auto" | "gemini" | "piper" | "edge">("auto");
   const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
   const [customVoice, setCustomVoice] = useState<string>("");
@@ -311,7 +311,7 @@ export default function QueuePage() {
           details: customDetails.trim(),
           genre: customGenre,
           language: customLang,
-          scene_count: Number(customScenes),
+          scene_count: Number(customScenes) > 0 ? Number(customScenes) : undefined,
           tts_provider: customTts,
           voice: customVoice || undefined,
           auto_render: customAutoRender,
@@ -1120,16 +1120,20 @@ export default function QueuePage() {
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
-                <Label htmlFor="custom-scenes">Scenes (4–8)</Label>
-                <Input
+                <Label htmlFor="custom-scenes">Scene Count (Dynamic 4–8)</Label>
+                <select
                   id="custom-scenes"
-                  type="number"
-                  min={4}
-                  max={8}
                   value={customScenes}
                   onChange={(e) => setCustomScenes(Number(e.target.value))}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
-                />
+                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                >
+                  <option value={0}>Auto (AI Dynamic 5–8 Scenes)</option>
+                  <option value={4}>4 Scenes (Fast)</option>
+                  <option value={5}>5 Scenes (Punchy)</option>
+                  <option value={6}>6 Scenes (Balanced)</option>
+                  <option value={7}>7 Scenes (Detailed)</option>
+                  <option value={8}>8 Scenes (Full Story)</option>
+                </select>
               </div>
 
               <div className="space-y-1.5">

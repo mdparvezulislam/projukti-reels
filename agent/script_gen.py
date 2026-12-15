@@ -37,7 +37,8 @@ def _fallback_story_script(
 ) -> GeneratedScript:
     """Custom story fallback when Gemini API key is unavailable or offline."""
     parts = [p.strip() for p in details.replace("।", ".").split(".") if p.strip()]
-    while len(parts) < scene_count:
+    target_n = max(4, min(8, int(scene_count)))
+    while len(parts) < target_n:
         parts.append(parts[-1] if parts else title)
 
     if language == "bn":
@@ -45,7 +46,9 @@ def _fallback_story_script(
             "গল্পের শুরু",
             "ঘটনার মোড়",
             "চতুর কৌশল",
+            "নাটকীয় রহস্য",
             "নাটকীয় মুহূর্ত",
+            "টার্নিং পয়েন্ট",
             "গল্পের শিক্ষা",
             "পরবর্তী গল্প",
         ]
@@ -55,32 +58,44 @@ def _fallback_story_script(
             "code_diff_card",
             "comparison_split_card",
             "metric_counter_card",
+            "news_headline_card",
+            "comparison_split_card",
             "cta_outro_card",
         ]
-        motions = ["zoom_in_fast", "zoom_in_slow", "pan_up", "slide_left", "pulse_glow", "static_clean"]
+        motions = [
+            "zoom_in_fast",
+            "zoom_in_slow",
+            "pan_up",
+            "slide_left",
+            "pulse_glow",
+            "zoom_in_slow",
+            "pan_up",
+            "static_clean",
+        ]
         scenes = []
-        for idx in range(min(scene_count, 6)):
+        for idx in range(target_n):
             chunk = smart_truncate(parts[idx], 130)
+            is_last = idx == target_n - 1
             nar = (
                 f"শুনুন দারুণ এক গল্প, {title}। {chunk}"
                 if idx == 0
                 else (
                     "এই গল্পের শিক্ষণীয় দিক হলো, বুদ্ধি আর সাহস থাকলে যেকোনো কঠিন পরিস্থিতি জয় করা যায়। এমন আরও গল্প পেতে চ্যানেলটি ফলো করে রাখুন!"
-                    if idx == min(scene_count, 6) - 1
+                    if is_last
                     else chunk
                 )
             )
             scenes.append(
                 SceneDraft(
                     order_no=idx + 1,
-                    duration_sec=4.8,
+                    duration_sec=4.6,
                     narration_text=nar,
                     on_screen_headline=headlines[idx],
                     on_screen_subtext=smart_truncate(title if idx == 0 else chunk, 120),
-                    template_type=templates[idx],  # type: ignore[arg-type]
+                    template_type="cta_outro_card" if is_last else templates[idx],  # type: ignore[arg-type]
                     visual_prompt=f"cinematic warm storybook illustration scene {idx + 1}, {title}",
-                    use_broll=idx in {1, 4},
-                    motion=motions[idx],  # type: ignore[arg-type]
+                    use_broll=idx in {1, 3, 5},
+                    motion="static_clean" if is_last else motions[idx],  # type: ignore[arg-type]
                 )
             )
         return GeneratedScript(
@@ -96,42 +111,56 @@ def _fallback_story_script(
         "Once Upon A Time",
         "The Unexpected Turn",
         "Clever Plan",
+        "Hidden Twist",
         "Turning Point",
+        "Big Reveal",
         "The Moral",
         "More Stories",
     ]
-    templates = [
+    templates_en = [
         "hook_title_card",
         "news_headline_card",
         "code_diff_card",
         "comparison_split_card",
         "metric_counter_card",
+        "news_headline_card",
+        "comparison_split_card",
         "cta_outro_card",
     ]
-    motions = ["zoom_in_fast", "zoom_in_slow", "pan_up", "slide_left", "pulse_glow", "static_clean"]
+    motions_en = [
+        "zoom_in_fast",
+        "zoom_in_slow",
+        "pan_up",
+        "slide_left",
+        "pulse_glow",
+        "zoom_in_slow",
+        "pan_up",
+        "static_clean",
+    ]
     scenes = []
-    for idx in range(min(scene_count, 6)):
+    for idx in range(target_n):
         chunk = smart_truncate(parts[idx], 130)
+        is_last = idx == target_n - 1
         nar = (
             f"Here is an unforgettable story: {title}. {chunk}"
             if idx == 0
             else (
                 "And that is the heart of the story. Follow and subscribe for more inspiring short stories every day!"
-                if idx == min(scene_count, 6) - 1
+                if is_last
                 else chunk
             )
         )
         scenes.append(
             SceneDraft(
                 order_no=idx + 1,
-                duration_sec=4.6,
+                duration_sec=4.5,
                 narration_text=nar,
                 on_screen_headline=headlines_en[idx],
                 on_screen_subtext=smart_truncate(title if idx == 0 else chunk, 120),
-                template_type=templates[idx],  # type: ignore[arg-type]
+                template_type="cta_outro_card" if is_last else templates_en[idx],  # type: ignore[arg-type]
                 visual_prompt=f"cinematic warm storybook illustration scene {idx + 1}, {title}",
-                use_broll=idx in {1, 4},
-                motion=motions[idx],  # type: ignore[arg-type]
+                use_broll=idx in {1, 3, 5},
+                motion="static_clean" if is_last else motions_en[idx],  # type: ignore[arg-type]
             )
         )
     return GeneratedScript(
@@ -304,8 +333,8 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
 
 
 def _enforce_safety_constraints(script: GeneratedScript) -> GeneratedScript:
-    """Enforce <=35% B-roll ratio, clean truncation, and <=58s Shorts duration."""
-    max_broll = max(1, min(2, int(len(script.scenes) * 0.34)))
+    """Enforce <=45% B-roll ratio, clean truncation, and <=58s Shorts duration."""
+    max_broll = max(2, int(len(script.scenes) * 0.45))
     broll_count = 0
     total_dur = 0.0
     for idx, scene in enumerate(script.scenes, start=1):
@@ -442,6 +471,7 @@ def generate_script_for_topic(
     topic_id: int | None = None,
     language: Literal["bn", "en"] | None = None,
     genre: Literal["tech", "story", "news", "tutorial"] = "tech",
+    scene_count: int | None = None,
 ) -> dict[str, Any]:
     """Select topic (or best ranked topic), generate multi-scene storyboard, and save to SQLite."""
     lang: Literal["bn", "en"] = language or (
@@ -474,8 +504,10 @@ def generate_script_for_topic(
         else "Write conversational, engaging spoken English like a tech creator podcast host, starting with a 2-second hook and ending with a question CTA."
     )
 
+    raw_len = len(str(topic.get("raw_text") or "").split())
+    target_scenes = scene_count or (5 if raw_len < 35 else (7 if raw_len < 110 else 8))
     prompt = (
-        f"Create a 40-52 second multi-scene vertical Reel/Short storyboard about this topic.\n"
+        f"Create a 36-54 second multi-scene vertical Reel/Short storyboard about this topic.\n"
         f"Genre: {genre}\n"
         f"Source: {topic['source']}\n"
         f"Title: {topic['title']}\n"
@@ -485,9 +517,9 @@ def generate_script_for_topic(
         f"Rules:\n"
         f"1. {lang_instruction}\n"
         f"2. Original commentary ONLY — never copy third-party scripts verbatim.\n"
-        f"3. Dynamically generate 5 to 8 tight, varied scenes based on topic depth (never force a fixed 6 — use 5 for fast breaking hooks, 6-7 for balanced explainers, or 7-8 for rich breakdowns) mixing varied templates (hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card), total duration 36-54 seconds (strictly under 58s).\n"
+        f"3. Create {target_scenes} dynamic scenes (acceptable range 5-8 based on natural flow — NEVER force a fixed 6-part pattern!) mixing varied templates (hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card), total duration 36-54 seconds (strictly under 58s).\n"
         f"4. Scene 1 MUST use template_type='hook_title_card' and use_broll=false; NEVER write 'Part 1', '01/06', or numbered part labels in headlines.\n"
-        f"5. Set use_broll=true on exactly 2 middle scenes (e.g. scenes 2 and 5).\n"
+        f"5. Set use_broll=true on 2-3 middle scenes so multiple real visual cuts blend smoothly.\n"
         f"6. Final scene MUST use template_type='cta_outro_card'.\n"
         f"7. Set an appropriate emotion per scene (excited/warm/sad/angry/loud/suspense/neutral) so the narrator rises in energy on hooks/climaxes and warms down on morals.\n"
         f"8. visual_prompt MUST be vivid cinematic English with zero logos or watermarks.\n"
@@ -516,11 +548,13 @@ def generate_custom_script(
     details: str = "",
     genre: Literal["tech", "story", "news", "tutorial"] = "story",
     language: Literal["bn", "en"] = "bn",
-    scene_count: int = 6,
+    scene_count: int | None = None,
 ) -> dict[str, Any]:
     """Generate a custom story or custom-topic reel directly from user-provided details."""
     if len(details.strip()) < 10:
         details = expand_custom_brief(title=title, genre=genre, language=language)["details"]
+    word_n = len(details.split())
+    target_scenes = scene_count or (5 if word_n < 30 else (7 if word_n < 85 else 8))
     topic_url = f"custom://{uuid.uuid4().hex[:12]}"
     topic_id = sqlite_store.execute(
         """
@@ -554,7 +588,7 @@ def generate_custom_script(
         )
 
     prompt = (
-        f"Create a {scene_count}-scene vertical Reel/Short storyboard from the user's custom brief.\n"
+        f"Create a {target_scenes}-scene vertical Reel/Short storyboard from the user's custom brief.\n"
         f"Genre: {genre}\n"
         f"Language: {language}\n"
         f"Title: {title}\n"
@@ -562,10 +596,10 @@ def generate_custom_script(
         f"Requirements:\n"
         f"1. {style_guide}\n"
         f"2. Strictly follow the characters, plot points, facts, and details provided by the user.\n"
-        f"3. Exactly {scene_count} scenes, total duration 35-52 seconds (strictly under 58s).\n"
+        f"3. Dynamically pacing across {target_scenes} scenes (allowed 4-8 scenes, total duration 35-54s, strictly under 58s).\n"
         f"4. {template_hint}\n"
         f"5. Scene 1 MUST be hook_title_card (use_broll=false); final scene MUST be cta_outro_card.\n"
-        f"6. Set use_broll=true on at most 2 middle scenes.\n"
+        f"6. Set use_broll=true on 2-3 middle scenes.\n"
         f"7. Pick a fitting emotion per scene (excited, suspense, sad, angry, loud, warm, neutral) matching the story beat.\n"
         f"8. visual_prompt must be vivid English cinematography/illustration descriptions with no logos or watermarks.\n"
     )
@@ -581,7 +615,7 @@ def generate_custom_script(
             used_provider = settings.gemini_script_model
         except Exception:
             script = (
-                _fallback_story_script(title, details, language, scene_count)
+                _fallback_story_script(title, details, language, target_scenes)
                 if genre == "story"
                 else _fallback_script(
                     {"title": title, "raw_text": details, "recommended_angle": details[:120]},
@@ -590,7 +624,7 @@ def generate_custom_script(
             )
     else:
         script = (
-            _fallback_story_script(title, details, language, scene_count)
+            _fallback_story_script(title, details, language, target_scenes)
             if genre == "story"
             else _fallback_script(
                 {"title": title, "raw_text": details, "recommended_angle": details[:120]},
@@ -1314,7 +1348,7 @@ def generate_scripts_from_ingest(
         fw_bn_lead, fw_guide = FRAMEWORK_PROMPTS.get(
             fw, ("৯০% মানুষ এটা জানে না!", "Open with a sharp scroll-stopping hook.")
         )
-        scene_target = max(4, min(7, scene_count))
+        scene_target = max(4, min(8, scene_count))
         banner_tpl: str = (
             "split_reaction_hook" if framing_mode == "split_stack" else "viral_hook_banner"
         )

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Maximize2, RefreshCw, ShieldCheck, Sparkles, Trash2, Wrench } from "lucide-react";
+import { Download, Maximize2, RefreshCw, ShieldCheck, Sparkles, Trash2, Wrench } from "lucide-react";
 import { apiFetch, outMediaUrl, type JobItem, type RenderItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -313,6 +313,26 @@ export default function RendersPage() {
                   >
                     Edit
                   </Link>
+                  {posterUrl && (
+                    <a
+                      href={posterUrl}
+                      download={`cover_${r.script_id}.jpg`}
+                      aria-label={`Download cover thumbnail for render ${r.id}`}
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#94A3B8] hover:bg-[#161F33] hover:text-[#F8FAFC]"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Cover
+                    </a>
+                  )}
+                  {videoUrl && (
+                    <a
+                      href={videoUrl}
+                      download={`projukti_reel_${r.script_id}.mp4`}
+                      aria-label={`Download MP4 video for render ${r.id}`}
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#94A3B8] hover:bg-[#161F33] hover:text-[#F8FAFC]"
+                    >
+                      <Download className="h-3.5 w-3.5" /> MP4
+                    </a>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
