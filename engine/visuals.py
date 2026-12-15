@@ -208,9 +208,9 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                             page = ctx.new_page()
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
-                            page.wait_for_timeout(850)
+                            page.wait_for_timeout(750)
                             page.screenshot(path=str(png_path), full_page=False)
-                            page.wait_for_timeout(2200)
+                            page.wait_for_timeout(4400)
                             rec_video = page.video
                             ctx.close()
                             if rec_video:

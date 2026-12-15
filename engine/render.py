@@ -14,8 +14,8 @@ from core.db import sqlite_store, utcnow_iso
 from engine.captions import build_ass_subtitles, build_caption_overlay_concat
 from engine.tts import probe_duration_sec, synthesize_script_audio
 
-XFADE_SEC = 0.28
-XFADE_TYPES = ["zoomin", "smoothleft", "hblur", "radial", "slideright", "circleopen", "fadefast"]
+XFADE_SEC = 0.35
+XFADE_TYPES = ["zoomin", "hblur", "smoothleft", "smoothup", "radial", "smoothright", "fadefast"]
 
 QUALITY_PRESETS: dict[str, dict[str, str]] = {
     "standard": {"clip": "6M", "concat": "8M", "final": "10M", "grade": ""},
@@ -277,16 +277,16 @@ def render_script_video(
             elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
                 vf_body = (
                     f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                    f"tpad=stop_mode=clone:stop_duration=12,{ae_motion},fps=30,format=yuv420p"
+                    f"{ae_motion},fps=30,format=yuv420p"
                     if is_source_clip
                     else (
                         "scale=1080:1920:force_original_aspect_ratio=increase,"
-                        "crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=12,format=yuv420p"
+                        f"crop=1080:1920,setsar=1,{ae_motion},fps=30,format=yuv420p"
                     )
                 )
                 _run_ffmpeg(
                     [
-                        "ffmpeg", "-y", "-i", str(visual_src),
+                        "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(visual_src),
                         "-t", f"{clip_dur:.3f}",
                         "-vf", vf_body,
                         "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],

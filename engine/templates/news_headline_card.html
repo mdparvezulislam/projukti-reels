@@ -33,7 +33,7 @@
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">{% if genre == 'story' %}CHAPTER {{ "%02d"|format(order_no) }}{% else %}TECH BRIEFING{% endif %}</div>
+  <div class="tag">{% if genre == 'story' %}STORY MOMENT{% else %}LIVE INSIGHT{% endif %}</div>
   <div class="news-card">
     <div class="news-meta">
       {% if genre == 'story' %}
