@@ -225,6 +225,8 @@ def trigger_custom_script(req: CustomScriptRequest) -> dict[str, Any]:
             genre=req.genre,
             language=req.language,
             scene_count=req.scene_count,
+            input_mode=req.input_mode,
+            ai_engine=req.ai_engine,
         )
     job_id = sqlite_store.create_job("generate_custom", req.model_dump())
     return {"status": "queued", "job_id": job_id}

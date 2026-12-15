@@ -224,6 +224,8 @@ def _fetch_open_stock_pack(
                     ).lower()
                     if req_tokens and not any(tok in meta_txt for tok in req_tokens):
                         continue
+                    if any(bad in meta_txt for bad in ("toddler", "baby", "selfie", "tongue out", "diaper")):
+                        continue
                     img_url = str(item.get("url") or item.get("thumbnail") or "")
                     if not img_url.startswith("http") or img_url in seen_urls:
                         continue

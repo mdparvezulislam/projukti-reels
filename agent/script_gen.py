@@ -600,25 +600,56 @@ def generate_script_for_topic(
     return _persist_script(int(topic["id"]), script, genre, used_provider)
 
 
+def _ollama_custom_script(prompt: str, schema_prompt_hint: str) -> GeneratedScript | None:
+    """Use local M1 Ollama (qwen3.5:4b) to structure a full script/story into a valid storyboard."""
+    raw = ai_router.ollama_generate_json(
+        prompt=f"{prompt}\n\n{schema_prompt_hint}",
+        system=(
+            "You are an expert Bangla/English short-video director and storyboard JSON generator. "
+            "Always output valid JSON matching the exact schema with natural spoken narration, realistic English visual prompts, "
+            "expressive per-scene emotions, and zero ecommerce 'Order Now' text."
+        ),
+    )
+    if not raw or not isinstance(raw, dict):
+        return None
+    try:
+        return GeneratedScript.model_validate(raw)
+    except Exception:
+        return None
+
+
 def generate_custom_script(
     title: str,
     details: str = "",
     genre: Literal["tech", "story", "news", "tutorial"] = "story",
     language: Literal["bn", "en"] = "bn",
     scene_count: int | None = None,
+    input_mode: Literal["brief", "full_script"] = "brief",
+    ai_engine: Literal["auto", "ollama", "gemini"] = "auto",
 ) -> dict[str, Any]:
-    """Generate a custom story or custom-topic reel directly from user-provided details."""
-    if len(details.strip()) < 10:
-        details = expand_custom_brief(title=title, genre=genre, language=language)["details"]
+    """Generate a custom story, brief, or pasted full-script reel via Gemini and/or local Ollama."""
+    clean_details = details.strip()
+    if len(clean_details) < 10:
+        clean_details = expand_custom_brief(title=title, genre=genre, language=language)["details"]
+    details = clean_details
+
+    # Auto-upgrade to full_script preservation when the user pastes a multi-scene script
+    is_full_script = input_mode == "full_script" or (
+        len(details.split()) >= 110
+        or any(
+            marker in details.lower()
+            for marker in ("scene 1", "scene 2", "[scene", "সিন ১", "সিন ২", "voiceover:", "narration:")
+        )
+    )
     word_n = len(details.split())
-    target_scenes = scene_count or (5 if word_n < 30 else (7 if word_n < 85 else 8))
+    target_scenes = scene_count or (5 if word_n < 35 else (7 if word_n < 95 else 8))
     topic_url = f"custom://{uuid.uuid4().hex[:12]}"
     topic_id = sqlite_store.execute(
         """
         INSERT INTO topics (source, title, url, raw_text, viral_score, copyright_risk, recommended_angle, status, created_at)
         VALUES ('custom_prompt', ?, ?, ?, 90.0, 5.0, ?, 'ranked', ?)
         """,
-        (title[:280], topic_url, details[:4000], f"Custom {genre} reel", utcnow_iso()),
+        (title[:280], topic_url, details[:12000], f"Custom {genre} reel", utcnow_iso()),
     )
 
     if genre == "story":
@@ -631,7 +662,7 @@ def generate_custom_script(
         template_hint = (
             "Use template_type across scenes: hook_title_card (opening hook), news_headline_card (story chapter), "
             "code_diff_card (dramatic quote or character moment), comparison_split_card (turning point / contrast), "
-            "metric_counter_card (moral takeaway), cta_outro_card (ending question CTA)."
+            "metric_counter_card (moral takeaway), cta_outro_card (ending follow/comment question CTA)."
         )
     else:
         style_guide = (
@@ -644,42 +675,60 @@ def generate_custom_script(
             "metric_counter_card, comparison_split_card, cta_outro_card."
         )
 
+    preservation_rule = (
+        "2. FULL SCRIPT PRESERVATION: The user provided a complete script/story. Preserve EVERY dialogue, twist, emotion, "
+        "and beat faithfully across scenes — do NOT omit plot points or invent unrelated content! Only add natural pause punctuation.\n"
+        if is_full_script
+        else "2. Strictly follow the characters, plot points, facts, and details provided by the user.\n"
+    )
+
     prompt = (
-        f"Create a {target_scenes}-scene vertical Reel/Short storyboard from the user's custom brief.\n"
+        f"Create a {target_scenes}-scene vertical Reel/Short storyboard from the user's {'full pasted script' if is_full_script else 'custom brief'}.\n"
         f"Genre: {genre}\n"
         f"Language: {language}\n"
         f"Title: {title}\n"
-        f"User Details / Plot / Notes:\n{details}\n\n"
+        f"User Script / Details:\n{details[:10000]}\n\n"
         f"Requirements:\n"
         f"1. {style_guide}\n"
-        f"2. Strictly follow the characters, plot points, facts, and details provided by the user.\n"
-        f"3. Dynamically pacing across {target_scenes} scenes (allowed 4-8 scenes, total duration 35-54s, strictly under 58s).\n"
-        f"4. {template_hint}\n"
-        f"5. Scene 1 MUST be hook_title_card (use_broll=false); final scene MUST be cta_outro_card.\n"
-        f"6. Set use_broll=true on 2-3 middle scenes.\n"
+        f"{preservation_rule}"
+        f"3. Dynamically pacing across {target_scenes} scenes (allowed 4-8 scenes, total duration 35-55s, strictly under 58s).\n"
+        f"4. {template_hint} NEVER use product_showcase_card or say 'Order Now' / 'অর্ডার করুন'.\n"
+        f"5. Scene 1 MUST be hook_title_card (use_broll=false); final scene MUST be cta_outro_card (follow/subscribe/comment CTA).\n"
+        f"6. Set use_broll=true on 2-3 middle scenes so photorealistic visuals blend dynamically across every cut.\n"
         f"7. Pick a fitting emotion per scene (excited, suspense, sad, angry, loud, warm, neutral) matching the story beat.\n"
-        f"8. visual_prompt must be vivid English cinematography/illustration descriptions with no logos or watermarks.\n"
+        f"8. visual_prompt must be vivid realistic English cinematography/photo descriptions with zero logos or watermarks.\n"
+    )
+    ollama_schema_hint = (
+        "Return strict JSON object with keys: title, language ('bn'|'en'), hook, seo_description, "
+        "hashtags (array of 3-6 tags starting with #), scenes (array of objects with order_no, duration_sec 3.0..8.5, "
+        "narration_text, on_screen_headline, on_screen_subtext, template_type, visual_prompt, use_broll bool, "
+        "motion in ['zoom_in_slow','zoom_in_fast','pan_up','slide_left','pulse_glow','static_clean'], "
+        "emotion in ['neutral','excited','warm','sad','angry','loud','suspense'])."
     )
 
     used_provider = "fallback_custom"
-    if ai_router.has_gemini():
-        try:
-            script = ai_router.gemini_structured(
-                prompt=prompt,
-                schema_cls=GeneratedScript,
-                model=settings.gemini_script_model,
-            )
-            used_provider = settings.gemini_script_model
-        except Exception:
-            script = (
-                _fallback_story_script(title, details, language, target_scenes)
-                if genre == "story"
-                else _fallback_script(
-                    {"title": title, "raw_text": details, "recommended_angle": details[:120]},
-                    language,
-                )
-            )
+    script: GeneratedScript | None = None
+    if ai_engine == "ollama":
+        script = _ollama_custom_script(prompt, ollama_schema_hint)
+        if script is not None:
+            used_provider = f"ollama/{settings.ollama_model}"
     else:
+        if ai_router.has_gemini():
+            try:
+                script = ai_router.gemini_structured(
+                    prompt=prompt,
+                    schema_cls=GeneratedScript,
+                    model=settings.gemini_script_model,
+                )
+                used_provider = settings.gemini_script_model
+            except Exception:
+                script = None
+        if script is None and ai_engine == "auto":
+            script = _ollama_custom_script(prompt, ollama_schema_hint)
+            if script is not None:
+                used_provider = f"ollama/{settings.ollama_model}"
+
+    if script is None:
         script = (
             _fallback_story_script(title, details, language, target_scenes)
             if genre == "story"
@@ -689,7 +738,7 @@ def generate_custom_script(
             )
         )
 
-    script = _enforce_safety_constraints(script)
+    script = _enforce_safety_constraints(script, has_product=False)
     return _persist_script(topic_id, script, genre, used_provider)
 
 

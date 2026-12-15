@@ -3,7 +3,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  BookOpen,
+  Check,
   Clapperboard,
+  Copy,
+  FileText,
   Link2,
   Play,
   RefreshCw,
@@ -32,6 +36,77 @@ import { Label } from "@/components/ui/label";
 import { LiveJobsBar } from "@/components/live-jobs-bar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+
+const EXTERNAL_AI_README_PROMPT = `Write a complete, emotionally gripping 6-scene vertical Reel/Short script (40-50 seconds total) ready to paste into Projukti Reels Studio.
+
+Topic / Idea: [WRITE YOUR STORY OR TOPIC HERE]
+Language: Natural spoken Bangladeshi Bangla (or English if requested)
+Tone: Authentic human storytelling — natural pauses, dialogue, curiosity hook in Scene 1, clear moral/insight at the end, NO "Order Now" or sales pitch.
+
+Return ONLY this clean format:
+
+Title: <Catchy viral title under 80 chars>
+Hook: <Punchy opening line>
+
+Scene 1 | Emotion: excited
+Headline: <2-4 words for screen>
+Narration: <Natural spoken voiceover with conversational rhythm>
+Visual: <Photorealistic 9:16 scene description in English, zero text/logos>
+
+Scene 2 | Emotion: suspense
+Headline: <2-4 words>
+Narration: <Continue story/explanation smoothly>
+Visual: <Photorealistic 9:16 scene description in English>
+
+Scene 3 | Emotion: angry
+Headline: <2-4 words>
+Narration: <Conflict / dramatic climax dialogue>
+Visual: <Photorealistic 9:16 scene description in English>
+
+Scene 4 | Emotion: sad
+Headline: <2-4 words>
+Narration: <Emotional turning point>
+Visual: <Photorealistic 9:16 scene description in English>
+
+Scene 5 | Emotion: warm
+Headline: <2-4 words>
+Narration: <Resolution / key moral lesson>
+Visual: <Photorealistic 9:16 scene description in English>
+
+Scene 6 | Emotion: excited
+Headline: <Follow & Subscribe>
+Narration: <Engaging closing question asking viewers to comment & follow>
+Visual: <Warm cinematic sunset / studio ending shot in English>`;
+
+const SAMPLE_FULL_SCRIPT = `Scene 1 | Emotion: excited
+Headline: অবিশ্বাস্য এক বিকেল!
+Narration: বিকেলের মিষ্টি রোদে বনের পাশ দিয়ে বাড়ি ফিরছিল ছোট্ট রাইসা, আর হঠাৎই ঘটল অদ্ভুত এক ঘটনা!
+Visual: Golden hour sunlight filtering through lush green Bengal village trees, young girl walking peacefully with flower basket
+
+Scene 2 | Emotion: suspense
+Headline: চালাক শিয়ালের ফাঁদ
+Narration: ঠিক তখনই ঝোপের আড়াল থেকে বেরিয়ে এল ধূর্ত শিয়াল টুকু! মিষ্টি হেসে বলল, ওই বনে নাকি সোনার খনি আছে!
+Visual: Clever orange fox peeking out from behind misty forest bushes at dusk, moody cinematic depth
+
+Scene 3 | Emotion: angry
+Headline: রাইসার সতর্ক দৃষ্টি
+Narration: কিন্তু রাইসা বোকা নয়! সে শিয়ালের লোভী চোখ দেখেই বুঝে ফেলল, শিয়াল আসলে তার ব্যাগের মিষ্টি ফলগুলো চুরি করতে চায়!
+Visual: Close up alert eyes in dramatic warm forest light, subtle shadows on dirt path
+
+Scene 4 | Emotion: loud
+Headline: বুদ্ধির কঠিন ধাঁধা!
+Narration: রাইসা সরাসরি বলল, আগে বলো পৃথিবীর সবচেয়ে দামি সম্পদ কী? শিয়াল আমতা আমতা করে কোনো উত্তরই দিতে পারল না!
+Visual: Brave silhouette standing tall under glowing forest canopy sunbeams, dramatic tension
+
+Scene 5 | Emotion: warm
+Headline: লজ্জিত শিয়ালের ভুল স্বীকার
+Narration: নিজের ভুল বুঝতে পেরে শিয়াল মাথা নিচু করে ক্ষমা চাইল। রাইসা হেসে নিজের ব্যাগ থেকে ফল ভাগ করে দিল!
+Visual: Warm sunlit woodland clearing with shared fruits on mossy rock, peaceful harmony
+
+Scene 6 | Emotion: excited
+Headline: সততাই আসল জয়!
+Narration: মনে রাখবেন, কাউকে ঠকিয়ে নয়—সততা আর বুদ্ধি দিয়েই সবার মন জয় করা যায়! গল্পটি ভালো লাগলে ফলো করে কমেন্টে জানান!
+Visual: Peaceful twilight sky over cozy Bengali village cottages, warm lantern glow`;
 
 const QUICK_TEMPLATES: Array<{
   label: string;
@@ -92,6 +167,11 @@ export default function QueuePage() {
   const [customLang, setCustomLang] = useState<"bn" | "en">("bn");
   const [customScenes, setCustomScenes] = useState(0);
   const [customTts, setCustomTts] = useState<"auto" | "gemini" | "piper" | "edge">("auto");
+  const [customInputMode, setCustomInputMode] = useState<"brief" | "full_script">("brief");
+  const [customAiEngine, setCustomAiEngine] = useState<"auto" | "ollama" | "gemini">("auto");
+  const [customQuality, setCustomQuality] = useState<"high" | "ultra">("high");
+  const [showPromptReadme, setShowPromptReadme] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
   const [customVoice, setCustomVoice] = useState<string>("");
   const [customAutoRender, setCustomAutoRender] = useState(true);
@@ -313,6 +393,9 @@ export default function QueuePage() {
           genre: customGenre,
           language: customLang,
           scene_count: Number(customScenes) > 0 ? Number(customScenes) : undefined,
+          input_mode: customInputMode,
+          ai_engine: customAiEngine,
+          quality: customQuality,
           tts_provider: customTts,
           voice: customVoice || undefined,
           auto_render: customAutoRender,
@@ -1017,18 +1100,108 @@ export default function QueuePage() {
             onSubmit={handleCustomSubmit}
             className="space-y-5 rounded-md border border-[#1E293B] bg-[#101624] p-5"
           >
-            <div>
-              <h2 className="text-base font-semibold text-[#F8FAFC]">
-                Custom Story &amp; AI Title-to-Video Creator
-              </h2>
-              <p className="mt-1 text-xs text-[#94A3B8]">
-                Pick a starter template or enter any title (even without details) and let Gemini generate scenes, voiceover, and motion graphics.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#F8FAFC]">
+                  Custom Story &amp; Full Script Studio
+                </h2>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  Enter a short idea or paste a complete multi-scene script — Local Ollama (qwen3.5:4b) &amp; Gemini turn every line into dynamic scenes with Gemini 3.8 human voiceover.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowPromptReadme((prev) => !prev)}
+                  className="min-h-[36px] border-[#334155] bg-[#090D16] text-xs text-[#67E8F9] hover:bg-[#161F33]"
+                >
+                  <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+                  {showPromptReadme ? "Hide AI Prompt README" : "External AI Prompt README"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(EXTERNAL_AI_README_PROMPT);
+                      setCopiedPrompt(true);
+                      setNotice("Copied External AI Master Prompt! Paste into ChatGPT/Claude/Gemini, then paste the result here.");
+                      setTimeout(() => setCopiedPrompt(false), 2500);
+                    } catch {
+                      setError("Clipboard permission denied.");
+                    }
+                  }}
+                  className="min-h-[36px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE] hover:bg-[#06B6D4]/20"
+                >
+                  {copiedPrompt ? (
+                    <Check className="mr-1.5 h-3.5 w-3.5 text-[#10B981]" />
+                  ) : (
+                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  {copiedPrompt ? "Copied Prompt!" : "Copy AI Prompt"}
+                </Button>
+              </div>
             </div>
 
-            {/* Quick One-Click Templates */}
-            <div className="space-y-2">
-              <div className="text-xs font-medium text-[#94A3B8]">Quick Templates</div>
+            {showPromptReadme && (
+              <div className="space-y-2.5 rounded-md border border-[#06B6D4]/30 bg-[#090D16] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-medium text-[#67E8F9]">
+                    README — Copy this prompt to ChatGPT / Claude / Gemini to generate a full story or tech script, then paste the output into Full Script Mode below:
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setCustomInputMode("full_script");
+                      setCustomGenre("story");
+                      setCustomTitle("রাইসা ও চালাক শিয়ালের গল্প");
+                      setCustomDetails(SAMPLE_FULL_SCRIPT);
+                      setCustomScenes(6);
+                      setNotice("Loaded sample 6-scene full story script — ready to customize or generate!");
+                    }}
+                    className="h-7 border-[#334155] bg-[#101624] px-2.5 text-[11px] text-[#CBD5E1]"
+                  >
+                    <FileText className="mr-1 h-3 w-3" /> Load Sample Full Script
+                  </Button>
+                </div>
+                <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded border border-[#1E293B] bg-[#101624] p-3 font-mono text-[11px] leading-relaxed text-[#CBD5E1]">
+                  {EXTERNAL_AI_README_PROMPT}
+                </pre>
+              </div>
+            )}
+
+            {/* Input Mode & Quick One-Click Templates */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex rounded-md border border-[#1E293B] bg-[#090D16] p-1">
+                <button
+                  type="button"
+                  onClick={() => setCustomInputMode("brief")}
+                  className={`rounded px-3 py-1.5 text-xs font-medium transition-colors ${
+                    customInputMode === "brief"
+                      ? "bg-[#06B6D4] text-[#041016]"
+                      : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                  }`}
+                >
+                  Short Idea / Brief
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCustomInputMode("full_script")}
+                  className={`rounded px-3 py-1.5 text-xs font-medium transition-colors ${
+                    customInputMode === "full_script"
+                      ? "bg-[#06B6D4] text-[#041016]"
+                      : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                  }`}
+                >
+                  Paste Full Script (AI / Manual)
+                </button>
+              </div>
+
               <div className="flex flex-wrap gap-2">
                 {QUICK_TEMPLATES.map((tpl) => (
                   <button
@@ -1041,7 +1214,7 @@ export default function QueuePage() {
                       setCustomScenes(tpl.scenes);
                       setCustomLang("bn");
                     }}
-                    className="min-h-[36px] rounded-md border border-[#334155] bg-[#090D16] px-3 text-xs font-medium text-[#CBD5E1] hover:border-[#06B6D4] hover:text-[#F8FAFC]"
+                    className="min-h-[34px] rounded-md border border-[#334155] bg-[#090D16] px-2.5 text-xs font-medium text-[#CBD5E1] hover:border-[#06B6D4] hover:text-[#F8FAFC]"
                   >
                     {tpl.label}
                   </button>
@@ -1108,20 +1281,49 @@ export default function QueuePage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="custom-details">
-                Story Plot / Video Details (Optional — leave blank to auto-generate from Title)
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="custom-details">
+                  {customInputMode === "full_script"
+                    ? "Full Scene-by-Scene Script / Complete Story (AI preserves every scene, emotion & dialogue)"
+                    : "Story Plot / Video Details (Optional — leave blank to auto-generate from Title)"}
+                </Label>
+                {customDetails.trim() && (
+                  <span className="font-mono text-[11px] text-[#64748B]">
+                    {customDetails.trim().split(/\s+/).length} words
+                  </span>
+                )}
+              </div>
               <Textarea
                 id="custom-details"
-                rows={4}
-                placeholder="Click 'AI Expand' above or write characters, plot points, dialogue, moral, or tech notes..."
+                rows={customInputMode === "full_script" ? 9 : 4}
+                placeholder={
+                  customInputMode === "full_script"
+                    ? "Paste the complete multi-scene script from ChatGPT / Claude / Gemini (up to 12,000 chars)..."
+                    : "Click 'AI Expand' above or write characters, plot points, dialogue, moral, or tech notes..."
+                }
                 value={customDetails}
                 onChange={(e) => setCustomDetails(e.target.value)}
                 className="bg-[#090D16] border-[#1E293B]"
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-ai-engine">Script AI Brain</Label>
+                <select
+                  id="custom-ai-engine"
+                  value={customAiEngine}
+                  onChange={(e) =>
+                    setCustomAiEngine(e.target.value as "auto" | "ollama" | "gemini")
+                  }
+                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                >
+                  <option value="auto">Auto Best (Gemini + Local Ollama)</option>
+                  <option value="ollama">Local AI Full Power (Ollama qwen3.5:4b)</option>
+                  <option value="gemini">Cloud Gemini (gemini-3.5-flash-lite)</option>
+                </select>
+              </div>
+
               <div className="space-y-1.5">
                 <Label htmlFor="custom-scenes">Scene Count (Dynamic 4–8)</Label>
                 <select
@@ -1140,6 +1342,23 @@ export default function QueuePage() {
               </div>
 
               <div className="space-y-1.5">
+                <Label htmlFor="custom-quality">Render Quality</Label>
+                <select
+                  id="custom-quality"
+                  value={customQuality}
+                  onChange={(e) =>
+                    setCustomQuality(e.target.value === "ultra" ? "ultra" : "high")
+                  }
+                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                >
+                  <option value="high">High 1080p (12M VideoToolbox)</option>
+                  <option value="ultra">Ultra 1080p (15M Master)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1.5">
                 <Label htmlFor="custom-tts">Voice Engine</Label>
                 <select
                   id="custom-tts"
@@ -1147,10 +1366,10 @@ export default function QueuePage() {
                   onChange={(e) => setCustomTts(e.target.value as "auto" | "gemini" | "piper" | "edge")}
                   className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
                 >
-                  <option value="auto">Auto (Gemini Human Studio)</option>
-                  <option value="gemini">Gemini Live / 3.8 Human</option>
-                  <option value="piper">Local M1 Neural (Instant)</option>
-                  <option value="edge">Edge-TTS (Free Neural)</option>
+                  <option value="auto">Auto (Gemini 3.8 Human Studio)</option>
+                  <option value="gemini">Gemini 3.8 / Live Human Only</option>
+                  <option value="piper">Local M1 Neural (Offline)</option>
+                  <option value="edge">Edge-TTS (Backup)</option>
                 </select>
               </div>
 

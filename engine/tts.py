@@ -11,8 +11,9 @@ import subprocess
 import threading
 import time
 import wave
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 import edge_tts
 import httpx
@@ -514,7 +515,6 @@ def _synthesize_gemini_scene(
     for idx, voice in enumerate(candidates):
         if ai_router.is_tts_rate_limited():
             raise RuntimeError("Gemini TTS quota cooldown active")
-        is_custom_voice = voice.startswith("voice_") or voice.startswith("voicekey_")
         style = str(prof["gemini_style"])
         try:
             ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)

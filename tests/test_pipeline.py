@@ -197,6 +197,7 @@ def test_custom_story_script_endpoint(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setattr("api.main.sqlite_store", test_store)
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
 
     with TestClient(app) as client:
         res = client.post(
@@ -224,6 +225,7 @@ def test_expand_brief_and_custom_empty_details(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr("api.main.sqlite_store", test_store)
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
 
     with TestClient(app) as client:
         exp_res = client.post(
@@ -703,4 +705,142 @@ def test_scene_director_bespoke_palettes_and_motifs(monkeypatch: pytest.MonkeyPa
         assert plan[i]["palette_name"] != plan[i + 1]["palette_name"]
         assert plan[i]["layout"] != plan[i + 1]["layout"]
         assert "<svg" in plan[i]["motif_svg"]
+
+
+def test_non_commerce_cta_guard_and_job_progress(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from agent.script_gen import _enforce_safety_constraints, _infer_genre
+    from api.main import app
+    from core.db import SQLiteStore
+    from core.models import GeneratedScript, SceneDraft
+
+    assert _infer_genre("রাইসা ও চালাক শিয়ালের গল্প", "Moral story", "tech") == "story"
+    assert _infer_genre("Perplexity Nvidia $35B", "Tech funding", "tech") == "tech"
+
+    dirty = GeneratedScript(
+        title="Raisa Fox Story",
+        language="bn",
+        hook="গল্পের শুরুটা দারুণ ছিল!",
+        seo_description="Moral story about Raisa and the clever fox",
+        hashtags=["#Shorts", "#BanglaStory", "#Moral"],
+        scenes=[
+            SceneDraft(order_no=1, duration_sec=4.0, narration_text="নদীর তীরে সুন্দর গ্রামে থাকত রাইসা!", on_screen_headline="শুরু", on_screen_subtext="সাব", template_type="product_showcase_card", visual_prompt="forest fox lantern", motion="zoom_in_fast"),
+            SceneDraft(order_no=2, duration_sec=4.0, narration_text="হঠাৎ বনের ভেতর চালাক শিয়াল এলো!", on_screen_headline="শুরু", on_screen_subtext="নতুন মোড়", template_type="news_headline_card", visual_prompt="forest fox glow", motion="pan_up"),
+            SceneDraft(order_no=3, duration_sec=4.0, narration_text="বুদ্ধির জোরে রাইসা শিয়ালকে হারিয়ে দিল!", on_screen_headline="চূড়ান্ত মোড়", on_screen_subtext="বুদ্ধির জয়", template_type="news_headline_card", visual_prompt="village night lantern", motion="slide_left"),
+            SceneDraft(order_no=4, duration_sec=4.0, narration_text="অর্ডার করতে ইনবক্স করুন বা মেসেজ দিন!", on_screen_headline="এখনই অর্ডার করুন!", on_screen_subtext="দাম জানতে কমেন্ট করুন", template_type="cta_outro_card", visual_prompt="outro sunset glow", motion="static_clean"),
+        ],
+    )
+    clean = _enforce_safety_constraints(dirty, has_product=False)
+    assert clean.scenes[0].template_type != "product_showcase_card"
+    assert clean.scenes[0].on_screen_headline != clean.scenes[1].on_screen_headline
+    assert clean.scenes[1].template_type != clean.scenes[2].template_type
+    assert "অর্ডার" not in clean.scenes[3].on_screen_headline
+    assert "অর্ডার" not in clean.scenes[3].narration_text
+
+    test_store = SQLiteStore(tmp_path / "jobs.db")
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    jid = test_store.create_job("render_script", {"script_id": 1})
+    test_store.set_job_progress(jid, 55, "Visuals 3/5", "Halfway rendered")
+    j_row = test_store.query_one("SELECT * FROM jobs WHERE id = ?", (jid,))
+    assert j_row is not None
+    assert j_row["progress_pct"] == 55
+    assert j_row["stage_label"] == "Visuals 3/5"
+
+    test_store.execute("UPDATE jobs SET status = 'failed' WHERE id = ?", (jid,))
+    with TestClient(app) as client:
+        r = client.post(f"/api/jobs/{jid}/retry")
+        assert r.status_code == 200
+        assert r.json()["retried"] is True
+        new_j = client.get(f"/api/jobs/{r.json()['job_id']}").json()
+        assert new_j["status"] == "queued"
+        assert new_j["progress_pct"] == 0
+
+
+def test_custom_full_script_and_local_ollama_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent.script_gen import generate_custom_script
+    from core.db import SQLiteStore
+
+    test_store = SQLiteStore(tmp_path / "ollama_custom.db")
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+
+    seen_ollama: dict[str, str] = {}
+
+    def _fake_ollama(prompt: str, system: str = "") -> dict[str, object]:
+        seen_ollama["prompt"] = prompt
+        return {
+            "title": "Raisa Full Script Local #Shorts",
+            "language": "bn",
+            "hook": "শুনুন দারুণ গল্প!",
+            "seo_description": "Full script local test",
+            "hashtags": ["#Shorts", "#BanglaStory", "#Ollama"],
+            "scenes": [
+                {
+                    "order_no": 1,
+                    "duration_sec": 4.2,
+                    "narration_text": "বিকেলের মিষ্টি রোদে রাইসা বনে গেল!",
+                    "on_screen_headline": "গল্পের শুরু",
+                    "on_screen_subtext": "রাইসার যাত্রা",
+                    "template_type": "hook_title_card",
+                    "visual_prompt": "sunlit village forest path girl",
+                    "use_broll": False,
+                    "motion": "zoom_in_fast",
+                    "emotion": "excited",
+                },
+                {
+                    "order_no": 2,
+                    "duration_sec": 4.4,
+                    "narration_text": "হঠাৎ এক চালাক শিয়াল পথ আটকে দাঁড়াল!",
+                    "on_screen_headline": "শিয়ালের ফাঁদ",
+                    "on_screen_subtext": "রহস্যময় দেখা",
+                    "template_type": "news_headline_card",
+                    "visual_prompt": "orange fox peeking behind forest bushes",
+                    "use_broll": True,
+                    "motion": "zoom_in_slow",
+                    "emotion": "suspense",
+                },
+                {
+                    "order_no": 3,
+                    "duration_sec": 4.5,
+                    "narration_text": "কিন্তু রাইসা বুদ্ধি দিয়ে শিয়ালের চালাকি ধরে ফেলল!",
+                    "on_screen_headline": "বুদ্ধির জয়",
+                    "on_screen_subtext": "সততার শক্তি",
+                    "template_type": "comparison_split_card",
+                    "visual_prompt": "sunbeams glowing over woodland trail",
+                    "use_broll": True,
+                    "motion": "pan_up",
+                    "emotion": "warm",
+                },
+                {
+                    "order_no": 4,
+                    "duration_sec": 4.0,
+                    "narration_text": "গল্পটি ভালো লাগলে চ্যানেলটি ফলো করে কমেন্টে জানান!",
+                    "on_screen_headline": "ফলো ও সাবস্ক্রাইব!",
+                    "on_screen_subtext": "কমেন্টে আপনার মতামত দিন",
+                    "template_type": "cta_outro_card",
+                    "visual_prompt": "cozy village twilight glow",
+                    "use_broll": False,
+                    "motion": "static_clean",
+                    "emotion": "excited",
+                },
+            ],
+        }
+
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", _fake_ollama)
+
+    res = generate_custom_script(
+        title="রাইসা ও চালাক শিয়াল",
+        details="Scene 1: রাইসা বনে যায়। Scene 2: শিয়াল আসে। Scene 3: বুদ্ধির জয়। Scene 4: ফলো করুন।",
+        genre="story",
+        language="bn",
+        scene_count=4,
+        input_mode="full_script",
+        ai_engine="ollama",
+    )
+    assert res["provider"].startswith("ollama/")
+    assert "FULL SCRIPT PRESERVATION" in seen_ollama["prompt"]
+    assert res["scene_count"] == 4
 

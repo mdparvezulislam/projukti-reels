@@ -6,8 +6,9 @@ import json
 import shutil
 import subprocess
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 from core.ai_router import heavy_stage_lock
 from core.config import settings

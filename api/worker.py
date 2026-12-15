@@ -176,18 +176,23 @@ class PipelineWorker:
 
             elif jtype == "generate_custom":
                 sc_raw = payload.get("scene_count")
-                sqlite_store.set_job_progress(job_id, 35, "Crafting custom AI storyboard")
+                ai_eng = str(payload.get("ai_engine") or "auto")
+                sqlite_store.set_job_progress(
+                    job_id, 35, f"Crafting AI storyboard ({ai_eng})"
+                )
                 res = generate_custom_script(
                     title=payload["title"],
-                    details=payload["details"],
+                    details=payload.get("details", ""),
                     genre=payload.get("genre", "story"),
                     language=payload.get("language", "bn"),
                     scene_count=int(sc_raw) if sc_raw else None,
+                    input_mode=payload.get("input_mode", "brief"),
+                    ai_engine=ai_eng,  # type: ignore[arg-type]
                 )
                 sqlite_store.set_job_progress(
                     job_id,
                     90 if payload.get("auto_render", True) else 100,
-                    f"Custom {res['genre']} script #{res['script_id']} ready",
+                    f"Custom {res['genre']} script #{res['script_id']} ready ({res['provider']})",
                     f"Generated custom {res['genre']} script #{res['script_id']} via {res['provider']}",
                 )
                 if payload.get("auto_render", True):
@@ -197,6 +202,7 @@ class PipelineWorker:
                             "script_id": res["script_id"],
                             "tts_provider": payload.get("tts_provider"),
                             "voice": payload.get("voice"),
+                            "quality": payload.get("quality", "high"),
                         },
                     )
 

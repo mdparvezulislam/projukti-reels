@@ -133,15 +133,18 @@ class GeneratePipelineRequest(BaseModel):
 
 
 class CustomScriptRequest(BaseModel):
-    """API request to generate a custom story or custom-topic reel."""
+    """API request to generate a custom story or full pasted-script reel."""
 
     title: str = Field(min_length=2, max_length=120)
-    details: str = Field(default="", max_length=4000)
+    details: str = Field(default="", max_length=12000)
     genre: Literal["tech", "story", "news", "tutorial"] = "story"
     language: Literal["bn", "en"] = "bn"
     scene_count: int | None = Field(default=None, ge=4, le=8)
+    input_mode: Literal["brief", "full_script"] = "brief"
+    ai_engine: Literal["auto", "ollama", "gemini"] = "auto"
     tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
+    quality: Literal["standard", "high", "ultra"] = "high"
     auto_render: bool = True
 
 
