@@ -71,6 +71,7 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
         raise ValueError(f"Scene {scene_id} not found for script {script_id}")
 
     genre = str(script.get("genre") or "tech")
+    clean_cinema = str(script.get("source_mode") or "") == "pro_video_edit"
     product_ctx: dict[str, Any] | None = None
     if script.get("product_id"):
         prod = sqlite_store.query_one(
@@ -116,8 +117,39 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                     broll_uri = ""
                     broll_video_path = ""
                     transparent_hud = False
-
                     source_clip = str(scene.get("source_clip_path") or "").strip()
+
+                    # In pro_video_edit clean cinema mode, body scenes keep pure unobstructed footage
+                    if (
+                        clean_cinema
+                        and order_no > 1
+                        and scene.get("template_type") != "cta_outro_card"
+                        and source_clip
+                        and Path(source_clip).exists()
+                    ):
+                        stale_png = out_dir / f"scene_{order_no:02d}.png"
+                        if stale_png.exists():
+                            stale_png.unlink(missing_ok=True)
+                        sqlite_store.execute(
+                            "UPDATE scenes SET visual_path = ? WHERE id = ?",
+                            (source_clip, int(scene["id"])),
+                        )
+                        sqlite_store.execute(
+                            """
+                            INSERT INTO assets (scene_id, asset_type, path, license_type, source_url, copyright_safe, created_at)
+                            VALUES (?, ?, ?, 'original_template', ?, 1, ?)
+                            """,
+                            (
+                                int(scene["id"]),
+                                "rendered_video",
+                                source_clip,
+                                "local_pro_clip",
+                                utcnow_iso(),
+                            ),
+                        )
+                        rendered.append({"scene_id": int(scene["id"]), "visual_path": source_clip})
+                        continue
+
                     if source_clip and Path(source_clip).exists():
                         broll_video_path = source_clip
                         transparent_hud = True
@@ -146,6 +178,7 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                         subtext=scene.get("on_screen_subtext") or scene["narration_text"][:130],
                         broll_image_uri=broll_uri,
                         transparent_hud=transparent_hud,
+                        clean_cinema=clean_cinema,
                         product=product_ctx,
                     )
 

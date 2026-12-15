@@ -49,6 +49,7 @@ export interface ScriptItem {
   source_ingest_id?: number | null;
   hook_framework?: string;
   source_mode?: string;
+  burn_captions?: number | null;
   created_at: string;
   updated_at: string;
   scenes?: SceneItem[];
@@ -204,6 +205,7 @@ export interface SourceIngestItem {
     key_details?: string[];
     emotional_tone?: string;
     recommended_framework?: string;
+    has_burned_captions?: boolean;
   };
   status: string;
   error_message: string;

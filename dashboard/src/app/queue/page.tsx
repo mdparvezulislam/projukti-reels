@@ -122,6 +122,7 @@ export default function QueuePage() {
   const [enhanceQuality, setEnhanceQuality] = useState<boolean>(true);
   const [paceSpeed, setPaceSpeed] = useState<number>(1.04);
   const [includeCtaOutro, setIncludeCtaOutro] = useState<boolean>(true);
+  const [burnCaptionsMode, setBurnCaptionsMode] = useState<"auto" | "on" | "off">("auto");
 
   const loadAll = useCallback(async () => {
     try {
@@ -429,6 +430,8 @@ export default function QueuePage() {
             enhance_quality: enhanceQuality,
             pace_speed: paceSpeed,
             include_cta_outro: includeCtaOutro,
+            burn_captions:
+              burnCaptionsMode === "auto" ? null : burnCaptionsMode === "on",
           }),
         }
       );
@@ -855,6 +858,24 @@ export default function QueuePage() {
               </label>
             </div>
 
+            <div>
+              <label htmlFor="remix-captions" className="mb-1 block text-xs text-[#94A3B8]">
+                Captions Overlay
+              </label>
+              <select
+                id="remix-captions"
+                value={burnCaptionsMode}
+                onChange={(e) =>
+                  setBurnCaptionsMode(e.target.value as "auto" | "on" | "off")
+                }
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="auto">Auto (Skip if Video Has Captions)</option>
+                <option value="off">Off (Clean Cinema Video)</option>
+                <option value="on">On (Borderless Kinetic Text)</option>
+              </select>
+            </div>
+
             <div className="flex items-end pb-1">
               <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
                 <input
@@ -903,6 +924,11 @@ export default function QueuePage() {
                           <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
                             {ing.duration_sec.toFixed(1)}s
                           </span>
+                          {ing.analysis?.has_burned_captions ? (
+                            <Badge variant="outline" className="border-[#F59E0B]/40 font-mono text-[10px] uppercase text-[#F59E0B]">
+                              Captions Detected · Auto Skip
+                            </Badge>
+                          ) : null}
                         </div>
                         <h3 className="text-sm font-semibold text-[#F8FAFC]">
                           {ing.title || ing.source_url}

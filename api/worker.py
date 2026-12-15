@@ -213,6 +213,7 @@ class PipelineWorker:
                     margin_v=int(payload.get("margin_v", 380)),
                     use_mlx_whisper=bool(payload.get("use_mlx_whisper", False)),
                     quality=quality,  # type: ignore[arg-type]
+                    burn_captions=payload.get("burn_captions"),
                 )
                 sqlite_store.append_job_log(
                     job_id, f"FFmpeg VideoToolbox ({quality}) render #{r_res['render_id']} complete"
@@ -331,6 +332,7 @@ class PipelineWorker:
                     enhance_quality=bool(payload.get("enhance_quality", True)),
                     pace_speed=float(payload.get("pace_speed", 1.04)),
                     include_cta_outro=bool(payload.get("include_cta_outro", True)),
+                    burn_captions=payload.get("burn_captions"),
                 )
                 sqlite_store.append_job_log(
                     job_id,
@@ -344,6 +346,7 @@ class PipelineWorker:
                                 "script_id": s_item["script_id"],
                                 "tts_provider": payload.get("tts_provider"),
                                 "voice": payload.get("voice"),
+                                "burn_captions": payload.get("burn_captions"),
                                 "use_mlx_whisper": bool(
                                     payload.get("audio_mix_mode", "source_original") == "source_original"
                                 ),

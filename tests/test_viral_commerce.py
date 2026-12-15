@@ -534,6 +534,41 @@ def test_pro_editor_silence_trim_upload_storage_cleanup_and_copy(
         assert script_data["scenes"][0]["template_type"] == "viral_hook_pill"
         assert script_data["scenes"][0]["audio_mix_mode"] == "source_original"
 
+        # 4b. Verify auto-skip captions when source video already has burned-in subtitles
+        meta["has_burned_captions"] = True
+        test_store.execute(
+            "UPDATE source_ingests SET analysis_json = ? WHERE id = ?",
+            (json.dumps(meta), ingest_id),
+        )
+        gen_nocap = client.post(
+            f"/api/ingest/{ingest_id}/generate-reels",
+            json={
+                "mode": "pro_video_edit",
+                "framing_mode": "auto_fill",
+                "audio_mix_mode": "source_original",
+                "auto_render": False,
+                "trim_silence": True,
+                "burn_captions": None,
+            },
+        )
+        assert gen_nocap.status_code == 200
+        sid_nocap = gen_nocap.json()["scripts"][0]["script_id"]
+        script_nocap = client.get(f"/api/scripts/{sid_nocap}").json()
+        assert script_nocap["burn_captions"] == 0
+
+        # Force burn_captions=True explicitly overrides auto-skip
+        gen_forcecap = client.post(
+            f"/api/ingest/{ingest_id}/generate-reels",
+            json={
+                "mode": "pro_video_edit",
+                "auto_render": False,
+                "burn_captions": True,
+            },
+        )
+        assert gen_forcecap.status_code == 200
+        sid_forcecap = gen_forcecap.json()["scripts"][0]["script_id"]
+        assert client.get(f"/api/scripts/{sid_forcecap}").json()["burn_captions"] == 1
+
         # 5. Generate viral post copy
         copy_res = client.post(
             "/api/publish/generate-copy",

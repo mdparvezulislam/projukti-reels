@@ -14,8 +14,8 @@ from core.db import sqlite_store, utcnow_iso
 from engine.captions import build_ass_subtitles, build_caption_overlay_concat
 from engine.tts import probe_duration_sec, synthesize_script_audio
 
-XFADE_SEC = 0.22
-XFADE_TYPES = ["fade", "slideleft", "smoothleft", "fadeblack", "wipeleft"]
+XFADE_SEC = 0.28
+XFADE_TYPES = ["zoomin", "smoothleft", "hblur", "radial", "slideright", "circleopen", "fadefast"]
 
 QUALITY_PRESETS: dict[str, dict[str, str]] = {
     "standard": {"clip": "6M", "concat": "8M", "final": "10M", "grade": ""},
@@ -23,13 +23,13 @@ QUALITY_PRESETS: dict[str, dict[str, str]] = {
         "clip": "8M",
         "concat": "10M",
         "final": "12M",
-        "grade": "unsharp=3:3:0.25:3:3:0.0,eq=contrast=1.02:saturation=1.04,",
+        "grade": "unsharp=3:3:0.25:3:3:0.0,eq=contrast=1.03:saturation=1.05,vignette=PI/7,",
     },
     "ultra": {
         "clip": "10M",
         "concat": "13M",
         "final": "15M",
-        "grade": "unsharp=3:3:0.4:3:3:0.0,eq=contrast=1.04:saturation=1.07,",
+        "grade": "unsharp=3:3:0.4:3:3:0.0,eq=contrast=1.05:saturation=1.08,vignette=PI/7,",
     },
 }
 
@@ -135,12 +135,22 @@ def render_script_video(
     margin_v: int = 380,
     use_mlx_whisper: bool = False,
     quality: Literal["standard", "high", "ultra"] = "high",
+    burn_captions: bool | None = None,
 ) -> dict[str, Any]:
-    """Assemble scenes, studio-mastered voice, BGM ducking, SFX, and Bangla/EN captions."""
+    """Assemble scenes, studio-mastered voice, BGM ducking, SFX, and optional captions."""
     preset = QUALITY_PRESETS.get(quality, QUALITY_PRESETS["high"])
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
+
+    if burn_captions is not None:
+        effective_burn_captions = bool(burn_captions)
+    elif script.get("burn_captions") is not None:
+        effective_burn_captions = bool(int(script["burn_captions"]))
+    else:
+        effective_burn_captions = True
+
+    clean_cinema = str(script.get("source_mode") or "") == "pro_video_edit"
 
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
@@ -176,13 +186,16 @@ def render_script_video(
     # Use proportional syllable-weighted captions unless explicit mlx-whisper alignment is requested
     effective_whisper = use_mlx_whisper
 
-    ass_path = build_ass_subtitles(
-        script_id=script_id,
-        out_ass=work_dir / "captions.ass",
-        font_scale=font_scale,
-        margin_v=margin_v,
-        use_mlx_whisper=effective_whisper,
-    )
+    ass_path_str = ""
+    if effective_burn_captions:
+        ass_path = build_ass_subtitles(
+            script_id=script_id,
+            out_ass=work_dir / "captions.ass",
+            font_scale=font_scale,
+            margin_v=margin_v,
+            use_mlx_whisper=effective_whisper,
+        )
+        ass_path_str = str(ass_path)
 
     scene_clips: list[Path] = []
     scene_durations: list[float] = []
@@ -211,13 +224,39 @@ def render_script_video(
                 raise FileNotFoundError(f"Visual missing for scene {order_no}: {visual_src}")
 
             clip_mp4 = clips_dir / f"scene_{order_no:02d}.mp4"
-            if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
-                # Composite transparent broadcast HUD over moving footage (keep source clips vivid!)
-                bg_eq = (
-                    "fps=30"
-                    if scene.get("source_clip_path")
-                    else "fps=30,eq=brightness=-0.04:saturation=0.95"
+            is_source_clip = bool(scene.get("source_clip_path"))
+            safe_dur = max(1.0, clip_dur)
+            if idx % 2 == 0:
+                ae_motion = (
+                    f"scale=w='1080+72*min(1\\,t/{safe_dur:.2f})':h='1920+128*min(1\\,t/{safe_dur:.2f})'"
+                    f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
                 )
+            else:
+                ae_motion = (
+                    f"scale=w='1080+72*(1-min(1\\,t/{safe_dur:.2f}))':h='1920+128*(1-min(1\\,t/{safe_dur:.2f}))'"
+                    f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
+                )
+
+            if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
+                # Composite transparent kinetic HUD over moving footage
+                bg_chain = (
+                    f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+                    f"{ae_motion},fps=30"
+                    if is_source_clip
+                    else (
+                        "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+                        "fps=30,eq=brightness=-0.04:saturation=0.95"
+                    )
+                )
+                if clean_cinema and order_no == 1:
+                    fade_out_st = max(1.2, min(2.6, clip_dur - 0.5))
+                    hud_chain = (
+                        f"[1:v]format=rgba,"
+                        f"fade=t=in:st=0.05:d=0.25:alpha=1,"
+                        f"fade=t=out:st={fade_out_st:.2f}:d=0.35:alpha=1[hud]"
+                    )
+                else:
+                    hud_chain = "[1:v]format=rgba[hud]"
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y",
@@ -226,9 +265,9 @@ def render_script_video(
                         "-t", f"{clip_dur:.3f}",
                         "-filter_complex",
                         (
-                            f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-                            f"crop=1080:1920,{bg_eq}[bg];"
-                            f"[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                            f"[0:v]{bg_chain}[bg];"
+                            f"{hud_chain};"
+                            f"[bg][hud]overlay=0:0:shortest=1,format=yuv420p[vout]"
                         ),
                         "-map", "[vout]", "-an",
                         "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
@@ -236,15 +275,20 @@ def render_script_video(
                     ]
                 )
             elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
+                vf_body = (
+                    f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+                    f"tpad=stop_mode=clone:stop_duration=12,{ae_motion},fps=30,format=yuv420p"
+                    if is_source_clip
+                    else (
+                        "scale=1080:1920:force_original_aspect_ratio=increase,"
+                        "crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=12,format=yuv420p"
+                    )
+                )
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y", "-i", str(visual_src),
                         "-t", f"{clip_dur:.3f}",
-                        "-vf",
-                        (
-                            "scale=1080:1920:force_original_aspect_ratio=increase,"
-                            "crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=12,format=yuv420p"
-                        ),
+                        "-vf", vf_body,
                         "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
                         str(clip_mp4),
                     ]
@@ -379,35 +423,50 @@ def render_script_video(
         audio_cmd.extend(["-c:a", "pcm_s16le", str(mixed_audio)])
         _run_ffmpeg(audio_cmd)
 
-        # Build Chromium-shaped RGBA PNG caption overlay track
-        cap_concat = build_caption_overlay_concat(
-            script_id=script_id,
-            out_dir=work_dir,
-            total_duration=total_duration,
-            font_scale=font_scale,
-            use_mlx_whisper=effective_whisper,
-        )
-        overlay_y = max(1260, 1920 - margin_v - 210)
-
-        # Overlay captions + mux with VideoToolbox (unique filename per render so deletes never break siblings)
         render_uid = uuid.uuid4().hex[:6]
         final_mp4 = work_dir / f"projukti_reel_{script_id}_{render_uid}.mp4"
-        _run_ffmpeg(
-            [
-                "ffmpeg", "-y",
-                "-i", str(raw_video),
-                "-f", "concat", "-safe", "0", "-i", str(cap_concat),
-                "-i", str(mixed_audio),
-                "-filter_complex",
-                f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,{preset['grade']}format=yuv420p[vout]",
-                "-map", "[vout]", "-map", "2:a:0",
-                "-c:v", "h264_videotoolbox", "-b:v", preset["final"], "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k",
-                "-movflags", "+faststart",
-                "-shortest",
-                str(final_mp4),
-            ]
-        )
+        if effective_burn_captions:
+            # Build Chromium-shaped RGBA PNG caption overlay track
+            cap_concat = build_caption_overlay_concat(
+                script_id=script_id,
+                out_dir=work_dir,
+                total_duration=total_duration,
+                font_scale=font_scale,
+                use_mlx_whisper=effective_whisper,
+            )
+            overlay_y = max(1260, 1920 - margin_v - 210)
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y",
+                    "-i", str(raw_video),
+                    "-f", "concat", "-safe", "0", "-i", str(cap_concat),
+                    "-i", str(mixed_audio),
+                    "-filter_complex",
+                    f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,{preset['grade']}format=yuv420p[vout]",
+                    "-map", "[vout]", "-map", "2:a:0",
+                    "-c:v", "h264_videotoolbox", "-b:v", preset["final"], "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart",
+                    "-shortest",
+                    str(final_mp4),
+                ]
+            )
+        else:
+            # Clean cinema export without duplicate caption overlay
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y",
+                    "-i", str(raw_video),
+                    "-i", str(mixed_audio),
+                    "-vf", f"{preset['grade']}format=yuv420p",
+                    "-map", "0:v:0", "-map", "1:a:0",
+                    "-c:v", "h264_videotoolbox", "-b:v", preset["final"], "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart",
+                    "-shortest",
+                    str(final_mp4),
+                ]
+            )
 
         # Thumbnail at 1.0s
         thumb_jpg = work_dir / f"thumb_{script_id}_{render_uid}.jpg"
@@ -427,7 +486,7 @@ def render_script_video(
             duration_sec, resolution, status, created_at
         ) VALUES (?, ?, ?, ?, ?, '1080x1920', 'rendered', ?)
         """,
-        (script_id, str(final_mp4), str(thumb_jpg), str(ass_path), final_dur, utcnow_iso()),
+        (script_id, str(final_mp4), str(thumb_jpg), ass_path_str, final_dur, utcnow_iso()),
     )
     sqlite_store.execute(
         "UPDATE scripts SET status = 'rendered', updated_at = ? WHERE id = ?",
@@ -439,7 +498,7 @@ def render_script_video(
         "script_id": script_id,
         "final_mp4": str(final_mp4),
         "thumbnail_path": str(thumb_jpg),
-        "captions_ass_path": str(ass_path),
+        "captions_ass_path": ass_path_str,
         "duration_sec": final_dur,
         "resolution": "1080x1920",
     }

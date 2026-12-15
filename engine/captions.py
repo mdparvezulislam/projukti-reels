@@ -252,7 +252,7 @@ def build_caption_overlay_concat(
     en_font = fonts_dir / "Inter-Variable.ttf"
     bn_src = f"file://{bn_font}" if bn_font.exists() else ""
     en_src = f"file://{en_font}" if en_font.exists() else ""
-    font_px = int(round(48 * font_scale))
+    font_px = int(round(54 * font_scale))
 
     base_css = f"""
     @font-face {{
@@ -273,21 +273,23 @@ def build_caption_overlay_concat(
       font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
     }}
     .pill {{
-      max-width: 890px;
-      margin-right: 48px;
-      padding: 20px 38px;
-      border-radius: 22px;
-      background: rgba(9, 13, 22, 0.88);
-      border: 1.5px solid rgba(34, 211, 238, 0.45);
+      max-width: 900px;
+      margin-right: 40px;
+      padding: 8px 18px;
+      background: transparent;
+      border: none;
       font-size: {font_px}px;
-      line-height: 1.32;
-      font-weight: 700;
+      line-height: 1.24;
+      font-weight: 900;
       text-align: center;
-      color: #F8FAFC;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+      -webkit-text-stroke: 8px #090D16;
+      paint-order: stroke fill;
+      text-shadow: 0 6px 22px rgba(0, 0, 0, 0.95);
     }}
     .active {{
-      color: #22D3EE;
+      color: #FACC15;
+    }}
       text-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
     }}
     """

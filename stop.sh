@@ -43,13 +43,21 @@ stop_port() {
 
 stop_pid_file "$PID_DIR/api.pid" "FastAPI backend"
 stop_pid_file "$PID_DIR/dashboard.pid" "Next.js dashboard"
+stop_pid_file "$PID_DIR/ollama.pid" "Ollama LLM server"
 stop_port 8000 "FastAPI backend"
 stop_port 3000 "Next.js dashboard"
 
-# Catch any detached workspace uvicorn or next processes whose listening socket already closed
+if command -v brew >/dev/null 2>&1 && brew services list 2>/dev/null | grep -q "^ollama\s\+started"; then
+  echo "Stopping Homebrew Ollama service..."
+  brew services stop ollama >/dev/null 2>&1 || true
+fi
+stop_port 11434 "Ollama LLM server"
+
+# Catch any detached workspace uvicorn, next, or ollama processes whose listening socket already closed
 pkill -f "$ROOT_DIR/.venv/bin/uvicorn api.main:app" 2>/dev/null || true
 pkill -f "$ROOT_DIR/dashboard.*next" 2>/dev/null || true
+pkill -f "ollama serve" 2>/dev/null || true
 sleep 0.5
 pkill -9 -f "$ROOT_DIR/.venv/bin/uvicorn api.main:app" 2>/dev/null || true
 
-echo "Projukti Reels Studio stopped."
+echo "Projukti Reels Studio & Ollama stopped."

@@ -341,6 +341,7 @@ def _persist_script(
     hook_framework: str = "auto",
     source_mode: str = "ai_original",
     scene_extras: dict[int, dict[str, Any]] | None = None,
+    burn_captions: int | None = None,
 ) -> dict[str, Any]:
     now = utcnow_iso()
     extras = scene_extras or {}
@@ -351,8 +352,8 @@ def _persist_script(
                 topic_id, title, language, genre, hook, seo_description,
                 hashtags_json, body_json, scene_count, status,
                 product_id, source_ingest_id, hook_framework, source_mode,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)
+                burn_captions, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 topic_id,
@@ -368,6 +369,7 @@ def _persist_script(
                 source_ingest_id,
                 hook_framework,
                 source_mode,
+                burn_captions,
                 now,
                 now,
             ),
@@ -1053,6 +1055,7 @@ def generate_scripts_from_ingest(
     enhance_quality: bool = True,
     pace_speed: float = 1.04,
     include_cta_outro: bool = True,
+    burn_captions: bool | None = None,
 ) -> list[dict[str, Any]]:
     """Create 1..3 viral Facebook Reels from an analyzed YouTube/Facebook video or local upload."""
     ingest = sqlite_store.query_one("SELECT * FROM source_ingests WHERE id = ?", (ingest_id,))
@@ -1085,6 +1088,14 @@ def generate_scripts_from_ingest(
         effective_audio_mix = "tts_only"
     elif not has_audio_stream and effective_audio_mix != "tts_only":
         effective_audio_mix = "tts_only"
+
+    # Skip adding extra captions whenever source video already has burned-in subtitles
+    if burn_captions is not None:
+        eff_burn_captions = 1 if burn_captions else 0
+    elif bool(meta.get("has_burned_captions", False)):
+        eff_burn_captions = 0
+    else:
+        eff_burn_captions = 1
 
     prod = (
         sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (product_id,))
@@ -1259,6 +1270,7 @@ def generate_scripts_from_ingest(
                 hook_framework=fw,
                 source_mode="pro_video_edit",
                 scene_extras=extras_map,
+                burn_captions=eff_burn_captions,
             )
             created_pro.append(persisted)
 
@@ -1492,6 +1504,7 @@ def generate_scripts_from_ingest(
             hook_framework=fw,
             source_mode=mode,
             scene_extras=scene_extras,
+            burn_captions=eff_burn_captions,
         )
         created.append(persisted)
 

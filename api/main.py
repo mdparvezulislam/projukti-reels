@@ -779,6 +779,7 @@ def api_generate_from_ingest(ingest_id: int, req: GenerateFromIngestRequest) -> 
             enhance_quality=req.enhance_quality,
             pace_speed=req.pace_speed,
             include_cta_outro=req.include_cta_outro,
+            burn_captions=req.burn_captions,
         )
         return {"status": "completed", "scripts": created}
 

@@ -204,7 +204,8 @@ def analyze_ingest_for_viral_hooks(
             f"that demonstrate the biggest reveal, problem-solution, shock value, or visual product proof.\n"
             f"2. Estimate focus_x_pct (15..85) where the main subject/product is horizontally centered in the frames.\n"
             f"3. Provide both a punchy Dhaka-Bangla 3-second hook (suggested_hook_bn) and English hook (suggested_hook_en) for each moment.\n"
-            f"4. Pick the strongest recommended_framework for Facebook Reels reach."
+            f"4. Pick the strongest recommended_framework for Facebook Reels reach.\n"
+            f"5. Inspect the frames carefully: set has_burned_captions=true ONLY if subtitles/captions are already permanently burned onto the video frames."
         )
         # Fast-fail model cascade: gemini-4-hydrogen (frames+text) -> gemini-3.5-flash-lite (frames+text)
         for candidate_model in (settings.gemini_vision_model, settings.gemini_fast_model):
@@ -242,6 +243,7 @@ def analyze_ingest_for_viral_hooks(
         "product_or_topic": analysis.product_or_topic,
         "key_details": analysis.key_details,
         "emotional_tone": analysis.emotional_tone,
+        "has_burned_captions": bool(analysis.has_burned_captions),
         "recommended_framework": analysis.recommended_framework,
     }
     sqlite_store.execute(

@@ -6,8 +6,32 @@ PID_DIR="$ROOT_DIR/out/pids"
 LOG_DIR="$ROOT_DIR/out/logs"
 API_PORT=8000
 WEB_PORT=3000
+OLLAMA_PORT=11434
 
 mkdir -p "$PID_DIR" "$LOG_DIR"
+
+spawn_detached() {
+  local workdir="$1"
+  local logfile="$2"
+  local pidfile="$3"
+  shift 3
+  python3 - "$workdir" "$logfile" "$pidfile" "$@" <<'PY'
+import os, subprocess, sys
+workdir, logfile, pidfile, *cmd = sys.argv[1:]
+with open(logfile, "ab", buffering=0) as logf, open(os.devnull, "rb") as devnull:
+    proc = subprocess.Popen(
+        cmd,
+        cwd=workdir,
+        stdin=devnull,
+        stdout=logf,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        close_fds=True,
+    )
+    with open(pidfile, "w") as pf:
+        pf.write(str(proc.pid))
+PY
+}
 
 is_port_listening() {
   lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -34,16 +58,24 @@ if [[ ! -f "$ROOT_DIR/db/projukti.db" ]]; then
   (cd "$ROOT_DIR" && uv run python -m scripts.init_db)
 fi
 
+if is_port_listening "$OLLAMA_PORT"; then
+  echo "Ollama already running on http://127.0.0.1:$OLLAMA_PORT"
+elif command -v ollama >/dev/null 2>&1; then
+  echo "Starting local Ollama server on http://127.0.0.1:$OLLAMA_PORT ..."
+  spawn_detached "$ROOT_DIR" "$LOG_DIR/ollama.log" "$PID_DIR/ollama.pid" ollama serve
+  wait_for_url "http://127.0.0.1:$OLLAMA_PORT/api/tags" "Ollama LLM server" 15 || {
+    echo "Warning: Ollama did not respond cleanly; check $LOG_DIR/ollama.log"
+  }
+else
+  echo "Warning: ollama binary not found; falling back to Gemini cloud only."
+fi
+
 if is_port_listening "$API_PORT"; then
   echo "Backend already running on http://127.0.0.1:$API_PORT"
 else
   echo "Starting FastAPI backend on http://127.0.0.1:$API_PORT ..."
-  (
-    cd "$ROOT_DIR"
-    nohup uv run uvicorn api.main:app --host 127.0.0.1 --port "$API_PORT" \
-      > "$LOG_DIR/api.log" 2>&1 < /dev/null &
-    echo $! > "$PID_DIR/api.pid"
-  )
+  spawn_detached "$ROOT_DIR" "$LOG_DIR/api.log" "$PID_DIR/api.pid" \
+    uv run uvicorn api.main:app --host 127.0.0.1 --port "$API_PORT"
   wait_for_url "http://127.0.0.1:$API_PORT/api/health" "FastAPI backend" 20 || {
     tail -n 30 "$LOG_DIR/api.log" || true
     exit 1
@@ -54,12 +86,8 @@ if is_port_listening "$WEB_PORT"; then
   echo "Dashboard already running on http://127.0.0.1:$WEB_PORT"
 else
   echo "Starting Next.js 16 dashboard on http://127.0.0.1:$WEB_PORT ..."
-  (
-    cd "$ROOT_DIR/dashboard"
-    nohup env NODE_ENV=development ./node_modules/.bin/next dev --hostname 127.0.0.1 --port "$WEB_PORT" \
-      > "$LOG_DIR/dashboard.log" 2>&1 < /dev/null &
-    echo $! > "$PID_DIR/dashboard.pid"
-  )
+  spawn_detached "$ROOT_DIR/dashboard" "$LOG_DIR/dashboard.log" "$PID_DIR/dashboard.pid" \
+    env NODE_ENV=development ./node_modules/.bin/next dev --hostname 127.0.0.1 --port "$WEB_PORT"
   wait_for_url "http://127.0.0.1:$WEB_PORT/queue" "Next.js dashboard" 30 || {
     tail -n 30 "$LOG_DIR/dashboard.log" || true
     exit 1
@@ -70,7 +98,8 @@ echo ""
 echo "Projukti Reels Studio is running:"
 echo "  Dashboard : http://127.0.0.1:$WEB_PORT"
 echo "  API Docs  : http://127.0.0.1:$API_PORT/docs"
-echo "  Logs      : $LOG_DIR/{api.log,dashboard.log}"
+echo "  Ollama    : http://127.0.0.1:$OLLAMA_PORT"
+echo "  Logs      : $LOG_DIR/{api.log,dashboard.log,ollama.log}"
 echo "  Stop      : ./stop.sh"
 
 if [[ "${1:-}" == "--open" ]] && command -v open >/dev/null 2>&1; then

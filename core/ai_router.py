@@ -143,6 +143,7 @@ class AIRouter:
                             "prompt": prompt,
                             "format": "json",
                             "stream": False,
+                            "think": False,
                             "keep_alive": 0,
                             "options": {"num_ctx": 4096, "temperature": 0.3},
                         },

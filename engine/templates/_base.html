@@ -125,7 +125,9 @@
   .bg-vignette {
     position: absolute;
     inset: 0;
-    background: {% if transparent_hud %}
+    background: {% if clean_cinema %}
+      linear-gradient(180deg, rgba(9, 13, 22, 0.42) 0%, rgba(9, 13, 22, 0.0) 18%, rgba(9, 13, 22, 0.0) 84%, rgba(9, 13, 22, 0.48) 100%)
+    {% elif transparent_hud %}
       linear-gradient(180deg, rgba(9, 13, 22, 0.78) 0%, rgba(9, 13, 22, 0.04) 26%, rgba(9, 13, 22, 0.04) 68%, rgba(9, 13, 22, 0.84) 100%)
     {% else %}
       radial-gradient(circle at 30% 25%, var(--accent-soft), transparent 55%),
@@ -242,6 +244,7 @@
     <div class="bg-vignette"></div>
 
     <div>
+      {% if not clean_cinema %}
       <div class="topbar">
         <div class="brand">
           <div class="eq-bars" aria-hidden="true">
@@ -260,6 +263,7 @@
           <div class="progress-seg {% if i <= order_no %}active{% endif %}"></div>
         {% endfor %}
       </div>
+      {% endif %}
     </div>
 
     <div class="content">

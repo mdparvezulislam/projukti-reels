@@ -310,6 +310,8 @@ class SQLiteStore:
                     conn.execute(
                         "ALTER TABLE scripts ADD COLUMN source_mode TEXT NOT NULL DEFAULT 'ai_original'"
                     )
+                if "burn_captions" not in cols:
+                    conn.execute("ALTER TABLE scripts ADD COLUMN burn_captions INTEGER")
 
                 scene_cols = {
                     row["name"]

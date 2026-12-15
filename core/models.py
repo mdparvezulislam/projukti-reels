@@ -201,6 +201,10 @@ class ViralIngestAnalysis(BaseModel):
     product_or_topic: str = Field(max_length=240)
     key_details: list[str] = Field(default_factory=list, max_length=8)
     emotional_tone: str = Field(default="excited", max_length=80)
+    has_burned_captions: bool = Field(
+        default=False,
+        description="True if the source video frames already show burned-in subtitles/captions.",
+    )
     recommended_framework: HookFramework = "curiosity_secret"
     viral_moments: list[ViralMomentCandidate] = Field(min_length=1, max_length=4)
 
@@ -234,6 +238,7 @@ class GenerateFromIngestRequest(BaseModel):
     enhance_quality: bool = True
     pace_speed: float = Field(default=1.04, ge=0.9, le=1.25)
     include_cta_outro: bool = True
+    burn_captions: bool | None = None
 
 
 class GenerateCopyRequest(BaseModel):
@@ -330,6 +335,7 @@ class RenderStartRequest(BaseModel):
     regenerate_voices: bool = False
     regenerate_visuals: bool = False
     use_mlx_whisper: bool = False
+    burn_captions: bool | None = None
 
 
 class SceneRewriteRequest(BaseModel):
