@@ -123,6 +123,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     progress_pct INTEGER NOT NULL DEFAULT 0,
     stage_label TEXT NOT NULL DEFAULT '',
     logs TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL DEFAULT '',
+    finished_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -374,6 +376,8 @@ class SQLiteStore:
                 for col_sql in (
                     "progress_pct INTEGER NOT NULL DEFAULT 0",
                     "stage_label TEXT NOT NULL DEFAULT ''",
+                    "started_at TEXT NOT NULL DEFAULT ''",
+                    "finished_at TEXT NOT NULL DEFAULT ''",
                 ):
                     col_name = col_sql.split()[0]
                     if col_name not in job_cols:

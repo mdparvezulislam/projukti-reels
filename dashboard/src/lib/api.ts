@@ -106,6 +106,8 @@ export interface JobItem {
   attempts: number;
   progress_pct?: number;
   stage_label?: string;
+  started_at?: string;
+  finished_at?: string;
   logs: string;
   created_at: string;
   updated_at: string;

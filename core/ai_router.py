@@ -83,7 +83,7 @@ class AIRouter:
             return client
 
     def _gemini_v1(self) -> genai.Client:
-        return self._get_client("v1", timeout_ms=60_000)
+        return self._get_client("v1", timeout_ms=45_000, fast_fail=True)
 
     def _gemini_v1beta(self, timeout_ms: int = 60_000) -> genai.Client:
         return self._get_client("v1beta", timeout_ms=timeout_ms)

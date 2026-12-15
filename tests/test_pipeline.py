@@ -331,6 +331,7 @@ def test_scene_crud_ai_rewrite_and_tts_fallback(
     monkeypatch.setattr("engine.tts.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.settings.out_dir", tmp_path / "out")
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
 
     async def _noop_loop(self) -> None:
         return None
@@ -548,6 +549,7 @@ def test_scene_emotion_persistence_and_profiles(
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
 
     assert _resolve_live_voice("bn-in-assistant-1") == "Kore"
     assert _resolve_live_voice("Kore") == "Kore"
@@ -598,6 +600,7 @@ def test_gender_inference_pure_gemini_live_and_voice_propagation(
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
     monkeypatch.setattr("core.ai_router.settings.out_dir", tmp_path / "out")
     monkeypatch.setattr("engine.tts.settings.out_dir", tmp_path / "out")
 
