@@ -102,11 +102,19 @@ def collect_timeline_words(
             except Exception:
                 scene_words = []
 
-        if not scene_words and use_mlx_whisper and audio_path and audio_path.exists():
-            try:
-                scene_words = _transcribe_mlx_whisper(audio_path, lang)
-            except Exception:
-                scene_words = []
+        if not scene_words and use_mlx_whisper:
+            src_clip = Path(scene["source_clip_path"]) if scene.get("source_clip_path") else None
+            src_wav = src_clip.with_suffix(".wav") if src_clip else None
+            stt_target = (
+                src_wav
+                if (scene.get("audio_mix_mode") == "source_original" and src_wav and src_wav.exists())
+                else audio_path
+            )
+            if stt_target and stt_target.exists():
+                try:
+                    scene_words = _transcribe_mlx_whisper(stt_target, lang)
+                except Exception:
+                    scene_words = []
 
         if not scene_words:
             scene_words = _proportional_fallback_words(scene["narration_text"], dur)

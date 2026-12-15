@@ -408,3 +408,153 @@ def test_ecommerce_multipage_publish_autopilot_and_group_share(
         analytics = client.get("/api/analytics").json()
         assert analytics["reach"]["by_hook"][0]["hook_framework"] == "price_offer_shock"
         assert analytics["reach"]["by_hour"][0]["hour"] == 21
+
+
+def test_pro_editor_silence_trim_upload_storage_cleanup_and_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test_store = SQLiteStore(tmp_path / "pro.db")
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("agent.hook_extractor.sqlite_store", test_store)
+    monkeypatch.setattr("agent.video_ingestor.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.settings.out_dir", tmp_path / "out")
+    monkeypatch.setattr("api.main.settings.assets_dir", tmp_path / "assets")
+    monkeypatch.setattr("agent.script_gen.settings.out_dir", tmp_path / "out")
+    monkeypatch.setattr("api.main.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+
+    # 1. Create a vertical 720x1280 video with speech-tone + 1.2s middle silence + speech-tone
+    src_mp4 = tmp_path / "sample_pro.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=#06B6D4:s=720x1280:d=5.0",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1.8",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=44100:cl=stereo:d=1.4",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=520:duration=1.8",
+            "-filter_complex",
+            "[1:a][2:a][3:a]concat=n=3:v=0:a=1[a]",
+            "-map",
+            "0:v",
+            "-map",
+            "[a]",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            str(src_mp4),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    from engine.clipper import build_reframe_vf, detect_active_intervals, extract_reframed_clip
+
+    # Vertical source with auto_fill should NOT shrink into blur_pad box
+    vf_vert = build_reframe_vf("auto_fill", src_width=720, src_height=1280)
+    assert "boxblur" not in vf_vert
+    assert "crop=1080:1920" in vf_vert
+
+    intervals = detect_active_intervals(src_mp4, 0.0, 5.0)
+    assert len(intervals) >= 2  # Silence in middle split cleanly
+
+    trimmed_clip = tmp_path / "trimmed_pro.mp4"
+    out_mp4, out_wav = extract_reframed_clip(
+        src_mp4,
+        start_sec=0.0,
+        end_sec=5.0,
+        out_mp4=trimmed_clip,
+        framing_mode="auto_fill",
+        trim_silence=True,
+        enhance_quality=True,
+        pace_speed=1.05,
+        master_voice=True,
+    )
+    assert out_mp4.exists()
+    assert out_wav is not None and out_wav.exists()
+
+    with TestClient(app) as client:
+        # 2. Setup Unique Store BD
+        st_res = client.post("/api/commerce/setup-uniquestorebd")
+        assert st_res.status_code == 200
+        assert st_res.json()["shop_url"] == "https://uniquestorebd.top/"
+
+        # 3. Upload local video file synchronously via API
+        up_res = client.post(
+            "/api/ingest/upload-video",
+            data={"title": "Demo Pro Upload", "use_mlx_whisper": "false", "sync": "true"},
+            files={"file": ("demo.mp4", src_mp4.read_bytes(), "video/mp4")},
+        )
+        assert up_res.status_code == 200
+        ingest_id = up_res.json()["ingest"]["id"]
+        # Simulate Whisper speech detection so pro_video_edit preserves original voice
+        meta = json.loads(
+            test_store.query_one("SELECT analysis_json FROM source_ingests WHERE id = ?", (ingest_id,))[
+                "analysis_json"
+            ]
+        )
+        meta["has_voice"] = True
+        test_store.execute(
+            "UPDATE source_ingests SET transcript_text = 'Great product demo', analysis_json = ? WHERE id = ?",
+            (json.dumps(meta), ingest_id),
+        )
+
+        # 4. Generate pro_video_edit script keeping original voice & minimal hook pill
+        gen_res = client.post(
+            f"/api/ingest/{ingest_id}/generate-reels",
+            json={
+                "mode": "pro_video_edit",
+                "framing_mode": "auto_fill",
+                "audio_mix_mode": "source_original",
+                "auto_render": False,
+                "trim_silence": True,
+            },
+        )
+        assert gen_res.status_code == 200
+        sid = gen_res.json()["scripts"][0]["script_id"]
+        script_data = client.get(f"/api/scripts/{sid}").json()
+        assert script_data["source_mode"] == "pro_video_edit"
+        assert script_data["scenes"][0]["template_type"] == "viral_hook_pill"
+        assert script_data["scenes"][0]["audio_mix_mode"] == "source_original"
+
+        # 5. Generate viral post copy
+        copy_res = client.post(
+            "/api/publish/generate-copy",
+            json={"script_id": sid, "target_platform": "facebook_page", "language": "bn"},
+        )
+        assert copy_res.status_code == 200
+        copy_body = copy_res.json()
+        assert len(copy_body["title_options"]) == 3
+        assert "https://uniquestorebd.top/" in copy_body["first_comment_cta"]
+
+        # 6. Storage stats & cleanup keeping final MP4s intact
+        rdir = tmp_path / "out" / "renders" / f"script_{sid}"
+        (rdir / "clips").mkdir(parents=True, exist_ok=True)
+        (rdir / "clips" / "tmp_clip.mp4").write_bytes(b"1" * 2048)
+        final_mp4 = rdir / f"projukti_reel_{sid}_abc123.mp4"
+        final_mp4.write_bytes(b"2" * 4096)
+
+        stats_before = client.get("/api/storage/stats").json()
+        assert stats_before["total_bytes"] > 0
+
+        clean_res = client.post("/api/storage/cleanup", json={"scope": "temp_caches"}).json()
+        assert clean_res["deleted_files"] >= 1
+        assert final_mp4.exists()
+        assert not (rdir / "clips").exists()

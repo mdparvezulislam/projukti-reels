@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
@@ -35,7 +35,11 @@ from agent.script_gen import (
     generate_scripts_from_ingest,
     move_script_scene,
 )
-from agent.video_ingestor import detect_video_platform, ingest_video_link
+from agent.video_ingestor import (
+    detect_video_platform,
+    ingest_local_video_file,
+    ingest_video_link,
+)
 from agent.voice_stylist import (
     activate_voice_profile,
     delete_voice_profile,
@@ -55,6 +59,8 @@ from core.models import (
     DesignVoiceRequest,
     DestinationCreateRequest,
     ExpandBriefRequest,
+    GenerateCopyRequest,
+    GeneratedSocialCopy,
     GenerateFromIngestRequest,
     GeneratePipelineRequest,
     GroupShareUpdateRequest,
@@ -66,6 +72,7 @@ from core.models import (
     SceneRewriteRequest,
     SceneUpdateRequest,
     SettingsUpdateRequest,
+    StorageCleanupRequest,
     SynthesizeVoicesRequest,
     VideoLinkIngestRequest,
 )
@@ -667,6 +674,80 @@ def api_ingest_video_link(req: VideoLinkIngestRequest) -> dict[str, Any]:
     return {"mode": "queued", "ingest_id": ingest_id, "job_id": job_id, "platform": platform}
 
 
+@app.post("/api/ingest/upload-video")
+async def api_upload_video_ingest(
+    file: Annotated[UploadFile, File(...)],
+    title: Annotated[str, Form()] = "",
+    use_mlx_whisper: Annotated[bool, Form()] = True,
+    product_id: Annotated[int | None, Form()] = None,
+    sync: Annotated[bool, Form()] = False,
+) -> dict[str, Any]:
+    """Upload a local video file (.mp4/.mov/.mkv/.webm) to store locally & run Pro Video Editor."""
+    orig_name = file.filename or "upload.mp4"
+    ext = Path(orig_name).suffix.lower() or ".mp4"
+    if ext not in {".mp4", ".mov", ".mkv", ".webm", ".m4v"}:
+        raise HTTPException(
+            status_code=400, detail="Supported formats: .mp4, .mov, .mkv, .webm, .m4v"
+        )
+
+    clean_title = (title or Path(orig_name).stem).strip()[:280]
+    ingest_id = sqlite_store.execute(
+        """
+        INSERT INTO source_ingests (source_url, platform, title, status, created_at)
+        VALUES (?, 'upload', ?, 'queued', ?)
+        """,
+        (f"upload://{orig_name}", clean_title, utcnow_iso()),
+    )
+    work_dir = settings.out_dir / "ingests" / f"ingest_{ingest_id}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    target_path = work_dir / f"source{ext}"
+
+    total_bytes = 0
+    max_bytes = 500 * 1024 * 1024
+    with target_path.open("wb") as out_f:
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            total_bytes += len(chunk)
+            if total_bytes > max_bytes:
+                out_f.close()
+                target_path.unlink(missing_ok=True)
+                sqlite_store.execute("DELETE FROM source_ingests WHERE id = ?", (ingest_id,))
+                raise HTTPException(status_code=400, detail="Video file exceeds 500 MB limit.")
+            out_f.write(chunk)
+
+    if sync:
+        try:
+            row = ingest_local_video_file(
+                target_path,
+                title=clean_title,
+                use_mlx_whisper=use_mlx_whisper,
+                ingest_id=ingest_id,
+            )
+            analyzed = analyze_ingest_for_viral_hooks(int(row["id"]), product_id=product_id)
+            return {"mode": "sync", "ingest": _hydrate_ingest(analyzed)}
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    job_id = sqlite_store.create_job(
+        "ingest_uploaded_video",
+        {
+            "ingest_id": ingest_id,
+            "video_path": str(target_path),
+            "title": clean_title,
+            "use_mlx_whisper": use_mlx_whisper,
+            "product_id": product_id,
+        },
+    )
+    return {
+        "mode": "queued",
+        "ingest_id": ingest_id,
+        "job_id": job_id,
+        "platform": "upload",
+    }
+
+
 @app.post("/api/ingest/{ingest_id}/reanalyze")
 def api_reanalyze_ingest(ingest_id: int, product_id: int | None = None) -> dict[str, Any]:
     try:
@@ -694,6 +775,10 @@ def api_generate_from_ingest(ingest_id: int, req: GenerateFromIngestRequest) -> 
             moment_index=req.moment_index,
             scene_count=req.scene_count,
             use_gemini_omni=req.use_gemini_omni,
+            trim_silence=req.trim_silence,
+            enhance_quality=req.enhance_quality,
+            pace_speed=req.pace_speed,
+            include_cta_outro=req.include_cta_outro,
         )
         return {"status": "completed", "scripts": created}
 
@@ -1067,6 +1152,270 @@ def update_group_share_status(task_id: int, req: GroupShareUpdateRequest) -> dic
         (req.status, shared_at, task_id),
     )
     return sqlite_store.query_one("SELECT * FROM group_share_tasks WHERE id = ?", (task_id,)) or {}
+
+
+# --- AI Viral Post Copy Generator (Title, Page Caption, Group Caption, Hashtags) ---
+
+
+@app.post("/api/publish/generate-copy")
+def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
+    """Generate high-reach Facebook Reels / Group / Shorts titles, captions, and order CTA."""
+    script: dict[str, Any] | None = None
+    if req.render_id is not None:
+        r = sqlite_store.query_one("SELECT script_id FROM renders WHERE id = ?", (req.render_id,))
+        if r:
+            script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (int(r["script_id"]),))
+    elif req.script_id is not None:
+        script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (req.script_id,))
+
+    pid = req.product_id or (script.get("product_id") if script else None)
+    prod = sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (int(pid),)) if pid else None
+
+    shop_name = sqlite_store.get_setting("SHOP_NAME", "Unique Store BD") or "Unique Store BD"
+    shop_url = sqlite_store.get_setting("SHOP_URL", "https://uniquestorebd.top/") or "https://uniquestorebd.top/"
+
+    title_txt = str(script.get("title") or (prod["name"] if prod else shop_name)) if script else (prod["name"] if prod else shop_name)
+    hook_txt = str(script.get("hook") or "") if script else ""
+    scenes = (
+        sqlite_store.query_all("SELECT narration_text FROM scenes WHERE script_id = ? ORDER BY order_no", (int(script["id"]),))
+        if script
+        else []
+    )
+    spoken = " ".join(s["narration_text"] for s in scenes)[:1400]
+    prod_info = (
+        f"Product: {prod['name']} | Regular: {prod['regular_price']} {prod['currency']} | "
+        f"Offer: {prod['offer_price']} {prod['currency']} | Benefits: {prod['benefits_json']} | "
+        f"Keyword: {prod['cta_keyword']} | Order URL: {prod['order_url'] or shop_url}"
+        if prod
+        else f"Shop: {shop_name} | Website: {shop_url}"
+    )
+
+    if ai_router.has_gemini():
+        lang_txt = "natural Bangladeshi Dhaka Bangla (bn-BD)" if req.language == "bn" else "punchy English"
+        prompt = (
+            f"Generate viral social media posting copy for {req.target_platform} in {lang_txt}.\n"
+            f"Video Title: {title_txt}\n"
+            f"Hook: {hook_txt}\n"
+            f"Spoken Content: {spoken}\n"
+            f"E-Commerce Store Info: {prod_info}\n\n"
+            f"Rules:\n"
+            f"1. Provide 3 scroll-stopping title_options.\n"
+            f"2. page_caption MUST be concise, engaging, end with a Comment Keyword CTA, and contain ZERO external URLs (links hurt FB Reels reach!).\n"
+            f"3. group_caption should feel conversational for Bangladeshi e-commerce Facebook Groups.\n"
+            f"4. first_comment_cta should include the exact order URL ({prod['order_url'] if prod and prod.get('order_url') else shop_url}), offer price, and inbox prompt.\n"
+            f"5. Return 5-8 relevant hashtags including #UniqueStoreBD #Bangladesh #Reels."
+        )
+        try:
+            res = ai_router.gemini_structured(
+                prompt=prompt,
+                schema_cls=GeneratedSocialCopy,
+                model=settings.gemini_fast_model,
+            )
+            return res.model_dump()
+        except Exception:
+            pass
+
+    kw = prod["cta_keyword"] if prod else "DAM"
+    offer = f"মাত্র {prod['offer_price']} {prod['currency']}" if prod and prod.get("offer_price") else "সেরা অফারে"
+    order_link = (prod["order_url"] if prod and prod.get("order_url") else shop_url)
+    if req.language == "bn":
+        return GeneratedSocialCopy(
+            title_options=[
+                f"🔥 {title_txt[:65]}",
+                f"৯০% মানুষ এটা জানত না! {title_txt[:50]}",
+                f"⚡ {offer} — {title_txt[:55]}",
+            ],
+            page_caption=(
+                f"🔥 {hook_txt or title_txt}\n\n"
+                f"✅ সেরা কোয়ালিটি এখন {shop_name}-তে ({offer})!\n"
+                f"👇 দাম ও অর্ডার লিংক পেতে কমেন্টে '{kw}' লিখুন বা First Comment দেখুন!"
+            ),
+            group_caption=(
+                f"ভাই/আপু, যারা ভালো মানের {title_txt[:45]} খুঁজছেন তারা ভিডিওটা শেষ পর্যন্ত দেখুন! "
+                f"{offer} স্টক থাকা অবস্থায় নিতে ইনবক্স বা কমেন্টে '{kw}' লিখুন।"
+            ),
+            first_comment_cta=f"🛒 সরাসরি অর্ডার করুন ({shop_name}): {order_link} | অফার: {offer} | ইনবক্স করুন বা '{kw}' লিখুন!",
+            hashtags=["#UniqueStoreBD", "#FacebookReels", "#Bangladesh", "#ViralGadgets", "#OfferBD"],
+        ).model_dump()
+
+    return GeneratedSocialCopy(
+        title_options=[
+            f"🔥 {title_txt[:65]}",
+            f"Watch before buying! {title_txt[:50]}",
+            f"Best Deal at {shop_name}: {title_txt[:45]}",
+        ],
+        page_caption=(
+            f"🔥 {hook_txt or title_txt}\n\n"
+            f"✅ Available now at {shop_name}!\n"
+            f"👇 Comment '{kw}' or check the First Comment for the direct order link!"
+        ),
+        group_caption=(
+            f"Check out this quick demo of {title_txt}! Comment '{kw}' if you want the current offer & delivery details."
+        ),
+        first_comment_cta=f"🛒 Order directly at {shop_name}: {order_link}",
+        hashtags=["#UniqueStoreBD", "#Reels", "#SmartGadgets", "#Bangladesh", "#Viral"],
+    ).model_dump()
+
+
+# --- Unique Store BD Shop Setup & Storage Cleanup ---
+
+
+@app.post("/api/commerce/setup-uniquestorebd")
+def setup_uniquestore_bd() -> dict[str, Any]:
+    """Idempotently configure Unique Store BD (https://uniquestorebd.top/) shop defaults."""
+    sqlite_store.set_setting("SHOP_NAME", "Unique Store BD", is_secret=False)
+    sqlite_store.set_setting("SHOP_URL", "https://uniquestorebd.top/", is_secret=False)
+    sqlite_store.set_setting(
+        "DEFAULT_HASHTAGS", "#UniqueStoreBD #Bangladesh #Reels #SmartGadgets #Viral", is_secret=False
+    )
+
+    page = sqlite_store.query_one(
+        "SELECT id FROM destinations WHERE name = 'Unique Store BD Official Page'"
+    )
+    if not page:
+        sqlite_store.execute(
+            """
+            INSERT INTO destinations (
+                dest_type, name, external_id, url, access_token, niche, language,
+                daily_limit, default_hashtags, default_cta, enabled, created_at
+            ) VALUES ('facebook_page', 'Unique Store BD Official Page', '', 'https://uniquestorebd.top/', '', 'ecommerce', 'bn', 6, '#UniqueStoreBD #Bangladesh #Reels #Offer', 'অর্ডার করতে কমেন্টে DAM লিখুন অথবা uniquestorebd.top ভিজিট করুন!', 1, ?)
+            """,
+            (utcnow_iso(),),
+        )
+    return {
+        "ok": True,
+        "shop_name": "Unique Store BD",
+        "shop_url": "https://uniquestorebd.top/",
+    }
+
+
+def _dir_size_bytes(path: Path) -> tuple[int, int]:
+    if not path.exists():
+        return 0, 0
+    total_b = 0
+    count = 0
+    for f in path.rglob("*"):
+        if f.is_file():
+            total_b += f.stat().st_size
+            count += 1
+    return total_b, count
+
+
+def _storage_snapshot() -> dict[str, Any]:
+    buckets = {
+        "ingests": settings.out_dir / "ingests",
+        "renders": settings.out_dir / "renders",
+        "visuals": settings.out_dir / "visuals",
+        "audio": settings.out_dir / "audio",
+        "qc_fix": settings.out_dir / "qc_fix",
+        "stock": settings.assets_dir / "stock",
+        "products": settings.out_dir / "products",
+    }
+    breakdown: dict[str, dict[str, Any]] = {}
+    total_bytes = 0
+    total_files = 0
+    for name, folder in buckets.items():
+        sz, cnt = _dir_size_bytes(folder)
+        total_bytes += sz
+        total_files += cnt
+        breakdown[name] = {
+            "bytes": sz,
+            "mb": round(sz / (1024 * 1024), 2),
+            "files": cnt,
+        }
+    return {
+        "total_bytes": total_bytes,
+        "total_mb": round(total_bytes / (1024 * 1024), 2),
+        "total_files": total_files,
+        "breakdown": breakdown,
+    }
+
+
+@app.get("/api/storage/stats")
+def api_storage_stats() -> dict[str, Any]:
+    return _storage_snapshot()
+
+
+@app.post("/api/storage/cleanup")
+def api_storage_cleanup(req: StorageCleanupRequest) -> dict[str, Any]:
+    """Reclaim disk space by removing temp caches, old ingests, or failed renders safely."""
+    before = _storage_snapshot()
+    deleted_files = 0
+
+    def _rm_file(p: Path) -> None:
+        nonlocal deleted_files
+        if p.is_file():
+            p.unlink(missing_ok=True)
+            deleted_files += 1
+
+    if req.scope in {"temp_caches", "all_safe"}:
+        # Remove intermediate render artifacts while preserving final projukti_reel_*.mp4 and thumb_*.jpg
+        renders_root = settings.out_dir / "renders"
+        if renders_root.exists():
+            for sdir in renders_root.glob("script_*"):
+                for sub_name in ("clips", "qc_frames", "caption_frames"):
+                    sub = sdir / sub_name
+                    if sub.is_dir():
+                        deleted_files += sum(1 for f in sub.rglob("*") if f.is_file())
+                        shutil.rmtree(sub, ignore_errors=True)
+                for tmp_name in ("video_raw.mp4", "voice_full.wav", "audio_master.wav", "voice_concat.txt", "captions.txt"):
+                    _rm_file(sdir / tmp_name)
+
+        qc_fix_root = settings.out_dir / "qc_fix"
+        if qc_fix_root.exists():
+            deleted_files += sum(1 for f in qc_fix_root.rglob("*") if f.is_file())
+            shutil.rmtree(qc_fix_root, ignore_errors=True)
+
+        vis_root = settings.out_dir / "visuals"
+        if vis_root.exists():
+            for ext in ("*.webm", "*.html"):
+                for f in vis_root.rglob(ext):
+                    _rm_file(f)
+
+        stock_root = settings.assets_dir / "stock"
+        if stock_root.exists():
+            for f in stock_root.rglob("studio_bg_*.png"):
+                _rm_file(f)
+
+        ing_root = settings.out_dir / "ingests"
+        if ing_root.exists():
+            for idir in ing_root.glob("ingest_*"):
+                for sub_name in ("clips", "frames"):
+                    sub = idir / sub_name
+                    if sub.is_dir():
+                        deleted_files += sum(1 for f in sub.rglob("*") if f.is_file())
+                        shutil.rmtree(sub, ignore_errors=True)
+
+    if req.scope in {"failed_renders", "all_safe"}:
+        failed = sqlite_store.query_all(
+            "SELECT id, final_mp4, thumbnail_path FROM renders WHERE qc_passed = 0"
+        )
+        for r in failed:
+            if r.get("final_mp4"):
+                _safe_unlink(str(r["final_mp4"]))
+                deleted_files += 1
+            if r.get("thumbnail_path"):
+                _safe_unlink(str(r["thumbnail_path"]))
+            sqlite_store.execute("DELETE FROM renders WHERE id = ?", (int(r["id"]),))
+
+    if req.scope in {"old_ingests", "all_safe"}:
+        ing_root = settings.out_dir / "ingests"
+        if ing_root.exists():
+            deleted_files += sum(1 for f in ing_root.rglob("*") if f.is_file())
+            shutil.rmtree(ing_root, ignore_errors=True)
+        sqlite_store.execute(
+            "UPDATE source_ingests SET local_video_path = '', local_audio_path = '', status = 'cleaned'"
+        )
+
+    after = _storage_snapshot()
+    freed_mb = round(max(0.0, float(before["total_mb"]) - float(after["total_mb"])), 2)
+    return {
+        "scope": req.scope,
+        "deleted_files": deleted_files,
+        "freed_mb": freed_mb,
+        "before": before,
+        "after": after,
+    }
 
 
 @app.get("/api/jobs")

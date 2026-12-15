@@ -336,17 +336,48 @@ export default function CommercePage() {
     }
   }
 
+  async function handleSetupUniqueStore() {
+    setBusy("unique-store");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ shop_name: string; shop_url: string }>(
+        "/api/commerce/setup-uniquestorebd",
+        { method: "POST" }
+      );
+      setNotice(`Configured ${res.shop_name} (${res.shop_url}) defaults & Official Page slot.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Store setup failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const pageDestinations = destinations.filter((d) => d.dest_type !== "facebook_group");
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-[#1E293B] pb-5">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-          E-Commerce, Pages &amp; Daily Auto-Pilot
-        </h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
-          Manage your product offers, multiple Facebook Pages, compliant Group Share targets, and all-time daily posting schedules.
-        </p>
+      <div className="flex flex-col gap-3 border-b border-[#1E293B] pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+            E-Commerce, Pages &amp; Daily Auto-Pilot
+          </h1>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Manage your product offers, multiple Facebook Pages, compliant Group Share targets, and all-time daily posting schedules.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy !== null}
+          onClick={handleSetupUniqueStore}
+          className="min-h-[44px] border-[#06B6D4]/50 bg-[#06B6D4]/10 text-xs font-semibold text-[#22D3EE] hover:bg-[#06B6D4]/20"
+        >
+          <ShoppingBag className="mr-2 h-4 w-4" />
+          Setup Unique Store BD (uniquestorebd.top)
+        </Button>
       </div>
 
       {notice && (

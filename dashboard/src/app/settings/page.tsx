@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Eye, EyeOff, Mic, Save, Sparkles, Trash2 } from "lucide-react";
+import { Check, Eye, EyeOff, HardDrive, Mic, Save, Sparkles, Trash2 } from "lucide-react";
 import {
   apiFetch,
   outMediaUrl,
   type SettingsMap,
+  type StorageStatsResponse,
   type VoiceListResponse,
   type VoiceProfileItem,
 } from "@/lib/api";
@@ -27,6 +28,8 @@ const SETTING_FIELDS: Array<{
   { key: "PEXELS_API_KEY", label: "Pexels API Key (Optional B-Roll)", group: "ai", secret: true },
   { key: "ENABLE_GEMINI_OMNI", label: "Enable Gemini Omni 1.2 Video Hook (true/false)", group: "ai", placeholder: "false" },
   { key: "ENABLE_LYRIA_BGM", label: "Enable Lyria 3.5 Custom BGM (true/false)", group: "ai", placeholder: "false" },
+  { key: "SHOP_NAME", label: "Store / Brand Name", group: "publish", placeholder: "Unique Store BD" },
+  { key: "SHOP_URL", label: "Store / Website Domain", group: "publish", placeholder: "https://uniquestorebd.top/" },
   { key: "FACEBOOK_COOKIES_PATH", label: "Facebook Cookies File Path (Optional for yt-dlp)", group: "publish" },
   { key: "DEFAULT_LANGUAGE", label: "Default Language (bn / en)", group: "voice", placeholder: "bn" },
   { key: "DEFAULT_TTS_PROVIDER", label: "TTS Provider (auto / gemini / piper / edge)", group: "voice", placeholder: "auto" },
@@ -66,6 +69,8 @@ export default function SettingsPage() {
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [consentFile, setConsentFile] = useState<File | null>(null);
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
+  const [storage, setStorage] = useState<StorageStatsResponse | null>(null);
+  const [cleaningScope, setCleaningScope] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -92,8 +97,9 @@ export default function SettingsPage() {
     Promise.all([
       apiFetch<SettingsMap>("/api/settings"),
       apiFetch<VoiceListResponse>("/api/voices"),
+      apiFetch<StorageStatsResponse>("/api/storage/stats"),
     ])
-      .then(([map, vResp]) => {
+      .then(([map, vResp, st]) => {
         if (!active) return;
         const next: Record<string, string> = {};
         for (const f of SETTING_FIELDS) {
@@ -101,6 +107,7 @@ export default function SettingsPage() {
         }
         setValues(next);
         setVoices(vResp.profiles || []);
+        setStorage(st);
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : "Failed to load settings");
@@ -221,6 +228,32 @@ export default function SettingsPage() {
       setError(err instanceof Error ? err.message : "Delete voice failed");
     } finally {
       setVoiceBusy(null);
+    }
+  }
+
+  async function handleStorageCleanup(
+    scope: "temp_caches" | "old_ingests" | "failed_renders" | "all_safe"
+  ) {
+    setCleaningScope(scope);
+    setStatus("");
+    setError("");
+    try {
+      const res = await apiFetch<{
+        freed_mb: number;
+        deleted_files: number;
+        after: StorageStatsResponse;
+      }>("/api/storage/cleanup", {
+        method: "POST",
+        body: JSON.stringify({ scope }),
+      });
+      setStorage(res.after);
+      setStatus(
+        `Storage cleanup (${scope}) freed ${res.freed_mb} MB (${res.deleted_files} files removed).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Storage cleanup failed");
+    } finally {
+      setCleaningScope(null);
     }
   }
 
@@ -502,6 +535,89 @@ export default function SettingsPage() {
           {saving ? "Saving…" : "Save Studio Settings"}
         </Button>
       </form>
+
+      {/* Local Disk & Memory Cleanup Manager */}
+      <section
+        aria-label="Storage and cache cleanup"
+        className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
+              <HardDrive className="h-4 w-4 text-[#06B6D4]" />
+              Storage &amp; Memory Cleanup (Mac Mini 8 GB)
+            </h2>
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              Delete temporary intermediate clips, Playwright caches, failed renders, or downloaded raw videos without touching your final QC-passed MP4 reels.
+            </p>
+          </div>
+          <div className="font-mono text-sm font-semibold tabular-nums text-[#06B6D4]">
+            {storage ? `${storage.total_mb} MB (${storage.total_files} files)` : "Measuring…"}
+          </div>
+        </div>
+
+        {storage && (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+            {Object.entries(storage.breakdown).map(([name, info]) => (
+              <div
+                key={name}
+                className="rounded border border-[#1E293B] bg-[#090D16] px-3 py-2 font-mono"
+              >
+                <div className="text-[11px] uppercase text-[#94A3B8]">{name}</div>
+                <div className="mt-0.5 text-sm font-semibold tabular-nums text-[#F8FAFC]">
+                  {info.mb} MB
+                </div>
+                <div className="text-[10px] tabular-nums text-[#64748B]">{info.files} files</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={cleaningScope !== null}
+            onClick={() => handleStorageCleanup("temp_caches")}
+            className="min-h-[44px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE]"
+          >
+            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+            {cleaningScope === "temp_caches"
+              ? "Cleaning…"
+              : "Clean Temp Caches (Keep Final MP4s)"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={cleaningScope !== null}
+            onClick={() => handleStorageCleanup("old_ingests")}
+            className="min-h-[44px] border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs text-[#FBBF24]"
+          >
+            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+            {cleaningScope === "old_ingests"
+              ? "Cleaning…"
+              : "Delete Raw Downloaded / Uploaded Videos"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={cleaningScope !== null}
+            onClick={() => handleStorageCleanup("failed_renders")}
+            className="min-h-[44px] border-[#334155] bg-[#090D16] text-xs text-[#CBD5E1]"
+          >
+            Delete Failed Renders
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={cleaningScope !== null}
+            onClick={() => handleStorageCleanup("all_safe")}
+            className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 text-xs text-[#FCA5A5]"
+          >
+            Clean All Caches &amp; Sources
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

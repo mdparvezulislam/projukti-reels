@@ -212,7 +212,12 @@ def render_script_video(
 
             clip_mp4 = clips_dir / f"scene_{order_no:02d}.mp4"
             if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
-                # Composite transparent broadcast HUD over real moving Pexels videography!
+                # Composite transparent broadcast HUD over moving footage (keep source clips vivid!)
+                bg_eq = (
+                    "fps=30"
+                    if scene.get("source_clip_path")
+                    else "fps=30,eq=brightness=-0.04:saturation=0.95"
+                )
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y",
@@ -221,9 +226,9 @@ def render_script_video(
                         "-t", f"{clip_dur:.3f}",
                         "-filter_complex",
                         (
-                            "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-                            "crop=1080:1920,fps=30,eq=brightness=-0.04:saturation=0.95[bg];"
-                            "[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                            f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+                            f"crop=1080:1920,{bg_eq}[bg];"
+                            f"[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
                         ),
                         "-map", "[vout]", "-an",
                         "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],

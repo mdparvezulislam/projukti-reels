@@ -1,0 +1,61 @@
+{% extends "_base.html" %}
+{% block extra_css %}
+<style>
+  .topbar {
+    border-bottom: none !important;
+    padding-bottom: 10px !important;
+  }
+  .content {
+    margin-top: 8px !important;
+    margin-bottom: auto !important;
+  }
+  .hook-pill {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 100%;
+    background: rgba(9, 13, 22, 0.78);
+    border: 1.5px solid var(--accent-border);
+    border-radius: 18px;
+    padding: 18px 26px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  }
+  .pill-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--accent-bright);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .pill-title {
+    font-size: 46px;
+    line-height: 1.18;
+    font-weight: 800;
+    color: #FFFFFF;
+    word-break: break-word;
+  }
+  .pill-sub {
+    font-size: 26px;
+    line-height: 1.32;
+    color: #E2E8F0;
+  }
+</style>
+{% endblock %}
+{% block body %}
+  <div class="hook-pill">
+    <div class="pill-meta">
+      <span>{% if product and product.brand_name %}{{ product.brand_name }}{% else %}UNIQUE STORE BD{% endif %}</span>
+      {% if product and product.offer_price %}
+        <span>• {{ product.offer_price }} {{ product.currency }}</span>
+      {% endif %}
+    </div>
+    <h1 class="pill-title">{{ headline }}</h1>
+    {% if subtext %}
+      <p class="pill-sub">{{ subtext }}</p>
+    {% endif %}
+  </div>
+{% endblock %}

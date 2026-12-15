@@ -12,11 +12,12 @@ TemplateType = Literal[
     "comparison_split_card",
     "cta_outro_card",
     "viral_hook_banner",
+    "viral_hook_pill",
     "product_showcase_card",
     "split_reaction_hook",
 ]
 
-FramingMode = Literal["smart_crop", "blur_pad", "split_stack"]
+FramingMode = Literal["auto_fill", "smart_crop", "blur_pad", "split_stack"]
 AudioMixMode = Literal["tts_only", "source_original", "voiceover_over_ducked_source"]
 HookFramework = Literal[
     "auto",
@@ -27,7 +28,7 @@ HookFramework = Literal[
     "social_proof_viral",
     "mistake_warning",
 ]
-RemixMode = Literal["hybrid_hook_clip", "best_part_remix", "ai_original"]
+RemixMode = Literal["pro_video_edit", "hybrid_hook_clip", "best_part_remix", "ai_original"]
 
 MotionType = Literal[
     "zoom_in_fast",
@@ -53,7 +54,7 @@ class SceneDraft(BaseModel):
     """Structured scene returned by Gemini script generator."""
 
     order_no: int = Field(ge=1, le=12, description="1-based scene sequence index.")
-    duration_sec: float = Field(ge=2.0, le=15.0, description="Estimated scene duration in seconds.")
+    duration_sec: float = Field(ge=1.5, le=25.0, description="Estimated scene duration in seconds.")
     narration_text: str = Field(min_length=5, description="Natural spoken voiceover line.")
     on_screen_headline: str = Field(
         min_length=2, max_length=90, description="Short punchy display headline for template card."
@@ -86,7 +87,7 @@ class GeneratedScript(BaseModel):
         min_length=10, max_length=1000, description="Short description with #Shorts and hashtags."
     )
     hashtags: list[str] = Field(min_length=3, max_length=8)
-    scenes: list[SceneDraft] = Field(min_length=4, max_length=8)
+    scenes: list[SceneDraft] = Field(min_length=2, max_length=8)
 
 
 class TopicScore(BaseModel):
@@ -214,21 +215,51 @@ class VideoLinkIngestRequest(BaseModel):
 
 
 class GenerateFromIngestRequest(BaseModel):
-    """Generate 1 to 3 viral hook Reels from an ingested YouTube/Facebook video."""
+    """Generate 1 to 3 viral hook Reels from an ingested YouTube/Facebook video or local upload."""
 
-    mode: RemixMode = "hybrid_hook_clip"
+    mode: RemixMode = "pro_video_edit"
     hook_framework: HookFramework = "auto"
-    framing_mode: FramingMode = "blur_pad"
-    audio_mix_mode: AudioMixMode = "voiceover_over_ducked_source"
+    framing_mode: FramingMode = "auto_fill"
+    audio_mix_mode: AudioMixMode = "source_original"
     product_id: int | None = None
     language: Literal["bn", "en"] = "bn"
     generate_ab_variants: int = Field(default=1, ge=1, le=3)
     moment_index: int = Field(default=0, ge=0, le=3)
-    scene_count: int = Field(default=5, ge=3, le=8)
+    scene_count: int = Field(default=4, ge=2, le=8)
     tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     auto_render: bool = True
     use_gemini_omni: bool = False
+    trim_silence: bool = True
+    enhance_quality: bool = True
+    pace_speed: float = Field(default=1.04, ge=0.9, le=1.25)
+    include_cta_outro: bool = True
+
+
+class GenerateCopyRequest(BaseModel):
+    """Generate viral Facebook Page, Group, and Shorts titles, captions, and hashtags."""
+
+    render_id: int | None = None
+    script_id: int | None = None
+    product_id: int | None = None
+    target_platform: Literal["facebook_page", "facebook_group", "youtube_shorts"] = "facebook_page"
+    language: Literal["bn", "en"] = "bn"
+
+
+class GeneratedSocialCopy(BaseModel):
+    """Structured social media titles, captions, first-comment CTA, and hashtags."""
+
+    title_options: list[str] = Field(min_length=2, max_length=4)
+    page_caption: str = Field(min_length=15, max_length=1400)
+    group_caption: str = Field(min_length=15, max_length=1400)
+    first_comment_cta: str = Field(max_length=600)
+    hashtags: list[str] = Field(min_length=3, max_length=10)
+
+
+class StorageCleanupRequest(BaseModel):
+    """Selective cleanup target to reclaim disk & memory on Mac Mini."""
+
+    scope: Literal["temp_caches", "old_ingests", "failed_renders", "all_safe"] = "temp_caches"
 
 
 class ProductCreateRequest(BaseModel):

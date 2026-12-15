@@ -18,7 +18,7 @@ from core.models import (
     RemixMode,
     SceneDraft,
 )
-from engine.clipper import extract_reframed_clip
+from engine.clipper import extract_reframed_clip, probe_video_info
 
 
 def smart_truncate(text: str, max_len: int) -> str:
@@ -1024,31 +1024,50 @@ FRAMEWORK_PROMPTS: dict[str, tuple[str, str]] = {
 }
 
 
+def _segments_text_for_range(
+    segments: list[dict[str, Any]], start_sec: float, end_sec: float, fallback_text: str
+) -> str:
+    """Collect spoken lines overlapping [start_sec, end_sec] from timestamped transcript."""
+    matched = [
+        str(s.get("text") or "").strip()
+        for s in segments
+        if float(s.get("end", 0.0)) >= start_sec and float(s.get("start", 0.0)) <= end_sec
+    ]
+    joined = " ".join(m for m in matched if m).strip()
+    return smart_truncate(joined or fallback_text, 220)
+
+
 def generate_scripts_from_ingest(
     ingest_id: int,
-    mode: RemixMode = "hybrid_hook_clip",
+    mode: RemixMode = "pro_video_edit",
     hook_framework: HookFramework = "auto",
-    framing_mode: FramingMode = "blur_pad",
-    audio_mix_mode: AudioMixMode = "voiceover_over_ducked_source",
+    framing_mode: FramingMode = "auto_fill",
+    audio_mix_mode: AudioMixMode = "source_original",
     product_id: int | None = None,
     language: Literal["bn", "en"] = "bn",
     generate_ab_variants: int = 1,
     moment_index: int = 0,
-    scene_count: int = 5,
+    scene_count: int = 4,
     use_gemini_omni: bool = False,
+    trim_silence: bool = True,
+    enhance_quality: bool = True,
+    pace_speed: float = 1.04,
+    include_cta_outro: bool = True,
 ) -> list[dict[str, Any]]:
-    """Create 1..3 viral Facebook Reels script variants from an analyzed YouTube/Facebook video ingest."""
+    """Create 1..3 viral Facebook Reels from an analyzed YouTube/Facebook video or local upload."""
     ingest = sqlite_store.query_one("SELECT * FROM source_ingests WHERE id = ?", (ingest_id,))
     if not ingest:
         raise ValueError(f"Ingest #{ingest_id} not found")
 
     moments = json.loads(ingest.get("viral_moments_json") or "[]")
     meta = json.loads(ingest.get("analysis_json") or "{}")
+    transcript_segments = json.loads(ingest.get("transcript_segments_json") or "[]")
+    dur_total = max(6.0, float(ingest.get("duration_sec") or 20.0))
     if not moments:
         moments = [
             {
                 "start_sec": 0.0,
-                "end_sec": min(14.0, max(6.0, float(ingest.get("duration_sec") or 12.0))),
+                "end_sec": min(14.0, dur_total),
                 "viral_score": 85.0,
                 "hook_type": "Opening Highlight",
                 "focus_x_pct": 50.0,
@@ -1087,13 +1106,167 @@ def generate_scripts_from_ingest(
         ]
         variant_frameworks.extend(alt_pool[: generate_ab_variants - 1])
 
-    source_video = Path(str(ingest.get("local_video_path") or ""))
+    raw_src = str(ingest.get("local_video_path") or "").strip()
+    source_video = Path(raw_src) if raw_src else None
     clip_dir = settings.out_dir / "ingests" / f"ingest_{ingest_id}" / "clips"
     clip_dir.mkdir(parents=True, exist_ok=True)
 
+    # --- PRO VIDEO EDITOR MODE: Same video, same real voice (mastered), best-part viral hook first + smart cuts ---
+    if mode == "pro_video_edit" and source_video is not None and source_video.is_file():
+        m_st = max(0.0, float(chosen.get("start_sec") or 0.0))
+        m_en = min(dur_total, max(m_st + 4.0, float(chosen.get("end_sec") or min(dur_total, m_st + 12.0))))
+        focus_x = float(chosen.get("focus_x_pct") or 50.0)
+
+        # Build jump-cut timeline: put the best viral hook segment FIRST (4-10s), then remaining body parts cleanly
+        hook_end = min(m_en, m_st + 9.0)
+        timeline_ranges: list[tuple[float, float, str]] = [(m_st, hook_end, "viral_hook")]
+        if m_en - hook_end >= 2.5:
+            timeline_ranges.append((hook_end, m_en, "body_highlight"))
+        if m_st >= 3.0:
+            timeline_ranges.append((0.0, min(m_st, 16.0), "context"))
+        if dur_total - m_en >= 3.0:
+            timeline_ranges.append((m_en, min(dur_total, m_en + 18.0), "demo_wrap"))
+
+        # Cap total selected source footage around 48s so final reel stays <= 56s even with optional CTA
+        trimmed_ranges: list[tuple[float, float, str]] = []
+        acc = 0.0
+        for s_t, e_t, role in timeline_ranges:
+            seg_len = e_t - s_t
+            if seg_len < 2.0 or acc >= 46.0:
+                continue
+            if acc + seg_len > 48.0:
+                e_t = s_t + (48.0 - acc)
+            trimmed_ranges.append((round(s_t, 2), round(e_t, 2), role))
+            acc += e_t - s_t
+
+        pro_clips: list[tuple[Path, float, float, float, str]] = []
+        for idx, (s_seg, e_seg, role) in enumerate(trimmed_ranges, start=1):
+            out_clip = clip_dir / f"pro_m{moment_index}_{framing_mode}_p{idx}.mp4"
+            extract_reframed_clip(
+                source_video=source_video,
+                start_sec=s_seg,
+                end_sec=e_seg,
+                out_mp4=out_clip,
+                framing_mode=framing_mode,
+                focus_x_pct=focus_x,
+                keep_audio=True,
+                trim_silence=trim_silence,
+                enhance_quality=enhance_quality,
+                pace_speed=pace_speed,
+                master_voice=True,
+            )
+            c_info = probe_video_info(out_clip)
+            actual_dur = max(2.0, min(19.5, float(c_info.get("duration") or (e_seg - s_seg))))
+            pro_clips.append((out_clip, s_seg, e_seg, actual_dur, role))
+
+        created_pro: list[dict[str, Any]] = []
+        prod_name = prod["name"] if prod else smart_truncate(str(ingest["title"]), 55)
+        kw = prod["cta_keyword"] if prod else "DAM"
+        offer_badge = (
+            f"অফার মূল্য {prod['offer_price']} {prod['currency']}"
+            if prod and prod.get("offer_price") and language == "bn"
+            else (
+                f"Offer: {prod['offer_price']} {prod['currency']}"
+                if prod and prod.get("offer_price")
+                else "Unique Store BD"
+            )
+        )
+
+        for fw in variant_frameworks:
+            fw_lead, _ = FRAMEWORK_PROMPTS.get(fw, ("দেখুন সেরা অংশ!", "Viral hook"))
+            hook_headline = (
+                chosen.get("suggested_hook_bn") or fw_lead
+                if language == "bn"
+                else chosen.get("suggested_hook_en") or "Wait until you see this!"
+            )
+            scenes_list: list[SceneDraft] = []
+            extras_map: dict[int, dict[str, Any]] = {}
+
+            for idx, (c_path, s_seg, e_seg, actual_dur, _role) in enumerate(pro_clips, start=1):
+                spoken_line = _segments_text_for_range(
+                    transcript_segments,
+                    s_seg,
+                    e_seg,
+                    str(meta.get("summary") or ingest["title"]),
+                )
+                scenes_list.append(
+                    SceneDraft(
+                        order_no=idx,
+                        duration_sec=round(actual_dur, 2),
+                        narration_text=spoken_line if len(spoken_line) >= 5 else prod_name,
+                        on_screen_headline=smart_truncate(
+                            hook_headline if idx == 1 else prod_name, 62
+                        ),
+                        on_screen_subtext=smart_truncate(
+                            offer_badge if idx == 1 else (chosen.get("hook_type") or ""), 95
+                        ),
+                        template_type="viral_hook_pill",
+                        visual_prompt="clean enhanced real video clip",
+                        use_broll=False,
+                        motion="static_clean",
+                        emotion="excited" if idx == 1 else "neutral",
+                    )
+                )
+                extras_map[idx] = {
+                    "source_clip_path": str(c_path),
+                    "source_start_sec": s_seg,
+                    "source_end_sec": e_seg,
+                    "framing_mode": framing_mode,
+                    "focus_x_pct": focus_x,
+                    "audio_mix_mode": effective_audio_mix,
+                    "license_type": "pro_edited_source_clip",
+                    "source_url": str(ingest["source_url"]),
+                }
+
+            if include_cta_outro and len(scenes_list) < 7:
+                cta_idx = len(scenes_list) + 1
+                scenes_list.append(
+                    SceneDraft(
+                        order_no=cta_idx,
+                        duration_sec=3.0,
+                        narration_text=(
+                            f"অর্ডার করতে কমেন্টে '{kw}' লিখুন অথবা ভিজিট করুন uniquestorebd.top"
+                            if language == "bn"
+                            else f"Comment '{kw}' or visit uniquestorebd.top to order now!"
+                        ),
+                        on_screen_headline="এখনই অর্ডার করুন!" if language == "bn" else "ORDER NOW",
+                        on_screen_subtext=f"{offer_badge} • কমেন্টে '{kw}' লিখুন" if language == "bn" else f"{offer_badge} • Comment '{kw}'",
+                        template_type="cta_outro_card",
+                        visual_prompt="minimalist dark ecommerce cta card",
+                        use_broll=False,
+                        motion="static_clean",
+                        emotion="excited",
+                    )
+                )
+
+            script_obj = GeneratedScript(
+                title=f"{smart_truncate(prod_name, 65)} — Pro Edit",
+                language=language,
+                hook=smart_truncate(hook_headline, 140),
+                seo_description=(
+                    f"{prod_name}\n\n{offer_badge}\n\n#Reels #UniqueStoreBD #Bangladesh #Viral"
+                ),
+                hashtags=["#Reels", "#UniqueStoreBD", "#Bangladesh", "#Viral", "#Offer"],
+                scenes=scenes_list[:8],
+            )
+            persisted = _persist_script(
+                topic_id=None,
+                script=script_obj,
+                genre="news" if prod else "tech",
+                provider="pro_video_editor",
+                product_id=product_id,
+                source_ingest_id=ingest_id,
+                hook_framework=fw,
+                source_mode="pro_video_edit",
+                scene_extras=extras_map,
+            )
+            created_pro.append(persisted)
+
+        return created_pro
+
     # Extract 2 contiguous sub-clips from the winning viral moment when remixing footage
     extracted_clips: list[tuple[Path, float, float]] = []
-    if mode in {"hybrid_hook_clip", "best_part_remix"} and source_video.exists():
+    if mode in {"hybrid_hook_clip", "best_part_remix"} and source_video is not None and source_video.is_file():
         st = float(chosen.get("start_sec") or 0.0)
         en = float(chosen.get("end_sec") or (st + 12.0))
         mid = round(st + (en - st) * 0.48, 2)

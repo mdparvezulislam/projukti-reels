@@ -803,6 +803,22 @@ def synthesize_script_audio(
     pending: list[dict[str, Any]] = []
     for s in scenes:
         order_no = int(s["order_no"])
+        src_clip = Path(str(s["source_clip_path"])) if s.get("source_clip_path") else None
+        src_wav = src_clip.with_suffix(".wav") if src_clip else None
+        if (
+            s.get("audio_mix_mode") == "source_original"
+            and src_wav is not None
+            and src_wav.exists()
+            and src_wav.stat().st_size >= 1000
+        ):
+            results_by_order[order_no] = {
+                "scene_id": int(s["id"]),
+                "order_no": order_no,
+                "audio_path": str(src_wav),
+                "provider_used": "source_original",
+                "skipped": True,
+            }
+            continue
         existing = Path(s["audio_path"]) if s.get("audio_path") else None
         if only_missing and existing and existing.exists() and existing.stat().st_size >= 1000:
             results_by_order[order_no] = {

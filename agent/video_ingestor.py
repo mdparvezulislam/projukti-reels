@@ -336,19 +336,31 @@ def ingest_video_link(
 
         audio_wav = _extract_audio_wav(video_path, work_dir / "audio_16k.wav")
 
-        # 1. Try existing subtitles first (json3)
+        # 1. Prefer native Bangla json3 subtitles; otherwise use M1 mlx-whisper before .en.json3
         transcript_text = ""
         segments: list[dict[str, Any]] = []
-        for sf in sorted(work_dir.glob("*.json3")):
+        json3_files = sorted(work_dir.glob("*.json3"))
+        bn_subs = [sf for sf in json3_files if ".bn." in sf.name]
+        preferred_subs = bn_subs if use_mlx_whisper else json3_files
+        for sf in preferred_subs:
             t_txt, t_segs = _parse_json3_segments(sf.read_text(encoding="utf-8", errors="ignore"))
             if t_txt:
                 transcript_text = t_txt
                 segments = t_segs
                 break
 
-        # 2. Local mlx-whisper if audio exists and no subtitles found
+        # 2. Local mlx-whisper if audio exists and no native-language subtitles found
         if not transcript_text and audio_wav and use_mlx_whisper:
             transcript_text, segments = _transcribe_local_whisper(audio_wav)
+
+        # 2b. Fallback to any available json3 subtitle if whisper produced nothing
+        if not transcript_text:
+            for sf in json3_files:
+                t_txt, t_segs = _parse_json3_segments(sf.read_text(encoding="utf-8", errors="ignore"))
+                if t_txt:
+                    transcript_text = t_txt
+                    segments = t_segs
+                    break
 
         # 3. Gemini 3.5 Transcribe cloud fallback (only when audio exists)
         if not transcript_text and audio_wav and ai_router.has_gemini():
@@ -404,6 +416,102 @@ def ingest_video_link(
                 author[:140],
                 duration_sec,
                 str(video_path),
+                str(audio_wav) if audio_wav else "",
+                transcript_text[:20000],
+                json.dumps(segments[:250], ensure_ascii=False),
+                json.dumps(analysis_meta, ensure_ascii=False),
+                ingest_id,
+            ),
+        )
+        return sqlite_store.query_one("SELECT * FROM source_ingests WHERE id = ?", (ingest_id,)) or {}
+    except Exception as exc:
+        sqlite_store.execute(
+            "UPDATE source_ingests SET status = 'failed', error_message = ? WHERE id = ?",
+            (str(exc)[:1000], ingest_id),
+        )
+        raise
+
+
+def ingest_local_video_file(
+    video_path: Path,
+    title: str = "",
+    use_mlx_whisper: bool = True,
+    ingest_id: int | None = None,
+) -> dict[str, Any]:
+    """Ingest a directly uploaded local MP4/MOV/MKV/WEBM file into source_ingests for Pro Editing."""
+    if not video_path.exists():
+        raise FileNotFoundError(f"Uploaded video not found: {video_path}")
+
+    if ingest_id is None:
+        ingest_id = sqlite_store.execute(
+            """
+            INSERT INTO source_ingests (source_url, platform, title, status, created_at)
+            VALUES (?, 'upload', ?, 'processing', ?)
+            """,
+            (f"upload://{video_path.name}", title or video_path.stem, utcnow_iso()),
+        )
+
+    work_dir = settings.out_dir / "ingests" / f"ingest_{ingest_id}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    target_video = work_dir / f"source{video_path.suffix.lower() or '.mp4'}"
+    if video_path.resolve() != target_video.resolve():
+        import shutil
+
+        shutil.move(str(video_path), str(target_video))
+
+    try:
+        duration_sec = _probe_duration(target_video)
+        audio_wav = _extract_audio_wav(target_video, work_dir / "audio_16k.wav")
+        transcript_text = ""
+        segments: list[dict[str, Any]] = []
+        if audio_wav and use_mlx_whisper:
+            transcript_text, segments = _transcribe_local_whisper(audio_wav)
+        if not transcript_text and audio_wav and ai_router.has_gemini():
+            try:
+                transcript_text = ai_router.gemini_transcribe_audio(audio_wav, language_hint="bn")
+            except Exception:
+                transcript_text = ""
+
+        clean_speech = re.sub(r"\[[^\]]+\]", "", transcript_text).strip()
+        has_voice = len(clean_speech) >= 15
+        audio_peaks = _detect_audio_energy_peaks(audio_wav, duration_sec) if audio_wav else []
+        scene_cuts = _detect_scene_cuts(target_video, duration_sec)
+        analysis_meta = {
+            "description": "",
+            "audio_peaks": audio_peaks,
+            "scene_cuts": scene_cuts,
+            "has_audio_stream": audio_wav is not None,
+            "has_voice": has_voice,
+            "source_kind": "local_upload",
+        }
+        clean_title = (title or target_video.stem).strip()[:280]
+        if transcript_text:
+            sub_id = analytics_db.insert_subtitle(
+                video_id=f"upload:{ingest_id}",
+                channel="Local Upload",
+                title=clean_title,
+                language="bn" if any("\u0980" <= c <= "\u09ff" for c in transcript_text) else "en",
+                transcript_text=transcript_text[:12000],
+            )
+            words = extract_word_candidates(f"{clean_title} {transcript_text[:4000]}", source_subtitle_id=sub_id)
+            if words:
+                analytics_db.insert_word_candidates(words)
+
+        sqlite_store.execute(
+            """
+            UPDATE source_ingests
+            SET video_id = ?, title = ?, author = 'Local Upload', duration_sec = ?,
+                local_video_path = ?, local_audio_path = ?,
+                transcript_text = ?, transcript_segments_json = ?,
+                analysis_json = ?, status = 'ingested'
+            WHERE id = ?
+            """,
+            (
+                f"upload_{ingest_id}",
+                clean_title,
+                duration_sec,
+                str(target_video),
                 str(audio_wav) if audio_wav else "",
                 transcript_text[:20000],
                 json.dumps(segments[:250], ensure_ascii=False),

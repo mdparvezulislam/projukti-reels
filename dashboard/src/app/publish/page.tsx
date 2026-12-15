@@ -10,10 +10,12 @@ import {
   RefreshCw,
   Send,
   Share2,
+  Sparkles,
 } from "lucide-react";
 import {
   apiFetch,
   type DestinationItem,
+  type GeneratedCopyResponse,
   type GroupShareTaskItem,
   type PublicationItem,
   type RenderItem,
@@ -22,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 function PublishWorkspace() {
   const searchParams = useSearchParams();
@@ -38,9 +41,14 @@ function PublishWorkspace() {
   const [fbChecked, setFbChecked] = useState(true);
   const [mode, setMode] = useState<"sandbox" | "live">("sandbox");
   const [scheduledFor, setScheduledFor] = useState("");
+  const [titleOverride, setTitleOverride] = useState("");
+  const [descriptionOverride, setDescriptionOverride] = useState("");
   const [firstComment, setFirstComment] = useState("");
   const [spinCaptions, setSpinCaptions] = useState(true);
   const [createGroupShares, setCreateGroupShares] = useState(true);
+  const [copyLang, setCopyLang] = useState<"bn" | "en">("bn");
+  const [generatedCopy, setGeneratedCopy] = useState<GeneratedCopyResponse | null>(null);
+  const [generatingCopy, setGeneratingCopy] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -131,6 +139,8 @@ function PublishWorkspace() {
           destination_ids: selectedDestIds.length > 0 ? selectedDestIds : [],
           mode,
           scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
+          title_override: titleOverride.trim() ? titleOverride.trim() : null,
+          description_override: descriptionOverride.trim() ? descriptionOverride.trim() : null,
           first_comment: firstComment.trim() ? firstComment.trim() : null,
           spin_captions: spinCaptions,
           create_group_shares: createGroupShares,
@@ -172,6 +182,32 @@ function PublishWorkspace() {
       setNotice(`Copied ${label} to clipboard.`);
     } catch {
       setError("Clipboard permission denied.");
+    }
+  }
+
+  async function handleGenerateCopy() {
+    if (!selectedRenderId) {
+      setError("Select a QC-passed render first to generate viral titles & captions.");
+      return;
+    }
+    setGeneratingCopy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await apiFetch<GeneratedCopyResponse>("/api/publish/generate-copy", {
+        method: "POST",
+        body: JSON.stringify({
+          render_id: selectedRenderId,
+          target_platform: "facebook_page",
+          language: copyLang,
+        }),
+      });
+      setGeneratedCopy(res);
+      setNotice("Generated viral titles, link-free Page caption, Group caption & hashtags.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to generate social copy");
+    } finally {
+      setGeneratingCopy(false);
     }
   }
 
@@ -322,38 +358,172 @@ function PublishWorkspace() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
+            <Label htmlFor="title-override">Post Title Override (Optional)</Label>
+            <Input
+              id="title-override"
+              placeholder="Pick or type a viral hook title..."
+              value={titleOverride}
+              onChange={(e) => setTitleOverride(e.target.value)}
+              className="h-11 bg-[#090D16] border-[#1E293B]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
             <Label htmlFor="first-comment">
               First-Comment Order Link / CTA Override (Optional — auto-fills from Product)
             </Label>
             <Input
               id="first-comment"
-              placeholder="e.g., অর্ডার লিংক: https://... অথবা ইনবক্স করুন!"
+              placeholder="e.g., https://uniquestorebd.top/ অথবা ইনবক্স করুন!"
               value={firstComment}
               onChange={(e) => setFirstComment(e.target.value)}
               className="h-11 bg-[#090D16] border-[#1E293B]"
             />
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-end gap-5 pb-2">
-            <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={spinCaptions}
-                onChange={(e) => setSpinCaptions(e.target.checked)}
-                className="h-4 w-4 accent-[#06B6D4]"
-              />
-              Spin Unique Captions Per Page/Group
-            </label>
-            <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={createGroupShares}
-                onChange={(e) => setCreateGroupShares(e.target.checked)}
-                className="h-4 w-4 accent-[#06B6D4]"
-              />
-              Queue Group Share Kit Tasks
-            </label>
+        <div className="space-y-1.5">
+          <Label htmlFor="desc-override">Post Caption &amp; Hashtags Override (Optional)</Label>
+          <Textarea
+            id="desc-override"
+            rows={3}
+            placeholder="Use the AI Post Copy Generator below or write custom Facebook Reels / Group caption..."
+            value={descriptionOverride}
+            onChange={(e) => setDescriptionOverride(e.target.value)}
+            className="bg-[#090D16] border-[#1E293B]"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5">
+          <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={spinCaptions}
+              onChange={(e) => setSpinCaptions(e.target.checked)}
+              className="h-4 w-4 accent-[#06B6D4]"
+            />
+            Spin Unique Captions Per Page/Group
+          </label>
+          <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={createGroupShares}
+              onChange={(e) => setCreateGroupShares(e.target.checked)}
+              className="h-4 w-4 accent-[#06B6D4]"
+            />
+            Queue Group Share Kit Tasks
+          </label>
+        </div>
+
+        {/* AI Post Copy Generator */}
+        <div className="space-y-3 rounded-md border border-[#1E293B] bg-[#090D16] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+                <Sparkles className="h-4 w-4 text-[#06B6D4]" />
+                AI Viral Title, Caption &amp; Hashtags Generator
+              </div>
+              <p className="text-xs text-[#94A3B8]">
+                Generates scroll-stopping titles, link-free Facebook Page caption, Group post variation &amp; Unique Store BD first-comment CTA.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Copy language"
+                value={copyLang}
+                onChange={(e) => setCopyLang(e.target.value === "en" ? "en" : "bn")}
+                className="h-10 rounded-md border border-[#1E293B] bg-[#101624] px-2.5 text-xs text-[#F8FAFC]"
+              >
+                <option value="bn">Bangla (bn-BD)</option>
+                <option value="en">English (en-US)</option>
+              </select>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={generatingCopy || !selectedRenderId}
+                onClick={handleGenerateCopy}
+                className="min-h-[40px] border-[#06B6D4]/50 bg-[#06B6D4]/10 text-xs text-[#22D3EE] hover:bg-[#06B6D4]/20"
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                {generatingCopy ? "Generating…" : "Generate Viral Copy"}
+              </Button>
+            </div>
           </div>
+
+          {generatedCopy && (
+            <div className="space-y-3 border-t border-[#1E293B] pt-3 text-xs">
+              <div className="flex flex-wrap gap-2">
+                {generatedCopy.title_options.map((t, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setTitleOverride(t)}
+                    className="rounded border border-[#334155] bg-[#101624] px-2.5 py-1.5 text-left text-[#F8FAFC] hover:border-[#06B6D4]"
+                  >
+                    Use Title #{i + 1}: {t}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-1 rounded border border-[#1E293B] bg-[#101624] p-3">
+                  <div className="flex items-center justify-between font-semibold text-[#06B6D4]">
+                    <span>Facebook Page Caption</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          `${generatedCopy.page_caption}\n\n${generatedCopy.hashtags.join(" ")}`,
+                          "Page caption"
+                        )
+                      }
+                      className="text-[11px] underline"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <p className="whitespace-pre-line text-[#CBD5E1]">{generatedCopy.page_caption}</p>
+                </div>
+                <div className="space-y-1 rounded border border-[#1E293B] bg-[#101624] p-3">
+                  <div className="flex items-center justify-between font-semibold text-[#10B981]">
+                    <span>Facebook Group Post</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          `${generatedCopy.group_caption}\n\n${generatedCopy.hashtags.join(" ")}`,
+                          "Group caption"
+                        )
+                      }
+                      className="text-[11px] underline"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <p className="whitespace-pre-line text-[#CBD5E1]">{generatedCopy.group_caption}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[11px] text-[#94A3B8]">
+                  {generatedCopy.hashtags.join(" ")}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setTitleOverride(generatedCopy.title_options[0] || "");
+                    setDescriptionOverride(
+                      `${generatedCopy.page_caption}\n\n${generatedCopy.hashtags.join(" ")}`
+                    );
+                    setFirstComment(generatedCopy.first_comment_cta);
+                    setNotice("Applied AI title, caption & Unique Store BD first-comment to Publish form.");
+                  }}
+                  className="min-h-[36px] bg-[#10B981] text-xs font-semibold text-[#041016]"
+                >
+                  Apply All to Publish Form
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {notice && (

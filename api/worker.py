@@ -26,7 +26,7 @@ from agent.script_gen import (
     generate_script_for_topic,
     generate_scripts_from_ingest,
 )
-from agent.video_ingestor import ingest_video_link
+from agent.video_ingestor import ingest_local_video_file, ingest_video_link
 from core.ai_router import get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
@@ -293,19 +293,44 @@ class PipelineWorker:
                     job_id, f"Extracted {len(moments)} viral hook moment(s) for ingest #{ingest['id']}"
                 )
 
+            elif jtype == "ingest_uploaded_video":
+                from pathlib import Path as _Path
+
+                ingest = ingest_local_video_file(
+                    video_path=_Path(str(payload["video_path"])),
+                    title=str(payload.get("title") or ""),
+                    use_mlx_whisper=bool(payload.get("use_mlx_whisper", True)),
+                    ingest_id=payload.get("ingest_id"),
+                )
+                sqlite_store.append_job_log(
+                    job_id, f"Ingested uploaded video #{ingest['id']}: {ingest['title']}"
+                )
+                analyzed = analyze_ingest_for_viral_hooks(
+                    ingest_id=int(ingest["id"]),
+                    product_id=payload.get("product_id"),
+                )
+                moments = json.loads(analyzed.get("viral_moments_json") or "[]")
+                sqlite_store.append_job_log(
+                    job_id, f"Extracted {len(moments)} viral hook moment(s) for upload #{ingest['id']}"
+                )
+
             elif jtype == "generate_from_ingest":
                 scripts_created = generate_scripts_from_ingest(
                     ingest_id=int(payload["ingest_id"]),
-                    mode=payload.get("mode", "hybrid_hook_clip"),
+                    mode=payload.get("mode", "pro_video_edit"),
                     hook_framework=payload.get("hook_framework", "auto"),
-                    framing_mode=payload.get("framing_mode", "blur_pad"),
-                    audio_mix_mode=payload.get("audio_mix_mode", "voiceover_over_ducked_source"),
+                    framing_mode=payload.get("framing_mode", "auto_fill"),
+                    audio_mix_mode=payload.get("audio_mix_mode", "source_original"),
                     product_id=payload.get("product_id"),
                     language=payload.get("language", "bn"),
                     generate_ab_variants=int(payload.get("generate_ab_variants", 1)),
                     moment_index=int(payload.get("moment_index", 0)),
-                    scene_count=int(payload.get("scene_count", 5)),
+                    scene_count=int(payload.get("scene_count", 4)),
                     use_gemini_omni=bool(payload.get("use_gemini_omni", False)),
+                    trim_silence=bool(payload.get("trim_silence", True)),
+                    enhance_quality=bool(payload.get("enhance_quality", True)),
+                    pace_speed=float(payload.get("pace_speed", 1.04)),
+                    include_cta_outro=bool(payload.get("include_cta_outro", True)),
                 )
                 sqlite_store.append_job_log(
                     job_id,
@@ -319,6 +344,9 @@ class PipelineWorker:
                                 "script_id": s_item["script_id"],
                                 "tts_provider": payload.get("tts_provider"),
                                 "voice": payload.get("voice"),
+                                "use_mlx_whisper": bool(
+                                    payload.get("audio_mix_mode", "source_original") == "source_original"
+                                ),
                             },
                         )
 

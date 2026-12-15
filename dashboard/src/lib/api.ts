@@ -257,6 +257,21 @@ export interface GroupShareTaskItem {
   created_at: string;
 }
 
+export interface StorageStatsResponse {
+  total_bytes: number;
+  total_mb: number;
+  total_files: number;
+  breakdown: Record<string, { bytes: number; mb: number; files: number }>;
+}
+
+export interface GeneratedCopyResponse {
+  title_options: string[];
+  page_caption: string;
+  group_caption: string;
+  first_comment_cta: string;
+  hashtags: string[];
+}
+
 export type SettingsMap = Record<
   string,
   { value: string; is_secret: boolean; updated_at: string }

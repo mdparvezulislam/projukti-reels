@@ -10,9 +10,11 @@ import {
   Scissors,
   Sparkles,
   Trash2,
+  Upload,
   Wand2,
 } from "lucide-react";
 import {
+  API_BASE,
   apiFetch,
   type HealthInfo,
   type JobItem,
@@ -97,17 +99,29 @@ export default function QueuePage() {
   const [ingests, setIngests] = useState<SourceIngestItem[]>([]);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [linkUrl, setLinkUrl] = useState("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState("");
   const [linkUseWhisper, setLinkUseWhisper] = useState(true);
   const [linkProductId, setLinkProductId] = useState<string>("");
   const [selectedMomentIdx, setSelectedMomentIdx] = useState<Record<number, number>>({});
-  const [remixMode, setRemixMode] = useState<"hybrid_hook_clip" | "best_part_remix" | "ai_original">("hybrid_hook_clip");
+  const [remixMode, setRemixMode] = useState<
+    "pro_video_edit" | "hybrid_hook_clip" | "best_part_remix" | "ai_original"
+  >("pro_video_edit");
   const [remixFramework, setRemixFramework] = useState<string>("auto");
-  const [remixFraming, setRemixFraming] = useState<"blur_pad" | "smart_crop" | "split_stack">("blur_pad");
-  const [remixAudioMix, setRemixAudioMix] = useState<"voiceover_over_ducked_source" | "tts_only" | "source_original">("voiceover_over_ducked_source");
+  const [remixFraming, setRemixFraming] = useState<
+    "auto_fill" | "blur_pad" | "smart_crop" | "split_stack"
+  >("auto_fill");
+  const [remixAudioMix, setRemixAudioMix] = useState<
+    "source_original" | "voiceover_over_ducked_source" | "tts_only"
+  >("source_original");
   const [remixLang, setRemixLang] = useState<"bn" | "en">("bn");
   const [remixVariants, setRemixVariants] = useState<number>(1);
   const [remixOmni, setRemixOmni] = useState<boolean>(false);
   const [remixAutoRender, setRemixAutoRender] = useState<boolean>(true);
+  const [trimSilence, setTrimSilence] = useState<boolean>(true);
+  const [enhanceQuality, setEnhanceQuality] = useState<boolean>(true);
+  const [paceSpeed, setPaceSpeed] = useState<number>(1.04);
+  const [includeCtaOutro, setIncludeCtaOutro] = useState<boolean>(true);
 
   const loadAll = useCallback(async () => {
     try {
@@ -352,6 +366,42 @@ export default function QueuePage() {
     }
   }
 
+  async function handleUploadVideoSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!uploadFile) {
+      setError("Choose a local MP4/MOV/MKV/WEBM video file first.");
+      return;
+    }
+    setBusyAction("upload-video");
+    setNotice("");
+    setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", uploadFile);
+      fd.append("title", uploadTitle.trim());
+      fd.append("use_mlx_whisper", String(linkUseWhisper));
+      if (linkProductId) fd.append("product_id", linkProductId);
+      const res = await fetch(`${API_BASE}/api/ingest/upload-video`, {
+        method: "POST",
+        body: fd,
+      });
+      if (!res.ok) {
+        throw new Error((await res.text()) || "Upload failed");
+      }
+      const data = (await res.json()) as { ingest_id?: number; job_id?: number };
+      setNotice(
+        `Uploaded video locally (Ingest #${data.ingest_id}, Job #${data.job_id}). Pro analysis queued.`
+      );
+      setUploadFile(null);
+      setUploadTitle("");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Local video upload failed");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleGenerateFromIngest(ingestId: number) {
     setBusyAction(`remix-${ingestId}`);
     setNotice("");
@@ -370,11 +420,15 @@ export default function QueuePage() {
             language: remixLang,
             generate_ab_variants: Number(remixVariants),
             moment_index: selectedMomentIdx[ingestId] ?? 0,
-            scene_count: 5,
+            scene_count: 4,
             tts_provider: customTts,
             voice: customVoice || undefined,
             auto_render: remixAutoRender,
             use_gemini_omni: remixOmni,
+            trim_silence: trimSilence,
+            enhance_quality: enhanceQuality,
+            pace_speed: paceSpeed,
+            include_cta_outro: includeCtaOutro,
           }),
         }
       );
@@ -582,21 +636,76 @@ export default function QueuePage() {
                 {busyAction === "ingest" ? "Queuing…" : "Extract Video & Viral Hooks"}
               </Button>
             </div>
+            </form>
+
+          {/* Local Video File Upload Form */}
+          <form
+            onSubmit={handleUploadVideoSubmit}
+            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+          >
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
+                <Upload className="h-4 w-4 text-[#10B981]" />
+                Or Upload Local Video File Directly (Stored Locally)
+              </h2>
+              <p className="mt-1 text-xs text-[#94A3B8]">
+                Upload any raw product clip or camera video (.mp4, .mov, .mkv, .webm) to trim silence, reorder the best viral hook first, master the voice, and export 1080×1920.
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="upload-video-file">Video File (Max 500 MB)</Label>
+                <Input
+                  id="upload-video-file"
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="h-11 bg-[#090D16] border-[#1E293B] pt-2 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="upload-video-title">Optional Video / Product Title</Label>
+                <Input
+                  id="upload-video-title"
+                  placeholder="e.g., Smart Blender Demo — Unique Store BD"
+                  value={uploadTitle}
+                  onChange={(e) => setUploadTitle(e.target.value)}
+                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                />
+              </div>
+              <div className="flex items-end">
+                <Button
+                  type="submit"
+                  disabled={busyAction !== null || !uploadFile}
+                  className="min-h-[44px] w-full bg-[#10B981] font-semibold text-[#041016] hover:bg-[#34D399]"
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  {busyAction === "upload-video" ? "Uploading…" : "Upload & Analyze Video"}
+                </Button>
+              </div>
+            </div>
           </form>
 
           {/* Remix Generation Settings */}
           <div className="grid gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
-              <Label htmlFor="remix-mode">Creation Mode</Label>
+              <Label htmlFor="remix-mode">Editor Mode</Label>
               <select
                 id="remix-mode"
                 value={remixMode}
                 onChange={(e) =>
-                  setRemixMode(e.target.value as "hybrid_hook_clip" | "best_part_remix" | "ai_original")
+                  setRemixMode(
+                    e.target.value as
+                      | "pro_video_edit"
+                      | "hybrid_hook_clip"
+                      | "best_part_remix"
+                      | "ai_original"
+                  )
                 }
                 className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
               >
-                <option value="hybrid_hook_clip">Hybrid: 3s Viral Hook + Best Clip (Recommended)</option>
+                <option value="pro_video_edit">Pro Video Editor (Same Video &amp; Mastered Voice)</option>
+                <option value="hybrid_hook_clip">Hybrid: 3s AI Hook + Best Clip</option>
                 <option value="best_part_remix">Best Part Remix + Hook Banner</option>
                 <option value="ai_original">100% AI Original From Details</option>
               </select>
@@ -626,10 +735,13 @@ export default function QueuePage() {
                 id="remix-frame"
                 value={remixFraming}
                 onChange={(e) =>
-                  setRemixFraming(e.target.value as "blur_pad" | "smart_crop" | "split_stack")
+                  setRemixFraming(
+                    e.target.value as "auto_fill" | "blur_pad" | "smart_crop" | "split_stack"
+                  )
                 }
                 className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
               >
+                <option value="auto_fill">Auto Full-Screen 9:16 (Recommended)</option>
                 <option value="blur_pad">Blur Pad + Top Hook Banner</option>
                 <option value="smart_crop">Smart Subject 9:16 Crop</option>
                 <option value="split_stack">Split Hook Top + Demo Bottom</option>
@@ -643,14 +755,14 @@ export default function QueuePage() {
                 value={remixAudioMix}
                 onChange={(e) =>
                   setRemixAudioMix(
-                    e.target.value as "voiceover_over_ducked_source" | "tts_only" | "source_original"
+                    e.target.value as "source_original" | "voiceover_over_ducked_source" | "tts_only"
                   )
                 }
                 className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
               >
+                <option value="source_original">Same Real Voice (Studio Mastered)</option>
                 <option value="voiceover_over_ducked_source">Bangla/EN Voice Over Ducked Clip</option>
-                <option value="tts_only">Fresh Studio TTS Voice Only</option>
-                <option value="source_original">Original Clip Audio (Cleaned)</option>
+                <option value="tts_only">Fresh Studio TTS Voice Only (Best for Silent Video)</option>
               </select>
             </div>
 
@@ -702,6 +814,56 @@ export default function QueuePage() {
                   className="h-4 w-4 accent-[#06B6D4]"
                 />
                 Auto-Render 1080×1920 + QC
+              </label>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pace-speed">Pacing Speed</Label>
+              <select
+                id="pace-speed"
+                value={String(paceSpeed)}
+                onChange={(e) => setPaceSpeed(Number(e.target.value))}
+                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+              >
+                <option value="1">1.00x (Original Pace)</option>
+                <option value="1.04">1.04x (Snappy Viral Pace)</option>
+                <option value="1.1">1.10x (Fast Cut)</option>
+              </select>
+            </div>
+
+            <div className="flex items-end pb-1">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={trimSilence}
+                  onChange={(e) => setTrimSilence(e.target.checked)}
+                  className="h-4 w-4 accent-[#06B6D4]"
+                />
+                Trim Dead Silence (Jump-Cuts)
+              </label>
+            </div>
+
+            <div className="flex items-end pb-1">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={enhanceQuality}
+                  onChange={(e) => setEnhanceQuality(e.target.checked)}
+                  className="h-4 w-4 accent-[#06B6D4]"
+                />
+                Denoise + Sharpen Video
+              </label>
+            </div>
+
+            <div className="flex items-end pb-1">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeCtaOutro}
+                  onChange={(e) => setIncludeCtaOutro(e.target.checked)}
+                  className="h-4 w-4 accent-[#06B6D4]"
+                />
+                Add 3s Store CTA Outro
               </label>
             </div>
           </div>
