@@ -12,7 +12,7 @@ import threading
 import time
 import wave
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 import edge_tts
 import httpx
@@ -108,7 +108,8 @@ BN_LETTER_SOUNDS: dict[str, str] = {
 
 def transliterate_bn_for_edge_tts(text: str) -> str:
     """Convert English tech terms & joined Bengali acronyms to crisp phonetics."""
-    out = re.sub(r"\s+", " ", text).strip()
+    out = re.sub(r"<[^>]{1,24}>", " ", text)
+    out = re.sub(r"\s+", " ", out).strip()
     out = out.replace("—", ", ").replace(" - ", ", ")
 
     # Apply longest-first dictionary substitutions (Unicode-safe boundaries so বাংলা ও English both match)
@@ -337,20 +338,44 @@ def _apply_emotion_dsp(audio_path: Path, emotion: str) -> None:
 def _humanize_gemini_text(
     text: str, language: Literal["bn", "en"] = "bn", emotion: str = "neutral"
 ) -> str:
-    """Normalize punctuation/acronyms and inject subtle Gemini 3.8 TTS vocal tags for emotion."""
+    """Normalize punctuation/acronyms and inject human breath/pause/vocal tags for Gemini 3.8 TTS."""
     cleaned = re.sub(r"\s+", " ", text).strip()
     if language == "bn":
         for acr in ("AI", "API", "UI", "UX", "HTML", "CSS", "MP4", "MP3", "GPU", "CPU", "LLM", "TTS", "URL", "CLI", "SDK", "QC", "M1", "M2", "M3", "M4"):
             bn = BN_TECH_PHONETICS[acr]
             cleaned = re.sub(rf"(?<![A-Za-z0-9]){re.escape(acr)}(?![A-Za-z0-9])", bn, cleaned)
-    if emotion == "sad" and "<sigh>" not in cleaned:
-        cleaned = f"<sigh> {cleaned}"
-    elif emotion in {"angry", "loud"} and "!" in cleaned and "<gasp>" not in cleaned:
-        cleaned = cleaned.replace("!", "! <short pause>", 1)
-    elif "!" in cleaned and "<short pause>" not in cleaned:
-        cleaned = cleaned.replace("!", "! <short pause>", 1)
-    elif "?" in cleaned and "<short pause>" not in cleaned:
-        cleaned = cleaned.replace("?", "? <short pause>", 1)
+        cleaned = cleaned.replace("—", "... <short pause> ")
+
+    # Conversational micro-breaths and realistic human cadence breaks
+    if emotion == "sad":
+        if "<sigh>" not in cleaned:
+            cleaned = f"<sigh> {cleaned}"
+        cleaned = cleaned.replace("। ", "... <short pause> ", 1)
+    elif emotion == "suspense":
+        if "<breath>" not in cleaned:
+            cleaned = f"<breath> {cleaned}"
+        cleaned = cleaned.replace("—", "... <short pause> ")
+        if "!" in cleaned:
+            cleaned = cleaned.replace("!", "! <short pause>", 1)
+        elif "," in cleaned:
+            cleaned = cleaned.replace(",", "... <short pause>", 1)
+    elif emotion in {"angry", "loud"}:
+        if "<breath>" not in cleaned:
+            cleaned = f"<breath> {cleaned}"
+        if "!" in cleaned:
+            cleaned = cleaned.replace("!", "! <short pause>", 1)
+    elif emotion in {"warm", "excited"}:
+        if "<breath>" not in cleaned and len(cleaned) > 45:
+            cleaned = f"<breath> {cleaned}"
+        if "!" in cleaned:
+            cleaned = cleaned.replace("!", "! <short pause>", 1)
+        elif "?" in cleaned:
+            cleaned = cleaned.replace("?", "? <short pause>", 1)
+    else:
+        if "!" in cleaned:
+            cleaned = cleaned.replace("!", "! <short pause>", 1)
+        elif "?" in cleaned:
+            cleaned = cleaned.replace("?", "? <short pause>", 1)
     return cleaned
 
 
@@ -490,12 +515,7 @@ def _synthesize_gemini_scene(
         if ai_router.is_tts_rate_limited():
             raise RuntimeError("Gemini TTS quota cooldown active")
         is_custom_voice = voice.startswith("voice_") or voice.startswith("voicekey_")
-        # Keep custom voice_ anchored when neutral; apply short emotion cue only when explicit emotion set
-        style = (
-            ""
-            if (is_custom_voice and emotion == "neutral")
-            else str(prof["gemini_style"])
-        )
+        style = str(prof["gemini_style"])
         try:
             ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
             stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
@@ -717,7 +737,8 @@ def synthesize_scene_audio(
         raw_voice = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
         is_custom_voice = raw_voice.startswith("voice_") or raw_voice.startswith("voicekey_")
 
-        if is_custom_voice and ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
+        # Always try flagship Gemini 3.8 Flash TTS first (supports cloned voice_ IDs, audio tags & acting style)
+        if ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
             try:
                 audio_path = _synthesize_gemini_scene(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
@@ -728,21 +749,12 @@ def synthesize_scene_audio(
         else:
             audio_path = None  # type: ignore[assignment]
 
-        if audio_path is None and ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
+        if audio_path is None and not is_custom_voice and ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
             try:
                 audio_path = _synthesize_gemini_31_scene(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
                 )
                 provider_used = "gemini_31"
-            except Exception:
-                audio_path = None  # type: ignore[assignment]
-
-        if audio_path is None and ai_router.has_gemini() and not is_custom_voice and not ai_router.is_tts_rate_limited():
-            try:
-                audio_path = _synthesize_gemini_scene(
-                    scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-                )
-                provider_used = "gemini"
             except Exception:
                 audio_path = None  # type: ignore[assignment]
 
@@ -754,9 +766,20 @@ def synthesize_scene_audio(
                     )
                     provider_used = "gemini_live"
                 except Exception:
-                    audio_path, provider_used = _synthesize_fast_fallback(
-                        scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-                    )
+                    if not ai_router.is_tts31_rate_limited():
+                        try:
+                            audio_path = _synthesize_gemini_31_scene(
+                                scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                            )
+                            provider_used = "gemini_31"
+                        except Exception:
+                            audio_path, provider_used = _synthesize_fast_fallback(
+                                scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                            )
+                    else:
+                        audio_path, provider_used = _synthesize_fast_fallback(
+                            scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                        )
             else:
                 audio_path, provider_used = _synthesize_fast_fallback(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
@@ -789,6 +812,7 @@ def synthesize_script_audio(
     tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None,
     voice_override: str | None = None,
     only_missing: bool = False,
+    progress_cb: Callable[[int, int, str], None] | None = None,
 ) -> list[dict[str, Any]]:
     """Synthesize TTS for all (or only missing) scenes fast via 2-way parallel workers."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
@@ -830,12 +854,21 @@ def synthesize_script_audio(
         else:
             pending.append(s)
 
+    total_scenes = len(scenes)
+    completed_count = len(results_by_order)
     if pending:
-        # Run first scene as quota probe so if Gemini hits 429, remaining scenes skip straight to parallel Edge-TTS
+        # Run first scene as quota probe so if Gemini hits 429, remaining scenes skip straight to fast backup
         first = pending[0]
         results_by_order[int(first["order_no"])] = synthesize_scene_audio(
             script_id, first, language, tts_provider, voice_override
         )
+        completed_count += 1
+        if progress_cb:
+            progress_cb(
+                completed_count,
+                total_scenes,
+                f"Voice {completed_count}/{total_scenes} ({results_by_order[int(first['order_no'])].get('provider_used', 'tts')})",
+            )
         rest = pending[1:]
         if rest:
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -846,6 +879,14 @@ def synthesize_script_audio(
                     for s in rest
                 }
                 for fut in concurrent.futures.as_completed(futs):
-                    results_by_order[futs[fut]] = fut.result()
+                    ord_no = futs[fut]
+                    results_by_order[ord_no] = fut.result()
+                    completed_count += 1
+                    if progress_cb:
+                        progress_cb(
+                            completed_count,
+                            total_scenes,
+                            f"Voice {completed_count}/{total_scenes} ({results_by_order[ord_no].get('provider_used', 'tts')})",
+                        )
 
     return [results_by_order[int(s["order_no"])] for s in scenes]

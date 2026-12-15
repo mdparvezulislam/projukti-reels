@@ -71,7 +71,7 @@
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">{{ (product.brand_name if product and product.brand_name else "FEATURED PRODUCT") }}</div>
+  <div class="tag">{{ (product.brand_name if product and product.brand_name else ("STORY HIGHLIGHT" if genre == 'story' else "KEY HIGHLIGHT")) }}</div>
   <div class="prod-card">
     <div class="prod-head-row">
       {% if product and product.image_uri %}
@@ -106,8 +106,12 @@
     <div class="cta-pill">
       {% if product and product.cta_keyword %}
         COMMENT "{{ product.cta_keyword }}" FOR ORDER LINK →
-      {% else %}
+      {% elif product %}
         ORDER NOW • INBOX / COMMENT →
+      {% elif language == 'bn' %}
+        সাবস্ক্রাইব ও কমেন্ট করুন →
+      {% else %}
+        FOLLOW &amp; COMMENT →
       {% endif %}
     </div>
   </div>

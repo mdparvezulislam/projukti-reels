@@ -258,18 +258,30 @@ class AIRouter:
             text_block["annotations"] = ann
 
         tts_model = get_runtime_setting("GEMINI_TTS_MODEL", settings.gemini_tts_model)
-        resp = httpx.post(
-            "https://generativelanguage.googleapis.com/v1beta/interactions",
-            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-            json={
-                "model": tts_model,
-                "input": [{"type": "user_input", "content": [text_block]}],
-                "response_format": {"type": "audio"},
-                "generation_config": {"speech_config": [{"voice": voice}]},
-                "store": False,
-            },
-            timeout=14.0,
-        )
+        if tts_model == "gemini-3.8-flash-lite-tts":
+            tts_model = "gemini-3.8-flash-tts"
+        resp: httpx.Response | None = None
+        for attempt in range(2):
+            try:
+                resp = httpx.post(
+                    "https://generativelanguage.googleapis.com/v1beta/interactions",
+                    headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                    json={
+                        "model": tts_model,
+                        "input": [{"type": "user_input", "content": [text_block]}],
+                        "response_format": {"type": "audio"},
+                        "generation_config": {"speech_config": [{"voice": voice}]},
+                        "store": False,
+                    },
+                    timeout=28.0,
+                )
+                if resp.status_code < 500 or attempt == 1:
+                    break
+            except (httpx.TimeoutException, httpx.TransportError):
+                if attempt == 1:
+                    raise
+            time.sleep(0.6)
+        assert resp is not None
         if resp.status_code == 429:
             self._tts_cooldown_until = time.monotonic() + 600.0
             raise RuntimeError(f"Gemini TTS rate limit (429): {resp.text[:160]}")

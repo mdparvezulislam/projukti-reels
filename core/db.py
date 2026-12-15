@@ -120,6 +120,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     payload_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'queued',
     attempts INTEGER NOT NULL DEFAULT 0,
+    progress_pct INTEGER NOT NULL DEFAULT 0,
+    stage_label TEXT NOT NULL DEFAULT '',
     logs TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -364,6 +366,18 @@ class SQLiteStore:
                     col_name = col_sql.split()[0]
                     if col_name not in pub_cols:
                         conn.execute(f"ALTER TABLE publications ADD COLUMN {col_sql}")
+
+                job_cols = {
+                    row["name"]
+                    for row in conn.execute("PRAGMA table_info(jobs)").fetchall()
+                }
+                for col_sql in (
+                    "progress_pct INTEGER NOT NULL DEFAULT 0",
+                    "stage_label TEXT NOT NULL DEFAULT ''",
+                ):
+                    col_name = col_sql.split()[0]
+                    if col_name not in job_cols:
+                        conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_sql}")
                 conn.commit()
             finally:
                 conn.close()
@@ -459,6 +473,40 @@ class SQLiteStore:
                 """,
                 (line, line, now, job_id),
             )
+
+    def set_job_progress(
+        self,
+        job_id: int,
+        progress_pct: int,
+        stage_label: str = "",
+        log_line: str | None = None,
+    ) -> None:
+        pct = max(0, min(100, int(progress_pct)))
+        now = utcnow_iso()
+        with self.write_conn() as conn:
+            if log_line:
+                conn.execute(
+                    """
+                    UPDATE jobs
+                    SET progress_pct = ?,
+                        stage_label = ?,
+                        logs = CASE WHEN logs = '' THEN ? ELSE logs || char(10) || ? END,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (pct, stage_label[:120], log_line, log_line, now, job_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE jobs
+                    SET progress_pct = ?,
+                        stage_label = ?,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (pct, stage_label[:120], now, job_id),
+                )
 
 
 class DuckDBAnalytics:

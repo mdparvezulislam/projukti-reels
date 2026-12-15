@@ -7,7 +7,7 @@ import json
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from playwright.sync_api import sync_playwright
@@ -55,7 +55,11 @@ def _file_to_data_uri(img_path: Path) -> str:
     return f"data:{mime};base64,{b64}"
 
 
-def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[dict[str, Any]]:
+def render_scene_visuals(
+    script_id: int,
+    scene_id: int | None = None,
+    progress_cb: Callable[[int, int, str], None] | None = None,
+) -> list[dict[str, Any]]:
     """Render animated 1080x1920 WebM scenes + PNG previews via Playwright."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
@@ -108,14 +112,23 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
         str(product_ctx["image_uri"]) if product_ctx and product_ctx.get("image_uri") else ""
     )
     rendered: list[dict[str, Any]] = []
+    used_broll_urls: set[str] = set()
 
     with heavy_stage_lock:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             try:
-                for scene in scenes:
+                for idx_s, scene in enumerate(scenes, start=1):
                     order_no = int(scene["order_no"])
-                    template_name = f"{scene['template_type']}.html"
+                    raw_tpl = str(scene["template_type"] or "news_headline_card")
+                    # Never render ecommerce product/promo layouts when script has no linked product
+                    if not product_ctx and raw_tpl in {
+                        "product_showcase_card",
+                        "viral_hook_banner",
+                        "viral_hook_pill",
+                    }:
+                        raw_tpl = "hook_title_card" if order_no == 1 else "news_headline_card"
+                    template_name = f"{raw_tpl}.html"
                     if not (TEMPLATES_DIR / template_name).exists():
                         template_name = "news_headline_card.html"
 
@@ -161,7 +174,10 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                         transparent_hud = True
                     elif int(scene.get("use_broll") or 0) == 1:
                         pack = fetch_scene_broll_pack(
-                            scene, count=3, palette=art["palette"] if art else None
+                            scene,
+                            count=3,
+                            palette=art["palette"] if art else None,
+                            exclude_urls=used_broll_urls,
                         )
                         for b in pack:
                             if b["kind"] == "video" and not broll_video_path:
@@ -264,6 +280,8 @@ def render_scene_visuals(script_id: int, scene_id: int | None = None) -> list[di
                             "broll_video_path": broll_video_path,
                         }
                     )
+                    if progress_cb:
+                        progress_cb(idx_s, len(scenes), f"Visuals {idx_s}/{len(scenes)}")
 
                 # Generate bespoke 1080x1920 high-CTR cover poster matching video title & visual tone
                 if scene_id is None and (TEMPLATES_DIR / "poster_cover.html").exists():

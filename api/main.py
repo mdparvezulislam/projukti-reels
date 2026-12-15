@@ -1438,10 +1438,21 @@ def get_job(job_id: int) -> dict[str, Any]:
 @app.post("/api/jobs/{job_id}/cancel")
 def cancel_job(job_id: int) -> dict[str, Any]:
     sqlite_store.execute(
-        "UPDATE jobs SET status = 'failed', logs = logs || '\nCancelled by user', updated_at = ? WHERE id = ? AND status IN ('queued', 'running')",
+        "UPDATE jobs SET status = 'failed', stage_label = 'Cancelled by user', logs = logs || '\nCancelled by user', updated_at = ? WHERE id = ? AND status IN ('queued', 'running')",
         (utcnow_iso(), job_id),
     )
     return {"cancelled": True, "job_id": job_id}
+
+
+@app.post("/api/jobs/{job_id}/retry")
+def retry_job(job_id: int) -> dict[str, Any]:
+    """Re-queue a failed or cancelled job with its original payload."""
+    job = sqlite_store.query_one("SELECT * FROM jobs WHERE id = ?", (job_id,))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    payload = json.loads(str(job.get("payload_json") or "{}"))
+    new_job_id = sqlite_store.create_job(str(job["job_type"]), payload)
+    return {"retried": True, "old_job_id": job_id, "job_id": new_job_id}
 
 
 @app.post("/api/jobs/clear")

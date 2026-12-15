@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { LiveJobsBar } from "@/components/live-jobs-bar";
 
 export default function RendersPage() {
   const [renders, setRenders] = useState<RenderItem[]>([]);
@@ -190,11 +191,24 @@ export default function RendersPage() {
         </div>
       )}
 
+      <LiveJobsBar onJobFinished={() => { void load(); }} onRefresh={load} />
+
       {activeJob && (
         <div className="space-y-2 rounded-md border border-[#1E293B] bg-[#101624] p-4">
           <div className="flex items-center justify-between font-mono text-xs">
-            <span className="text-[#06B6D4]">RENDER JOB #{activeJob.id}</span>
-            <Badge variant="outline" className="uppercase">{activeJob.status}</Badge>
+            <span className="text-[#06B6D4]">
+              RENDER JOB #{activeJob.id} {activeJob.stage_label ? `• ${activeJob.stage_label}` : ""}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[#06B6D4]">{activeJob.progress_pct ?? 0}%</span>
+              <Badge variant="outline" className="uppercase">{activeJob.status}</Badge>
+            </div>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#090D16]">
+            <div
+              className="h-full rounded-full bg-[#06B6D4] transition-all duration-300"
+              style={{ width: `${Math.max(4, activeJob.progress_pct ?? 5)}%` }}
+            />
           </div>
           {activeJob.logs && (
             <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">

@@ -34,10 +34,18 @@
 </style>
 {% endblock %}
 {% block body %}
-  <div class="tag">{% if product and product.brand_name %}{{ product.brand_name | upper }}{% elif genre == 'story' %}MORE STORIES{% else %}UNIQUE STORE BD{% endif %}</div>
+  <div class="tag">{% if product and product.brand_name %}{{ product.brand_name | upper }}{% elif genre == 'story' %}MORE STORIES{% elif genre == 'news' %}TECH UPDATES{% else %}PROJUKTI REELS{% endif %}</div>
   <div class="cta-box">
     <h2 class="cta-head">{{ headline }}</h2>
-    <p class="cta-sub">{{ subtext or "প্রতিদিন নতুন অফার পেতে পেজ ফলো করুন!" }}</p>
-    <div class="cta-btn">{% if product %}{% if language == 'bn' %}এখনই অর্ডার করুন →{% else %}ORDER NOW →{% endif %}{% else %}FOLLOW &amp; SUBSCRIBE →{% endif %}</div>
+    <p class="cta-sub">{{ subtext or ("কমেন্টে আপনার মতামত জানান ও পেজ ফলো করুন!" if language == 'bn' else "Comment your thoughts and follow for more!") }}</p>
+    <div class="cta-btn">
+      {% if product %}
+        {% if language == 'bn' %}এখনই অর্ডার করুন →{% else %}ORDER NOW →{% endif %}
+      {% elif language == 'bn' %}
+        সাবস্ক্রাইব ও ফলো করুন →
+      {% else %}
+        FOLLOW &amp; SUBSCRIBE →
+      {% endif %}
+    </div>
   </div>
 {% endblock %}

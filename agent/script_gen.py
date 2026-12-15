@@ -332,14 +332,70 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
     )
 
 
-def _enforce_safety_constraints(script: GeneratedScript) -> GeneratedScript:
-    """Enforce <=45% B-roll ratio, clean truncation, and <=58s Shorts duration."""
+def _infer_genre(title: str, raw_text: str, requested: str) -> Literal["tech", "story", "news", "tutorial"]:
+    """Auto-detect story genre when a story/moral topic is triggered under default tech mode."""
+    if requested in {"story", "news", "tutorial"}:
+        return requested  # type: ignore[return-value]
+    hay = f"{title} {raw_text[:500]}".lower()
+    story_markers = ("গল্প", "শিয়াল", "রাইসা", "moral", "story", "fox", "storybook", "fable", "fairy")
+    if any(m in hay for m in story_markers):
+        return "story"
+    return "tech"
+
+
+def _enforce_safety_constraints(
+    script: GeneratedScript,
+    has_product: bool = False,
+) -> GeneratedScript:
+    """Enforce B-roll cap, non-ecommerce CTA hygiene, zero duplicate scenes, and <=58s cap."""
     max_broll = max(2, int(len(script.scenes) * 0.45))
     broll_count = 0
     total_dur = 0.0
+    seen_heads: set[str] = set()
+    alt_templates = ["news_headline_card", "comparison_split_card", "code_diff_card", "metric_counter_card"]
+    prev_tpl = ""
+
     for idx, scene in enumerate(script.scenes, start=1):
         scene.order_no = idx
-        scene.on_screen_headline = smart_truncate(scene.on_screen_headline, 72)
+        if not has_product and scene.template_type in {
+            "product_showcase_card",
+            "viral_hook_banner",
+            "viral_hook_pill",
+        }:
+            scene.template_type = "hook_title_card" if idx == 1 else "news_headline_card"  # type: ignore[assignment]
+
+        if 1 < idx < len(script.scenes) and scene.template_type == prev_tpl:
+            for alt in alt_templates:
+                if alt != prev_tpl:
+                    scene.template_type = alt  # type: ignore[assignment]
+                    break
+        prev_tpl = str(scene.template_type)
+
+        if not has_product:
+            for bad_cta in ("অর্ডার করতে", "এখনই অর্ডার", "order now", "ইনবক্স করুন", "দাম জানতে"):
+                if bad_cta in scene.on_screen_headline.lower():
+                    scene.on_screen_headline = (
+                        "সাবস্ক্রাইব ও ফলো করুন!" if script.language == "bn" else "Follow & Subscribe!"
+                    )
+                if bad_cta in scene.on_screen_subtext.lower():
+                    scene.on_screen_subtext = (
+                        "ভিডিওটি কেমন লাগল কমেন্টে জানান!"
+                        if script.language == "bn"
+                        else "Comment your thoughts and follow for more!"
+                    )
+                if bad_cta in scene.narration_text.lower() and idx == len(script.scenes):
+                    scene.narration_text = (
+                        "ভিডিওটি ভালো লাগলে চ্যানেলটি ফলো করে রাখুন, আর আপনার মতামত কমেন্টে জানান!"
+                        if script.language == "bn"
+                        else "If you enjoyed this, hit follow and share your thoughts in the comments!"
+                    )
+
+        head = smart_truncate(scene.on_screen_headline, 72)
+        if head.lower() in seen_heads and scene.on_screen_subtext:
+            head = smart_truncate(scene.on_screen_subtext, 56)
+        seen_heads.add(head.lower())
+        scene.on_screen_headline = head
+
         if scene.template_type != "code_diff_card":
             scene.on_screen_subtext = smart_truncate(scene.on_screen_subtext, 140)
         if idx == 1:
@@ -493,6 +549,7 @@ def generate_script_for_topic(
     if not topic:
         raise ValueError("No eligible topic found. Run scraper first or provide a topic_id.")
 
+    genre = _infer_genre(str(topic.get("title") or ""), str(topic.get("raw_text") or ""), genre)
     hot_hooks = [r["phrase"] for r in analytics_db.top_hook_candidates(limit=12)]
 
     lang_instruction = (
@@ -520,7 +577,7 @@ def generate_script_for_topic(
         f"3. Create {target_scenes} dynamic scenes (acceptable range 5-8 based on natural flow — NEVER force a fixed 6-part pattern!) mixing varied templates (hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card), total duration 36-54 seconds (strictly under 58s).\n"
         f"4. Scene 1 MUST use template_type='hook_title_card' and use_broll=false; NEVER write 'Part 1', '01/06', or numbered part labels in headlines.\n"
         f"5. Set use_broll=true on 2-3 middle scenes so multiple real visual cuts blend smoothly.\n"
-        f"6. Final scene MUST use template_type='cta_outro_card'.\n"
+        f"6. Final scene MUST use template_type='cta_outro_card' asking viewers to follow/subscribe/comment (NEVER say 'Order Now' or 'অর্ডার করুন').\n"
         f"7. Set an appropriate emotion per scene (excited/warm/sad/angry/loud/suspense/neutral) so the narrator rises in energy on hooks/climaxes and warms down on morals.\n"
         f"8. visual_prompt MUST be vivid cinematic English with zero logos or watermarks.\n"
     )
@@ -969,14 +1026,16 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
             f"1. Preserve the core topic/storyline cleanly while elevating emotional pacing and clarity.\n"
             f"2. Language: {lang_txt}\n"
             f"3. Return strictly {target_count} scenes (total 35-52s). Scene 1 must be hook_title_card (use_broll=false); final scene must be cta_outro_card.\n"
-            f"4. Vary templates across scenes (hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card) and mix motions.\n"
+            f"4. Vary templates across scenes (hook_title_card, news_headline_card, comparison_split_card, {'code_diff_card, metric_counter_card, ' if genre != 'story' else ''}cta_outro_card) and mix motions; NEVER use product_showcase_card or say 'Order Now'.\n"
             f"5. Ensure every scene's narration_text ends cleanly with proper punctuation and natural pause cadence for TTS.\n"
         )
         try:
             upgraded = ai_router.gemini_structured(
                 prompt=prompt, schema_cls=GeneratedScript, model=settings.gemini_script_model
             )
-            upgraded = _enforce_safety_constraints(upgraded)
+            upgraded = _enforce_safety_constraints(
+                upgraded, has_product=bool(script.get("product_id"))
+            )
         except Exception:
             upgraded = None
 

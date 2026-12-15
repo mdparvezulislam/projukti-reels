@@ -104,6 +104,8 @@ export interface JobItem {
   payload_json: string;
   status: string;
   attempts: number;
+  progress_pct?: number;
+  stage_label?: string;
   logs: string;
   created_at: string;
   updated_at: string;

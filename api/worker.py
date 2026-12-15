@@ -137,26 +137,33 @@ class PipelineWorker:
         payload = json.loads(job.get("payload_json") or "{}")
 
         sqlite_store.execute(
-            "UPDATE jobs SET status = 'running', attempts = attempts + 1, updated_at = ? WHERE id = ?",
-            (utcnow_iso(), job_id),
+            "UPDATE jobs SET status = 'running', attempts = attempts + 1, progress_pct = 5, stage_label = ?, updated_at = ? WHERE id = ?",
+            (f"Starting {jtype.replace('_', ' ')}", utcnow_iso(), job_id),
         )
         sqlite_store.append_job_log(job_id, f"Started {jtype}: {json.dumps(payload)}")
 
         try:
             if jtype == "scrape_and_rank":
+                sqlite_store.set_job_progress(job_id, 20, "Scraping RSS, GitHub & Shorts")
                 s_res = run_all_scrapers(include_youtube=bool(payload.get("include_youtube", True)))
-                sqlite_store.append_job_log(job_id, f"Scraped: {json.dumps(s_res)}")
+                sqlite_store.set_job_progress(job_id, 65, "Ranking candidates with AI", f"Scraped: {json.dumps(s_res)}")
                 r_res = rank_pending_topics(limit=int(payload.get("limit", 15)))
-                sqlite_store.append_job_log(job_id, f"Ranked {len(r_res)} topics")
+                sqlite_store.set_job_progress(job_id, 95, f"Ranked {len(r_res)} topics", f"Ranked {len(r_res)} topics")
 
             elif jtype == "generate_script":
+                sqlite_store.set_job_progress(job_id, 35, "Writing dynamic AI storyboard")
                 res = generate_script_for_topic(
                     topic_id=payload.get("topic_id"),
                     language=payload.get("language", "bn"),
                     genre=payload.get("genre", "tech"),
                     scene_count=payload.get("scene_count"),
                 )
-                sqlite_store.append_job_log(job_id, f"Generated script #{res['script_id']} via {res['provider']}")
+                sqlite_store.set_job_progress(
+                    job_id,
+                    90 if payload.get("auto_render") else 100,
+                    f"Script #{res['script_id']} ready ({res.get('scene_count', '?')} scenes)",
+                    f"Generated script #{res['script_id']} via {res['provider']}",
+                )
                 if payload.get("auto_render"):
                     sqlite_store.create_job(
                         "render_script",
@@ -169,6 +176,7 @@ class PipelineWorker:
 
             elif jtype == "generate_custom":
                 sc_raw = payload.get("scene_count")
+                sqlite_store.set_job_progress(job_id, 35, "Crafting custom AI storyboard")
                 res = generate_custom_script(
                     title=payload["title"],
                     details=payload["details"],
@@ -176,8 +184,11 @@ class PipelineWorker:
                     language=payload.get("language", "bn"),
                     scene_count=int(sc_raw) if sc_raw else None,
                 )
-                sqlite_store.append_job_log(
-                    job_id, f"Generated custom {res['genre']} script #{res['script_id']} via {res['provider']}"
+                sqlite_store.set_job_progress(
+                    job_id,
+                    90 if payload.get("auto_render", True) else 100,
+                    f"Custom {res['genre']} script #{res['script_id']} ready",
+                    f"Generated custom {res['genre']} script #{res['script_id']} via {res['provider']}",
                 )
                 if payload.get("auto_render", True):
                     sqlite_store.create_job(
@@ -192,13 +203,19 @@ class PipelineWorker:
             elif jtype == "render_script":
                 script_id = int(payload["script_id"])
                 only_missing = not bool(payload.get("regenerate_voices", False))
+                sqlite_store.set_job_progress(job_id, 10, f"Synthesizing human voice (#{script_id})")
                 synthesize_script_audio(
                     script_id,
                     tts_provider=payload.get("tts_provider"),
                     voice_override=payload.get("voice"),
                     only_missing=only_missing,
+                    progress_cb=lambda done, total, lbl: sqlite_store.set_job_progress(
+                        job_id, 10 + int((done / max(1, total)) * 28), lbl
+                    ),
                 )
-                sqlite_store.append_job_log(job_id, f"TTS audio ready for all scenes of script #{script_id}")
+                sqlite_store.set_job_progress(
+                    job_id, 40, "Rendering dynamic scene visuals & poster", f"TTS audio ready for all scenes of script #{script_id}"
+                )
                 scenes = sqlite_store.query_all(
                     "SELECT visual_path FROM scenes WHERE script_id = ?", (script_id,)
                 )
@@ -206,9 +223,15 @@ class PipelineWorker:
                     not s.get("visual_path") for s in scenes
                 )
                 if need_visuals:
-                    render_scene_visuals(script_id)
+                    render_scene_visuals(
+                        script_id,
+                        progress_cb=lambda done, total, lbl: sqlite_store.set_job_progress(
+                            job_id, 40 + int((done / max(1, total)) * 32), lbl
+                        ),
+                    )
                     sqlite_store.append_job_log(job_id, f"Playwright visuals rendered for script #{script_id}")
                 quality = str(payload.get("quality") or "high")
+                sqlite_store.set_job_progress(job_id, 74, f"Assembling VideoToolbox ({quality}) clips")
                 r_res = render_script_video(
                     script_id,
                     font_scale=float(payload.get("font_scale", 1.0)),
@@ -216,18 +239,24 @@ class PipelineWorker:
                     use_mlx_whisper=bool(payload.get("use_mlx_whisper", False)),
                     quality=quality,  # type: ignore[arg-type]
                     burn_captions=payload.get("burn_captions"),
+                    progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
                 )
-                sqlite_store.append_job_log(
-                    job_id, f"FFmpeg VideoToolbox ({quality}) render #{r_res['render_id']} complete"
+                sqlite_store.set_job_progress(
+                    job_id, 94, "Running Gemini QC & pHash Guard", f"FFmpeg VideoToolbox ({quality}) render #{r_res['render_id']} complete"
                 )
                 qc_res = run_qc_for_render(int(r_res["render_id"]))
-                sqlite_store.append_job_log(job_id, f"QC finished: {qc_res['status']} ({qc_res['qc_score']})")
+                sqlite_store.set_job_progress(
+                    job_id, 99, f"QC {qc_res['status']} ({qc_res['qc_score']})", f"QC finished: {qc_res['status']} ({qc_res['qc_score']})"
+                )
 
             elif jtype == "auto_perfect_script":
                 script_id = int(payload["script_id"])
+                sqlite_store.set_job_progress(job_id, 12, "Polishing script pacing & flow")
                 perf = ai_auto_perfect_script(script_id)
-                sqlite_store.append_job_log(
+                sqlite_store.set_job_progress(
                     job_id,
+                    25,
+                    f"AI Auto-Perfect updated {perf['scene_count']} scenes",
                     f"AI Auto-Perfect updated {perf['scene_count']} scenes (upgraded={perf['upgraded']})",
                 )
                 if payload.get("regenerate_voices", True):
@@ -236,17 +265,31 @@ class PipelineWorker:
                         tts_provider=payload.get("tts_provider"),
                         voice_override=payload.get("voice"),
                         only_missing=False,
+                        progress_cb=lambda done, total, lbl: sqlite_store.set_job_progress(
+                            job_id, 26 + int((done / max(1, total)) * 20), lbl
+                        ),
                     )
                     sqlite_store.append_job_log(job_id, "Synthesized fresh human voices for all scenes")
                 if payload.get("auto_render", True):
-                    render_scene_visuals(script_id)
+                    render_scene_visuals(
+                        script_id,
+                        progress_cb=lambda done, total, lbl: sqlite_store.set_job_progress(
+                            job_id, 48 + int((done / max(1, total)) * 24), lbl
+                        ),
+                    )
                     quality = str(payload.get("quality") or "ultra")
-                    r_res = render_script_video(script_id, quality=quality)  # type: ignore[arg-type]
-                    sqlite_store.append_job_log(
-                        job_id, f"Upgraded {quality} render #{r_res['render_id']} complete"
+                    r_res = render_script_video(
+                        script_id,
+                        quality=quality,  # type: ignore[arg-type]
+                        progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
+                    )
+                    sqlite_store.set_job_progress(
+                        job_id, 94, "Running Gemini QC & pHash Guard", f"Upgraded {quality} render #{r_res['render_id']} complete"
                     )
                     qc_res = run_qc_for_render(int(r_res["render_id"]))
-                    sqlite_store.append_job_log(job_id, f"QC finished: {qc_res['status']} ({qc_res['qc_score']})")
+                    sqlite_store.set_job_progress(
+                        job_id, 99, f"QC {qc_res['status']} ({qc_res['qc_score']})", f"QC finished: {qc_res['status']} ({qc_res['qc_score']})"
+                    )
 
             elif jtype == "run_qc":
                 qc_res = run_qc_for_render(int(payload["render_id"]))
@@ -360,14 +403,14 @@ class PipelineWorker:
                 sqlite_store.append_job_log(job_id, f"Autopilot run result: {json.dumps(res)}")
 
             sqlite_store.execute(
-                "UPDATE jobs SET status = 'completed', updated_at = ? WHERE id = ?",
+                "UPDATE jobs SET status = 'completed', progress_pct = 100, stage_label = CASE WHEN stage_label = '' THEN 'Completed' ELSE stage_label END, updated_at = ? WHERE id = ?",
                 (utcnow_iso(), job_id),
             )
         except Exception as exc:
             sqlite_store.append_job_log(job_id, f"ERROR: {exc}")
             sqlite_store.execute(
-                "UPDATE jobs SET status = 'failed', updated_at = ? WHERE id = ?",
-                (utcnow_iso(), job_id),
+                "UPDATE jobs SET status = 'failed', stage_label = ?, updated_at = ? WHERE id = ?",
+                (f"Failed: {str(exc)[:110]}", utcnow_iso(), job_id),
             )
 
 

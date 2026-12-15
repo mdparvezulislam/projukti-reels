@@ -185,14 +185,18 @@ def _crop_to_portrait_png(raw_bytes: bytes, out_path: Path) -> bool:
 
 
 def _fetch_open_stock_pack(
-    query: str, out_dir: Path, scene_id: int, max_images: int = 3
+    query: str,
+    out_dir: Path,
+    scene_id: int,
+    max_images: int = 3,
+    exclude_urls: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Zero-API-key copyright-safe multi-shot B-roll pack via Openverse (CC) & Wikimedia Commons."""
     search_q = _extract_stock_query(query)
     q_hash = hashlib.md5(search_q.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
     collected: list[dict[str, Any]] = []
-    seen_urls: set[str] = set()
+    seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
 
     with httpx.Client(timeout=10.0, headers=headers, follow_redirects=True) as client:
         # 1. Openverse public CC image search (strictly on-topic check via title/tags)
@@ -307,7 +311,10 @@ def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[st
 
 
 def fetch_scene_broll_pack(
-    scene: dict[str, Any], count: int = 3, palette: dict[str, str] | None = None
+    scene: dict[str, Any],
+    count: int = 3,
+    palette: dict[str, str] | None = None,
+    exclude_urls: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Resolve 2-3 distinct visual shots for one scene (Pexels MP4 / Nano Banana / Openverse Pack + AI Studio)."""
     scene_id = int(scene["id"])
@@ -346,7 +353,15 @@ def fetch_scene_broll_pack(
             pass
 
     if len(items) < count:
-        items.extend(_fetch_open_stock_pack(scene["visual_prompt"], stock_dir, scene_id, max_images=count - len(items)))
+        items.extend(
+            _fetch_open_stock_pack(
+                scene["visual_prompt"],
+                stock_dir,
+                scene_id,
+                max_images=count - len(items),
+                exclude_urls=exclude_urls,
+            )
+        )
 
     # Guarantee multi-angle studio lighting cuts so a single scene never feels static
     while len(items) < min(2, count):

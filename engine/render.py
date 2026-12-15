@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import uuid
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from core.ai_router import heavy_stage_lock
 from core.config import settings
@@ -137,6 +137,7 @@ def render_script_video(
     use_mlx_whisper: bool = False,
     quality: Literal["standard", "high", "ultra"] = "high",
     burn_captions: bool | None = None,
+    progress_cb: Callable[[int, str], None] | None = None,
 ) -> dict[str, Any]:
     """Assemble scenes, studio-mastered voice, BGM ducking, SFX, and optional captions."""
     preset = QUALITY_PRESETS.get(quality, QUALITY_PRESETS["high"])
@@ -425,7 +426,12 @@ def render_script_video(
                     ]
                 )
             voice_clips.append(voice_wav)
+            if progress_cb:
+                pct = 74 + int(round(((idx + 1) / max(1, len(scenes))) * 12))
+                progress_cb(pct, f"FFmpeg clip {idx + 1}/{len(scenes)}")
 
+        if progress_cb:
+            progress_cb(88, "Joining scene transitions & audio")
         # Join scene clips with smooth xfade transitions
         raw_video = work_dir / "video_raw.mp4"
         _concat_with_xfade(scene_clips, scene_durations, raw_video, bitrate=preset["concat"])
@@ -491,6 +497,8 @@ def render_script_video(
         audio_cmd.extend(["-c:a", "pcm_s16le", str(mixed_audio)])
         _run_ffmpeg(audio_cmd)
 
+        if progress_cb:
+            progress_cb(91, "Encoding VideoToolbox H.264 MP4")
         render_uid = uuid.uuid4().hex[:6]
         final_mp4 = work_dir / f"projukti_reel_{script_id}_{render_uid}.mp4"
         if effective_burn_captions:

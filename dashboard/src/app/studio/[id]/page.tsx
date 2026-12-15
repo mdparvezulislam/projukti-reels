@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LiveJobsBar } from "@/components/live-jobs-bar";
 import { Textarea } from "@/components/ui/textarea";
 
 const TEMPLATES = [
@@ -598,13 +599,26 @@ export default function StudioDetailPage() {
         </div>
       </div>
 
+      <LiveJobsBar onJobFinished={() => { void load(); }} onRefresh={load} />
+
       {renderJob && (
         <div className="space-y-2 rounded-md border border-[#1E293B] bg-[#101624] p-4">
           <div className="flex items-center justify-between font-mono text-xs">
-            <span className="text-[#06B6D4]">RENDER JOB #{renderJob.id}</span>
-            <Badge variant="outline" className="uppercase">
-              {renderJob.status}
-            </Badge>
+            <span className="text-[#06B6D4]">
+              RENDER JOB #{renderJob.id} {renderJob.stage_label ? `• ${renderJob.stage_label}` : ""}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[#06B6D4]">{renderJob.progress_pct ?? 0}%</span>
+              <Badge variant="outline" className="uppercase">
+                {renderJob.status}
+              </Badge>
+            </div>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#090D16]">
+            <div
+              className="h-full rounded-full bg-[#06B6D4] transition-all duration-300"
+              style={{ width: `${Math.max(4, renderJob.progress_pct ?? 5)}%` }}
+            />
           </div>
           {renderJob.logs && (
             <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">

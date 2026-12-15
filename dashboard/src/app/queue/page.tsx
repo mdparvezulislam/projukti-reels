@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LiveJobsBar } from "@/components/live-jobs-bar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -189,7 +190,7 @@ export default function QueuePage() {
         });
     };
     sync();
-    const timer = setInterval(sync, 4000);
+    const timer = setInterval(sync, 2000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -563,6 +564,8 @@ export default function QueuePage() {
           {error}
         </div>
       )}
+
+      <LiveJobsBar jobs={jobs} onRefresh={loadAll} />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-[#101624] border border-[#1E293B] p-1 sm:w-fit">
@@ -1338,33 +1341,69 @@ export default function QueuePage() {
             {jobs.length === 0 ? (
               <div className="p-8 text-center text-sm text-[#94A3B8]">No background jobs recorded.</div>
             ) : (
-              jobs.map((job) => (
-                <div key={job.id} className="p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-mono text-xs">
-                      <span className="text-[#F8FAFC]">#{job.id}</span>
-                      <span className="text-[#06B6D4]">{job.job_type}</span>
+              jobs.map((job) => {
+                const pct = Math.max(
+                  0,
+                  Math.min(100, Number(job.progress_pct ?? (job.status === "completed" ? 100 : 0)))
+                );
+                return (
+                  <div key={job.id} className="p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                        <span className="text-[#F8FAFC]">#{job.id}</span>
+                        <span className="text-[#06B6D4]">{job.job_type}</span>
+                        {job.stage_label && (
+                          <span className="text-[#94A3B8]">• {job.stage_label}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {(job.status === "running" || job.status === "queued") && (
+                          <span className="font-mono text-xs tabular-nums text-[#06B6D4]">{pct}%</span>
+                        )}
+                        <Badge
+                          variant="outline"
+                          className={`font-mono text-[11px] uppercase ${
+                            job.status === "completed"
+                              ? "border-[#10B981]/40 text-[#10B981]"
+                              : job.status === "failed"
+                              ? "border-[#EF4444]/40 text-[#EF4444]"
+                              : "border-[#F59E0B]/40 text-[#F59E0B]"
+                          }`}
+                        >
+                          {job.status}
+                        </Badge>
+                        {job.status === "failed" && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              await apiFetch(`/api/jobs/${job.id}/retry`, { method: "POST" });
+                              await loadAll();
+                            }}
+                            className="h-7 border-[#06B6D4]/40 bg-[#090D16] px-2 text-[11px] text-[#67E8F9]"
+                          >
+                            Retry
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className={`font-mono text-[11px] uppercase ${
-                        job.status === "completed"
-                          ? "border-[#10B981]/40 text-[#10B981]"
-                          : job.status === "failed"
-                          ? "border-[#EF4444]/40 text-[#EF4444]"
-                          : "border-[#F59E0B]/40 text-[#F59E0B]"
-                      }`}
-                    >
-                      {job.status}
-                    </Badge>
+                    {(job.status === "running" || job.status === "queued") && (
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#090D16]">
+                        <div
+                          className="h-full rounded-full bg-[#06B6D4] transition-all duration-300"
+                          style={{ width: `${Math.max(4, pct)}%` }}
+                        />
+                      </div>
+                    )}
+                    {job.logs && (
+                      <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">
+                        {job.logs}
+                      </pre>
+                    )}
                   </div>
-                  {job.logs && (
-                    <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">
-                      {job.logs}
-                    </pre>
-                  )}
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </TabsContent>
