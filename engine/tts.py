@@ -1,4 +1,4 @@
-"""Human-like TTS audio synthesis: Gemini 3.8 Flash TTS + Bangla-phonetic Edge-TTS + ffprobe."""
+"""Human-like TTS audio synthesis: Gemini 3.8 / 3.1 / 4 Live studio voices + fast Edge backup."""
 
 from __future__ import annotations
 
@@ -8,9 +8,7 @@ import json
 import os
 import re
 import subprocess
-import threading
 import time
-import wave
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -21,7 +19,6 @@ import httpx
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store
-from engine.voice_clone import clone_scenes_with_seed_vc, is_seed_vc_ready
 
 # Exact Bangla phonetic mapping for English tech acronyms/terms so Edge-TTS bn-BD never reads "AI" as "aee".
 BN_TECH_PHONETICS: dict[str, str] = {
@@ -132,74 +129,45 @@ def transliterate_bn_for_edge_tts(text: str) -> str:
     return out
 
 
-_PIPER_LOCK = threading.Lock()
-_PIPER_CACHE: dict[str, Any] = {}
+def _lookup_voice_profile(voice_override: str | None) -> dict[str, Any]:
+    """Fetch voice persona metadata from SQLite or curated built-ins."""
+    raw = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
+    if raw:
+        row = sqlite_store.query_one("SELECT * FROM voice_profiles WHERE voice_id = ?", (raw,))
+        if row:
+            return dict(row)
+        from agent.voice_stylist import BUILTIN_GEMINI_VOICES
+
+        for b in BUILTIN_GEMINI_VOICES:
+            if b["voice_id"] == raw:
+                return dict(b)
+    return {"voice_id": raw or settings.default_gemini_voice, "gender": "male", "style_prompt": ""}
 
 
-def _get_piper_voice(model_path: Path) -> Any:
-    key = str(model_path)
-    with _PIPER_LOCK:
-        if key not in _PIPER_CACHE:
-            from piper_tts.voice import PiperVoice
-
-            _PIPER_CACHE[key] = PiperVoice.load(key)
-        return _PIPER_CACHE[key]
-
-
-def _synthesize_piper_scene(
-    scene_dir: Path,
-    order_no: int,
-    narration: str,
-    language: Literal["bn", "en"],
-    voice_override: str | None,
-    words_json: Path,
-    emotion: str = "neutral",
-) -> Path:
-    """Fast local Apple Silicon neural synthesis via Piper VITS (0.2s/scene, 0 rate limits)."""
-    if language != "bn":
-        raise RuntimeError("Local Piper bn_BD model supports Bengali scripts; falling back for English.")
-    model_path = settings.assets_dir / "voices" / "piper" / "bn_BD-google-medium.onnx"
-    if not model_path.exists():
-        raise FileNotFoundError(f"Piper model missing at {model_path}")
-
-    # Parse optional speaker index like "piper:bn_BD:9" (9=140Hz Male, 12=275Hz Female)
-    speaker_id = 9
-    target_voice = voice_override or get_runtime_setting("DEFAULT_PIPER_SPEAKER", "9")
-    if target_voice.startswith("piper:") and target_voice.split(":")[-1].isdigit():
-        speaker_id = int(target_voice.split(":")[-1])
-    elif target_voice.isdigit():
-        speaker_id = int(target_voice)
-    elif target_voice in {"Kore", "bn-in-assistant-1"}:
-        speaker_id = 12
-
-    from piper_tts.voice import SynthesisConfig
-
-    spoken = transliterate_bn_for_edge_tts(narration)
-    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
-    tmp_wav = out_wav.with_suffix(".wav.tmp")
-    voice = _get_piper_voice(model_path)
-    profile = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
-    cfg = SynthesisConfig(
-        speaker_id=speaker_id,
-        length_scale=float(profile["piper_len"]),
-        noise_scale=0.5,
-        noise_w_scale=0.333,
-        normalize_audio=True,
+def _apply_condenser_mic_polish(wav_path: Path) -> None:
+    """Warm, un-fatiguing broadcast vocal curve preserving natural human chest resonance."""
+    if not wav_path.exists():
+        return
+    tmp = wav_path.with_suffix(".mic.wav")
+    res = subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(wav_path),
+            "-af",
+            "volume=-0.5dB,highpass=f=68,equalizer=f=165:t=q:w=1.2:g=1.2,equalizer=f=2150:t=q:w=1.6:g=0.9,acompressor=threshold=-19dB:ratio=1.8:attack=16:release=160,alimiter=limit=0.95,aresample=44100",
+            "-c:a",
+            "pcm_s16le",
+            str(tmp),
+        ],
+        capture_output=True,
+        text=True,
     )
-    try:
-        with wave.open(str(tmp_wav), "wb") as wf:
-            voice.synthesize_wav(spoken, wf, syn_config=cfg)
-        if not tmp_wav.exists() or tmp_wav.stat().st_size < 1000:
-            raise RuntimeError("Piper produced empty audio")
-        os.replace(tmp_wav, out_wav)
-    except BaseException:
-        tmp_wav.unlink(missing_ok=True)
-        raise
-
-    scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
-    if words_json.exists():
-        words_json.unlink()
-    return out_wav
+    if res.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
+        os.replace(tmp, wav_path)
+    else:
+        tmp.unlink(missing_ok=True)
 
 
 def _synthesize_google_http_scene(
@@ -267,53 +235,46 @@ def probe_duration_sec(media_path: Path) -> float:
 
 EMOTION_PROFILES: dict[str, dict[str, Any]] = {
     "neutral": {
-        "gemini_style": "calm, warm, steady and authoritative explainer",
-        "edge_rate": "-4%",
+        "gemini_style": "",
+        "edge_rate": "-1%",
         "edge_pitch": "-2Hz",
-        "piper_len": 1.04,
-        "ff_af": "highpass=f=70,equalizer=f=185:t=q:w=1.2:g=2.4,equalizer=f=3000:t=q:w=1.4:g=1.2,volume=1.04",
+        "ff_af": "highpass=f=75,equalizer=f=2400:t=q:w=1.2:g=1.8,volume=1.04",
     },
     "excited": {
-        "gemini_style": "very excited, high energy and enthusiastic",
-        "edge_rate": "+9%",
+        "gemini_style": "genuinely excited and upbeat friend sharing an amazing discovery, natural breathing",
+        "edge_rate": "+7%",
         "edge_pitch": "+3Hz",
-        "piper_len": 0.88,
-        "ff_af": "atempo=1.06,highpass=f=80,equalizer=f=3200:t=q:w=1.4:g=2.8,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,volume=1.18",
+        "ff_af": "atempo=1.04,highpass=f=80,equalizer=f=3000:t=q:w=1.4:g=2.4,acompressor=threshold=-18dB:ratio=2.8:attack=10:release=120,volume=1.14",
     },
     "warm": {
-        "gemini_style": "deeply warm, calm, wise and reassuring storytelling",
-        "edge_rate": "-5%",
+        "gemini_style": "warm, sincere, friendly storytelling pace",
+        "edge_rate": "-2%",
         "edge_pitch": "-2Hz",
-        "piper_len": 1.06,
-        "ff_af": "highpass=f=70,equalizer=f=185:t=q:w=1.2:g=2.8,equalizer=f=2800:t=q:w=1.4:g=1.4,volume=1.05",
+        "ff_af": "highpass=f=75,equalizer=f=2100:t=q:w=1.3:g=1.8,volume=1.04",
     },
     "sad": {
-        "gemini_style": "deeply sad, gentle and melancholic",
-        "edge_rate": "-10%",
+        "gemini_style": "gentle, soft and empathetic human tone",
+        "edge_rate": "-7%",
         "edge_pitch": "-4Hz",
-        "piper_len": 1.10,
-        "ff_af": "atempo=0.92,lowpass=f=6800,equalizer=f=180:t=q:w=1.2:g=2.6,volume=0.92",
+        "ff_af": "atempo=0.95,lowpass=f=6800,equalizer=f=180:t=q:w=1.2:g=2.4,volume=0.95",
     },
     "angry": {
-        "gemini_style": "angry, intense and sharp tone",
-        "edge_rate": "+8%",
-        "edge_pitch": "+4Hz",
-        "piper_len": 0.89,
-        "ff_af": "atempo=1.06,highpass=f=90,equalizer=f=2600:t=q:w=1.2:g=3.6,acompressor=threshold=-20dB:ratio=4:attack=7:release=90,volume=1.28",
+        "gemini_style": "angry, passionate and pointed human emphasis",
+        "edge_rate": "+6%",
+        "edge_pitch": "+3Hz",
+        "ff_af": "atempo=1.04,highpass=f=90,equalizer=f=2600:t=q:w=1.2:g=3.0,acompressor=threshold=-19dB:ratio=3.2:attack=8:release=100,volume=1.20",
     },
     "loud": {
-        "gemini_style": "shouting loudly with urgent impact",
-        "edge_rate": "+6%",
-        "edge_pitch": "+5Hz",
-        "piper_len": 0.90,
-        "ff_af": "atempo=1.04,highpass=f=95,equalizer=f=2900:t=q:w=1.3:g=4.2,acompressor=threshold=-22dB:ratio=4.5:attack=6:release=85,volume=1.38",
+        "gemini_style": "bold, confident emphasis without shouting stiffness",
+        "edge_rate": "+5%",
+        "edge_pitch": "+4Hz",
+        "ff_af": "atempo=1.03,highpass=f=90,equalizer=f=2800:t=q:w=1.3:g=3.2,acompressor=threshold=-19dB:ratio=3.4:attack=7:release=95,volume=1.24",
     },
     "suspense": {
-        "gemini_style": "dramatic, slow and suspenseful tension",
-        "edge_rate": "-7%",
+        "gemini_style": "intrigued, leaning in close, conversational curiosity",
+        "edge_rate": "-4%",
         "edge_pitch": "-2Hz",
-        "piper_len": 1.06,
-        "ff_af": "atempo=0.94,equalizer=f=160:t=q:w=1.2:g=2.8,equalizer=f=3000:t=q:w=1.5:g=1.5,volume=1.02",
+        "ff_af": "atempo=0.97,equalizer=f=170:t=q:w=1.2:g=2.2,equalizer=f=2800:t=q:w=1.5:g=1.6,volume=1.02",
     },
 }
 
@@ -340,48 +301,19 @@ def _apply_emotion_dsp(audio_path: Path, emotion: str) -> None:
 def _humanize_gemini_text(
     text: str, language: Literal["bn", "en"] = "bn", emotion: str = "neutral"
 ) -> str:
-    """Normalize punctuation/acronyms and inject human breath/pause/vocal tags for Gemini 3.8 TTS."""
-    cleaned = re.sub(r"\s+", " ", text).strip()
+    """Clean visual markup & normalize symbols so Gemini speaks fluent, unhurried human cadence."""
+    cleaned = re.sub(r"<[^>]{1,24}>", " ", text)
+    cleaned = re.sub(r"#\S+", "", cleaned)
+    cleaned = re.sub(r"[\U00010000-\U0010ffff]", "", cleaned)
+    cleaned = cleaned.replace("•", ", ").replace("—", "... ").replace(" - ", ", ").replace(" & ", " আর " if language == "bn" else " and ")
     if language == "bn":
-        for acr in ("AI", "API", "UI", "UX", "HTML", "CSS", "MP4", "MP3", "GPU", "CPU", "LLM", "TTS", "URL", "CLI", "SDK", "QC", "M1", "M2", "M3", "M4"):
-            bn = BN_TECH_PHONETICS[acr]
-            cleaned = re.sub(rf"(?<![A-Za-z0-9]){re.escape(acr)}(?![A-Za-z0-9])", bn, cleaned)
-        cleaned = cleaned.replace("—", "... <short pause> ")
-
-    # Conversational micro-breaths and realistic human cadence breaks
+        cleaned = re.sub(r"([\d০-৯]+)\.([\d০-৯]+)\s*[xX×]", r"\1 দশমিক \2 গুণ", cleaned)
+        cleaned = re.sub(r"([\d০-৯]+)\s*[xX×](?![a-zA-Z])", r"\1 গুণ", cleaned)
+        cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*%", r"\1 পার্সেন্ট", cleaned)
+        cleaned = re.sub(r"\s*/\s*", " বা ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if emotion == "sad":
-        if "<sigh>" not in cleaned:
-            cleaned = f"<sigh> {cleaned}"
-        cleaned = cleaned.replace("। ", "... <short pause> ", 1)
-    elif emotion == "suspense":
-        if "<breath>" not in cleaned:
-            cleaned = f"<breath> {cleaned}"
-        cleaned = cleaned.replace("—", "... <short pause> ")
-        if "!" in cleaned:
-            cleaned = cleaned.replace("!", "! <short pause>", 1)
-        elif "," in cleaned:
-            cleaned = cleaned.replace(",", "... <short pause>", 1)
-    elif emotion in {"angry", "loud"}:
-        if "<breath>" not in cleaned:
-            cleaned = f"<breath> {cleaned}"
-        if "!" in cleaned:
-            cleaned = cleaned.replace("!", "! <short pause>", 1)
-    elif emotion in {"warm", "excited"}:
-        if "<breath>" not in cleaned and len(cleaned) > 65:
-            cleaned = f"<breath> {cleaned}"
-        if "!" in cleaned:
-            cleaned = cleaned.replace("!", "! <short pause>", 1)
-        elif "?" in cleaned:
-            cleaned = cleaned.replace("?", "? <short pause>", 1)
-        elif ", " in cleaned and len(cleaned) > 70:
-            cleaned = cleaned.replace(", ", ", <short pause> ", 1)
-    else:
-        if "!" in cleaned:
-            cleaned = cleaned.replace("!", "! <short pause>", 1)
-        elif "?" in cleaned:
-            cleaned = cleaned.replace("?", "? <short pause>", 1)
-        elif ", " in cleaned and len(cleaned) > 70:
-            cleaned = cleaned.replace(", ", ", <short pause> ", 1)
+        cleaned = f"<sigh> {cleaned}"
     return cleaned
 
 
@@ -521,11 +453,11 @@ def _synthesize_gemini_scene(
     words_json: Path,
     emotion: str = "neutral",
 ) -> Path:
-    """Synthesize expressive Gemini 3.8 TTS audio with emotion + consistent voice anchoring."""
+    """Synthesize expressive Gemini 3.8 TTS audio with YouTube/reel voice persona anchoring."""
     out_wav = scene_dir / f"scene_{order_no:02d}.wav"
     runtime_voice = get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)
-    primary_voice = (voice_override or runtime_voice or "bn-in-podcaster-1").strip()
-    safe_default = "bn-in-podcaster-1" if language == "bn" else "Kore"
+    primary_voice = (voice_override or runtime_voice or "voice_s96wfse3hn7k").strip()
+    safe_default = "voice_s96wfse3hn7k" if language == "bn" else "Kore"
     candidates = [primary_voice] + ([safe_default] if primary_voice != safe_default else [])
 
     spoken = _humanize_gemini_text(narration, language=language, emotion=emotion)
@@ -537,6 +469,8 @@ def _synthesize_gemini_scene(
         style = str(prof["gemini_style"])
         try:
             ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
+            if voice.startswith("voice_"):
+                _apply_condenser_mic_polish(out_wav)
             stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
             stale_mp3.unlink(missing_ok=True)
             if words_json.exists():
@@ -577,7 +511,7 @@ _FEMALE_LIVE_VOICES = {"Kore", "Zephyr", "Aoede", "Leda", "bn-in-assistant-1", "
 def _infer_voice_gender(voice_override: str | None, live_voice: str) -> Literal["male", "female"]:
     """Determine accurate speaker gender from voice ID or saved voice_profiles row."""
     raw = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
-    if raw in _FEMALE_LIVE_VOICES or live_voice in _FEMALE_LIVE_VOICES or raw in {"piper:bn_BD:12", "piper:bn_BD:15", "12", "15"}:
+    if raw in _FEMALE_LIVE_VOICES or live_voice in _FEMALE_LIVE_VOICES:
         return "female"
     if raw.startswith("voice_"):
         row = sqlite_store.query_one("SELECT gender FROM voice_profiles WHERE voice_id = ?", (raw,))
@@ -587,12 +521,14 @@ def _infer_voice_gender(voice_override: str | None, live_voice: str) -> Literal[
 
 
 def _resolve_live_voice(voice_override: str | None) -> str:
-    """Resolve user-selected voice (or saved profile gender) to a verified Gemini 4 Live voice."""
+    """Resolve user-selected voice (or saved profile gender) to a verified Gemini 4 Live / 3.1 voice."""
     v = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
     if v in {"Puck", "Kore", "Charon", "Fenrir", "Orus", "Zephyr", "Aoede", "Leda", "bn-in-podcaster-1"}:
         return v
-    if v in {"bn-in-assistant-1", "piper:bn_BD:12", "piper:bn_BD:15", "bn-BD-NabanitaNeural"}:
+    if v in {"bn-in-assistant-1", "bn-BD-NabanitaNeural"}:
         return "Kore"
+    if v == "voice_78doznkty8sp":
+        return "Charon"
     if v.startswith("voice_"):
         row = sqlite_store.query_one("SELECT gender FROM voice_profiles WHERE voice_id = ?", (v,))
         if row and str(row.get("gender") or "").lower() == "female":
@@ -605,7 +541,7 @@ def _resolve_studio_tts31_voice(voice_override: str | None) -> str:
     v = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
     if v in {"Puck", "Kore", "Charon", "Fenrir", "Orus", "Zephyr", "Aoede", "Leda"}:
         return v
-    if v == "bn-in-podcaster-1":
+    if v in {"bn-in-podcaster-1", "voice_78doznkty8sp"}:
         return "Charon"
     if _infer_voice_gender(voice_override, v) == "female":
         return "Kore"
@@ -621,13 +557,16 @@ def _synthesize_gemini_31_scene(
     words_json: Path,
     emotion: str = "neutral",
 ) -> Path:
-    """High-emotion expressive studio acting via gemini-3.1-flash-tts-preview (Male/Female + Emotion)."""
+    """High-emotion studio voice via gemini-3.1-flash-tts-preview matching active persona tone."""
     out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+    raw_voice = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
     voice = _resolve_studio_tts31_voice(voice_override)
     gender = _infer_voice_gender(voice_override, voice)
-    spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
+    spoken = _humanize_gemini_text(narration, language=language, emotion=emotion)
     prof = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
-    style = str(prof["gemini_style"])
+    vp = _lookup_voice_profile(voice_override)
+    persona_hint = str(vp.get("style_prompt") or "").strip()
+    style = ". ".join(part for part in (str(prof.get("gemini_style") or "").strip(), persona_hint) if part)[:260]
     ai_router.gemini_tts_31(
         text=spoken,
         out_wav=out_wav,
@@ -636,6 +575,8 @@ def _synthesize_gemini_31_scene(
         gender=gender,
         language=language,
     )
+    if raw_voice.startswith("voice_"):
+        _apply_condenser_mic_polish(out_wav)
     scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
     if words_json.exists():
         words_json.unlink()
@@ -651,24 +592,28 @@ def _synthesize_gemini_live_scene(
     words_json: Path,
     emotion: str = "neutral",
 ) -> Path:
-    """Real-time 24kHz studio human voice (Male/Female + Emotion) via Gemini 4 Live API."""
+    """Real-time 24kHz studio human voice matching active YouTube/Reel persona via Gemini 4 Live API."""
     out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+    raw_voice = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
     live_voice = _resolve_live_voice(voice_override)
     gender = _infer_voice_gender(voice_override, live_voice)
-    spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
+    spoken = _humanize_gemini_text(narration, language=language, emotion=emotion)
+    vp = _lookup_voice_profile(voice_override)
+    persona_hint = str(vp.get("style_prompt") or "").strip()
     if language == "bn":
         mood = _LIVE_EMOTION_BN.get(emotion, _LIVE_EMOTION_BN["neutral"])
-        role_bn = "নারী (মিষ্টি ও স্পষ্ট মেয়েলি কণ্ঠ)" if gender == "female" else "পুরুষ (স্পষ্ট ও ভরাট পুরুষালি কণ্ঠ)"
+        role_bn = "নারী (মিষ্টি ও স্পষ্ট মেয়েলি কণ্ঠ)" if gender == "female" else "পুরুষ (স্পষ্ট ও প্রাণবন্ত পুরুষালি কণ্ঠ)"
+        pace_bn = f" ভয়েস স্টাইল নির্দেশনা: {persona_hint[:180]}" if persona_hint else ""
         sys_inst = (
-            f"তুমি একজন পেশাদার বাংলাদেশি বাংলা {role_bn} ভয়েস আর্টিস্ট। "
-            f"ব্যবহারকারীর দেওয়া বাংলা বাক্যটি হুবহু একবার {mood} আবেগ, স্বাভাবিক শ্বাস-বিরতি ও মানবিক উচ্চারণে বলবে। "
-            "কোনো অনুবাদ, ভূমিকা বা অতিরিক্ত শব্দ যোগ করবে না।"
+            f"তুমি একজন পেশাদার বাংলাদেশি বাংলা {role_bn} টেক ইউটিউব ভয়েস আর্টিস্ট। "
+            f"ব্যবহারকারীর দেওয়া বাংলা বাক্যটি হুবহু একবার {mood} আবেগ, সাবলীল ৪.৫ সিলেবল/সেকেন্ড গতি ও পরিষ্কার ঢাকা বাংলা-ইংরেজি উচ্চারণে বলবে — কোনো অপ্রয়োজনীয় থামা বা কৃত্রিম বিরতি ছাড়াই।{pace_bn}"
         )
     else:
         mood = _LIVE_EMOTION_EN.get(emotion, _LIVE_EMOTION_EN["neutral"])
         role_en = "female" if gender == "female" else "male"
         sys_inst = (
-            f"You are a professional {role_en} voiceover actor. Speak ONLY the exact text provided by the user ONCE word-for-word in a genuine {mood} human delivery, then stop completely."
+            f"You are a professional {role_en} voiceover actor. {persona_hint[:160]} "
+            f"Speak ONLY the exact text provided by the user ONCE word-for-word in a genuine {mood} human delivery, then stop completely."
         )
 
     ai_router.gemini_live_tts(
@@ -677,6 +622,8 @@ def _synthesize_gemini_live_scene(
         voice_name=live_voice,
         system_instruction=sys_inst,
     )
+    if raw_voice.startswith("voice_"):
+        _apply_condenser_mic_polish(out_wav)
     scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
     if words_json.exists():
         words_json.unlink()
@@ -692,15 +639,13 @@ def _synthesize_fast_fallback(
     words_json: Path,
     emotion: str = "neutral",
 ) -> tuple[Path, str]:
-    """Natural-first fast cascade: Google Neural HTTP -> Edge-TTS -> Local M1 Piper offline."""
+    """Network/no-key fast cascade: Google Neural HTTP -> Edge-TTS."""
     try:
         return (
             _synthesize_google_http_scene(scene_dir, order_no, narration, language, words_json),
             "google_tts",
         )
     except Exception:
-        pass
-    try:
         edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
         return (
             _synthesize_edge_scene(
@@ -708,37 +653,16 @@ def _synthesize_fast_fallback(
             ),
             "edge_fallback",
         )
-    except Exception:
-        return (
-            _synthesize_piper_scene(
-                scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-            ),
-            "piper_local",
-        )
-
-
-def _seed_vc_ref_wav() -> Path:
-    return settings.assets_dir / "voices" / "ref_clone_clean.wav"
-
-
-def _should_use_seed_vc(provider: str, voice_override: str | None) -> bool:
-    raw_voice = (
-        voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)
-    ).strip()
-    if provider == "seed_vc" or raw_voice == "seed_vc_ref_clone":
-        return is_seed_vc_ready(_seed_vc_ref_wav())
-    return False
 
 
 def synthesize_scene_audio(
     script_id: int,
     scene: dict[str, Any],
     language: Literal["bn", "en"],
-    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None,
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None,
     voice_override: str | None = None,
-    _defer_clone: bool = False,
 ) -> dict[str, Any]:
-    """Generate emotion-aware natural audio for one scene, apply DSP/VC if needed, and update SQLite."""
+    """Generate emotion-aware fluent human audio for one scene and update SQLite."""
     provider = tts_provider or get_runtime_setting(
         "DEFAULT_TTS_PROVIDER", settings.default_tts_provider
     )
@@ -749,66 +673,8 @@ def synthesize_scene_audio(
 
     words_json = scene_dir / f"scene_{order_no:02d}_words.json"
     narration = str(scene["narration_text"]).strip()
-    use_seed_vc = _should_use_seed_vc(str(provider), voice_override)
 
-    if use_seed_vc:
-        backbone_voice = "bn-BD-PradeepNeural" if language == "bn" else "en-US-AndrewNeural"
-        vc_rate_map = {
-            "warm": "-3%",
-            "excited": "+2%",
-            "suspense": "-6%",
-            "sad": "-7%",
-            "angry": "+3%",
-            "loud": "+2%",
-        }
-        vc_pitch_map = {
-            "warm": "+5Hz",
-            "excited": "+8Hz",
-            "suspense": "+2Hz",
-            "sad": "+1Hz",
-            "angry": "+7Hz",
-            "loud": "+8Hz",
-        }
-        spoken_vc = narration.replace("—", "... ")
-        try:
-            src_audio = _synthesize_edge_scene(
-                scene_dir,
-                order_no,
-                spoken_vc,
-                language,
-                backbone_voice,
-                words_json,
-                emotion=emotion,
-                rate_override=vc_rate_map.get(emotion, "-2%"),
-                pitch_override=vc_pitch_map.get(emotion, "+6Hz"),
-            )
-        except Exception:
-            src_audio = _synthesize_piper_scene(
-                scene_dir, order_no, narration, language, None, words_json, emotion=emotion
-            )
-        target_wav = scene_dir / f"scene_{order_no:02d}.wav"
-        if _defer_clone:
-            audio_path = src_audio
-            provider_used = "seed_vc_pending"
-        else:
-            ok = clone_scenes_with_seed_vc(
-                [{"source_wav": str(src_audio), "out_wav": str(target_wav)}],
-                target_wav=_seed_vc_ref_wav(),
-            )
-            if ok and target_wav.exists():
-                if src_audio != target_wav:
-                    src_audio.unlink(missing_ok=True)
-                audio_path = target_wav
-                provider_used = "seed_vc_clone"
-            else:
-                audio_path = src_audio
-                provider_used = "edge"
-    elif provider == "piper" or (voice_override and voice_override.startswith("piper:")):
-        audio_path = _synthesize_piper_scene(
-            scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-        )
-        provider_used = "piper_local"
-    elif provider == "edge":
+    if provider == "edge":
         try:
             edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
             audio_path = _synthesize_edge_scene(
@@ -820,10 +686,8 @@ def synthesize_scene_audio(
                 scene_dir, order_no, narration, language, None, words_json, emotion=emotion
             )
     else:
-        raw_voice = (voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
-        is_custom_voice = raw_voice.startswith("voice_") or raw_voice.startswith("voicekey_")
-
-        # Always try flagship Gemini 3.8 Flash TTS first (supports cloned voice_ IDs, audio tags & acting style)
+        # Always prefer native multilingual Gemini TTS cascade (3.8 Prompted -> 3.1 style-matched -> 4 Live style-matched)
+        audio_path = None  # type: ignore[assignment]
         if ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
             try:
                 audio_path = _synthesize_gemini_scene(
@@ -832,10 +696,8 @@ def synthesize_scene_audio(
                 provider_used = "gemini"
             except Exception:
                 audio_path = None  # type: ignore[assignment]
-        else:
-            audio_path = None  # type: ignore[assignment]
 
-        if audio_path is None and not is_custom_voice and ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
+        if audio_path is None and ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
             try:
                 audio_path = _synthesize_gemini_31_scene(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
@@ -852,27 +714,16 @@ def synthesize_scene_audio(
                     )
                     provider_used = "gemini_live"
                 except Exception:
-                    if not ai_router.is_tts31_rate_limited():
-                        try:
-                            audio_path = _synthesize_gemini_31_scene(
-                                scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-                            )
-                            provider_used = "gemini_31"
-                        except Exception:
-                            audio_path, provider_used = _synthesize_fast_fallback(
-                                scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-                            )
-                    else:
-                        audio_path, provider_used = _synthesize_fast_fallback(
-                            scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-                        )
+                    audio_path, provider_used = _synthesize_fast_fallback(
+                        scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                    )
             else:
                 audio_path, provider_used = _synthesize_fast_fallback(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
                 )
 
     # Only apply FFmpeg tempo/pitch DSP on synthetic fallback engines; keep Gemini native acting untouched
-    if emotion != "neutral" and provider_used in {"edge", "edge_fallback", "google_tts", "piper_local"}:
+    if emotion != "neutral" and provider_used in {"edge", "edge_fallback", "google_tts"}:
         _apply_emotion_dsp(audio_path, emotion)
 
     raw_duration = probe_duration_sec(audio_path)
@@ -895,7 +746,7 @@ def synthesize_scene_audio(
 
 def synthesize_script_audio(
     script_id: int,
-    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None,
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None,
     voice_override: str | None = None,
     only_missing: bool = False,
     progress_cb: Callable[[int, int, str], None] | None = None,
@@ -943,14 +794,10 @@ def synthesize_script_audio(
     total_scenes = len(scenes)
     completed_count = len(results_by_order)
     if pending:
-        resolved_prov = tts_provider or get_runtime_setting(
-            "DEFAULT_TTS_PROVIDER", settings.default_tts_provider
-        )
-        defer_vc = _should_use_seed_vc(str(resolved_prov), voice_override)
-        # Run first scene as probe/backbone
+        # Run first scene as probe to avoid duplicate parallel hits if 3.8 quota is active
         first = pending[0]
         results_by_order[int(first["order_no"])] = synthesize_scene_audio(
-            script_id, first, language, tts_provider, voice_override, _defer_clone=defer_vc
+            script_id, first, language, tts_provider, voice_override
         )
         completed_count += 1
         if progress_cb:
@@ -970,7 +817,6 @@ def synthesize_script_audio(
                         language,
                         tts_provider,
                         voice_override,
-                        defer_vc,
                     ): int(s["order_no"])
                     for s in rest
                 }
@@ -984,42 +830,5 @@ def synthesize_script_audio(
                             total_scenes,
                             f"Voice {completed_count}/{total_scenes} ({results_by_order[ord_no].get('provider_used', 'tts')})",
                         )
-
-        # Single batch Seed-VC neural voice cloning pass across all deferred scenes (1 model load!)
-        if defer_vc:
-            vc_pending = [
-                results_by_order[int(s["order_no"])]
-                for s in pending
-                if results_by_order.get(int(s["order_no"]), {}).get("provider_used") == "seed_vc_pending"
-            ]
-            if vc_pending:
-                if progress_cb:
-                    progress_cb(total_scenes, total_scenes, "Cloning reference voice (M1 Seed-VC)…")
-                vc_items = []
-                for r in vc_pending:
-                    src_p = Path(str(r["audio_path"]))
-                    dst_p = src_p.with_suffix(".wav")
-                    vc_items.append({"source_wav": str(src_p), "out_wav": str(dst_p), "_res": r})
-                ok = clone_scenes_with_seed_vc(
-                    [{"source_wav": it["source_wav"], "out_wav": it["out_wav"]} for it in vc_items],
-                    target_wav=_seed_vc_ref_wav(),
-                )
-                for it in vc_items:
-                    r = it["_res"]
-                    src_p = Path(it["source_wav"])
-                    dst_p = Path(it["out_wav"])
-                    if ok and dst_p.exists() and dst_p.stat().st_size > 2000:
-                        if src_p != dst_p:
-                            src_p.unlink(missing_ok=True)
-                        new_dur = round(max(2.2, probe_duration_sec(dst_p) + 0.25), 2)
-                        sqlite_store.execute(
-                            "UPDATE scenes SET duration_sec = ?, audio_path = ? WHERE id = ?",
-                            (new_dur, str(dst_p), int(r["scene_id"])),
-                        )
-                        r["audio_path"] = str(dst_p)
-                        r["duration_sec"] = new_dur
-                        r["provider_used"] = "seed_vc_clone"
-                    else:
-                        r["provider_used"] = "edge"
 
     return [results_by_order[int(s["order_no"])] for s in scenes]

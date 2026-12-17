@@ -240,6 +240,37 @@ def render_scene_visuals(
                         transparent_hud = True
                     elif is_explainer_clone and order_no in explainer_plan:
                         template_name = "explainer_stage.html"
+                        stage_mode = str(explainer_plan[order_no].get("stage_mode") or "")
+                        wants_real_backdrop = (
+                            int(scene.get("use_broll") or 0) == 1
+                            or order_no == 1
+                            or stage_mode in {"hook_question", "emblem_reveal", "follow_cta", "step_checklist"}
+                        )
+                        if wants_real_backdrop:
+                            pack = fetch_scene_broll_pack(
+                                scene,
+                                count=2,
+                                palette=art["palette"] if art else None,
+                                exclude_urls=used_broll_urls,
+                            )
+                            for b in pack:
+                                if b["kind"] == "video" and not broll_video_path:
+                                    broll_video_path = b["path"]
+                                    transparent_hud = True
+                                elif b["kind"] == "image":
+                                    uri = _file_to_data_uri(Path(b["path"]))
+                                    if uri:
+                                        broll_uris.append(uri)
+                        else:
+                            for v_idx in (1, 2):
+                                studio_bg = _cinematic_studio_backdrop(
+                                    stock_dir / f"stage_bg_{order_no:02d}_v{v_idx}.png",
+                                    seed_idx=order_no + script_id * 11 + v_idx * 23,
+                                    palette=art["palette"] if art else None,
+                                )
+                                uri = _file_to_data_uri(studio_bg)
+                                if uri:
+                                    broll_uris.append(uri)
                     elif int(scene.get("use_broll") or 0) == 1 or order_no == 1:
                         # First 3s hook (Scene 1) and B-roll scenes always fetch crisp topic imagery
                         pack = fetch_scene_broll_pack(

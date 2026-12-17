@@ -83,7 +83,7 @@ export default function StudioDetailPage() {
   const [renderJob, setRenderJob] = useState<JobItem | null>(null);
   const [fullscreenUrl, setFullscreenUrl] = useState<string | null>(null);
   const [quality, setQuality] = useState<"standard" | "high" | "ultra">("high");
-  const [ttsProvider, setTtsProvider] = useState<"auto" | "seed_vc" | "gemini" | "piper" | "edge">("auto");
+  const [ttsProvider, setTtsProvider] = useState<"auto" | "gemini" | "edge">("auto");
   const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
   const [selectedVoice, setSelectedVoice] = useState<string>("");
   const [voiceDirty, setVoiceDirty] = useState<boolean>(false);
@@ -497,16 +497,14 @@ export default function StudioDetailPage() {
               id="studio-voice"
               value={ttsProvider}
               onChange={(e) => {
-                setTtsProvider(e.target.value as "auto" | "seed_vc" | "gemini" | "piper" | "edge");
+                setTtsProvider(e.target.value as "auto" | "gemini" | "edge");
                 setVoiceDirty(true);
               }}
               className="h-10 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
             >
-              <option value="auto">Auto (Seed-VC Ref Clone / Studio)</option>
-              <option value="seed_vc">Local Seed-VC Ref Clone</option>
-              <option value="gemini">Gemini Live / 3.8 Human</option>
-              <option value="piper">Local M1 Neural (Instant)</option>
-              <option value="edge">Edge Cloud Neural</option>
+              <option value="auto">Auto (Gemini Studio Native)</option>
+              <option value="gemini">Gemini Direct (3.8 / 3.1 / Live)</option>
+              <option value="edge">Edge Neural Backup</option>
             </select>
           </div>
 

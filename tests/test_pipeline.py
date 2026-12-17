@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from agent.publisher import publish_render
-from agent.qc_agent import compute_phash_signature
+from agent.qc_agent import check_phash_duplicate, compute_phash_signature
 from agent.scraper import extract_word_candidates
 from agent.script_gen import _enforce_safety_constraints
 from api.main import app
@@ -68,7 +68,7 @@ def test_script_safety_enforces_70_30_and_duration_cap() -> None:
     assert "#Shorts" in enforced.seo_description
 
 
-def test_phash_duplicate_guard(tmp_path: Path) -> None:
+def test_phash_duplicate_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     p1 = tmp_path / "f1.png"
     p2 = tmp_path / "f2.png"
     img = Image.new("RGB", (200, 200), (15, 23, 42))
@@ -81,6 +81,47 @@ def test_phash_duplicate_guard(tmp_path: Path) -> None:
     sig2 = compute_phash_signature([p2])
     assert sig1 == sig2
     assert len(sig1) > 4
+
+    test_store = SQLiteStore(tmp_path / "phash.db")
+    monkeypatch.setattr("agent.qc_agent.sqlite_store", test_store)
+    sid1 = test_store.execute(
+        """
+        INSERT INTO scripts (title, language, hook, seo_description, hashtags_json, body_json, scene_count, status, created_at, updated_at)
+        VALUES ('Ep 1', 'bn', 'Hook', 'Desc #Shorts', '["#Shorts"]', '{}', 6, 'rendered', ?, ?)
+        """,
+        (utcnow_iso(), utcnow_iso()),
+    )
+    sid2 = test_store.execute(
+        """
+        INSERT INTO scripts (title, language, hook, seo_description, hashtags_json, body_json, scene_count, status, created_at, updated_at)
+        VALUES ('Ep 2', 'bn', 'Hook 2', 'Desc 2 #Shorts', '["#Shorts"]', '{}', 6, 'rendered', ?, ?)
+        """,
+        (utcnow_iso(), utcnow_iso()),
+    )
+    test_store.execute(
+        """
+        INSERT INTO renders (script_id, final_mp4, duration_sec, resolution, phash_signature, qc_score, qc_passed, status, created_at)
+        VALUES (?, '/tmp/ep1.mp4', 33.0, '1080x1920', ?, 92.0, 1, 'qc_passed', ?)
+        """,
+        (sid1, sig1, utcnow_iso()),
+    )
+
+    # Hamming distance = 5 (common across explainer_clone episodes sharing the obsidian HUD stage):
+    # blocked under strict distance 6, allowed when explainer_clone uses max_distance=3.
+    sig_dist5 = sig1[:-2] + f"{(int(sig1[-2:], 16) ^ 0x1F):02x}"
+    is_dup_strict, dist5_strict = check_phash_duplicate(sig_dist5, render_id=999, script_id=sid2, max_distance=6)
+    assert is_dup_strict is True
+    assert dist5_strict == 5
+
+    is_dup_stage, dist5_stage = check_phash_duplicate(sig_dist5, render_id=999, script_id=sid2, max_distance=3)
+    assert is_dup_stage is False
+    assert dist5_stage == 5
+
+    # True near-duplicate (Hamming distance = 2) remains blocked even at max_distance=3.
+    sig_dist2 = sig1[:-2] + f"{(int(sig1[-2:], 16) ^ 0x03):02x}"
+    is_dup_close, dist2 = check_phash_duplicate(sig_dist2, render_id=999, script_id=sid2, max_distance=3)
+    assert is_dup_close is True
+    assert dist2 == 2
 
 
 def test_fastapi_health_and_settings_masking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -531,8 +572,8 @@ def test_tts_429_fail_fast_and_parallel_script_synthesis(
 
     out = synthesize_script_audio(sid, tts_provider="auto", voice_override="voice_demo_style")
     assert len(out) == 4
-    # Fail-fast circuit breaker guarantees Gemini is probed ONCE (0.0s overhead on scenes 2-4!)
-    assert gemini_calls == 1
+    # Fail-fast circuit breaker probes Gemini 3.8 Flash + Flash-Lite ONCE on Scene 1 (0.0s overhead on scenes 2-4!)
+    assert gemini_calls == 2
     assert ai_router.is_tts_rate_limited()
     assert all(r["provider_used"] == "edge_fallback" for r in out)
     ai_router.clear_tts_cooldown()
@@ -606,7 +647,7 @@ def test_gender_inference_pure_gemini_live_and_voice_propagation(
 
     assert _infer_voice_gender("Kore", "Kore") == "female"
     assert _infer_voice_gender("Zephyr", "Zephyr") == "female"
-    assert _infer_voice_gender("piper:bn_BD:12", "Kore") == "female"
+    assert _infer_voice_gender("bn-BD-NabanitaNeural", "Kore") == "female"
     assert _infer_voice_gender("Puck", "Puck") == "male"
     assert _infer_voice_gender("Charon", "Charon") == "male"
 
@@ -881,7 +922,7 @@ def test_dynamic_runtime_settings_health_and_ai_perfect(
                 "updates": {
                     "STUDIO_NAME": "Dynamic Tech Lab",
                     "DEFAULT_LANGUAGE": "en",
-                    "DEFAULT_TTS_PROVIDER": "piper",
+                    "DEFAULT_TTS_PROVIDER": "edge",
                     "RSS_FEEDS_JSON": '[["custom_ai", "https://example.com/rss.xml"]]',
                 }
             },
@@ -895,7 +936,7 @@ def test_dynamic_runtime_settings_health_and_ai_perfect(
         assert h["studio_name"] == "Dynamic Tech Lab"
         assert h["defaults"]["studio_name"] == "Dynamic Tech Lab"
         assert h["defaults"]["language"] == "en"
-        assert h["defaults"]["tts_provider"] == "piper"
+        assert h["defaults"]["tts_provider"] == "edge"
         assert "script" in h["models"] and "ollama" in h["models"]
 
         # 4. Dynamic RSS feed override resolves immediately
@@ -943,7 +984,7 @@ def test_explainer_clone_director_captions_and_template(
         collect_timeline_words,
     )
 
-    assert settings.default_gemini_voice == "seed_vc_ref_clone"
+    assert settings.default_gemini_voice == "voice_s96wfse3hn7k"
     assert settings.default_visual_style == "explainer_clone"
     assert format_locale_digits(100, "bn") == "১০০"
 
@@ -1030,6 +1071,46 @@ def test_explainer_clone_director_captions_and_template(
     )
     assert any(c.get("morph_emblem") for c in long_cues)
     assert any(c.get("sfx") in {"chime", "woosh", "pop"} for c in long_cues)
+
+    # Verify hyphenated Bangla preservation and mixed EN-BN badge extraction in offline fallback
+    hyphen_plan = direct_explainer_clone_scenes(
+        scenes[:2], "পকেট সাইজের ই-ইঙ্ক কালার ফটো ফ্রেম", genre="tech", language="bn"
+    )
+    assert "ই-ইঙ্ক" in hyphen_plan[1]["topic_badge"]
+    mixed_plan = direct_explainer_clone_scenes(
+        scenes[:2], "Researchers derailed AI — নতুন টেক আপডেট! #Shorts", genre="tech", language="bn"
+    )
+    assert "নতুন টেক আপডেট" in mixed_plan[1]["topic_badge"]
+
+    # Verify curated 2-voice list, natural Bangla speech normalization, and dynamic per-scene stage layouts
+    from agent.voice_stylist import BUILTIN_GEMINI_VOICES
+
+    assert [v["voice_id"] for v in BUILTIN_GEMINI_VOICES] == ["voice_s96wfse3hn7k", "voice_78doznkty8sp"]
+    from engine.tts import _humanize_gemini_text
+
+    assert _humanize_gemini_text("AI আর API দিয়ে সহজেই কাজ করুন", language="bn", emotion="neutral") == "AI আর API দিয়ে সহজেই কাজ করুন"
+    spoken_num = _humanize_gemini_text("১০০% ফ্রি এবং 2.4x দ্রুত", language="bn", emotion="neutral")
+    assert "১০০ পার্সেন্ট" in spoken_num and "2 দশমিক 4 গুণ" in spoken_num
+
+    stage_tpl = (Path(__file__).resolve().parent.parent / "engine" / "templates" / "explainer_stage.html").read_text(encoding="utf-8")
+    assert "tracker-card" not in stage_tpl
+    assert "milestone-grid" not in stage_tpl
+    assert "code_terminal" in stage_tpl and "metric_surge" in stage_tpl
+
+    themes_seq = [plan[int(s["order_no"])]["theme_key"] for s in scenes]
+    modes_seq = [plan[int(s["order_no"])]["stage_mode"] for s in scenes]
+    assert all(themes_seq[i] != themes_seq[i + 1] for i in range(len(themes_seq) - 1))
+    assert all(modes_seq[i] != modes_seq[i + 1] for i in range(len(modes_seq) - 1))
+    assert not any(m["label"] in {"শুরু", "মূল নিয়ম", "ধাপসমূহ"} for m in plan[1]["milestones"])
+
+    # Verify per-model Gemini TTS cooldown cascades to gemini-3.8-flash-lite-tts on flash-tts 429
+    from core.ai_router import AIRouter
+
+    router_probe = AIRouter()
+    router_probe._tts_model_cooldowns["gemini-3.8-flash-tts"] = 9e18
+    assert router_probe.is_tts_rate_limited() is False
+    router_probe._tts_model_cooldowns["gemini-3.8-flash-lite-tts"] = 9e18
+    assert router_probe.is_tts_rate_limited() is True
 
 
 

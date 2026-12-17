@@ -57,7 +57,12 @@ def compute_phash_signature(frame_paths: list[Path]) -> str:
     return "|".join(hashes)
 
 
-def check_phash_duplicate(signature: str, render_id: int, script_id: int) -> tuple[bool, int]:
+def check_phash_duplicate(
+    signature: str,
+    render_id: int,
+    script_id: int,
+    max_distance: int | None = None,
+) -> tuple[bool, int]:
     """Return (is_duplicate, min_avg_distance) against prior QC-passed renders.
 
     Compares against *all* previously QC-passed renders — including other renders
@@ -88,7 +93,8 @@ def check_phash_duplicate(signature: str, render_id: int, script_id: int) -> tup
                 / len(current_hashes)
             )
             min_dist = min(min_dist, avg_dist)
-    max_dist = get_runtime_int("PHASH_MAX_DISTANCE", settings.phash_max_distance)
+    configured_max = get_runtime_int("PHASH_MAX_DISTANCE", settings.phash_max_distance)
+    max_dist = configured_max if max_distance is None else max_distance
     return min_dist < max_dist, min_dist
 
 
@@ -163,7 +169,17 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
     frames_dir = mp4_path.parent / "qc_frames"
     frames = extract_qc_frames(mp4_path, dur, frames_dir)
     phash_sig = compute_phash_signature(frames)
-    is_dup, min_dist = check_phash_duplicate(phash_sig, render_id, script_id)
+    configured_max = get_runtime_int("PHASH_MAX_DISTANCE", settings.phash_max_distance)
+    visual_style = ((script or {}).get("visual_style") or "explainer_clone").strip()
+    # explainer_clone chapters share a persistent brand/caption framing envelope,
+    # so cap distinct-episode duplicate sensitivity at 3 (exact/near copies remain <=2).
+    style_max_dist = min(configured_max, 3) if visual_style == "explainer_clone" else configured_max
+    is_dup, min_dist = check_phash_duplicate(
+        phash_sig,
+        render_id,
+        script_id,
+        max_distance=style_max_dist,
+    )
     if is_dup:
         tech_issues.append(f"pHash duplicate guard triggered (Hamming distance={min_dist}).")
 

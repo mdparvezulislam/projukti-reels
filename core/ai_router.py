@@ -19,7 +19,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 from core.config import settings
-from core.model_registry import get_model, ollama_base_url
+from core.model_registry import get_model, get_model_chain, ollama_base_url
 from core.runtime import get_runtime_setting
 
 T = TypeVar("T", bound=BaseModel)
@@ -35,16 +35,22 @@ class AIRouter:
         self._client_lock = threading.Lock()
         self._clients: dict[tuple[str, str, str], genai.Client] = {}
         self._tts_cooldown_until: float = 0.0
+        self._tts_model_cooldowns: dict[str, float] = {}
         self._tts31_cooldown_until: float = 0.0
 
     def is_tts_rate_limited(self) -> bool:
-        return time.monotonic() < self._tts_cooldown_until
+        now = time.monotonic()
+        if now < self._tts_cooldown_until:
+            return True
+        chain = get_model_chain("tts")
+        return bool(chain) and all(now < self._tts_model_cooldowns.get(m, 0.0) for m in chain)
 
     def is_tts31_rate_limited(self) -> bool:
         return time.monotonic() < self._tts31_cooldown_until
 
     def clear_tts_cooldown(self) -> None:
         self._tts_cooldown_until = 0.0
+        self._tts_model_cooldowns.clear()
         self._tts31_cooldown_until = 0.0
 
     def gemini_api_key(self) -> str:
@@ -247,34 +253,53 @@ class AIRouter:
         if ann:
             text_block["annotations"] = ann
 
-        tts_model = get_model("tts")
+        candidates = [m for m in get_model_chain("tts") if time.monotonic() >= self._tts_model_cooldowns.get(m, 0.0)]
+        if not candidates:
+            raise RuntimeError("Gemini TTS daily/rate quota cooldown active; using fast fallback.")
+
         resp: httpx.Response | None = None
-        for attempt in range(2):
-            try:
-                resp = httpx.post(
-                    "https://generativelanguage.googleapis.com/v1beta/interactions",
-                    headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                    json={
-                        "model": tts_model,
-                        "input": [{"type": "user_input", "content": [text_block]}],
-                        "response_format": {"type": "audio"},
-                        "generation_config": {"speech_config": [{"voice": voice}]},
-                        "store": False,
-                    },
-                    timeout=28.0,
-                )
-                if resp.status_code < 500 or attempt == 1:
-                    break
-            except (httpx.TimeoutException, httpx.TransportError):
-                if attempt == 1:
-                    raise
-            time.sleep(0.6)
+        last_err = ""
+        for tts_model in candidates:
+            resp = None
+            for attempt in range(2):
+                try:
+                    resp = httpx.post(
+                        "https://generativelanguage.googleapis.com/v1beta/interactions",
+                        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                        json={
+                            "model": tts_model,
+                            "input": [{"type": "user_input", "content": [text_block]}],
+                            "response_format": {"type": "audio"},
+                            "generation_config": {"speech_config": [{"voice": voice}]},
+                            "store": False,
+                        },
+                        timeout=28.0,
+                    )
+                    if resp.status_code < 500 or attempt == 1:
+                        break
+                except (httpx.TimeoutException, httpx.TransportError):
+                    if attempt == 1:
+                        raise
+                time.sleep(0.5)
+            assert resp is not None
+            if resp.status_code == 429:
+                self._tts_model_cooldowns[tts_model] = time.monotonic() + 600.0
+                last_err = f"Gemini TTS rate limit (429) on {tts_model}: {resp.text[:160]}"
+                continue
+            if resp.status_code >= 400:
+                last_err = f"Gemini TTS HTTP {resp.status_code} ({tts_model}): {resp.text[:200]}"
+                if tts_model == candidates[-1]:
+                    raise RuntimeError(last_err)
+                continue
+            break
+        else:
+            if candidates:
+                self._tts_cooldown_until = min(self._tts_model_cooldowns.get(m, 0.0) for m in candidates)
+            raise RuntimeError(last_err or "Gemini TTS rate limit (429): all TTS models cooled down.")
+
         assert resp is not None
-        if resp.status_code == 429:
-            self._tts_cooldown_until = time.monotonic() + 600.0
-            raise RuntimeError(f"Gemini TTS rate limit (429): {resp.text[:160]}")
         if resp.status_code >= 400:
-            raise RuntimeError(f"Gemini TTS HTTP {resp.status_code}: {resp.text[:200]}")
+            raise RuntimeError(last_err or f"Gemini TTS HTTP {resp.status_code}: {resp.text[:200]}")
 
         payload = resp.json()
         audio_b64 = ""

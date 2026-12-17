@@ -317,7 +317,7 @@ def preview_scene_voice(
         raise HTTPException(status_code=404, detail="Scene not found")
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (scene["script_id"],))
     lang = "en" if script and script["language"] == "en" else "bn"
-    prov = tts_provider if tts_provider in {"auto", "seed_vc", "edge", "gemini", "piper"} else None
+    prov = tts_provider if tts_provider in {"auto", "edge", "gemini"} else None
     return synthesize_scene_audio(
         int(scene["script_id"]), scene, lang, tts_provider=prov, voice_override=voice or None
     )
@@ -360,7 +360,7 @@ def synthesize_all_script_voices(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
     )
     fallback_used = any(
-        r.get("provider_used") in {"piper_local", "google_tts", "edge_fallback"} for r in res
+        r.get("provider_used") in {"google_tts", "edge_fallback"} for r in res
     )
     elapsed = round(time.monotonic() - t0, 2)
     used_modes = sorted({str(r.get("provider_used") or "") for r in res if r.get("provider_used")})
@@ -1446,7 +1446,7 @@ def api_storage_cleanup(req: StorageCleanupRequest) -> dict[str, Any]:
                     if sub.is_dir():
                         deleted_files += sum(1 for f in sub.rglob("*") if f.is_file())
                         shutil.rmtree(sub, ignore_errors=True)
-                for tmp_name in ("video_raw.mp4", "voice_full.wav", "audio_master.wav", "voice_concat.txt", "captions.txt"):
+                for tmp_name in ("video_raw.mp4", "voice_full.wav", "audio_master.wav", "voice_concat.txt", "captions.txt", "captions_concat.txt"):
                     _rm_file(sdir / tmp_name)
 
         qc_fix_root = settings.out_dir / "qc_fix"
@@ -1459,6 +1459,20 @@ def api_storage_cleanup(req: StorageCleanupRequest) -> dict[str, Any]:
             for ext in ("*.webm", "*.html"):
                 for f in vis_root.rglob(ext):
                     _rm_file(f)
+
+        voices_root = settings.out_dir / "voices"
+        if voices_root.exists():
+            for f in voices_root.glob("demo_*.wav"):
+                _rm_file(f)
+
+        live_ids = {int(r["id"]) for r in sqlite_store.query_all("SELECT id FROM scripts")}
+        for folder_root in (settings.out_dir / "audio", settings.out_dir / "visuals", settings.out_dir / "renders"):
+            if folder_root.exists():
+                for sdir in folder_root.glob("script_*"):
+                    tail = sdir.name.split("_", 1)[1] if "_" in sdir.name else ""
+                    if tail.isdigit() and int(tail) not in live_ids:
+                        deleted_files += sum(1 for f in sdir.rglob("*") if f.is_file())
+                        shutil.rmtree(sdir, ignore_errors=True)
 
         stock_root = settings.assets_dir / "stock"
         if stock_root.exists():

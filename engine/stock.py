@@ -202,62 +202,76 @@ def _fetch_open_stock_pack(
     max_images: int = 3,
     exclude_urls: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Zero-API-key copyright-safe multi-shot B-roll pack via Openverse (CC) & Wikimedia Commons."""
+    """Fast copyright-safe multi-shot photography via Wikimedia Commons (1200px thumbs) + Openverse fallback."""
     search_q = _extract_stock_query(query)
     q_hash = hashlib.md5(search_q.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
     collected: list[dict[str, Any]] = []
     seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
+    query_variants = [q for q in (search_q, " ".join(search_q.split()[:2])) if q.strip()]
+    if "computer technology" not in query_variants:
+        query_variants.append("computer technology")
 
-    with httpx.Client(timeout=10.0, headers=headers, follow_redirects=True) as client:
-        # 1. Openverse public CC image search (strictly on-topic check via title/tags)
-        req_tokens = [w for w in search_q.split() if len(w) >= 3]
-        for q_try in (search_q, " ".join(search_q.split()[:2])):
-            if not q_try.strip() or len(collected) >= max_images:
-                continue
+    with httpx.Client(timeout=4.5, headers=headers, follow_redirects=True) as client:
+        # 1. Fast Wikimedia Commons bitmap search (~0.6s search + 1200px pre-scaled thumb download)
+        for q_try in query_variants:
+            if len(collected) >= max_images:
+                break
             try:
-                resp = client.get(
-                    "https://api.openverse.org/v1/images/",
+                r2 = client.get(
+                    "https://commons.wikimedia.org/w/api.php",
                     params={
-                        "q": q_try,
-                        "page_size": 10,
-                        "license_type": "commercial,modification",
+                        "action": "query",
+                        "generator": "search",
+                        "gsrsearch": f"{q_try} filetype:bitmap",
+                        "gsrnamespace": 6,
+                        "gsrlimit": 10,
+                        "prop": "imageinfo",
+                        "iiprop": "url|size|mime",
+                        "iiurlwidth": 1200,
+                        "format": "json",
                     },
                 )
-                if resp.status_code != 200:
+                if r2.status_code != 200:
                     continue
-                for item in resp.json().get("results", []):
+                pages = (r2.json().get("query") or {}).get("pages") or {}
+                for page in pages.values():
                     if len(collected) >= max_images:
                         break
-                    meta_txt = " ".join(
-                        [str(item.get("title") or "")]
-                        + [str(t.get("name") or "") for t in (item.get("tags") or []) if isinstance(t, dict)]
-                    ).lower()
-                    if req_tokens and not any(tok in meta_txt for tok in req_tokens):
+                    title_low = str(page.get("title") or "").lower()
+                    if any(bad in title_low for bad in ("icon", "logo", "diagram", "chart", "flag", ".svg")):
                         continue
-                    if any(bad in meta_txt for bad in ("toddler", "baby", "selfie", "tongue out", "diaper")):
+                    info = (page.get("imageinfo") or [{}])[0]
+                    mime = str(info.get("mime") or "").lower()
+                    w = int(info.get("width") or 0)
+                    h = int(info.get("height") or 0)
+                    orig_url = str(info.get("url") or "")
+                    dl_url = str(info.get("thumburl") or orig_url)
+                    if mime not in {"image/jpeg", "image/png", "image/webp"}:
                         continue
-                    img_url = str(item.get("url") or item.get("thumbnail") or "")
-                    if not img_url.startswith("http") or img_url in seen_urls:
+                    if w < 640 or h < 420 or not dl_url.startswith("http"):
                         continue
-                    seen_urls.add(img_url)
+                    dedupe_key = orig_url or dl_url
+                    if dedupe_key in seen_urls or dl_url in seen_urls:
+                        continue
+                    seen_urls.add(dedupe_key)
+                    seen_urls.add(dl_url)
                     out_path = out_dir / f"open_stock_{scene_id}_{q_hash}_{len(collected)+1}.png"
                     try:
-                        dl = client.get(img_url)
+                        dl = client.get(dl_url)
                         if dl.status_code == 200 and _crop_to_portrait_png(dl.content, out_path):
-                            src_url = str(item.get("foreign_landing_url") or img_url)
                             _record_asset(
                                 scene_id=scene_id,
                                 asset_type="image",
                                 path=out_path,
-                                license_type="openverse_cc_safe",
-                                source_url=src_url,
+                                license_type="wikimedia_commons_safe",
+                                source_url=orig_url or dl_url,
                             )
                             collected.append(
                                 {
                                     "path": str(out_path),
                                     "kind": "image",
-                                    "license": "openverse_cc_safe",
+                                    "license": "wikimedia_commons_safe",
                                 }
                             )
                     except Exception:
@@ -265,56 +279,63 @@ def _fetch_open_stock_pack(
             except Exception:
                 continue
 
-        # 2. Wikimedia Commons fallback to fill remaining shot slots
+        # 2. Quick Openverse CC fallback (strictly capped download tries so it never hangs)
         if len(collected) < max_images:
-            try:
-                r2 = client.get(
-                    "https://commons.wikimedia.org/w/api.php",
-                    params={
-                        "action": "query",
-                        "generator": "search",
-                        "gsrsearch": f"{search_q} filetype:bitmap",
-                        "gsrnamespace": 6,
-                        "gsrlimit": 8,
-                        "prop": "imageinfo",
-                        "iiprop": "url|size|mime",
-                        "format": "json",
-                    },
-                )
-                if r2.status_code == 200:
-                    pages = (r2.json().get("query") or {}).get("pages") or {}
-                    for page in pages.values():
-                        if len(collected) >= max_images:
+            req_tokens = [w for w in search_q.split() if len(w) >= 3]
+            dl_attempts = 0
+            for q_try in query_variants[:2]:
+                if len(collected) >= max_images or dl_attempts >= 4:
+                    break
+                try:
+                    resp = client.get(
+                        "https://api.openverse.org/v1/images/",
+                        params={
+                            "q": q_try,
+                            "page_size": 8,
+                            "license_type": "commercial,modification",
+                        },
+                    )
+                    if resp.status_code != 200:
+                        continue
+                    for item in resp.json().get("results", []):
+                        if len(collected) >= max_images or dl_attempts >= 4:
                             break
-                        info = (page.get("imageinfo") or [{}])[0]
-                        mime = str(info.get("mime") or "")
-                        w = int(info.get("width") or 0)
-                        img_url = str(info.get("url") or "")
-                        if "image" not in mime or w < 500 or not img_url.startswith("http") or img_url in seen_urls:
+                        meta_txt = " ".join(
+                            [str(item.get("title") or "")]
+                            + [str(t.get("name") or "") for t in (item.get("tags") or []) if isinstance(t, dict)]
+                        ).lower()
+                        if req_tokens and not any(tok in meta_txt for tok in req_tokens):
+                            continue
+                        if any(bad in meta_txt for bad in ("toddler", "baby", "selfie", "font awesome", "icon")):
+                            continue
+                        img_url = str(item.get("url") or item.get("thumbnail") or "")
+                        if not img_url.startswith("http") or img_url in seen_urls:
                             continue
                         seen_urls.add(img_url)
+                        dl_attempts += 1
                         out_path = out_dir / f"open_stock_{scene_id}_{q_hash}_{len(collected)+1}.png"
                         try:
                             dl = client.get(img_url)
                             if dl.status_code == 200 and _crop_to_portrait_png(dl.content, out_path):
+                                src_url = str(item.get("foreign_landing_url") or img_url)
                                 _record_asset(
                                     scene_id=scene_id,
                                     asset_type="image",
                                     path=out_path,
-                                    license_type="wikimedia_commons_safe",
-                                    source_url=img_url,
+                                    license_type="openverse_cc_safe",
+                                    source_url=src_url,
                                 )
                                 collected.append(
                                     {
                                         "path": str(out_path),
                                         "kind": "image",
-                                        "license": "wikimedia_commons_safe",
+                                        "license": "openverse_cc_safe",
                                     }
                                 )
                         except Exception:
                             continue
-            except Exception:
-                pass
+                except Exception:
+                    continue
     return collected
 
 

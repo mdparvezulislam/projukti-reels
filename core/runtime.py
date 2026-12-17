@@ -41,8 +41,8 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("PHASH_MAX_DISTANCE", "pHash Duplicate Guard Threshold", "ai", placeholder="6"),
     # Voice & Language
     SettingFieldSpec("DEFAULT_LANGUAGE", "Default Language", "voice", options=("bn", "en")),
-    SettingFieldSpec("DEFAULT_TTS_PROVIDER", "Default TTS Provider", "voice", options=("auto", "seed_vc", "gemini", "piper", "edge")),
-    SettingFieldSpec("DEFAULT_GEMINI_VOICE", "Active Voice ID", "voice", placeholder="seed_vc_ref_clone"),
+    SettingFieldSpec("DEFAULT_TTS_PROVIDER", "Default TTS Provider", "voice", options=("auto", "gemini", "edge")),
+    SettingFieldSpec("DEFAULT_GEMINI_VOICE", "Active Voice ID", "voice", placeholder="voice_s96wfse3hn7k"),
     SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("explainer_clone", "cinematic_cards")),
     SettingFieldSpec("DEFAULT_VOICE_BN", "Bangla Edge-TTS Fallback Voice", "voice", placeholder="bn-BD-NabanitaNeural"),
     SettingFieldSpec("DEFAULT_VOICE_EN", "English Edge-TTS Fallback Voice", "voice", placeholder="en-US-GuyNeural"),

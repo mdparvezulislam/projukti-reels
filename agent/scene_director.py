@@ -407,6 +407,8 @@ def strip_ai_markdown_fences(text: str) -> str:
 StageArchetype = Literal[
     "hook_question",
     "emblem_reveal",
+    "code_terminal",
+    "metric_surge",
     "character_compare",
     "step_checklist",
     "numbered_circles",
@@ -414,7 +416,14 @@ StageArchetype = Literal[
     "follow_cta",
 ]
 
-ExplainerThemeKey = Literal["plum_gold", "emerald_gold", "bronze_gold"]
+ExplainerThemeKey = Literal[
+    "plum_gold",
+    "emerald_gold",
+    "bronze_gold",
+    "cobalt_cyan",
+    "violet_neon",
+    "crimson_ember",
+]
 
 EmblemKey = Literal[
     "spark_ai",
@@ -429,43 +438,82 @@ EmblemKey = Literal[
 
 EXPLAINER_THEMES: dict[str, dict[str, str]] = {
     "plum_gold": {
-        "bg_top": "#1A0B12",
-        "bg_mid": "#11070C",
-        "bg_bot": "#070A0D",
+        "bg_top": "#1E0A16",
+        "bg_mid": "#110710",
+        "bg_bot": "#06080D",
         "accent": "#F6C851",
         "accent_soft": "rgba(246, 200, 81, 0.22)",
         "accent_border": "rgba(246, 200, 81, 0.65)",
         "horizon_line": "#D4AE4B",
         "floor_top": "#0C3E2A",
         "floor_bot": "#041910",
-        "orb_a": "rgba(246, 200, 81, 0.16)",
-        "orb_b": "rgba(16, 185, 129, 0.14)",
+        "orb_a": "rgba(246, 200, 81, 0.18)",
+        "orb_b": "rgba(16, 185, 129, 0.16)",
     },
     "emerald_gold": {
-        "bg_top": "#072216",
-        "bg_mid": "#05140E",
-        "bg_bot": "#030A08",
-        "accent": "#FAD261",
-        "accent_soft": "rgba(250, 210, 97, 0.24)",
-        "accent_border": "rgba(250, 210, 97, 0.68)",
-        "horizon_line": "#D9B352",
+        "bg_top": "#062619",
+        "bg_mid": "#041510",
+        "bg_bot": "#03090B",
+        "accent": "#34D399",
+        "accent_soft": "rgba(52, 211, 153, 0.24)",
+        "accent_border": "rgba(52, 211, 153, 0.68)",
+        "horizon_line": "#10B981",
         "floor_top": "#0D452F",
         "floor_bot": "#051C13",
-        "orb_a": "rgba(34, 197, 94, 0.16)",
+        "orb_a": "rgba(34, 197, 94, 0.20)",
         "orb_b": "rgba(246, 200, 81, 0.16)",
     },
     "bronze_gold": {
-        "bg_top": "#211707",
-        "bg_mid": "#140E05",
-        "bg_bot": "#090805",
-        "accent": "#F7CD5A",
-        "accent_soft": "rgba(247, 205, 90, 0.24)",
-        "accent_border": "rgba(247, 205, 90, 0.70)",
+        "bg_top": "#241706",
+        "bg_mid": "#140D05",
+        "bg_bot": "#080705",
+        "accent": "#FBBF24",
+        "accent_soft": "rgba(251, 191, 36, 0.24)",
+        "accent_border": "rgba(251, 191, 36, 0.70)",
         "horizon_line": "#CFA848",
-        "floor_top": "#0C3B28",
-        "floor_bot": "#04170F",
-        "orb_a": "rgba(245, 158, 11, 0.18)",
-        "orb_b": "rgba(16, 185, 129, 0.12)",
+        "floor_top": "#1A3224",
+        "floor_bot": "#05130C",
+        "orb_a": "rgba(245, 158, 11, 0.20)",
+        "orb_b": "rgba(56, 189, 248, 0.14)",
+    },
+    "cobalt_cyan": {
+        "bg_top": "#071B3B",
+        "bg_mid": "#051024",
+        "bg_bot": "#030712",
+        "accent": "#38BDF8",
+        "accent_soft": "rgba(56, 189, 248, 0.24)",
+        "accent_border": "rgba(56, 189, 248, 0.68)",
+        "horizon_line": "#0EA5E9",
+        "floor_top": "#0B2C4A",
+        "floor_bot": "#04111F",
+        "orb_a": "rgba(56, 189, 248, 0.20)",
+        "orb_b": "rgba(168, 85, 247, 0.16)",
+    },
+    "violet_neon": {
+        "bg_top": "#1F0A38",
+        "bg_mid": "#110621",
+        "bg_bot": "#05030D",
+        "accent": "#C084FC",
+        "accent_soft": "rgba(192, 132, 252, 0.24)",
+        "accent_border": "rgba(192, 132, 252, 0.68)",
+        "horizon_line": "#A855F7",
+        "floor_top": "#211042",
+        "floor_bot": "#080518",
+        "orb_a": "rgba(168, 85, 247, 0.22)",
+        "orb_b": "rgba(244, 63, 94, 0.16)",
+    },
+    "crimson_ember": {
+        "bg_top": "#2A0813",
+        "bg_mid": "#16050B",
+        "bg_bot": "#070306",
+        "accent": "#FB7185",
+        "accent_soft": "rgba(251, 113, 133, 0.24)",
+        "accent_border": "rgba(251, 113, 133, 0.68)",
+        "horizon_line": "#F43F5E",
+        "floor_top": "#2A121C",
+        "floor_bot": "#0C0509",
+        "orb_a": "rgba(244, 63, 94, 0.20)",
+        "orb_b": "rgba(245, 158, 11, 0.16)",
     },
 }
 
@@ -696,7 +744,7 @@ def direct_explainer_clone_scenes(
     genre: str = "tech",
     language: str = "bn",
 ) -> dict[int, dict[str, Any]]:
-    """Plan the 4-zone explainer clone timeline: persistent progress milestones + per-scene lower vector stage."""
+    """Plan per-scene dynamic motion-graphics compositions tailored uniquely to every beat (zero static boxes)."""
     if not scenes:
         return {}
 
@@ -705,6 +753,7 @@ def direct_explainer_clone_scenes(
     summary = [
         {
             "order_no": int(s["order_no"]),
+            "template_type": str(s.get("template_type") or ""),
             "headline": str(s.get("on_screen_headline") or "")[:65],
             "subtext": str(s.get("on_screen_subtext") or "")[:80],
             "narration": str(s.get("narration_text") or "")[:140],
@@ -713,28 +762,31 @@ def direct_explainer_clone_scenes(
     ]
 
     prompt = (
-        f"You are directing an animated 2D Vector Explainer Reel (cloned visual format: dark luminous studio + golden central Progress Tracker Card + animated vector character & diagram stage).\n"
+        f"You are directing a dynamic, real-video-feel Vertical Reel (distinct bespoke visuals & themes on EVERY single cut — zero repetitive HUD templates).\n"
         f"Title: {title} | Language: {language} | Genre: {genre}\n"
-        f"SCRIPT VALIDATION: Every Bangla word MUST use strictly valid Unicode Bengali script (never mix Cyrillic, Hindi Devanagari, or Roman phonetic characters inside Bangla words).\n"
+        f"SCRIPT VALIDATION: Every Bangla word MUST use strictly valid Unicode Bengali script.\n"
         f"Plan:\n"
-        f"1. topic_badge: ultra-short header label (15-28 chars, matching language={language}) for top-left of Progress Card.\n"
-        f"2. milestones: exactly {milestone_target} chronological milestone tiles inside the Progress Card (each step_no 1..{milestone_target}, label 1-2 short words in {language}).\n"
+        f"1. topic_badge: crisp topic tag (12-28 chars, matching language={language}).\n"
+        f"2. milestones: exactly {milestone_target} brief 1-2 word scene beat labels tailored specifically to this topic in {language}.\n"
         f"3. scenes: for EVERY scene in input order_no:\n"
-        f"   - theme: cycle naturally across 'plum_gold', 'emerald_gold', 'bronze_gold' (Scene 1 preferably 'plum_gold', climax 'emerald_gold', summary/outro 'bronze_gold' or 'emerald_gold').\n"
-        f"   - stage_mode: pick the best archetype for the scene:\n"
-        f"       Scene 1 -> 'hook_question' (hero poses question + 3 stacked keyword pills)\n"
-        f"       Outro/last scene -> 'follow_cta' (hero beside Share & Follow CTA) or 'shield_summary'\n"
-        f"       Steps/lists -> 'step_checklist' (3-4 short pill steps) or 'numbered_circles'\n"
-        f"       Contrast/difference -> 'character_compare' (compare_left vs compare_right short phrases)\n"
-        f"       Concept/mechanism -> 'emblem_reveal' or 'shield_summary'\n"
-        f"     Never repeat identical stage_mode in two consecutive scenes!\n"
-        f"   - emblem: one of spark_ai, code_terminal, shield_check, lightbulb_idea, clock_process, rocket_scale, lantern_guidance, compass_path.\n"
-        f"   - progress_pct: smooth progression starting at 0 in scene 1, increasing monotonically, reaching 100 on the final or penultimate summary scene.\n"
-        f"   - completed_steps: integer 0..{milestone_target} (checks off tiles smoothly across scenes).\n"
-        f"   - active_step: integer 1..{milestone_target}.\n"
-        f"   - stage_title: concise title above/inside lower stage (max 50 chars).\n"
-        f"   - pills: 3-4 short pill items (2-5 words each, matching language={language}) for checklists/hooks/circles.\n"
-        f"   - compare_left / compare_right: short phrases when stage_mode is character_compare.\n"
+        f"   - theme: cycle distinctly across 'plum_gold', 'cobalt_cyan', 'emerald_gold', 'violet_neon', 'bronze_gold', 'crimson_ember' (NEVER repeat two consecutive scenes!).\n"
+        f"   - stage_mode: pick a visually varied layout per scene:\n"
+        f"       Scene 1 -> 'hook_question' (full-bleed photography cinema hook + bold spotlight title)\n"
+        f"       Outro/last scene -> 'follow_cta' (blurred B-roll recap + glowing Follow/Share CTA)\n"
+        f"       Tech/Code/Automation -> 'code_terminal' (animated 3D IDE/terminal window)\n"
+        f"       Metrics/Speed/Numbers -> 'metric_surge' (animated radial gauge + growing bars)\n"
+        f"       Before/After/Contrast -> 'character_compare' (full-screen split VS comparison)\n"
+        f"       Real-world cutaway/product -> 'emblem_reveal' (framed multi-shot cinema showcase + holographic accent)\n"
+        f"       Workflow steps -> 'step_checklist' (staggered floating 3D glass cards) or 'numbered_circles'\n"
+        f"       Hero spotlight / climax -> 'shield_summary' (use at most ONCE per reel when speaker spotlight adds variety)\n"
+        f"     NEVER repeat the same stage_mode in two consecutive scenes!\n"
+        f"   - emblem: spark_ai, code_terminal, shield_check, lightbulb_idea, clock_process, rocket_scale, lantern_guidance, compass_path.\n"
+        f"   - progress_pct: smooth progression 0 -> 100 across scenes.\n"
+        f"   - completed_steps: 0..{milestone_target}.\n"
+        f"   - active_step: 1..{milestone_target}.\n"
+        f"   - stage_title: punchy visual headline (max 48 chars).\n"
+        f"   - pills: 2-4 crisp bullet takeaways (2-5 words each, matching language={language}).\n"
+        f"   - compare_left / compare_right: contrasting short phrases when stage_mode is character_compare.\n"
         f"Scenes:\n{json.dumps(summary, ensure_ascii=False)}"
     )
 
@@ -751,7 +803,7 @@ def direct_explainer_clone_scenes(
 
     if plan_obj is None:
         raw_ollama = ai_router.ollama_generate_json(
-            'Return JSON {"topic_badge":str,"character_style":"modern_explainer","milestones":[{"step_no":1,"label":str}],"scenes":[{"order_no":1,"theme":"plum_gold","stage_mode":"hook_question","emblem":"spark_ai","progress_pct":0,"completed_steps":0,"active_step":1,"stage_title":str,"pills":[str],"compare_left":"","compare_right":""}]}. '
+            'Return JSON {"topic_badge":str,"character_style":"tech_creator","milestones":[{"step_no":1,"label":str}],"scenes":[{"order_no":1,"theme":"cobalt_cyan","stage_mode":"hook_question","emblem":"spark_ai","progress_pct":0,"completed_steps":0,"active_step":1,"stage_title":str,"pills":[str],"compare_left":"","compare_right":""}]}. '
             + prompt
         )
         if raw_ollama:
@@ -760,36 +812,49 @@ def direct_explainer_clone_scenes(
             except Exception:
                 plan_obj = None
 
-    # Build guaranteed rock-solid normalized plan even without AI
-    default_labels_bn = ["শুরু", "মূল নিয়ম", "ধাপসমূহ", "ফলাফল", "সারাংশ"]
-    default_labels_en = ["Hook", "Core Rule", "Steps", "Key Proof", "Summary"]
-    fallback_labels = default_labels_bn if language == "bn" else default_labels_en
-
+    # Build topic-derived chapter labels cleanly instead of generic fixed boilerplate
+    scene_head_labels = [
+        _clean_stage_text(str(s.get("on_screen_headline") or ""), 20, language)
+        for s in scenes
+        if str(s.get("on_screen_headline") or "").strip()
+    ]
     milestones_out: list[dict[str, Any]] = []
     if plan_obj and plan_obj.milestones:
         for i, m in enumerate(plan_obj.milestones[:milestone_target]):
+            fb = scene_head_labels[i] if i < len(scene_head_labels) else format_locale_digits(i + 1, language)
             milestones_out.append(
                 {
                     "step_no": i + 1,
                     "step_label": format_locale_digits(i + 1, language),
-                    "label": _clean_stage_text(m.label, 22, language) or fallback_labels[i],
+                    "label": _clean_stage_text(m.label, 22, language) or fb,
                 }
             )
     while len(milestones_out) < milestone_target:
         idx = len(milestones_out)
+        fb = scene_head_labels[idx % len(scene_head_labels)] if scene_head_labels else format_locale_digits(idx + 1, language)
         milestones_out.append(
             {
                 "step_no": idx + 1,
                 "step_label": format_locale_digits(idx + 1, language),
-                "label": fallback_labels[idx % len(fallback_labels)],
+                "label": fb,
             }
         )
 
+    raw_title_clean = re.sub(r"#\S+", "", title)
+    if language == "bn":
+        bn_parts = [p.strip() for p in re.split(r"\s*[—–|]+\s*|\s+[:\-]+\s+", raw_title_clean) if re.search(r"[\u0980-\u09FF]", p)]
+        title_fallback = _clean_stage_text(bn_parts[0] if bn_parts else raw_title_clean, 28, language)
+    else:
+        title_fallback = _clean_stage_text(raw_title_clean, 28, language)
+
+    ai_badge = _clean_stage_text(plan_obj.topic_badge, 32, language) if plan_obj and plan_obj.topic_badge.strip() else ""
+    if language == "bn" and ai_badge and not re.search(r"[\u0980-\u09FF]", ai_badge) and re.search(r"[\u0980-\u09FF]", title_fallback):
+        ai_badge = title_fallback
+
     clean_badge = (
-        _clean_stage_text(plan_obj.topic_badge, 32, language)
-        if plan_obj and plan_obj.topic_badge.strip()
-        else _clean_stage_text(re.sub(r"#\S+", "", title), 28, language)
-        or ("সহজ গাইড" if language == "bn" else "Step-by-Step Guide")
+        ai_badge
+        or title_fallback
+        or ("সহজ বিশ্লেষণ" if language == "bn" else "Deep Dive")
     )
     resolved_char = plan_obj.character_style if plan_obj else char_style
     if char_style == "traditional_scholar":
@@ -797,44 +862,61 @@ def direct_explainer_clone_scenes(
 
     ai_scene_map = {int(s.order_no): s for s in plan_obj.scenes} if plan_obj else {}
 
+    tpl_to_stage: dict[str, StageArchetype] = {
+        "hook_title_card": "hook_question",
+        "viral_hook_banner": "hook_question",
+        "viral_hook_pill": "emblem_reveal",
+        "news_headline_card": "emblem_reveal",
+        "code_diff_card": "code_terminal",
+        "metric_counter_card": "metric_surge",
+        "comparison_split_card": "character_compare",
+        "split_reaction_hook": "character_compare",
+        "product_showcase_card": "emblem_reveal",
+        "cta_outro_card": "follow_cta",
+    }
     archetype_cycle: list[StageArchetype] = [
         "hook_question",
         "emblem_reveal",
-        "step_checklist",
+        "code_terminal",
+        "metric_surge",
         "character_compare",
+        "step_checklist",
         "numbered_circles",
         "shield_summary",
         "follow_cta",
     ]
-    theme_cycle: list[ExplainerThemeKey] = ["plum_gold", "emerald_gold", "bronze_gold"]
+    theme_cycle: list[ExplainerThemeKey] = [
+        "cobalt_cyan",
+        "emerald_gold",
+        "violet_neon",
+        "bronze_gold",
+        "crimson_ember",
+        "plum_gold",
+    ]
 
     n = len(scenes)
     out: dict[int, dict[str, Any]] = {}
     prev_mode = ""
+    prev_theme = ""
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
         ai_s = ai_scene_map.get(order_no)
+        tpl_raw = str(sc.get("template_type") or "").strip()
         sc_txt = f"{sc.get('on_screen_headline', '')} {sc.get('on_screen_subtext', '')} {sc.get('narration_text', '')}"
 
-        # Deterministic monotonic progress schedule matching the reference reel (0 -> 25 -> 50 -> 75 -> 100)
         if n == 1:
             pct = 100
         elif idx == 0:
             pct = 0
         elif idx == n - 1:
             pct = 100
-        elif idx == n - 2 and n >= 5:
-            pct = 100
         else:
-            step_unit = int(round((idx / max(1, n - (2 if n >= 5 else 1))) * 100 / 25) * 25)
-            pct = max(25, min(75 if n >= 5 else 100, step_unit))
+            pct = int(round((idx / max(1, n - 1)) * 100))
 
         prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
         if ai_s and ai_s.progress_pct >= prev_pct and (idx > 0 or ai_s.progress_pct <= 15):
-            # Prefer smooth 25%-step readability when close, else accept monotonic
             pct = max(prev_pct, min(100, ai_s.progress_pct))
 
-        # Milestone state derived cleanly from progress_pct
         completed = min(milestone_target, int((pct / 100) * milestone_target + 0.001))
         if idx == n - 1:
             completed = milestone_target
@@ -844,18 +926,23 @@ def direct_explainer_clone_scenes(
             mode: StageArchetype = "hook_question"
         elif idx == n - 1:
             mode = ai_s.stage_mode if (ai_s and ai_s.stage_mode in {"follow_cta", "shield_summary"}) else "follow_cta"
-        elif ai_s and ai_s.stage_mode != prev_mode:
-            mode = ai_s.stage_mode
         else:
-            fallback_m = archetype_cycle[(idx) % len(archetype_cycle)]
-            mode = fallback_m if fallback_m != prev_mode else archetype_cycle[(idx + 1) % len(archetype_cycle)]
+            mapped_tpl = tpl_to_stage.get(tpl_raw)
+            cand = mapped_tpl or (ai_s.stage_mode if ai_s else None)
+            if cand and cand != prev_mode and cand not in {"hook_question", "follow_cta"}:
+                mode = cand
+            else:
+                fb_m = archetype_cycle[(idx + 1) % len(archetype_cycle)]
+                if fb_m in {"hook_question", "follow_cta"} or fb_m == prev_mode:
+                    fb_m = archetype_cycle[(idx + 2) % len(archetype_cycle)]
+                mode = fb_m
         prev_mode = mode
 
-        theme_key: ExplainerThemeKey = (
-            ai_s.theme
-            if ai_s and ai_s.theme in EXPLAINER_THEMES
-            else ("plum_gold" if idx == 0 else theme_cycle[idx % len(theme_cycle)])
-        )
+        theme_cand = ai_s.theme if (ai_s and ai_s.theme in EXPLAINER_THEMES) else theme_cycle[idx % len(theme_cycle)]
+        if theme_cand == prev_theme:
+            theme_cand = theme_cycle[(theme_cycle.index(theme_cand) + 1) % len(theme_cycle)]
+        prev_theme = theme_cand
+        theme_key: ExplainerThemeKey = theme_cand
         theme = EXPLAINER_THEMES[theme_key]
         emblem: EmblemKey = (
             "shield_check"
@@ -865,24 +952,41 @@ def direct_explainer_clone_scenes(
 
         headline = str(sc.get("on_screen_headline") or "").strip()
         subtext = str(sc.get("on_screen_subtext") or "").strip()
-        raw_stage_title = ai_s.stage_title.strip() if (ai_s and ai_s.stage_title.strip()) else headline
-        stage_title = _clean_stage_text(raw_stage_title or subtext, 48, language)
+        raw_stage_title = headline or (ai_s.stage_title.strip() if ai_s else "") or subtext
+        stage_title = _clean_stage_text(raw_stage_title, 48, language)
 
         pills: list[str] = [
-            _clean_stage_text(p, 34, language) for p in (ai_s.pills if ai_s else []) if p and p.strip()
+            _clean_stage_text(p, 38, language) for p in (ai_s.pills if ai_s else []) if p and p.strip()
         ]
         pills = [p for p in pills if len(p) >= 2][:4]
-        # Avoid Cyrillic-dropped garbled partial words like 'রিজিনাল' if AI wrote 'ориজিনাল'
         if language == "bn":
             pills = [re.sub(r"\bরিজিনাল\b", "অরিজিনাল", p) for p in pills]
         if len(pills) < 2:
-            raw_parts = [p.strip() for p in re.split(r"[।,;•|\n]+", f"{subtext}। {sc.get('narration_text', '')}") if len(p.strip()) >= 4]
-            pills = [_clean_stage_text(p, 32, language) for p in raw_parts[:3]] or [_clean_stage_text(headline, 28, language) or clean_badge]
+            raw_parts = [p.strip() for p in re.split(r"[।,;?•!\n]+", f"{subtext}। {sc.get('narration_text', '')}") if len(p.strip()) >= 4]
+            if language == "bn":
+                bn_first = [p for p in raw_parts if re.search(r"[\u0980-\u09FF]", p)]
+                if len(bn_first) >= 2:
+                    raw_parts = bn_first
+            pills = [_clean_stage_text(p, 34, language) for p in raw_parts[:3]] or [_clean_stage_text(headline, 28, language) or clean_badge]
 
-        c_left = _clean_stage_text(ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else (pills[0] if pills else headline), 28, language)
-        c_right = _clean_stage_text(ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else (pills[1] if len(pills) > 1 else subtext), 28, language)
+        c_left = _clean_stage_text(ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else (pills[0] if pills else headline), 30, language)
+        c_right = _clean_stage_text(ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else (pills[1] if len(pills) > 1 else subtext), 30, language)
 
-        # Check persisted override inside scene row if user edited stage_data_json
+        # Extract concrete metric readout for metric_surge mode and terminal lines for code_terminal
+        m_num = re.search(r"([\d০-৯]+(?:\.[\d০-৯]+)?\s*(?:x|×|%|গুণ|ms|fps|s)?)", f"{headline} {subtext} {sc.get('narration_text', '')}", re.IGNORECASE)
+        metric_val = m_num.group(1).strip() if (m_num and m_num.group(1).strip()) else ("২.৪x" if language == "bn" else "2.4x")
+        if len(metric_val) > 8:
+            metric_val = metric_val[:8]
+
+        code_lines = [ln.strip() for ln in subtext.splitlines() if ln.strip()]
+        if len(code_lines) < 2:
+            code_lines = [
+                "$ studio --pipeline auto",
+                f"target: {_clean_stage_text(stage_title, 28, language)}",
+                f"status: {pills[0] if pills else 'ready'}",
+                f"output: {pills[1] if len(pills) > 1 else '1080x1920 verified'}",
+            ]
+
         persisted_raw = str(sc.get("stage_data_json") or "").strip()
         persisted: dict[str, Any] = {}
         if persisted_raw and persisted_raw != "{}":
@@ -908,12 +1012,17 @@ def direct_explainer_clone_scenes(
             "completed_steps": int(persisted.get("completed_steps", completed)),
             "active_step": int(persisted.get("active_step", active_step)),
             "stage_title": str(persisted.get("stage_title") or stage_title),
+            "stage_subtext": _clean_stage_text(subtext, 95, language),
             "pills": persisted.get("pills") or pills,
             "compare_left": str(persisted.get("compare_left") or c_left),
             "compare_right": str(persisted.get("compare_right") or c_right),
+            "metric_value": metric_val,
+            "code_lines": code_lines[:5],
             "circle_labels": [format_locale_digits(i + 1, language) for i in range(max(3, min(4, len(pills))))],
             "cta_share": "শেয়ার" if language == "bn" else "Share",
             "cta_follow": "+ ফলো" if language == "bn" else "+ Follow",
+            "scene_index": order_no,
+            "total_scenes": n,
             "mouth_frames": [],
         }
         stage_payload["sub_cues"] = build_explainer_cue_timeline(
@@ -934,7 +1043,7 @@ def build_explainer_cue_timeline(
     language: str = "bn",
     word_events: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Build 0.8s-1.8s word-synced choreography cues (poses, spotlights, intra-scene morphs, shockwaves, micro-SFX)."""
+    """Build 0.8s-1.6s word-synced choreography cues across all 9 dynamic scene modes."""
     dur = max(2.2, float(scene_dur))
     mode = str(stage_payload.get("stage_mode") or "hook_question")
     pct_start = int(stage_payload.get("prev_progress_pct", 0))
@@ -968,10 +1077,16 @@ def build_explainer_cue_timeline(
         p_val, p_lbl = _pct_at(frac)
         if mode == "hook_question":
             poses = ["walk_enter", "point_up", "explain_gesture", "think_question", "present_right"]
-            fx_list = ["hero_enter", "q_orb_pop", "pill_1_pop", "crowd_peek", "holo_morph" if allow_morph else "spotlight_surge"]
+            fx_list = ["hero_enter", "q_orb_pop", "pill_1_pop", "spotlight_surge", "holo_morph" if allow_morph else "spotlight_surge"]
         elif mode == "character_compare":
             poses = ["walk_enter", "present_right", "point_compare", "focus_lean", "celebrate" if pct_end >= 90 else "explain_gesture"]
             fx_list = ["hero_enter", "rival_slide", "vs_beam_ignite", "holo_morph" if allow_morph else "emblem_peek", "spotlight_surge"]
+        elif mode == "code_terminal":
+            poses = ["explain_gesture", "focus_lean", "present_right", "point_up", "celebrate"]
+            fx_list = ["term_open", "line_1", "line_2", "line_3", "term_ready"]
+        elif mode == "metric_surge":
+            poses = ["point_up", "present_right", "focus_lean", "celebrate", "celebrate"]
+            fx_list = ["gauge_boot", "bars_fill", "metric_pop", "aura_pulse", "spotlight_surge"]
         elif mode == "step_checklist":
             poses = ["walk_enter", "present_right", "explain_gesture", "focus_lean", "point_compare"]
             fx_list = ["hero_enter", "check_1", "check_2", "check_3", "check_complete"]
@@ -1001,7 +1116,7 @@ def build_explainer_cue_timeline(
                 "pose": poses[i % len(poses)],
                 "fx": fx_name,
                 "morph_emblem": fx_name == "holo_morph",
-                "shockwave": i == n_t - 1 or fx_name in {"vs_beam_ignite", "check_complete", "emblem_ignite"},
+                "shockwave": i == n_t - 1 or fx_name in {"vs_beam_ignite", "check_complete", "emblem_ignite", "metric_pop", "term_ready"},
                 "pct": p_val if i < n_t - 1 else pct_end,
                 "pct_label": p_lbl if i < n_t - 1 else f"{format_locale_digits(pct_end, language)}%",
                 "reveal_pills": min(len(pills), i + 1),

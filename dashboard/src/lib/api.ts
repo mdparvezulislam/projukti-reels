@@ -145,7 +145,7 @@ export interface HealthInfo {
     default_cta_keyword: string;
     default_hashtags: string;
     language: "bn" | "en";
-    tts_provider: "auto" | "seed_vc" | "gemini" | "piper" | "edge";
+    tts_provider: "auto" | "gemini" | "edge";
     active_voice: string;
     visual_style?: "explainer_clone" | "cinematic_cards";
     publish_mode: "sandbox" | "live";

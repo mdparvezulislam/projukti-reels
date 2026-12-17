@@ -525,30 +525,14 @@ def render_script_video(
             raw_video,
             bitrate=preset["concat"],
             xfade_sec=xfade_sec,
-            trans_override="dissolve" if is_explainer else None,
+            trans_override=None,
         )
 
-        # Concat voice clips + apply studio condenser vocal EQ & warm compression
+        # Concat voice clips cleanly; avoid double-compressing native Gemini studio voices
         a_list = work_dir / "voice_concat.txt"
         a_list.write_text("\n".join(f"file '{a.resolve()}'" for a in voice_clips), encoding="utf-8")
         voice_mix = work_dir / "voice_full.wav"
-        vocal_af = (
-            (
-                "highpass=f=80,"
-                "equalizer=f=180:t=q:w=1.2:g=1.4,"
-                "equalizer=f=1850:t=q:w=1.4:g=1.8,"
-                "acompressor=threshold=-17dB:ratio=2.4:attack=12:release=140,"
-                "aresample=44100"
-            )
-            if is_explainer
-            else (
-                "highpass=f=85,"
-                "equalizer=f=210:t=q:w=1.2:g=2.5,"
-                "equalizer=f=3200:t=q:w=1.5:g=1.8,"
-                "acompressor=threshold=-18dB:ratio=2.8:attack=12:release=140,"
-                "aresample=44100"
-            )
-        )
+        vocal_af = "highpass=f=65,aresample=44100"
         _run_ffmpeg(
             [
                 "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list),

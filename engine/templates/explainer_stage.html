@@ -27,6 +27,14 @@
     font-display: block;
   }
   {% endif %}
+  {% if fonts.mono %}
+  @font-face {
+    font-family: 'ProjuktiMono';
+    src: url('file://{{ fonts.mono }}') format('truetype');
+    font-weight: 400 700;
+    font-display: block;
+  }
+  {% endif %}
 
   * {
     box-sizing: border-box;
@@ -54,7 +62,7 @@
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background: #06090D;
+    background: {% if transparent_hud %}transparent{% else %}#05070B{% endif %};
     color: #F8FAFC;
     font-family: 'ProjuktiBengali', 'ProjuktiSans', 'Bangla MN', 'Bangla Sangam MN', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -65,305 +73,462 @@
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background:
-      radial-gradient(ellipse 92% 52% at 50% 24%, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%);
+    background: {% if transparent_hud %}transparent{% else %}radial-gradient(ellipse 96% 62% at 50% 34%, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%){% endif %};
   }
 
-  .studio-vignette {
+  /* Full-bleed multi-shot motion photography layer */
+  @keyframes bgShotA {
+    0%   { opacity: 0.92; transform: scale(1.00) translate3d(0px, 0px, 0); }
+    46%  { opacity: 0.92; transform: scale(1.07) translate3d(-14px, -10px, 0); }
+    60%  { opacity: 0.00; transform: scale(1.10) translate3d(-18px, -14px, 0); }
+    100% { opacity: 0.00; transform: scale(1.10) translate3d(-18px, -14px, 0); }
+  }
+  @keyframes bgShotB {
+    0%, 42% { opacity: 0.00; transform: scale(1.09) translate3d(16px, -8px, 0); }
+    60%, 100% { opacity: 0.92; transform: scale(1.01) translate3d(-6px, 4px, 0); }
+  }
+  @keyframes bgDriftSingle {
+    0%   { transform: scale(1.00) translate3d(0px, 0px, 0); }
+    100% { transform: scale(1.09) translate3d(-14px, -18px, 0); }
+  }
+
+  .cinema-broll {
+    position: absolute;
+    inset: -40px;
+    width: calc(100% + 80px);
+    height: calc(100% + 80px);
+    object-fit: cover;
+    filter: saturate(1.16) contrast(1.06) brightness(0.74);
+    z-index: 1;
+    pointer-events: none;
+  }
+  .cinema-broll.shot-single { animation: bgDriftSingle 9s ease-out forwards; }
+  .cinema-broll.shot-a { animation: bgShotA 7.2s ease-in-out forwards; }
+  .cinema-broll.shot-b { animation: bgShotB 7.2s ease-in-out forwards; }
+
+  .cinema-scrim {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 48%, transparent 40%, rgba(0, 0, 0, 0.60) 100%);
-    pointer-events: none;
     z-index: 2;
+    pointer-events: none;
+    background: {% if transparent_hud %}
+      linear-gradient(180deg, rgba(5, 7, 11, 0.80) 0%, rgba(5, 7, 11, 0.14) 24%, rgba(5, 7, 11, 0.22) 72%, rgba(5, 7, 11, 0.86) 100%)
+    {% else %}
+      linear-gradient(180deg, rgba(5, 7, 11, 0.90) 0%, rgba(5, 7, 11, 0.62) 23%, rgba(5, 7, 11, 0.36) 50%, rgba(5, 7, 11, 0.66) 76%, rgba(5, 7, 11, 0.92) 100%)
+    {% endif %};
   }
 
-  /* Volumetric God-Ray Sweep + Bokeh + Golden Micro-Embers */
+  /* Atmospheric depth lighting, anamorphic sweep & bokeh particles */
   @keyframes orbFloatA {
-    0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); opacity: 0.55; }
-    50%      { transform: translate3d(26px, -36px, 0) scale(1.18); opacity: 0.90; }
+    0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); opacity: 0.48; }
+    50%      { transform: translate3d(28px, -36px, 0) scale(1.16); opacity: 0.82; }
   }
   @keyframes orbFloatB {
-    0%, 100% { transform: translate3d(0px, 0px, 0) scale(1.06); opacity: 0.45; }
-    50%      { transform: translate3d(-28px, 30px, 0) scale(0.94); opacity: 0.85; }
+    0%, 100% { transform: translate3d(0px, 0px, 0) scale(1.04); opacity: 0.42; }
+    50%      { transform: translate3d(-26px, 28px, 0) scale(0.92); opacity: 0.78; }
   }
   @keyframes sparkRise {
-    0%   { transform: translateY(0px) translateX(0px) scale(0.5); opacity: 0; }
-    20%  { opacity: 0.92; }
-    80%  { opacity: 0.72; }
-    100% { transform: translateY(-580px) translateX(18px) scale(1.2); opacity: 0; }
+    0%   { transform: translateY(0px) translateX(0px) scale(0.55); opacity: 0; }
+    22%  { opacity: 0.85; }
+    82%  { opacity: 0.60; }
+    100% { transform: translateY(-620px) translateX(20px) scale(1.15); opacity: 0; }
   }
   @keyframes beamSweep {
-    0%, 100% { transform: rotate(-14deg) translateX(-80px); opacity: 0.22; }
-    50%      { transform: rotate(-8deg) translateX(90px); opacity: 0.42; }
-  }
-  @keyframes dashFlow {
-    0%   { stroke-dashoffset: 120; }
-    100% { stroke-dashoffset: 0; }
-  }
-
-  .bokeh-layer {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 1;
-  }
-  .bokeh {
-    position: absolute;
-    border-radius: 999px;
-    filter: blur(22px);
-  }
-  .b1 { width: 230px; height: 230px; top: 130px; left: 60px; background: var(--orb-a); animation: orbFloatA 6.0s ease-in-out infinite; }
-  .b2 { width: 270px; height: 270px; top: 210px; right: 40px; background: var(--orb-b); animation: orbFloatB 7.0s ease-in-out infinite; }
-  .b3 { width: 180px; height: 180px; top: 750px; left: 100px; background: var(--orb-a); animation: orbFloatB 5.6s ease-in-out infinite; }
-  .b4 { width: 250px; height: 250px; top: 940px; right: 80px; background: var(--orb-a); animation: orbFloatA 6.4s ease-in-out infinite; }
-  .b5 { width: 210px; height: 210px; top: 1280px; left: 340px; background: var(--orb-b); animation: orbFloatA 7.2s ease-in-out infinite; }
-
-  .god-ray {
-    position: absolute;
-    top: -120px;
-    left: 260px;
-    width: 340px;
-    height: 1500px;
-    background: linear-gradient(180deg, rgba(246, 200, 81, 0.16) 0%, rgba(16, 185, 129, 0.05) 60%, transparent 100%);
-    filter: blur(28px);
-    transform-origin: top center;
-    animation: beamSweep 8s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  .spark {
-    position: absolute;
-    bottom: 325px;
-    border-radius: 999px;
-    background: radial-gradient(circle, #FFFBEB 0%, #F6C851 62%, transparent 100%);
-    box-shadow: 0 0 14px rgba(246, 200, 81, 0.8);
-    animation: sparkRise 4.8s linear infinite;
-  }
-  .sp1 { left: 9%; width: 6px; height: 6px; animation-duration: 4.3s; animation-delay: 0.1s; }
-  .sp2 { left: 21%; width: 5px; height: 5px; animation-duration: 5.5s; animation-delay: 1.0s; }
-  .sp3 { left: 34%; width: 8px; height: 8px; animation-duration: 4.7s; animation-delay: 0.4s; }
-  .sp4 { left: 48%; width: 5px; height: 5px; animation-duration: 5.9s; animation-delay: 1.6s; }
-  .sp5 { left: 61%; width: 8px; height: 8px; animation-duration: 4.1s; animation-delay: 0.7s; }
-  .sp6 { left: 74%; width: 6px; height: 6px; animation-duration: 5.1s; animation-delay: 1.9s; }
-  .sp7 { left: 84%; width: 7px; height: 7px; animation-duration: 4.5s; animation-delay: 0.3s; }
-  .sp8 { left: 92%; width: 5px; height: 5px; animation-duration: 5.6s; animation-delay: 1.3s; }
-
-  /* Volumetric Studio Spotlights */
-  .spotlight {
-    position: absolute;
-    top: 760px;
-    width: 540px;
-    height: 870px;
-    pointer-events: none;
-    z-index: 4;
-    opacity: 0.32;
-    transition: opacity 0.45s ease, transform 0.6s ease;
-    filter: blur(18px);
-  }
-  .spotlight-left {
-    left: -30px;
-    background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(246, 200, 81, 0.25) 18deg, transparent 36deg);
-  }
-  .spotlight-right {
-    right: -30px;
-    background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(16, 185, 129, 0.22) 18deg, transparent 36deg);
-  }
-  .spotlight.is-hot {
-    opacity: 0.96;
-    transform: scale(1.08);
-  }
-
-  /* Shockwave Ripple Ring (fired on milestone / energy cue) */
-  @keyframes shockwaveExpand {
-    0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 0.85; border-width: 5px; }
-    100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; border-width: 1px; }
-  }
-  .shockwave-ring {
-    position: absolute;
-    left: 50%;
-    top: 1250px;
-    width: 240px;
-    height: 240px;
-    border-radius: 999px;
-    border: 4px solid rgba(246, 200, 81, 0.72);
-    box-shadow: 0 0 32px rgba(246, 200, 81, 0.45);
-    pointer-events: none;
-    opacity: 0;
-    z-index: 9;
-  }
-  .shockwave-ring.fire {
-    animation: shockwaveExpand 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  /* Zone 1: Brand Watermark */
-  .brand-header {
-    position: absolute;
-    top: 44px; left: 0; right: 0;
-    text-align: center;
-    z-index: 20;
-    font-family: 'ProjuktiDisplay', 'ProjuktiBengali', 'ProjuktiSans', sans-serif;
-    font-size: 27px; font-weight: 700; letter-spacing: 0.14em;
-    color: #E7C65E; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
-    opacity: 0.94;
-  }
-
-  .caption-ambient-glow {
-    position: absolute;
-    top: 115px; left: 120px; right: 120px; height: 270px;
-    background: radial-gradient(ellipse at 50% 45%, rgba(246, 200, 81, 0.10) 0%, transparent 72%);
-    pointer-events: none; z-index: 3;
-  }
-
-  /* Zone 3: Persistent Central Progress Tracker (HUD) */
-  @keyframes activePulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(246, 200, 81, 0.28), 0 10px 24px rgba(0, 0, 0, 0.35); }
-    50%      { box-shadow: 0 0 28px 3px rgba(246, 200, 81, 0.48), 0 10px 24px rgba(0, 0, 0, 0.35); }
-  }
-  .tracker-card {
-    position: absolute;
-    top: 432px; left: 72px; width: 936px;
-    padding: 28px 32px 30px; border-radius: 28px;
-    background: rgba(11, 17, 25, 0.92);
-    border: 1.5px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 26px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    z-index: 15;
-  }
-  .tracker-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px;
-  }
-  .tracker-topic {
-    font-size: 31px; font-weight: 800; color: #F8FAFC; line-height: 1.25;
-    max-width: 720px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .tracker-pct {
-    font-size: 46px; font-weight: 800; line-height: 1;
-    color: {% if stage.progress_pct >= 100 %}#22C55E{% else %}#F6C851{% endif %};
-    text-shadow: 0 2px 18px rgba(246, 200, 81, 0.32);
-    font-variant-numeric: tabular-nums;
-    transition: color 0.35s ease, transform 0.25s ease;
-  }
-  .progress-track {
-    width: 100%; height: 16px; border-radius: 999px;
-    background: rgba(255, 255, 255, 0.09); overflow: hidden; margin-bottom: 24px;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-  }
-  .progress-fill {
-    height: 100%; width: var(--from-pct); border-radius: 999px;
-    background: {% if stage.progress_pct >= 100 %}linear-gradient(90deg, #16A34A, #22C55E){% else %}linear-gradient(90deg, #C88A1E, #FAD261){% endif %};
-    box-shadow: 0 0 18px rgba(246, 200, 81, 0.55);
-    transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background 0.35s ease;
-  }
-  .milestone-grid {
-    display: grid; grid-template-columns: repeat({{ stage.milestones | length }}, minmax(0, 1fr)); gap: 14px;
-  }
-  .m-tile {
-    border-radius: 18px; padding: 16px 10px 15px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 11px; text-align: center; min-height: 138px;
-    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.35s ease, border-color 0.35s ease;
-  }
-  .m-tile.is-done {
-    background: linear-gradient(180deg, #FBE07B 0%, #F2BE42 100%);
-    border: 2px solid #FFEBA0; box-shadow: 0 10px 24px rgba(246, 200, 81, 0.25); color: #14110A;
-  }
-  .m-tile.is-done .m-badge { background: #14110A; color: #FAD261; }
-  .m-tile.is-done .m-label { color: #14110A; font-weight: 800; }
-  .m-tile.is-active {
-    background: #17212D; border: 2px solid #F6C851;
-    animation: activePulse 2.2s ease-in-out infinite; color: #F8FAFC; transform: translateY(-2px);
-  }
-  .m-tile.is-active .m-badge { background: rgba(246, 200, 81, 0.16); border: 2px solid #F6C851; color: #FAD261; }
-  .m-tile.is-active .m-label { color: #F8FAFC; font-weight: 700; }
-  .m-tile.is-pending {
-    background: rgba(14, 21, 31, 0.88); border: 1.5px solid rgba(255, 255, 255, 0.08); color: #64748B;
-  }
-  .m-tile.is-pending .m-badge { background: rgba(255, 255, 255, 0.04); border: 1.5px solid rgba(255, 255, 255, 0.12); color: #64748B; }
-  .m-tile.is-pending .m-label { color: #7C8CA3; font-weight: 600; }
-  .m-badge {
-    width: 44px; height: 44px; border-radius: 999px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 23px; font-weight: 800; line-height: 1;
-  }
-  .m-label { font-size: 21px; line-height: 1.25; word-break: keep-all; }
-
-  /* 3D Perspective Emerald Horizon Stage Floor */
-  @keyframes gridScroll {
-    0%   { background-position: 0px 0px; }
-    100% { background-position: 0px 88px; }
-  }
-  .horizon-floor {
-    position: absolute; left: 0; right: 0; top: 1598px; bottom: 0;
-    background: linear-gradient(180deg, var(--floor-top) 0%, var(--floor-bot) 100%);
-    border-top: 2.5px solid var(--horizon-line);
-    box-shadow: 0 -24px 64px rgba(16, 185, 129, 0.24);
-    overflow: hidden; z-index: 6; perspective: 520px;
-  }
-  .floor-grid-3d {
-    position: absolute; left: -25%; right: -25%; top: -10px; height: 520px;
-    transform-origin: top center; transform: rotateX(68deg);
-    background-image:
-      linear-gradient(to right, rgba(246, 200, 81, 0.20) 1.5px, transparent 1.5px),
-      linear-gradient(to bottom, rgba(34, 197, 94, 0.24) 1.5px, transparent 1.5px);
-    background-size: 96px 88px;
-    animation: gridScroll 3.5s linear infinite; opacity: 0.76;
-  }
-
-  /* Zone 4: Camera-Driven Multi-Shot Lower Stage */
-  .lower-stage {
-    position: absolute; left: 56px; right: 56px; top: 865px; height: 733px; z-index: 12;
-  }
-  .stage-camera-rig {
-    width: 100%; height: 100%; transform-origin: bottom center;
-    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
-    position: relative;
-  }
-
-  /* Actor Rig 2.0 (2-Joint Arms, Brows, Blinking, Wav-Synced Mouth) */
-  @keyframes blinkLoop {
-    0%, 92%, 100% { transform: scaleY(1); }
-    96%           { transform: scaleY(0.1); }
-  }
-  @keyframes chestBreathe {
-    0%, 100% { transform: translateY(0px) scale(1); }
-    50%      { transform: translateY(-3px) scale(1.008); }
-  }
-  @keyframes talkGestureR {
-    0%, 100% { transform: rotate(0deg); }
-    50%      { transform: rotate(-10deg) translateY(-4px); }
-  }
-  @keyframes talkGestureL {
-    0%, 100% { transform: rotate(0deg); }
-    50%      { transform: rotate(7deg); }
-  }
-  @keyframes headTalkNod {
-    0%, 100% { transform: rotate(0deg) translateY(0px); }
-    50%      { transform: rotate(2.5deg) translateY(-3px); }
-  }
-  @keyframes walkBob {
-    0%, 100% { transform: translateY(0px); }
-    50%      { transform: translateY(-5px); }
-  }
-  @keyframes floatQuestion {
-    0%, 100% { transform: translateY(0px) rotate(-4deg) scale(1); }
-    50%      { transform: translateY(-14px) rotate(4deg) scale(1.07); }
+    0%, 100% { transform: rotate(-16deg) translateX(-110px); opacity: 0.16; }
+    50%      { transform: rotate(-8deg) translateX(120px); opacity: 0.36; }
   }
   @keyframes spinSlow {
     0%   { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
   }
-
-  .char-wrapper {
-    position: relative; display: flex; flex-direction: column; align-items: center;
-    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+  @keyframes dashFlow {
+    0%   { stroke-dashoffset: 120; }
+    100% { stroke-dashoffset: 0; }
   }
+  @keyframes pulseLive {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.45; transform: scale(0.84); }
+  }
+  @keyframes waveBar {
+    0%, 100% { transform: scaleY(0.32); }
+    50%      { transform: scaleY(1.0); }
+  }
+  @keyframes barExpand {
+    from { width: 0px; }
+    to   { width: 170px; }
+  }
+  @keyframes shockwaveExpand {
+    0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 0.82; border-width: 5px; }
+    100% { transform: translate(-50%, -50%) scale(2.7); opacity: 0; border-width: 1px; }
+  }
+
+  .bokeh-layer {
+    position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  }
+  .bokeh { position: absolute; border-radius: 999px; filter: blur(34px); }
+  .b1 { width: 320px; height: 320px; top: 380px; left: -60px; background: var(--orb-a); animation: orbFloatA 6.4s ease-in-out infinite; }
+  .b2 { width: 340px; height: 340px; top: 760px; right: -70px; background: var(--orb-b); animation: orbFloatB 7.2s ease-in-out infinite; }
+  .b3 { width: 280px; height: 280px; top: 1320px; left: 240px; background: var(--orb-a); animation: orbFloatA 5.8s ease-in-out infinite; }
+
+  .god-ray {
+    position: absolute; top: -120px; left: 240px; width: 360px; height: 1550px;
+    background: linear-gradient(180deg, var(--accent-soft) 0%, transparent 92%);
+    filter: blur(32px); transform-origin: top center;
+    animation: beamSweep 8s ease-in-out infinite; pointer-events: none; z-index: 3;
+  }
+
+  .spark {
+    position: absolute; bottom: 260px; border-radius: 999px;
+    background: radial-gradient(circle, #FFFBEB 0%, var(--accent) 65%, transparent 100%);
+    box-shadow: 0 0 12px var(--accent-soft);
+    animation: sparkRise 5.2s linear infinite;
+  }
+  .sp1 { left: 10%; width: 5px; height: 5px; animation-duration: 4.3s; animation-delay: 0.1s; }
+  .sp2 { left: 25%; width: 6px; height: 6px; animation-duration: 5.5s; animation-delay: 1.0s; }
+  .sp3 { left: 44%; width: 5px; height: 5px; animation-duration: 4.7s; animation-delay: 0.4s; }
+  .sp4 { left: 66%; width: 7px; height: 7px; animation-duration: 5.9s; animation-delay: 1.5s; }
+  .sp5 { left: 82%; width: 5px; height: 5px; animation-duration: 4.4s; animation-delay: 0.8s; }
+
+  /* Razor-thin ambient progress hairline at top screen edge (zero box chrome!) */
+  .top-edge-rail {
+    position: absolute; top: 0; left: 0; right: 0; height: 6px;
+    background: rgba(255, 255, 255, 0.08); z-index: 30;
+  }
+  .top-edge-fill {
+    height: 100%; width: var(--from-pct);
+    background: linear-gradient(90deg, var(--accent), #22C55E);
+    box-shadow: 0 0 16px var(--accent-border);
+    transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Clean brand header & subtle topic tag (leaves Zone 2 y=112..402 completely clear for top karaoke) */
+  .brand-header {
+    position: absolute; top: 34px; left: 64px; right: 64px;
+    display: flex; align-items: center; justify-content: space-between;
+    z-index: 25;
+    font-family: 'ProjuktiDisplay', 'ProjuktiBengali', 'ProjuktiSans', sans-serif;
+  }
+  .brand-name {
+    font-size: 25px; font-weight: 800; letter-spacing: 0.12em;
+    color: var(--accent); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    text-transform: uppercase;
+  }
+  .scene-chip {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 8px 18px; border-radius: 999px;
+    background: rgba(10, 14, 22, 0.72); border: 1px solid var(--accent-border);
+    font-size: 20px; font-weight: 700; color: #F8FAFC;
+    backdrop-filter: blur(10px);
+  }
+  .live-dot {
+    width: 10px; height: 10px; border-radius: 999px; background: var(--accent);
+    animation: pulseLive 1.5s ease-in-out infinite;
+  }
+
+  .shockwave-ring {
+    position: absolute; left: 50%; top: 1080px; width: 260px; height: 260px;
+    border-radius: 999px; border: 4px solid var(--accent-border);
+    box-shadow: 0 0 36px var(--accent-soft);
+    pointer-events: none; opacity: 0; z-index: 9;
+  }
+  .shockwave-ring.fire { animation: shockwaveExpand 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+  .spotlight {
+    position: absolute; top: 680px; width: 540px; height: 980px;
+    pointer-events: none; z-index: 4; opacity: 0.28;
+    transition: opacity 0.45s ease, transform 0.6s ease; filter: blur(22px);
+  }
+  .spotlight-left { left: -30px; background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, var(--accent-soft) 18deg, transparent 36deg); }
+  .spotlight-right { right: -30px; background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, var(--orb-b) 18deg, transparent 36deg); }
+  .spotlight.is-hot { opacity: 0.88; transform: scale(1.06); }
+
+  /* Main Full-Height Dynamic Motion Stage (below Zone 2 karaoke overlay y=112..402) */
+  .lower-stage {
+    position: absolute;
+    left: 60px; right: 60px; top: 430px; height: 1260px;
+    z-index: 14;
+  }
+  .stage-camera-rig {
+    width: 100%; height: 100%;
+    transform-origin: center center;
+    transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+  }
+
+  .cue-item {
+    opacity: 0; transform: translateY(24px) scale(0.95);
+    transition: opacity 0.46s ease, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, background 0.35s ease;
+  }
+  .cue-item.is-shown { opacity: 1; transform: translateY(0) scale(1); }
+
+  .glass-panel {
+    background: rgba(9, 14, 24, 0.78);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  }
+  .kicker-pill {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 10px 22px; border-radius: 999px;
+    background: var(--accent-soft); border: 1.5px solid var(--accent-border);
+    font-family: 'ProjuktiMono', 'ProjuktiSans', sans-serif;
+    font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .stage-heading {
+    font-size: 56px; font-weight: 800; line-height: 1.18; color: #FFFFFF;
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+  }
+  .accent-underline {
+    width: 170px; height: 8px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), #22C55E);
+    animation: barExpand 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .gold-pill {
+    background: rgba(10, 15, 25, 0.86); border: 1.5px solid var(--accent-border);
+    border-radius: 18px; padding: 18px 26px; font-size: 31px; font-weight: 700; color: #F8FAFC;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(12px);
+  }
+
+  /* 1. HERO HOOK CINEMA (Full-Bleed Editorial Motion Hook — zero cartoon floor!) */
+  .cinema-hook-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 26px;
+    padding-bottom: 54px;
+  }
+  .hook-hero-title {
+    font-size: 74px; line-height: 1.16; font-weight: 800; color: #FFFFFF;
+    text-shadow: 0 8px 34px rgba(0, 0, 0, 0.90);
+  }
+  .hook-insight-card {
+    border-radius: 24px; padding: 28px 32px;
+    border-left: 6px solid var(--accent);
+    font-size: 34px; line-height: 1.44; font-weight: 600; color: #E2E8F0;
+  }
+  .hook-chips-row { display: flex; flex-direction: column; gap: 16px; }
+  .wave-row { display: flex; align-items: flex-end; gap: 9px; height: 42px; margin-top: 6px; }
+  .w-bar {
+    width: 8px; height: 38px; border-radius: 999px; background: var(--accent);
+    transform-origin: bottom center; animation: waveBar 1.1s ease-in-out infinite;
+  }
+
+  /* 2. EMBLEM / CINEMA B-ROLL SHOWCASE (Multi-Shot Photo Window + Floating Glass Brief) */
+  .cinema-showcase-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; gap: 28px;
+  }
+  .media-window {
+    position: relative; width: 100%; height: 590px; border-radius: 30px; overflow: hidden;
+    border: 2px solid var(--accent-border);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65), 0 0 40px var(--accent-soft);
+    background: #070B12;
+  }
+  .media-window img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  .media-window .shot-a { animation: bgShotA 6.4s ease-in-out forwards; }
+  .media-window .shot-b { animation: bgShotB 6.4s ease-in-out forwards; }
+  .media-window-hud {
+    position: absolute; top: 20px; left: 22px; right: 22px;
+    display: flex; align-items: center; justify-content: space-between; z-index: 5;
+  }
+  .media-corner-emblem {
+    position: absolute; right: 22px; bottom: 20px; width: 118px; height: 118px;
+    padding: 16px; border-radius: 24px; background: rgba(6, 10, 18, 0.80);
+    border: 1.5px solid var(--accent-border); backdrop-filter: blur(10px); z-index: 5;
+  }
+  .showcase-brief { border-radius: 28px; padding: 34px 36px; display: flex; flex-direction: column; gap: 18px; }
+  .brief-pills { display: flex; flex-direction: column; gap: 14px; }
+
+  /* 3. LIVE CODE / WORKFLOW TERMINAL */
+  .terminal-stage-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; gap: 28px;
+  }
+  .ide-window {
+    border-radius: 28px; overflow: hidden;
+    background: rgba(8, 12, 22, 0.92);
+    border: 2px solid var(--accent-border);
+    box-shadow: 0 34px 80px rgba(0, 0, 0, 0.72), 0 0 46px var(--accent-soft);
+  }
+  .ide-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 28px; background: rgba(19, 28, 46, 0.95);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .ide-dots { display: flex; gap: 12px; }
+  .ide-dots span { width: 16px; height: 16px; border-radius: 999px; display: block; }
+  .ide-body {
+    padding: 36px 34px; display: flex; flex-direction: column; gap: 20px;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
+  }
+  .code-line {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 20px; border-radius: 14px;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 29px; line-height: 1.4; color: #E2E8F0;
+  }
+  .code-line.is-shown { border-color: var(--accent-border); color: #FFFFFF; }
+  .code-num { color: var(--accent); font-weight: 700; opacity: 0.85; min-width: 34px; }
+  .code-cursor {
+    display: inline-block; width: 14px; height: 32px; background: var(--accent);
+    margin-left: 8px; animation: pulseLive 0.9s infinite;
+  }
+
+  /* 4. METRIC SURGE (Animated Gauge & Bar Race) */
+  .metric-stage-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; gap: 28px;
+  }
+  .metric-hero-box {
+    border-radius: 32px; padding: 42px 38px; display: flex; flex-direction: column; gap: 30px;
+  }
+  .metric-top-row { display: flex; align-items: center; gap: 34px; }
+  .gauge-ring {
+    position: relative; width: 250px; height: 250px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .gauge-num {
+    font-size: 66px; font-weight: 800; color: var(--accent);
+    text-shadow: 0 0 28px var(--accent-soft);
+  }
+  .bar-race { display: flex; flex-direction: column; gap: 22px; }
+  .bar-track {
+    width: 100%; height: 26px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 999px; width: 12%;
+    transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar-fill.fast { background: linear-gradient(90deg, var(--accent), #22C55E); }
+  .bar-fill.slow { background: #64748B; }
+  .metric-stage-wrap.is-active .bar-fill.fast { width: 92%; }
+  .metric-stage-wrap.is-active .bar-fill.slow { width: 38%; }
+
+  /* 5. SPLIT CONTRAST WIPE (Old vs New Full-Width Split) */
+  .compare-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; gap: 26px; position: relative;
+  }
+  .compare-panel {
+    border-radius: 28px; padding: 34px 36px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .compare-panel.is-old {
+    background: rgba(34, 15, 22, 0.86); border: 2px solid rgba(244, 63, 94, 0.55);
+  }
+  .compare-panel.is-new {
+    background: rgba(8, 34, 26, 0.90); border: 2px solid rgba(34, 197, 94, 0.72);
+    box-shadow: 0 0 42px rgba(34, 197, 94, 0.24);
+  }
+  .compare-vs-row {
+    display: flex; align-items: center; justify-content: center; position: relative; height: 76px;
+  }
+  .energy-connector { width: 100%; height: 8px; opacity: 0; transition: opacity 0.4s ease; }
+  .energy-connector.is-shown { opacity: 1; }
+  .compare-vs {
+    position: absolute; width: 88px; height: 88px; border-radius: 999px;
+    background: #0E1726; border: 3px solid var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; font-weight: 800; color: var(--accent);
+    box-shadow: 0 0 34px var(--accent-soft);
+    opacity: 0; transform: scale(0.75);
+    transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .compare-vs.is-shown { opacity: 1; transform: scale(1); }
+
+  /* 6. FLOATING WORKFLOW CARDS (Checklist staggered left/right) */
+  .checklist-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; gap: 24px;
+  }
+  .check-row {
+    display: flex; align-items: center; gap: 22px; padding: 26px 30px; border-radius: 24px;
+    background: rgba(11, 17, 29, 0.88); border: 2px solid rgba(255, 255, 255, 0.14);
+    font-size: 32px; font-weight: 700; color: #CBD5E1;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.52);
+    transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .check-row.is-checked {
+    background: rgba(10, 34, 28, 0.92); border-color: rgba(34, 197, 94, 0.78);
+    color: #FFFFFF; transform: translateX(8px);
+    box-shadow: 0 0 32px rgba(34, 197, 94, 0.24);
+  }
+  .check-dot {
+    flex-shrink: 0; width: 48px; height: 48px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+    display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800;
+  }
+  .check-row.is-checked .check-dot { background: #22C55E; color: #052010; }
+
+  /* 7. ORBITAL NODE TIMELINE */
+  .circles-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; gap: 38px;
+  }
+  .circles-bar-stage { position: relative; width: 100%; display: flex; flex-direction: column; gap: 26px; padding-left: 22px; }
+  .circles-beam {
+    position: absolute; left: 73px; top: 36px; bottom: 36px; width: 6px; border-radius: 999px;
+    background: linear-gradient(180deg, var(--accent) 0%, #22C55E 100%);
+    transform-origin: top center; transform: scaleY(0);
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .circles-beam.is-shown { transform: scaleY(1); }
+  .c-node { position: relative; z-index: 2; display: flex; align-items: center; gap: 26px; }
+  .c-num {
+    width: 102px; height: 102px; flex-shrink: 0; border-radius: 999px;
+    background: #101927; border: 3px solid var(--accent-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 44px; font-weight: 800; color: var(--accent);
+  }
+  .c-node.is-emerald .c-num { border-color: #22C55E; color: #4ADE80; box-shadow: 0 0 28px rgba(34, 197, 94, 0.42); }
+  .c-pill { flex: 1; padding: 24px 28px; border-radius: 22px; font-size: 30px; font-weight: 700; color: #F8FAFC; }
+
+  /* 8. CHARACTER SPOTLIGHT BEAT (Used only on max 1 expressive highlight/story scene!) */
+  .spotlight-actor-wrap {
+    width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between;
+    padding-bottom: 18px;
+  }
+  .holo-right-col {
+    flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 26px;
+    padding-left: 16px;
+  }
+  .emblem-halo { position: relative; width: 250px; height: 250px; display: flex; align-items: center; justify-content: center; align-self: center; }
+  .emblem-ring { position: absolute; inset: -14px; border-radius: 999px; border: 2.5px dashed var(--accent-border); animation: spinSlow 18s linear infinite; }
+
+  /* 9. KINETIC OUTRO CTA */
+  .cta-wrap {
+    width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 28px;
+  }
+  .cta-panel { border-radius: 32px; padding: 44px 40px; display: flex; flex-direction: column; gap: 26px; border: 2px solid var(--accent-border); }
+  .cta-btn-row { display: flex; gap: 20px; margin-top: 8px; }
+  .cta-share-btn {
+    flex: 1; padding: 24px 26px; border-radius: 20px; background: rgba(15, 23, 34, 0.94); border: 2px solid var(--accent);
+    color: var(--accent); font-size: 30px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+  }
+  .cta-follow-btn {
+    flex: 1.2; padding: 24px 28px; border-radius: 20px;
+    background: linear-gradient(135deg, #22C55E 0%, #10B981 100%);
+    color: #041D11; font-size: 32px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 14px 36px rgba(34, 197, 94, 0.44);
+  }
+
+  /* Expressive Actor Rig (for occasional character_beat scene only) */
+  @keyframes blinkLoop { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+  @keyframes chestBreathe { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-3px) scale(1.008); } }
+  @keyframes talkGestureR { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-10deg) translateY(-4px); } }
+  @keyframes talkGestureL { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg); } }
+  @keyframes headTalkNod { 0%, 100% { transform: rotate(0deg) translateY(0px); } 50% { transform: rotate(2.5deg) translateY(-3px); } }
+  .char-wrapper { position: relative; display: flex; flex-direction: column; align-items: center; }
   .char-figure { position: relative; z-index: 2; overflow: visible; }
   .char-floor-shadow {
-    position: relative; z-index: 1; width: 235px; height: 18px; border-radius: 999px;
-    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.80) 0%, transparent 72%);
-    margin: -15px auto 0;
+    position: relative; z-index: 1; width: 220px; height: 18px; border-radius: 999px;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.85) 0%, transparent 72%); margin: -14px auto 0;
   }
-
   .rig-body-pose { transform-origin: 145px 440px; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
   .rig-body { transform-origin: 145px 440px; animation: chestBreathe 3.2s ease-in-out infinite; }
   .rig-head-pose { transform-origin: 145px 155px; transition: transform 0.4s ease; }
@@ -376,192 +541,34 @@
   .rig-arm-r { transform-origin: 192px 190px; animation: talkGestureR 1.45s ease-in-out infinite; }
   .rig-forearm-r { transform-origin: 214px 238px; transition: transform 0.4s ease; }
   .rig-mouth { transform-origin: center; transform-box: fill-box; transition: rx 0.08s linear, ry 0.08s linear; }
-
-  .pose-walk_enter { transform: translateX(-26px) scale(0.98); animation: walkBob 0.55s ease-in-out 2; }
   .pose-point_up .rig-arm-r-pose { transform: rotate(-112deg) translate(-6px, -14px); }
-  .pose-point_up .rig-arm-l-pose { transform: rotate(16deg); }
-  .pose-point_up .rig-head-pose  { transform: rotate(-5deg); }
-  .pose-point_up .rig-brow       { transform: translateY(-4px); }
-  .pose-think_question .rig-head-pose  { transform: rotate(-7deg); }
-  .pose-think_question .rig-arm-r-pose { transform: rotate(-88deg); }
-  .pose-think_question .rig-forearm-r  { transform: rotate(-64deg); }
-  .pose-think_question .rig-brow       { transform: translateY(-5px) rotate(-6deg); }
   .pose-explain_gesture .rig-arm-r-pose { transform: rotate(-54deg) translate(2px, -4px); }
-  .pose-explain_gesture .rig-forearm-r  { transform: rotate(-28deg); }
-  .pose-explain_gesture .rig-arm-l-pose { transform: rotate(24deg); }
   .pose-present_right .rig-arm-r-pose { transform: rotate(-68deg) translate(4px, -6px); }
-  .pose-present_right .rig-forearm-r  { transform: rotate(-18deg); }
-  .pose-present_right .rig-arm-l-pose { transform: rotate(14deg); }
-  .pose-point_compare .rig-arm-r-pose { transform: rotate(-72deg); }
-  .pose-point_compare .rig-arm-l-pose { transform: rotate(38deg); }
   .pose-focus_lean .rig-body-pose { transform: skewX(-4deg) rotate(7deg) translateY(6px); }
-  .pose-focus_lean .rig-arm-r-pose { transform: rotate(-58deg); }
-  .pose-focus_lean .rig-head-pose { transform: rotate(5deg); }
-  .pose-focus_lean .rig-brow      { transform: translateY(2px); }
   .pose-celebrate .rig-arm-l-pose { transform: rotate(126deg) translate(8px, -10px); }
   .pose-celebrate .rig-arm-r-pose { transform: rotate(-128deg) translate(-8px, -10px); }
-  .pose-celebrate .rig-body-pose  { transform: translateY(-8px) scale(1.03); }
 
-  /* Intra-Scene Morph Overlay (cross-fades right-side panel into Holographic Emblem mid-scene!) */
-  .primary-right-layer {
-    transition: opacity 0.48s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .primary-right-layer.is-morphed-out {
-    opacity: 0;
-    transform: translateY(-18px) scale(0.92);
-    pointer-events: none;
-  }
+  /* Morph helper elements kept subtle if toggled mid-scene */
+  .primary-right-layer { transition: opacity 0.48s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+  .primary-right-layer.is-morphed-out { opacity: 0.14; transform: scale(0.95); }
   .holo-morph-panel {
-    position: absolute;
-    right: 12px;
-    top: 40px;
-    width: 580px;
-    height: 600px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 24px;
-    text-align: center;
-    opacity: 0;
-    transform: translateY(28px) scale(0.90);
-    transition: opacity 0.48s ease, transform 0.58s cubic-bezier(0.34, 1.56, 0.64, 1);
-    pointer-events: none;
-    z-index: 8;
+    position: absolute; right: 24px; bottom: 40px; width: 320px; padding: 24px;
+    border-radius: 26px; background: rgba(8, 12, 22, 0.90); border: 1.5px solid var(--accent-border);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    opacity: 0; transform: translateY(24px) scale(0.9);
+    transition: opacity 0.48s ease, transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none; z-index: 20;
   }
-  .holo-morph-panel.is-morphed-in {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  /* Crowd blurred silhouette figures */
-  .crowd-silhouettes {
-    position: absolute; right: 20px; bottom: 2px;
-    display: flex; gap: 18px;
-    opacity: 0; transform: translateY(24px) scale(0.88);
-    transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    pointer-events: none; z-index: 3; filter: blur(0.6px);
-  }
-  .crowd-silhouettes.is-visible { opacity: 0.72; transform: translateY(0) scale(0.9); }
-
-  .cue-item {
-    opacity: 0; transform: translateY(22px) scale(0.94);
-    transition: opacity 0.42s ease, transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.35s ease, background 0.35s ease;
-  }
-  .cue-item.is-shown { opacity: 1; transform: translateY(0) scale(1); }
-
-  .gold-pill {
-    background: rgba(13, 20, 29, 0.93); border: 2px solid var(--accent-border);
-    border-radius: 18px; padding: 16px 26px; font-size: 28px; font-weight: 700; color: #F8FAFC;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), 0 0 20px rgba(246, 200, 81, 0.16);
-  }
-  .stage-heading {
-    font-size: 36px; font-weight: 800; color: var(--accent);
-    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.72); line-height: 1.25;
-  }
-
-  /* Mode Styles */
-  .hook-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; position: relative; }
-  .hook-hero-col { position: relative; width: 340px; height: 640px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-  .q-orb {
-    position: absolute; top: 8px; left: 112px; width: 122px; height: 122px; border-radius: 999px;
-    background: radial-gradient(circle, rgba(246, 200, 81, 0.36) 0%, rgba(246, 200, 81, 0.08) 68%, transparent 100%);
-    border: 2.5px solid rgba(246, 200, 81, 0.62);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 76px; font-weight: 800; color: #FAD261;
-    text-shadow: 0 0 28px rgba(246, 200, 81, 0.8);
-    animation: floatQuestion 2.4s ease-in-out infinite; opacity: 0; transition: opacity 0.35s ease;
-  }
-  .q-orb.is-shown { opacity: 1; }
-  .hook-pills-col {
-    width: 585px; height: 640px; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-bottom: 95px;
-    position: relative; z-index: 6;
-  }
-
-  .compare-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; position: relative; }
-  .compare-side { width: 420px; height: 690px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 22px; }
-  .compare-card { width: 100%; padding: 20px 22px; border-radius: 20px; text-align: center; font-size: 27px; font-weight: 700; line-height: 1.3; }
-  .compare-card.is-gold { background: rgba(24, 19, 9, 0.94); border: 2px solid #F6C851; color: #FDE68A; box-shadow: 0 0 26px rgba(246, 200, 81, 0.24); }
-  .compare-card.is-silver { background: rgba(15, 23, 34, 0.94); border: 2px solid rgba(148, 163, 184, 0.58); color: #E2E8F0; }
-  .compare-vs {
-    position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(0.8);
-    width: 82px; height: 82px; border-radius: 999px; background: #141C26; border: 2.5px solid #F6C851;
-    display: flex; align-items: center; justify-content: center; font-size: 27px; font-weight: 800; color: #F6C851;
-    box-shadow: 0 0 32px rgba(246, 200, 81, 0.45);
-    opacity: 0; transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 4;
-  }
-  .compare-vs.is-shown { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  .energy-connector {
-    position: absolute; left: 260px; right: 260px; top: 44%; height: 6px; pointer-events: none; z-index: 3; opacity: 0; transition: opacity 0.4s ease;
-  }
-  .energy-connector.is-shown { opacity: 1; }
-
-  .checklist-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
-  .checklist-card {
-    width: 600px; margin-bottom: 54px; padding: 28px; border-radius: 24px;
-    background: rgba(11, 17, 25, 0.94); border: 1.5px solid rgba(246, 200, 81, 0.44);
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58); display: flex; flex-direction: column; gap: 16px;
-  }
-  .check-row {
-    display: flex; align-items: center; gap: 16px; padding: 15px 18px; border-radius: 16px;
-    background: rgba(15, 23, 34, 0.92); border: 1.5px solid rgba(246, 200, 81, 0.25);
-    font-size: 26px; font-weight: 700; color: #CBD5E1; transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .check-row.is-checked {
-    background: rgba(12, 36, 28, 0.96); border-color: rgba(34, 197, 94, 0.75);
-    color: #F8FAFC; box-shadow: 0 0 24px rgba(34, 197, 94, 0.20); transform: translateX(4px);
-  }
-  .check-dot {
-    flex-shrink: 0; width: 38px; height: 38px; border-radius: 999px;
-    background: rgba(246, 200, 81, 0.16); color: #F6C851;
-    display: flex; align-items: center; justify-content: center; font-size: 21px; font-weight: 800;
-    transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  .check-row.is-checked .check-dot { background: #22C55E; color: #052010; transform: scale(1.12); }
-
-  .circles-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding-bottom: 35px; }
-  .circles-bar-stage { position: relative; width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 0 12px; }
-  .circles-beam {
-    position: absolute; left: 65px; right: 65px; top: 52px; height: 5px; border-radius: 999px;
-    background: linear-gradient(90deg, #F6C851 0%, #22C55E 100%); box-shadow: 0 0 22px rgba(246, 200, 81, 0.48);
-    transform-origin: left center; transform: scaleX(0); transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); z-index: 1;
-  }
-  .circles-beam.is-shown { transform: scaleX(1); }
-  .c-node { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
-  .c-num {
-    width: 106px; height: 106px; border-radius: 999px; background: #131C27; border: 3px solid rgba(246, 200, 81, 0.4);
-    display: flex; align-items: center; justify-content: center; font-size: 46px; font-weight: 800; color: #94A3B8; transition: all 0.4s ease;
-  }
-  .c-node.is-shown .c-num { border-color: #F6C851; color: #FAD261; box-shadow: 0 0 28px rgba(246, 200, 81, 0.42); }
-  .c-node.is-emerald .c-num { border-color: #22C55E; color: #4ADE80; box-shadow: 0 0 30px rgba(34, 197, 94, 0.45); }
-  .c-pill { width: 100%; padding: 14px 12px; border-radius: 16px; background: rgba(13, 20, 29, 0.92); border: 1.5px solid rgba(255, 255, 255, 0.14); font-size: 22px; font-weight: 700; color: #F8FAFC; line-height: 1.3; }
-
-  .emblem-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
-  .emblem-stage-panel { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding-bottom: 45px; text-align: center; }
-  .emblem-halo { position: relative; width: 280px; height: 280px; display: flex; align-items: center; justify-content: center; }
-  .emblem-ring { position: absolute; inset: -14px; border-radius: 999px; border: 2.5px dashed rgba(246, 200, 81, 0.42); animation: spinSlow 20s linear infinite; }
-  .emblem-pills-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 620px; }
-
-  .cta-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
-  .cta-panel { width: 600px; margin-bottom: 72px; display: flex; flex-direction: column; gap: 24px; }
-  .cta-btn-row { display: flex; gap: 18px; }
-  .cta-share-btn {
-    flex: 1; padding: 22px 24px; border-radius: 20px; background: rgba(15, 23, 34, 0.94); border: 2px solid #F6C851; color: #FAD261;
-    font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-  }
-  .cta-follow-btn {
-    flex: 1.15; padding: 22px 26px; border-radius: 20px; background: linear-gradient(135deg, #22C55E 0%, #10B981 100%); border: 2px solid #86EFAC; color: #041D11;
-    font-size: 31px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 36px rgba(34, 197, 94, 0.44);
-  }
+  .holo-morph-panel.is-morphed-in { opacity: 1; transform: translateY(0) scale(1); }
 </style>
 
-{% macro character_svg(variant='gold', char_style='modern_explainer', elem_id='hero-actor', extra_cls='') %}
+{% macro character_svg(variant='gold', char_style='tech_creator', elem_id='hero-actor', extra_cls='') %}
 {% set c_hi = '#FCE28B' if variant == 'gold' else '#F1F5F9' %}
 {% set c_mid = '#DDA332' if variant == 'gold' else '#94A3B8' %}
 {% set c_dk = '#8C5B10' if variant == 'gold' else '#475569' %}
 {% set uid = variant ~ '_' ~ elem_id %}
 <div id="{{ elem_id }}" class="char-wrapper {{ extra_cls }}">
-  <svg width="290" height="460" viewBox="0 0 290 460" class="char-figure">
+  <svg width="280" height="445" viewBox="0 0 290 460" class="char-figure">
     <defs>
       <linearGradient id="head_{{ uid }}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="{{ c_hi }}"/>
@@ -577,65 +584,41 @@
       </filter>
     </defs>
     <g filter="url(#glow_{{ uid }})">
-      <!-- Legs & shoes rooted cleanly on floor -->
       <rect x="108" y="314" width="28" height="118" rx="14" fill="url(#body_{{ uid }})"/>
       <rect x="154" y="314" width="28" height="118" rx="14" fill="url(#body_{{ uid }})"/>
       <path d="M96 426 H140 C144 440 140 450 126 450 H96 C88 450 86 436 96 426 Z" fill="{{ c_dk }}" stroke="{{ c_hi }}" stroke-width="2"/>
       <path d="M150 426 H196 C206 436 204 450 194 450 H164 C150 450 146 440 150 426 Z" fill="{{ c_dk }}" stroke="{{ c_hi }}" stroke-width="2"/>
-
-      <g class="rig-body-pose">
-      <g class="rig-body">
-        <!-- Left articulated arm -->
-        <g class="rig-arm-l-pose">
-        <g class="rig-arm-l">
+      <g class="rig-body-pose"><g class="rig-body">
+        <g class="rig-arm-l-pose"><g class="rig-arm-l">
           <path d="M98 188 Q62 238 78 292" fill="none" stroke="{{ c_mid }}" stroke-width="24" stroke-linecap="round"/>
           <circle cx="78" cy="296" r="14" fill="{{ c_hi }}"/>
-        </g>
-        </g>
-
-        <!-- Sculpted Torso with lapels & studio chest emblem -->
+        </g></g>
         <rect x="92" y="168" width="106" height="158" rx="34" fill="url(#body_{{ uid }})" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
         <path d="M118 170 L145 208 L172 170" fill="none" stroke="{{ c_hi }}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="168" cy="222" r="5" fill="{{ c_hi }}" opacity="0.85"/>
-
-        <!-- Right 2-segment articulated arm -->
-        <g class="rig-arm-r-pose">
-        <g class="rig-arm-r">
+        <g class="rig-arm-r-pose"><g class="rig-arm-r">
           <path d="M192 190 L214 238" fill="none" stroke="{{ c_mid }}" stroke-width="24" stroke-linecap="round"/>
           <g class="rig-forearm-r">
             <path d="M214 238 Q224 268 214 294" fill="none" stroke="{{ c_mid }}" stroke-width="22" stroke-linecap="round"/>
             <circle cx="214" cy="297" r="14" fill="{{ c_hi }}"/>
           </g>
-        </g>
-        </g>
-
-        <!-- Neck & Expressive Face Rig 2.0 (Brows + Eyes + Audio Lip-Sync Mouth) -->
+        </g></g>
         <rect x="131" y="144" width="28" height="28" rx="10" fill="{{ c_mid }}"/>
-        <g class="rig-head-pose">
-        <g class="rig-head">
+        <g class="rig-head-pose"><g class="rig-head">
           <circle cx="145" cy="96" r="56" fill="url(#head_{{ uid }})" stroke="rgba(255,255,255,0.28)" stroke-width="2.5"/>
-          <!-- Brows -->
           <path class="rig-brow" d="M118 81 Q128 75 137 81" fill="none" stroke="#281C08" stroke-width="4" stroke-linecap="round"/>
           <path class="rig-brow" d="M153 81 Q162 75 172 81" fill="none" stroke="#281C08" stroke-width="4" stroke-linecap="round"/>
-          <!-- Blinking Eyes -->
           <ellipse class="rig-eye" cx="128" cy="96" rx="5.5" ry="7.5" fill="#181209"/>
           <ellipse class="rig-eye" cx="162" cy="96" rx="5.5" ry="7.5" fill="#181209"/>
-          <!-- Audio-Driven Lip-Sync Mouth -->
           <ellipse id="{{ elem_id }}_mouth" class="rig-mouth" cx="145" cy="121" rx="11" ry="3.2" fill="#2A1B08" stroke="#FCE28B" stroke-width="1.2"/>
           {% if char_style == 'traditional_scholar' %}
             <path d="M98 68 C100 32 190 32 192 68 Z" fill="#F8FAFC" stroke="{{ c_hi }}" stroke-width="3"/>
-            <path d="M96 68 H194" stroke="#D4AE4B" stroke-width="4" stroke-linecap="round"/>
-          {% elif char_style == 'tech_creator' %}
+          {% else %}
             <path d="M87 96 C87 38 203 38 203 96" fill="none" stroke="#0F172A" stroke-width="9" stroke-linecap="round"/>
             <rect x="78" y="78" width="16" height="36" rx="8" fill="#0F172A" stroke="{{ c_hi }}" stroke-width="2.5"/>
             <rect x="196" y="78" width="16" height="36" rx="8" fill="#0F172A" stroke="{{ c_hi }}" stroke-width="2.5"/>
-          {% else %}
-            <path d="M104 58 Q145 34 186 58" fill="none" stroke="{{ c_dk }}" stroke-width="8" stroke-linecap="round" opacity="0.45"/>
           {% endif %}
-        </g>
-        </g>
-      </g>
-      </g>
+        </g></g>
+      </g></g>
     </g>
   </svg>
   <div class="char-floor-shadow"></div>
@@ -644,208 +627,259 @@
 </head>
 <body>
 <div class="stage-canvas">
+  {% if not transparent_hud %}
+    {% if broll_image_uris and broll_image_uris|length > 1 %}
+      <img class="cinema-broll shot-a" src="{{ broll_image_uris[0] }}" alt="" />
+      <img class="cinema-broll shot-b" src="{{ broll_image_uris[1] }}" alt="" />
+    {% elif broll_image_uri %}
+      <img class="cinema-broll shot-single" src="{{ broll_image_uri }}" alt="" />
+    {% endif %}
+  {% endif %}
+  <div class="cinema-scrim"></div>
+
   <div class="bokeh-layer">
     <div class="bokeh b1"></div>
     <div class="bokeh b2"></div>
     <div class="bokeh b3"></div>
-    <div class="bokeh b4"></div>
-    <div class="bokeh b5"></div>
     <div class="god-ray"></div>
     <div class="spark sp1"></div><div class="spark sp2"></div>
     <div class="spark sp3"></div><div class="spark sp4"></div>
-    <div class="spark sp5"></div><div class="spark sp6"></div>
-    <div class="spark sp7"></div><div class="spark sp8"></div>
+    <div class="spark sp5"></div>
   </div>
   <div id="spot-left" class="spotlight spotlight-left is-hot"></div>
   <div id="spot-right" class="spotlight spotlight-right"></div>
   <div id="shockwave-ring" class="shockwave-ring"></div>
-  <div class="studio-vignette"></div>
-  <div class="caption-ambient-glow"></div>
 
-  <!-- Zone 1: Brand Watermark -->
-  <div class="brand-header">{{ studio_name }}</div>
+  <!-- Minimal top progress hairline (NO static box, NO repetitive milestone tiles) -->
+  <div class="top-edge-rail">
+    <div id="progress-fill" class="top-edge-fill" style="width: {{ stage.prev_progress_pct }}%;"></div>
+  </div>
 
-  <!-- Zone 3: Persistent Central Progress Tracker (HUD) -->
-  <section class="tracker-card">
-    <div class="tracker-head">
-      <div class="tracker-topic">{{ stage.topic_badge }}</div>
-      <div id="pct-value" class="tracker-pct">{{ stage.pct_label }}</div>
-    </div>
-    <div class="progress-track">
-      <div id="progress-fill" class="progress-fill" style="width: {{ stage.prev_progress_pct }}%;"></div>
-    </div>
-    <div class="milestone-grid" id="milestone-grid">
-      {% for m in stage.milestones %}
-        {% set is_d = m.step_no <= stage.completed_steps %}
-        {% set is_a = (not is_d) and (m.step_no == stage.active_step) %}
-        <div class="m-tile {{ 'is-done' if is_d else ('is-active' if is_a else 'is-pending') }}" data-step="{{ m.step_no }}">
-          <div class="m-badge">{{ '✓' if is_d else m.step_label }}</div>
-          <div class="m-label">{{ m.label }}</div>
-        </div>
-      {% endfor %}
-    </div>
-  </section>
+  <header class="brand-header">
+    <span class="brand-name">{{ studio_name }}</span>
+    <span class="scene-chip"><span class="live-dot"></span>{{ stage.topic_badge }}</span>
+  </header>
 
-  <!-- Zone 4: Word-Synced Multi-Shot Animated Stage -->
   <main class="lower-stage">
     <div id="stage-camera-rig" class="stage-camera-rig">
     {% if stage.stage_mode == 'hook_question' %}
-      <div class="hook-wrap">
-        <div class="hook-hero-col">
-          <div id="q-orb" class="q-orb">?</div>
-          {{ character_svg('gold', stage.character_style, 'hero-actor') }}
-        </div>
-        <div id="primary-right-layer" class="hook-pills-col primary-right-layer">
-          <div class="stage-heading cue-item" data-cue="0" style="margin-bottom: 6px;">{{ stage.stage_title }}</div>
-          {% for p in stage.pills[:4] %}
+      <div class="cinema-hook-wrap">
+        <div class="cue-item" data-cue="0"><span class="kicker-pill"><span class="live-dot"></span>{{ stage.topic_badge }}</span></div>
+        <h1 class="hook-hero-title cue-item" data-cue="0">{{ stage.stage_title }}</h1>
+        <div class="accent-underline cue-item" data-cue="1"></div>
+        {% if stage.stage_subtext %}
+          <div class="glass-panel hook-insight-card cue-item" data-cue="1">{{ stage.stage_subtext }}</div>
+        {% endif %}
+        <div class="hook-chips-row primary-right-layer" id="primary-right-layer">
+          {% for p in stage.pills[:2] %}
             <div class="gold-pill cue-item" data-cue="{{ loop.index }}">{{ p }}</div>
           {% endfor %}
         </div>
-        <div id="holo-morph-panel" class="holo-morph-panel">
-          <div class="emblem-halo"><div class="emblem-ring"></div>{{ stage.emblem_svg | safe }}</div>
-          <div class="stage-heading">{{ stage.stage_title }}</div>
+        <div class="wave-row">
+          {% for idx in range(14) %}
+            <div class="w-bar" style="animation-delay: {{ (idx * 0.08)|round(2) }}s; height: {{ 16 + ((idx * 17) % 28) }}px;"></div>
+          {% endfor %}
         </div>
-        <div id="crowd-silhouettes" class="crowd-silhouettes">
-          {{ character_svg('silver', 'modern_explainer', 'crowd-1', '') }}
+        <div id="holo-morph-panel" class="holo-morph-panel">
+          <div style="width:120px;height:120px;">{{ stage.emblem_svg | safe }}</div>
+          <div style="font-size:24px;font-weight:800;color:var(--accent);">{{ stage.stage_title }}</div>
+        </div>
+      </div>
+
+    {% elif stage.stage_mode == 'emblem_reveal' %}
+      <div class="cinema-showcase-wrap">
+        <div class="media-window cue-item" data-cue="0">
+          {% if broll_image_uris and broll_image_uris|length > 1 %}
+            <img class="shot-a" src="{{ broll_image_uris[0] }}" alt="" />
+            <img class="shot-b" src="{{ broll_image_uris[1] }}" alt="" />
+          {% elif broll_image_uri %}
+            <img src="{{ broll_image_uri }}" alt="" />
+          {% endif %}
+          <div class="media-window-hud">
+            <span class="kicker-pill"><span class="live-dot"></span>LIVE VISUAL</span>
+          </div>
+          <div class="media-corner-emblem">{{ stage.emblem_svg | safe }}</div>
+        </div>
+        <div class="glass-panel showcase-brief cue-item" data-cue="1">
+          <div class="stage-heading" style="font-size:46px;">{{ stage.stage_title }}</div>
+          {% if stage.pills %}
+            <div class="brief-pills">
+              {% for p in stage.pills[:3] %}
+                <div class="gold-pill cue-item" data-cue="{{ loop.index }}" style="font-size:28px;">{{ p }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+    {% elif stage.stage_mode == 'code_terminal' %}
+      <div class="terminal-stage-wrap">
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">LIVE PIPELINE / SYSTEM</span></div>
+        <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
+        <div class="ide-window cue-item" data-cue="0">
+          <div class="ide-topbar">
+            <div class="ide-dots"><span style="background:#EF4444;"></span><span style="background:#F59E0B;"></span><span style="background:#22C55E;"></span></div>
+            <span style="font-family:'ProjuktiMono',monospace;font-size:22px;color:#94A3B8;">runtime_workflow.py</span>
+          </div>
+          <div class="ide-body">
+            {% for ln in stage.code_lines[:4] %}
+              <div class="code-line cue-item" data-cue="{{ loop.index0 }}">
+                <span class="code-num">0{{ loop.index }}</span>
+                <span>{{ ln }}{% if loop.last %}<span class="code-cursor"></span>{% endif %}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% if stage.pills %}
+          <div class="gold-pill cue-item" data-cue="2" style="font-size:28px;">{{ stage.pills[0] }}</div>
+        {% endif %}
+      </div>
+
+    {% elif stage.stage_mode == 'metric_surge' %}
+      <div id="metric-stage" class="metric-stage-wrap is-active">
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">PERFORMANCE DATA</span></div>
+        <div class="glass-panel metric-hero-box cue-item" data-cue="0">
+          <div class="metric-top-row">
+            <div class="gauge-ring">
+              <svg viewBox="0 0 220 220" width="250" height="250" style="position:absolute;inset:0;transform:rotate(-90deg);">
+                <circle cx="110" cy="110" r="92" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="18"/>
+                <circle cx="110" cy="110" r="92" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="110"/>
+              </svg>
+              <span class="gauge-num">{{ stage.metric_value }}</span>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:14px;">
+              <div class="stage-heading" style="font-size:48px;">{{ stage.stage_title }}</div>
+              <div style="font-size:28px;color:#CBD5E1;line-height:1.35;">{{ stage.pills[0] if stage.pills else stage.stage_subtext }}</div>
+            </div>
+          </div>
+          <div class="bar-race">
+            <div class="cue-item" data-cue="1">
+              <div style="display:flex;justify-content:space-between;font-size:25px;color:#F8FAFC;font-weight:700;margin-bottom:8px;">
+                <span>{{ stage.pills[0] if stage.pills else 'Next-Gen' }}</span><span style="color:var(--accent);">{{ stage.metric_value }}</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill fast"></div></div>
+            </div>
+            <div class="cue-item" data-cue="2">
+              <div style="display:flex;justify-content:space-between;font-size:24px;color:#94A3B8;font-weight:600;margin-bottom:8px;">
+                <span>{{ stage.pills[1] if stage.pills|length > 1 else 'Legacy Method' }}</span><span>1.0x</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill slow"></div></div>
+            </div>
+          </div>
         </div>
       </div>
 
     {% elif stage.stage_mode == 'character_compare' %}
       <div class="compare-wrap">
-        <div class="compare-side">
-          <div class="compare-card is-gold cue-item" data-cue="0">{{ stage.compare_left }}</div>
-          {{ character_svg('gold', stage.character_style, 'hero-actor') }}
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">BEFORE vs AFTER</span></div>
+        <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
+        <div class="compare-panel is-old cue-item" data-cue="0">
+          <div style="font-family:'ProjuktiMono',monospace;font-size:22px;font-weight:800;color:#FDA4AF;letter-spacing:0.08em;">BEFORE</div>
+          <div style="font-size:34px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
         </div>
-        <svg id="energy-connector" class="energy-connector" viewBox="0 0 440 20">
-          <line x1="0" y1="10" x2="440" y2="10" stroke="#F6C851" stroke-width="4" stroke-dasharray="16 14" style="animation: dashFlow 1.2s linear infinite;"/>
-        </svg>
-        <div id="compare-vs" class="compare-vs">VS</div>
-        <div id="primary-right-layer" class="compare-side primary-right-layer">
-          <div class="compare-card is-silver cue-item" data-cue="1">{{ stage.compare_right }}</div>
-          {{ character_svg('silver', 'modern_explainer', 'rival-actor', 'pose-walk_enter') }}
+        <div class="compare-vs-row">
+          <svg id="energy-connector" class="energy-connector" viewBox="0 0 800 10">
+            <line x1="0" y1="5" x2="800" y2="5" stroke="var(--accent)" stroke-width="5" stroke-dasharray="18 14" style="animation: dashFlow 1.2s linear infinite;"/>
+          </svg>
+          <div id="compare-vs" class="compare-vs">VS</div>
+        </div>
+        <div id="primary-right-layer" class="compare-panel is-new primary-right-layer cue-item" data-cue="1">
+          <div style="font-family:'ProjuktiMono',monospace;font-size:22px;font-weight:800;color:#4ADE80;letter-spacing:0.08em;">NOW</div>
+          <div style="font-size:36px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
         </div>
         <div id="holo-morph-panel" class="holo-morph-panel">
-          <div class="emblem-halo"><div class="emblem-ring"></div>{{ stage.emblem_svg | safe }}</div>
-          <div class="stage-heading">{{ stage.stage_title }}</div>
+          <div style="width:120px;height:120px;">{{ stage.emblem_svg | safe }}</div>
+          <div style="font-size:24px;font-weight:800;color:var(--accent);">{{ stage.stage_title }}</div>
         </div>
       </div>
 
     {% elif stage.stage_mode == 'step_checklist' %}
       <div class="checklist-wrap">
-        <div style="width: 310px; display: flex; flex-direction: column; align-items: center;">
-          {{ character_svg('gold', stage.character_style, 'hero-actor') }}
-        </div>
-        <div class="checklist-card">
-          <div class="stage-heading cue-item" data-cue="0" style="font-size: 32px; margin-bottom: 4px;">{{ stage.stage_title }}</div>
-          {% for p in stage.pills[:4] %}
-            <div class="check-row cue-item" data-cue="{{ loop.index0 }}" data-check-idx="{{ loop.index }}">
-              <div class="check-dot">✓</div>
-              <span>{{ p }}</span>
-            </div>
-          {% endfor %}
-        </div>
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">KEY TAKEAWAYS</span></div>
+        <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
+        {% for p in stage.pills[:4] %}
+          <div class="check-row cue-item" data-cue="{{ loop.index0 }}" data-check-idx="{{ loop.index }}">
+            <div class="check-dot">✓</div>
+            <span>{{ p }}</span>
+          </div>
+        {% endfor %}
       </div>
 
     {% elif stage.stage_mode == 'numbered_circles' %}
       <div class="circles-wrap">
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">WORKFLOW FLOW</span></div>
         <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
         <div class="circles-bar-stage">
           <div id="circles-beam" class="circles-beam"></div>
           {% for lbl in stage.circle_labels %}
             <div class="c-node cue-item" data-cue="{{ loop.index0 }}" data-node="{{ loop.index }}">
               <div class="c-num">{{ lbl }}</div>
-              <div class="c-pill">{{ stage.pills[loop.index0] if loop.index0 < (stage.pills|length) else stage.stage_title }}</div>
+              <div class="glass-panel c-pill">{{ stage.pills[loop.index0] if loop.index0 < (stage.pills|length) else stage.stage_title }}</div>
             </div>
           {% endfor %}
         </div>
       </div>
 
-    {% elif stage.stage_mode == 'follow_cta' %}
-      <div class="cta-wrap">
-        <div style="width: 310px; display: flex; flex-direction: column; align-items: center;">
+    {% elif stage.stage_mode == 'shield_summary' %}
+      <div class="spotlight-actor-wrap">
+        <div style="width:280px;display:flex;flex-direction:column;align-items:center;">
           {{ character_svg('gold', stage.character_style, 'hero-actor') }}
         </div>
-        <div class="cta-panel">
-          <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
-          {% set sub_pill = stage.pills[1] if (stage.pills|length > 1 and ('ফলো' in stage.pills[0] or 'follow' in stage.pills[0]|lower)) else (stage.pills[0] if stage.pills else '') %}
-          {% if sub_pill and 'ফলো' not in sub_pill and 'follow' not in sub_pill|lower %}
-            <div class="gold-pill cue-item" data-cue="1" style="font-size: 25px;">{{ sub_pill }}</div>
-          {% endif %}
-          <div class="cta-btn-row cue-item" data-cue="1">
-            <div class="cta-share-btn">
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-              </svg>
-              <span>{{ stage.cta_share }}</span>
-            </div>
-            <div class="cta-follow-btn">{{ stage.cta_follow }}</div>
-          </div>
-        </div>
-      </div>
-
-    {% else %}
-      <div class="emblem-wrap">
-        <div style="width: 280px; display: flex; flex-direction: column; align-items: center;">
-          {{ character_svg('gold', stage.character_style, 'hero-actor') }}
-        </div>
-        <div class="emblem-stage-panel">
+        <div class="holo-right-col">
           <div class="emblem-halo cue-item" data-cue="0">
             <div class="emblem-ring"></div>
             {{ stage.emblem_svg | safe }}
           </div>
-          <div class="stage-heading cue-item" data-cue="1">{{ stage.stage_title }}</div>
+          <div class="stage-heading cue-item" data-cue="1" style="font-size:44px;">{{ stage.stage_title }}</div>
+          {% for p in stage.pills[:2] %}
+            <div class="gold-pill cue-item" data-cue="{{ loop.index + 1 }}" style="font-size:26px;">{{ p }}</div>
+          {% endfor %}
+        </div>
+      </div>
+
+    {% else %}
+      <div class="cta-wrap">
+        <div class="glass-panel cta-panel cue-item" data-cue="0">
+          <span class="kicker-pill" style="align-self:flex-start;"><span class="live-dot"></span>{{ studio_name }}</span>
+          <div class="stage-heading" style="font-size:58px;">{{ stage.stage_title }}</div>
           {% if stage.pills %}
-            <div class="emblem-pills-row">
-              {% for p in stage.pills[:3] %}
-                <div class="gold-pill cue-item" data-cue="{{ loop.index + 1 }}" style="font-size: 24px;">{{ p }}</div>
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              {% for p in stage.pills[:2] %}
+                <div class="gold-pill cue-item" data-cue="{{ loop.index }}" style="font-size:28px;">{{ p }}</div>
               {% endfor %}
             </div>
           {% endif %}
+          <div class="cta-btn-row cue-item" data-cue="1">
+            <div class="cta-share-btn">{{ stage.cta_share }}</div>
+            <div class="cta-follow-btn">{{ stage.cta_follow }}</div>
+          </div>
         </div>
       </div>
     {% endif %}
     </div>
   </main>
-
-  <!-- 3D Perspective Illuminated Emerald Floor -->
-  <div class="horizon-floor">
-    <div class="floor-grid-3d"></div>
-  </div>
 </div>
 
 <script>
 (function() {
   const CUES = {{ (stage.sub_cues or []) | tojson }};
   const MOUTH_FRAMES = {{ (stage.mouth_frames or []) | tojson }};
-  const LANG = {{ language | tojson }};
   const FINAL_PCT = {{ stage.progress_pct }};
   const ACTOR = document.getElementById("hero-actor");
-  const RIVAL = document.getElementById("rival-actor");
   const MOUTH = document.getElementById("hero-actor_mouth");
   const RIG = document.getElementById("stage-camera-rig");
-  const PCT_EL = document.getElementById("pct-value");
   const FILL_EL = document.getElementById("progress-fill");
   const SPOT_L = document.getElementById("spot-left");
   const SPOT_R = document.getElementById("spot-right");
   const SHOCK = document.getElementById("shockwave-ring");
-  const CROWD = document.getElementById("crowd-silhouettes");
   const PRIMARY_R = document.getElementById("primary-right-layer");
   const HOLO_MORPH = document.getElementById("holo-morph-panel");
   const CONN = document.getElementById("energy-connector");
-  const QORB = document.getElementById("q-orb");
   const VS_EL = document.getElementById("compare-vs");
   const BEAM = document.getElementById("circles-beam");
 
-  const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
-  function toLocalePct(v) {
-    const s = String(Math.round(v)) + "%";
-    return LANG === "bn" ? s.replace(/\d/g, d => BN_DIGITS[Number(d)]) : s;
-  }
-
   let lastShockCue = -1;
   function applyStageAtTime(tSec) {
-    // Drive real-time 12fps WAV-amplitude lip-sync mouth movement
     if (MOUTH && MOUTH_FRAMES.length) {
       const mIdx = Math.min(MOUTH_FRAMES.length - 1, Math.max(0, Math.floor(tSec * 12)));
       const amp = MOUTH_FRAMES[mIdx] || 0;
@@ -859,7 +893,6 @@
       document.querySelectorAll(".cue-item").forEach(el => el.classList.add("is-shown"));
       document.querySelectorAll(".check-row").forEach(el => el.classList.add("is-checked"));
       if (FILL_EL) FILL_EL.style.width = FINAL_PCT + "%";
-      if (PCT_EL) PCT_EL.textContent = toLocalePct(FINAL_PCT);
       return;
     }
 
@@ -869,20 +902,11 @@
     }
     const cue = CUES[activeIdx];
 
-    if (FILL_EL && PCT_EL) {
+    if (FILL_EL) {
       FILL_EL.style.width = cue.pct + "%";
-      PCT_EL.textContent = cue.pct_label || toLocalePct(cue.pct);
-      if (cue.pct >= 100) {
-        PCT_EL.style.color = "#22C55E";
-        FILL_EL.style.background = "linear-gradient(90deg, #16A34A, #22C55E)";
-      }
     }
-
     if (ACTOR && cue.pose) {
       ACTOR.className = "char-wrapper pose-" + cue.pose;
-    }
-    if (RIVAL) {
-      RIVAL.className = activeIdx >= 1 ? "char-wrapper pose-present_right" : "char-wrapper pose-walk_enter";
     }
     if (RIG) {
       const sc = cue.camera_scale || 1.0;
@@ -905,24 +929,22 @@
     if (HOLO_MORPH) HOLO_MORPH.classList.toggle("is-morphed-in", doMorph);
 
     document.querySelectorAll(".cue-item").forEach((el) => {
-      const targetCue = Number(el.getAttribute("data-cue") || 0);
+      const targetCue = Math.min(CUES.length - 1, Number(el.getAttribute("data-cue") || 0));
       if (activeIdx >= targetCue) el.classList.add("is-shown");
     });
     document.querySelectorAll(".check-row").forEach((el) => {
-      const chkIdx = Number(el.getAttribute("data-check-idx") || 1);
+      const chkIdx = Math.min(CUES.length - 1, Number(el.getAttribute("data-check-idx") || 1));
       if (activeIdx >= chkIdx) el.classList.add("is-checked");
     });
     document.querySelectorAll(".c-node").forEach((el) => {
       const nIdx = Number(el.getAttribute("data-node") || 1);
-      if (activeIdx >= 1 && nIdx <= 2) el.classList.add("is-shown");
-      if (activeIdx >= 2 && nIdx >= 3) el.classList.add("is-shown", "is-emerald");
+      if (activeIdx >= nIdx - 1) el.classList.add("is-shown");
+      if (activeIdx >= Math.max(1, nIdx)) el.classList.add("is-emerald");
     });
 
-    if (QORB) QORB.classList.toggle("is-shown", (activeIdx >= 1 || CUES.length === 1) && !doMorph);
-    if (VS_EL) VS_EL.classList.toggle("is-shown", activeIdx >= 1 && !doMorph);
-    if (CONN) CONN.classList.toggle("is-shown", activeIdx >= 1 && !doMorph);
+    if (VS_EL) VS_EL.classList.toggle("is-shown", activeIdx >= 0 && !doMorph);
+    if (CONN) CONN.classList.toggle("is-shown", activeIdx >= 0 && !doMorph);
     if (BEAM) BEAM.classList.toggle("is-shown", activeIdx >= 0);
-    if (CROWD) CROWD.classList.toggle("is-visible", (cue.fx === "crowd_peek" || activeIdx >= 3) && !doMorph);
   }
 
   window.__setStageTime = applyStageAtTime;
@@ -932,7 +954,7 @@
     if (startTs === null) startTs = now;
     const elapsedSec = (now - startTs) / 1000.0;
     applyStageAtTime(elapsedSec);
-    if (elapsedSec < 22.0) requestAnimationFrame(tick);
+    if (elapsedSec < 24.0) requestAnimationFrame(tick);
   }
 
   document.fonts.ready.then(() => {

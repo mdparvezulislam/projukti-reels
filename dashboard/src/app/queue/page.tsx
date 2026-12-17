@@ -166,7 +166,7 @@ export default function QueuePage() {
   const [customGenre, setCustomGenre] = useState<"story" | "tech" | "news" | "tutorial">("story");
   const [customLang, setCustomLang] = useState<"bn" | "en">("bn");
   const [customScenes, setCustomScenes] = useState(0);
-  const [customTts, setCustomTts] = useState<"auto" | "seed_vc" | "gemini" | "piper" | "edge">("auto");
+  const [customTts, setCustomTts] = useState<"auto" | "gemini" | "edge">("auto");
   const [customInputMode, setCustomInputMode] = useState<"brief" | "full_script">("brief");
   const [customAiEngine, setCustomAiEngine] = useState<"auto" | "ollama" | "gemini">("auto");
   const [customVisualStyle, setCustomVisualStyle] = useState<"explainer_clone" | "cinematic_cards">(
@@ -1415,15 +1415,13 @@ export default function QueuePage() {
                   id="custom-tts"
                   value={customTts}
                   onChange={(e) =>
-                    setCustomTts(e.target.value as "auto" | "seed_vc" | "gemini" | "piper" | "edge")
+                    setCustomTts(e.target.value as "auto" | "gemini" | "edge")
                   }
                   className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
                 >
-                  <option value="auto">Auto (Seed-VC Ref Clone / Studio)</option>
-                  <option value="seed_vc">Local Seed-VC Ref Clone (Exact Voice)</option>
-                  <option value="gemini">Gemini 3.8 / Live Human Only</option>
-                  <option value="piper">Local M1 Neural (Offline)</option>
-                  <option value="edge">Edge-TTS (Backup)</option>
+                  <option value="auto">Auto (Gemini Studio Native)</option>
+                  <option value="gemini">Gemini Studio Direct</option>
+                  <option value="edge">Edge Neural Backup</option>
                 </select>
               </div>
 

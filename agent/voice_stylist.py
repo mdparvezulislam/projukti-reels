@@ -16,68 +16,30 @@ from core.model_registry import get_model
 
 BUILTIN_GEMINI_VOICES: list[dict[str, str]] = [
     {
-        "voice_id": "seed_vc_ref_clone",
-        "display_name": "Reference Reel Neural Clone (Local M1 Seed-VC)",
-        "profile_type": "seed_vc_clone",
+        "voice_id": "voice_s96wfse3hn7k",
+        "display_name": "YT Tech Creator (MOpqSI81al8 Primary)",
+        "profile_type": "prompted",
         "language_code": "bn-BD",
         "gender": "male",
-        "style_prompt": "Zero-shot Apple M1 Seed-VC clone seeded with denoised reference reel vocals over native Bangladeshi Dhaka speech.",
+        "source_url": "https://www.youtube.com/watch?v=MOpqSI81al8",
+        "style_prompt": (
+            "Bangladeshi mid-20s male YouTube tech creator speaking fluent Dhaka Bengali at a brisk, natural ~4.5 syllables/sec pace. "
+            "Warm-crisp medium baritone around 152 Hz with light relaxed vocal fry, close condenser studio microphone clarity, "
+            "smooth conversational flow, crisp English tech word blending, and minimal pauses—no sluggish theatrical drag."
+        ),
     },
     {
-        "voice_id": "Puck",
-        "display_name": "Bangla Male Energetic Creator (Human Studio)",
-        "profile_type": "prebuilt",
+        "voice_id": "voice_78doznkty8sp",
+        "display_name": "BD Calm Explainer (Reel Clone Default)",
+        "profile_type": "prompted",
         "language_code": "bn-BD",
         "gender": "male",
-        "style_prompt": "Lively young Bangladeshi male creator voice (works on both Gemini 4 Live & 3.8 TTS).",
-    },
-    {
-        "voice_id": "Kore",
-        "display_name": "Bangla Female Studio Presenter (Human Studio)",
-        "profile_type": "prebuilt",
-        "language_code": "bn-BD",
-        "gender": "female",
-        "style_prompt": "Clear expressive female human voice for Bengali & English reels.",
-    },
-    {
-        "voice_id": "bn-in-podcaster-1",
-        "display_name": "Bengali Male Podcaster (Deep Calm)",
-        "profile_type": "prebuilt",
-        "language_code": "bn-IN",
-        "gender": "male",
-        "style_prompt": "Native Bengali podcast narrator with natural rhythm and clarity.",
-    },
-    {
-        "voice_id": "Charon",
-        "display_name": "Deep Male Documentary Voice (Human Studio)",
-        "profile_type": "prebuilt",
-        "language_code": "bn-BD",
-        "gender": "male",
-        "style_prompt": "Authoritative deep male voice ideal for suspense & dramatic storytelling.",
-    },
-    {
-        "voice_id": "bn-in-assistant-1",
-        "display_name": "Bengali Female Presenter (Gemini 3.8 TTS)",
-        "profile_type": "prebuilt",
-        "language_code": "bn-IN",
-        "gender": "female",
-        "style_prompt": "Warm Bengali female presenter (auto-maps to Kore Female in Live fallback).",
-    },
-    {
-        "voice_id": "piper:bn_BD:9",
-        "display_name": "Bangla Male Offline Backup (Piper 140Hz)",
-        "profile_type": "local_m1",
-        "language_code": "bn-BD",
-        "gender": "male",
-        "style_prompt": "Zero-internet local M1 Bangladeshi male voice (140Hz).",
-    },
-    {
-        "voice_id": "piper:bn_BD:12",
-        "display_name": "Bangla Female Offline Backup (Piper 275Hz)",
-        "profile_type": "local_m1",
-        "language_code": "bn-BD",
-        "gender": "female",
-        "style_prompt": "Zero-internet local M1 Bangladeshi female voice (275Hz).",
+        "source_url": "https://www.facebook.com/reel/1145687561671370",
+        "style_prompt": (
+            "A young Bangladeshi male educator in his late 20s with a clear, warm, expressive mid-tenor voice. "
+            "Smooth, reassuring Dhaka-Bengali accent, calm confident authority, gentle rising inflection on questions, "
+            "rich close-mic warmth, and deliberate breathing pauses between clauses."
+        ),
     },
 ]
 
@@ -90,29 +52,58 @@ def _voices_client() -> genai.Client:
 
 
 def _render_bangla_preview(voice_id: str, out_wav: Path, language_code: str = "bn-IN") -> Path:
-    """Synthesize a crisp preview line using the target Gemini voice ID (with Live fallback)."""
+    """Synthesize a crisp preview line matching the target studio voice persona."""
     sample_text = (
-        "হ্যালো বন্ধুরা! আজকের ভিডিওতে থাকছে একদম নতুন চমক, শেষ পর্যন্ত সাথেই থাকুন!"
+        "হ্যালো বন্ধুরা, আজকের ভিডিওতে থাকছে একদম নতুন চমক, শেষ পর্যন্ত সাথেই থাকুন!"
         if language_code.startswith("bn")
         else "Hey everyone! Today's story has an unforgettable twist — stay tuned till the end!"
     )
+    from engine.tts import (
+        _apply_condenser_mic_polish,
+        _infer_voice_gender,
+        _resolve_live_voice,
+        _resolve_studio_tts31_voice,
+    )
+
+    def _finish(p: Path) -> Path:
+        if voice_id == "voice_s96wfse3hn7k":
+            _apply_condenser_mic_polish(p)
+        return p
+
     if not ai_router.is_tts_rate_limited():
         try:
-            return ai_router.gemini_tts(text=sample_text, out_wav=out_wav, voice=voice_id, style="")
+            return _finish(ai_router.gemini_tts(text=sample_text, out_wav=out_wav, voice=voice_id, style=""))
         except Exception:
             pass
-    from engine.tts import _infer_voice_gender, _resolve_live_voice
+    if not ai_router.is_tts31_rate_limited():
+        try:
+            v31 = _resolve_studio_tts31_voice(voice_id)
+            g = _infer_voice_gender(voice_id, v31)
+            return _finish(
+                ai_router.gemini_tts_31(
+                    text=sample_text,
+                    out_wav=out_wav,
+                    voice=v31,
+                    style="steady crisp Bangladeshi YouTube tech explainer cadence",
+                    gender=g,
+                    language="bn" if language_code.startswith("bn") else "en",
+                )
+            )
+        except Exception:
+            pass
 
     live_voice = _resolve_live_voice(voice_id)
     gender = _infer_voice_gender(voice_id, live_voice)
     sys_inst = (
         f"তুমি একজন পেশাদার বাংলাদেশি বাংলা {'নারী' if gender == 'female' else 'পুরুষ'} ভয়েস আর্টিস্ট। "
-        "ব্যবহারকারীর বাক্যটি হুবহু একবার প্রাণবন্ত আবেগে পড়বে।"
+        "ব্যবহারকারীর বাক্যটি হুবহু একবার সাবলীল ও স্বাভাবিক গতিতে পড়বে।"
         if language_code.startswith("bn")
         else f"You are a professional {gender} voiceover actor. Speak the exact user line once naturally."
     )
-    return ai_router.gemini_live_tts(
-        text=sample_text, out_wav=out_wav, voice_name=live_voice, system_instruction=sys_inst
+    return _finish(
+        ai_router.gemini_live_tts(
+            text=sample_text, out_wav=out_wav, voice_name=live_voice, system_instruction=sys_inst
+        )
     )
 
 
@@ -187,6 +178,8 @@ def list_voice_profiles() -> dict[str, Any]:
 
     for row in custom:
         vid = str(row["voice_id"])
+        if vid == "seed_vc_ref_clone" or vid.startswith("piper:"):
+            continue
         seen_ids.add(vid)
         profiles.append({**row, "is_active": vid == active_voice})
 
@@ -196,7 +189,7 @@ def list_voice_profiles() -> dict[str, Any]:
                 {
                     "id": 0,
                     **b,
-                    "source_url": "",
+                    "source_url": b.get("source_url", ""),
                     "sample_audio_path": "",
                     "created_at": "",
                     "is_active": b["voice_id"] == active_voice,

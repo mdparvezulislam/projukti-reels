@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import Any, Literal
@@ -184,84 +185,91 @@ def _fallback_story_script(
 
 
 def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> GeneratedScript:
-    """6-scene cinematic storyboard fallback when Gemini API key is not configured yet."""
-    title_clean = smart_truncate(topic["title"], 78)
-    angle_clean = smart_truncate(topic.get("recommended_angle") or topic["raw_text"], 115)
+    """Topic-specific 5-scene dynamic storyboard fallback when neither Gemini nor Ollama responded."""
+    raw_title = re.sub(r"#\S+", "", str(topic.get("title") or "")).strip()
+    title_clean = smart_truncate(raw_title, 76) or ("Tech Breakdown" if language == "en" else "নতুন টেক বিশ্লেষণ")
+    raw_txt = re.sub(r"\s+", " ", str(topic.get("raw_text") or "")).strip()
+    angle_clean = smart_truncate(str(topic.get("recommended_angle") or raw_txt), 115) or title_clean
+    raw_sentences = [
+        smart_truncate(s.strip(), 115)
+        for s in re.split(r"[।.!?;\n]+", raw_txt)
+        if len(s.strip()) >= 14
+    ]
+    fact_a = raw_sentences[0] if len(raw_sentences) > 0 else angle_clean
+    fact_b = raw_sentences[1] if len(raw_sentences) > 1 else f"{title_clean} workflow & architecture"
+    fact_c = raw_sentences[2] if len(raw_sentences) > 2 else "Automated execution vs legacy slow manual process"
+    topic_terms = re.findall(r"[A-Za-z][A-Za-z0-9._+-]{2,}", f"{raw_title} {raw_txt}")
+    subj_visual = " ".join(topic_terms[:4]) or "technology computer screen developer"
     studio = get_studio_name()
 
     if language == "bn":
+        short_subj = smart_truncate(raw_title, 42)
         return GeneratedScript(
-            title=f"{smart_truncate(topic['title'], 56)} — নতুন টেক আপডেট! #Shorts",
+            title=f"{smart_truncate(raw_title, 64)} #Shorts",
             language="bn",
-            hook=f"আপনি কি জানেন? {smart_truncate(topic['title'], 48)} এখন পুরো কাজের ধরন বদলে দিচ্ছে!",
-            seo_description=f"{topic['title']}\n\n#Shorts #TechBangla #AI #ProjuktiReels",
+            hook=f"আচ্ছা ধরুন... {short_subj} পুরো কাজের হিসাবটাই বদলে দিচ্ছে!",
+            seo_description=f"{raw_title}\n\n#Shorts #TechBangla #AI #ProjuktiReels",
             hashtags=["#Shorts", "#TechBangla", "#AI", "#ProjuktiReels"],
             scenes=[
                 SceneDraft(
                     order_no=1,
-                    duration_sec=4.2,
-                    narration_text="ভাই, আপনি কি এখনো পুরনো নিয়মে কাজ করছেন? টেক দুনিয়ায় আজ দারুণ একটা পরিবর্তন এসেছে!",
-                    on_screen_headline="বড় টেক আপডেট ২০২৬",
+                    duration_sec=4.6,
+                    narration_text=f"আচ্ছা দেখেন, এই {short_subj} বিষয়টা নিয়ে... এখন টেক দুনিয়ায় বেশ বড় একটা আলোচনা চলছে!",
+                    on_screen_headline=short_subj,
                     on_screen_subtext=title_clean,
                     template_type="hook_title_card",
-                    visual_prompt="cinematic dark tech studio close up glowing monitor",
-                    use_broll=False,
+                    visual_prompt=f"{subj_visual} moody dark studio close up glowing monitor, shallow depth of field",
+                    use_broll=True,
                     motion="zoom_in_fast",
+                    emotion="excited",
                 ),
                 SceneDraft(
                     order_no=2,
                     duration_sec=5.2,
-                    narration_text="নতুন এই সিস্টেমটি ডেভেলপার আর ক্রিয়েটরদের জন্য পুরো ওয়ার্কফ্লো অনেক সহজ করে দিচ্ছে।",
-                    on_screen_headline="মূল পরিবর্তন কী?",
-                    on_screen_subtext=angle_clean,
+                    narration_text="আসল ব্যাপারটা হলো, আগে যেই কাজ করতে অনেক সময় আর আলাদা সেটআপ লাগতো, এখন সেটা সরাসরি সহজ হয়ে গেছে।",
+                    on_screen_headline="মূল বিষয়টা কী?",
+                    on_screen_subtext=fact_a,
                     template_type="news_headline_card",
-                    visual_prompt="software developer coding on laptop dark room cinematic",
+                    visual_prompt=f"{subj_visual} engineer workspace night bokeh editorial photo",
                     use_broll=True,
                     motion="zoom_in_slow",
+                    emotion="warm",
                 ),
                 SceneDraft(
                     order_no=3,
-                    duration_sec=4.8,
-                    narration_text="মাত্র কয়েক লাইন কোড আর অটোমেশন পাইপলাইন দিয়েই পুরো প্রসেস নিজের মেশিনে চালানো সম্ভব।",
-                    on_screen_headline="স্মার্ট অটোমেশন ফ্লো",
-                    on_screen_subtext="pipeline.run(\n  voice='natural_bn',\n  render='1080x1920_gpu'\n)",
+                    duration_sec=5.0,
+                    narration_text="এখানে পুরো ফ্লো অটোমেটিক কাজ করে... অর্থাৎ ম্যানুয়াল ঝামেলা ছাড়াই দ্রুত রেজাল্ট পাওয়া যায়।",
+                    on_screen_headline="কীভাবে কাজ করে?",
+                    on_screen_subtext=fact_b,
                     template_type="code_diff_card",
-                    visual_prompt="programming code on screen dark mode bokeh",
+                    visual_prompt="software terminal workflow automation screen dark mode close up",
                     use_broll=False,
                     motion="pan_up",
+                    emotion="neutral",
                 ),
                 SceneDraft(
                     order_no=4,
-                    duration_sec=5.0,
-                    narration_text="টেস্ট রেজাল্টে দেখা গেছে, সাধারণ সেটআপের চেয়ে এটি দ্বিগুণেরও বেশি দ্রুত আউটপুট দেয়।",
-                    on_screen_headline="স্পিড ও পারফরম্যান্স",
-                    on_screen_subtext="২.৪x দ্রুত রেন্ডার • সম্পূর্ণ লোকাল প্রসেসিং",
-                    template_type="metric_counter_card",
-                    visual_prompt="futuristic server rack lights dark technology",
-                    use_broll=False,
-                    motion="pulse_glow",
+                    duration_sec=5.2,
+                    narration_text="সবচেয়ে দারুণ দিক হচ্ছে, আগের সাধারণ নিয়মের চেয়ে স্পিড আর একুরেসি দুইটাই অনেক বেড়েছে।",
+                    on_screen_headline="আগের নিয়ম বনাম নতুন আপডেট",
+                    on_screen_subtext=fact_c,
+                    template_type="comparison_split_card",
+                    visual_prompt="futuristic hardware server circuit glow dark lighting macro",
+                    use_broll=True,
+                    motion="slide_left",
+                    emotion="suspense",
                 ),
                 SceneDraft(
                     order_no=5,
-                    duration_sec=4.8,
-                    narration_text="আগে যেখানে ঘণ্টার পর ঘণ্টা সময় লাগত, এখন মিনিটের মধ্যেই প্রফেশনাল কোয়ালিটি রেডি হয়ে যায়।",
-                    on_screen_headline="আগের নিয়ম বনাম এখন",
-                    on_screen_subtext="অটোমেটেড পাইপলাইন, জিরো ওয়াটারমার্ক এবং কপিরাইট সেফ",
-                    template_type="comparison_split_card",
-                    visual_prompt="modern tech workspace neon desk setup cinematic",
-                    use_broll=True,
-                    motion="slide_left",
-                ),
-                SceneDraft(
-                    order_no=6,
-                    duration_sec=4.2,
-                    narration_text="আপনার কাছে এই ফিচারটি কেমন লাগল, কমেন্টে জানান! আর প্রতিদিন এমন টেক আপডেট পেতে চ্যানেলটি ফলো করে রাখুন!",
-                    on_screen_headline="আরো টেক টিপস চান?",
-                    on_screen_subtext=f"ফলো ও সাবস্ক্রাইব করুন • {studio}",
+                    duration_sec=4.6,
+                    narration_text="আপনার কাছে এই আপডেটটা কেমন লাগলো, কমেন্টে জানাবেন। আর প্রতিদিন এমন সহজ টেক বিশ্লেষণ পেতে ফলো করে রাখুন!",
+                    on_screen_headline="আপনার মতামত কী?",
+                    on_screen_subtext=f"ফলো করুন প্রতিদিন নতুন টেক আপডেটের জন্য, {studio}",
                     template_type="cta_outro_card",
-                    visual_prompt="minimalist dark tech studio outro",
-                    use_broll=False,
+                    visual_prompt="modern dark studio desk setup microphone neon accent",
+                    use_broll=True,
                     motion="static_clean",
+                    emotion="warm",
                 ),
             ],
         )
@@ -578,38 +586,23 @@ def generate_script_for_topic(
     genre = _infer_genre(str(topic.get("title") or ""), str(topic.get("raw_text") or ""), genre)
     hot_hooks = [r["phrase"] for r in analytics_db.top_hook_candidates(limit=12)]
 
-    is_explainer = resolved_style == "explainer_clone"
-    if is_explainer:
+    if lang == "bn":
         lang_instruction = (
-            "Write narration_text in the calm, warm, thoughtful, crystal-clear Bangladeshi Dhaka-Bangla explainer voice "
-            "(like a trustworthy knowledgeable mentor walking viewers gently step-by-step from confusion to clarity). "
-            "Scene 1 opens with a relatable real-life question or dilemma where people often get confused (no screaming hype!). "
-            "Middle scenes walk calmly through concrete numbered steps ('প্রথমত...', 'দ্বিতীয়ত...', comparison, summary). "
-            "Use natural effortless Bangla phrases instead of clunky jargon; write acronyms as spaced English uppercase (AI, API, UI, GPU, M1, HTML)."
-            if lang == "bn"
-            else "Write in a calm, warm, authoritative step-by-step explainer voice starting with a relatable question and building clearly to 100% completion."
+            "Write narration_text like a real, charismatic Bangladeshi tech YouTuber talking naturally to a friend on mic "
+            "(everyday Dhaka conversational Bangla: 'আচ্ছা দেখেন...', 'সবচেয়ে অবাক করা ব্যাপার হলো...', 'ধরুন...'). "
+            "Use natural commas and occasional ellipses (...) ONLY for genuine human breathing flow so it NEVER sounds like a stiff newsreader or AI bot. "
+            "Avoid awkward phonetic Bangla spelling of dense jargon — use natural conversational phrases and pronounceable English tech terms (AI, API, Python, GPU, React) naturally."
         )
     else:
         lang_instruction = (
-            "Write narration_text like a top Bangladeshi tech YouTuber / podcast host (Sohag360 / PC Builder BD conversational vibe). "
-            "Start Scene 1 with a punchy 2-3 second curiosity or shock hook (e.g., 'ভাই, এখনো কি পুরনো নিয়মে...', 'মাত্র ১ মিনিটেই পুরো...'). "
-            "Use effortless natural Dhaka Bangla — NEVER transliterate heavy jargon like 'পেনিট্রেশন/ভালনারেবিলিটি/পেন্টেসার' into awkward Bangla spelling; instead say natural Bangla phrases like 'সিকিউরিটি পরীক্ষা', 'অ্যাপের দুর্বলতা', 'নিরাপত্তা যাচাই'. "
-            "Write acronyms as spaced English uppercase (AI, API, UI, GPU, M1, HTML) so voice synthesis reads every syllable cleanly."
-            if lang == "bn"
-            else "Write conversational, engaging spoken English like a tech creator podcast host, starting with a 2-second hook and ending with a question CTA."
+            "Write conversational, expressive real-creator spoken English (like a human YouTuber speaking naturally on a desk mic, "
+            "with natural contractions, varied rhythm, curious hooks, and zero robotic textbook cadence)."
         )
 
     raw_len = len(str(topic.get("raw_text") or "").split())
-    target_scenes = scene_count or (5 if is_explainer else (5 if raw_len < 35 else (7 if raw_len < 110 else 8)))
-    emotion_rule = (
-        "7. Keep emotion steady across scenes using mostly 'neutral' and 'warm' so vocal cadence stays serene, dignified, and reassuring (avoid 'angry'/'loud').\n"
-        "8. Set use_broll=false on all scenes (rendered via our unified 2D animated vector explainer stage), put comma-separated 3-word bullet pills in on_screen_subtext.\n"
-        if is_explainer
-        else "7. Set an appropriate emotion per scene (excited/warm/sad/angry/loud/suspense/neutral) so the narrator rises in energy on hooks/climaxes and warms down on morals.\n"
-        "8. visual_prompt MUST be vivid cinematic English with zero logos or watermarks.\n"
-    )
+    target_scenes = scene_count or (5 if raw_len < 35 else (6 if raw_len < 110 else 7))
     prompt = (
-        f"Create a 36-54 second multi-scene vertical Reel/Short storyboard about this topic.\n"
+        f"Create a 34-52 second multi-scene vertical Reel/Short storyboard about this topic.\n"
         f"Genre: {genre}\n"
         f"Source: {topic['source']}\n"
         f"Title: {topic['title']}\n"
@@ -618,15 +611,24 @@ def generate_script_for_topic(
         f"Trending Hook Signals: {', '.join(hot_hooks)}\n\n"
         f"Rules:\n"
         f"1. {lang_instruction}\n"
-        f"2. Original commentary ONLY — never copy third-party scripts verbatim.\n"
-        f"3. Create {target_scenes} structured progressive scenes (acceptable range 5-7, total duration 36-54 seconds, strictly under 58s).\n"
-        f"4. Scene 1 MUST use template_type='hook_title_card' posing the central question clearly with use_broll=false; NEVER write 'Part 1', '01/06', or numbered meta-labels.\n"
-        f"5. Middle scenes advance sequentially like 25% -> 50% -> 75% milestones with concise on_screen_headline (<=5 words) and comma-separated takeaways in on_screen_subtext.\n"
-        f"6. Final scene MUST use template_type='cta_outro_card' giving a clear 100% summary and asking viewers to share & follow warmly.\n"
-        f"{emotion_rule}"
+        f"2. Original commentary ONLY — never copy third-party scripts verbatim, and NEVER insert generic boilerplate lines like 'নতুন টেক আপডেট'.\n"
+        f"3. Create {target_scenes} dynamic visual scenes (total duration 34-54s, strictly under 58s).\n"
+        f"4. Mix template_type purposefully across scenes so every beat feels visually fresh: hook_title_card (Scene 1), news_headline_card (real photography/explanation), code_diff_card (terminal/workflow), metric_counter_card (benchmarks/numbers), comparison_split_card (before vs after), cta_outro_card (final scene). NEVER write 'Part 1' or '01/06'.\n"
+        f"5. Set concise punchy on_screen_headline (<=5 words) and comma-separated vivid points in on_screen_subtext tailored specifically to THIS scene.\n"
+        f"6. Final scene MUST use template_type='cta_outro_card' asking viewers for their genuine opinion and inviting them to follow.\n"
+        f"7. Vary emotion dynamically across scenes (excited on hook/breakthrough, neutral/warm on clarity, suspense on contrast) so vocal delivery feels genuinely human.\n"
+        f"8. Set use_broll=true on 3-4 scenes with vivid, specific English photo queries (2-4 clear nouns like 'developer laptop monitor code' or 'server hardware lights' — NO text/logos/watermarks) so real dynamic photography appears behind/inside every reel.\n"
+    )
+    ollama_schema_hint = (
+        "Return strict JSON object with keys: title, language ('bn'|'en'), hook, seo_description, "
+        "hashtags (array of 3-6 tags starting with #), scenes (array of objects with order_no, duration_sec 3.2..8.5, "
+        "narration_text, on_screen_headline, on_screen_subtext, template_type, visual_prompt, use_broll bool, "
+        "motion in ['zoom_in_slow','zoom_in_fast','pan_up','slide_left','pulse_glow','static_clean'], "
+        "emotion in ['neutral','excited','warm','sad','angry','loud','suspense'])."
     )
 
     used_provider = "fallback_template"
+    script: GeneratedScript | None = None
     if ai_router.has_gemini():
         try:
             script = ai_router.gemini_structured(
@@ -636,8 +638,12 @@ def generate_script_for_topic(
             )
             used_provider = get_model("script")
         except Exception:
-            script = _fallback_script(topic, lang)
-    else:
+            script = None
+    if script is None:
+        script = _ollama_custom_script(prompt, ollama_schema_hint)
+        if script is not None:
+            used_provider = f"ollama/{get_model('ollama')}"
+    if script is None:
         script = _fallback_script(topic, lang)
 
     script = _enforce_safety_constraints(script)
@@ -704,12 +710,12 @@ def generate_custom_script(
 
     if resolved_style == "explainer_clone" and not is_full_script:
         style_guide = (
-            "Deliver this in a calm, warm, reassuring Bangladeshi step-by-step explainer tone — clear conversational sentences, chronological milestones, zero shouting hype."
+            "Write in a real, warm, conversational Bangladeshi YouTuber tone (everyday natural Dhaka-Bangla, flowing pauses, varied human emotions — zero stiff news anchor cadence)."
             if language == "bn"
-            else "Deliver this in a calm, warm, authoritative step-by-step explainer tone with clear progression."
+            else "Deliver this as a real, conversational YouTuber breaking down the idea dynamically with varied human emotion."
         )
         template_hint = (
-            "Structure progressively across hook_title_card, news_headline_card, comparison_split_card, metric_counter_card, cta_outro_card with concise bullets in on_screen_subtext and steady 'neutral'/'warm' emotions."
+            "Mix templates dynamically across scenes: hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card; set use_broll=true on 3+ scenes for real visual footage."
         )
     elif genre == "story":
         style_guide = (
