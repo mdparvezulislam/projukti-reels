@@ -10,6 +10,7 @@ from typing import Any, Literal
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
+from core.model_registry import get_model
 from core.models import (
     AudioMixMode,
     FramingMode,
@@ -17,6 +18,13 @@ from core.models import (
     HookFramework,
     RemixMode,
     SceneDraft,
+)
+from core.shop import (
+    get_default_cta_keyword,
+    get_default_hashtags,
+    get_shop_name,
+    get_shop_url,
+    parse_hashtags,
 )
 from engine.clipper import extract_reframed_clip, probe_video_info
 
@@ -588,9 +596,9 @@ def generate_script_for_topic(
             script = ai_router.gemini_structured(
                 prompt=prompt,
                 schema_cls=GeneratedScript,
-                model=settings.gemini_script_model,
+                model=get_model("script"),
             )
-            used_provider = settings.gemini_script_model
+            used_provider = get_model("script")
         except Exception:
             script = _fallback_script(topic, lang)
     else:
@@ -711,22 +719,22 @@ def generate_custom_script(
     if ai_engine == "ollama":
         script = _ollama_custom_script(prompt, ollama_schema_hint)
         if script is not None:
-            used_provider = f"ollama/{settings.ollama_model}"
+            used_provider = f"ollama/{get_model('ollama')}"
     else:
         if ai_router.has_gemini():
             try:
                 script = ai_router.gemini_structured(
                     prompt=prompt,
                     schema_cls=GeneratedScript,
-                    model=settings.gemini_script_model,
+                    model=get_model("script"),
                 )
-                used_provider = settings.gemini_script_model
+                used_provider = get_model("script")
             except Exception:
                 script = None
         if script is None and ai_engine == "auto":
             script = _ollama_custom_script(prompt, ollama_schema_hint)
             if script is not None:
-                used_provider = f"ollama/{settings.ollama_model}"
+                used_provider = f"ollama/{get_model('ollama')}"
 
     if script is None:
         script = (
@@ -764,9 +772,9 @@ def expand_custom_brief(
             res = ai_router.gemini_structured(
                 prompt=prompt,
                 schema_cls=BriefDraft,
-                model=settings.gemini_fast_model,
+                model=get_model("fast"),
             )
-            return {"details": res.details, "provider": settings.gemini_fast_model}
+            return {"details": res.details, "provider": get_model("fast")}
         except Exception:
             pass
 
@@ -867,7 +875,7 @@ def add_script_scene(
         )
         try:
             draft = ai_router.gemini_structured(
-                prompt=prompt, schema_cls=SceneDraft, model=settings.gemini_fast_model
+                prompt=prompt, schema_cls=SceneDraft, model=get_model("fast")
             )
             draft.order_no = insert_pos
         except Exception:
@@ -999,7 +1007,7 @@ def ai_rewrite_scene(scene_id: int, instruction: str = "") -> dict[str, Any]:
         )
         try:
             draft = ai_router.gemini_structured(
-                prompt=prompt, schema_cls=SceneDraft, model=settings.gemini_fast_model
+                prompt=prompt, schema_cls=SceneDraft, model=get_model("fast")
             )
             draft.order_no = order_no
         except Exception:
@@ -1080,7 +1088,7 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
         )
         try:
             upgraded = ai_router.gemini_structured(
-                prompt=prompt, schema_cls=GeneratedScript, model=settings.gemini_script_model
+                prompt=prompt, schema_cls=GeneratedScript, model=get_model("script")
             )
             upgraded = _enforce_safety_constraints(
                 upgraded, has_product=bool(script.get("product_id"))
@@ -1314,14 +1322,17 @@ def generate_scripts_from_ingest(
 
         created_pro: list[dict[str, Any]] = []
         prod_name = prod["name"] if prod else smart_truncate(str(ingest["title"]), 55)
-        kw = prod["cta_keyword"] if prod else "DAM"
+        kw = prod["cta_keyword"] if prod else (get_default_cta_keyword() or "DAM")
+        shop_name = get_shop_name()
+        shop_url = get_shop_url()
+        shop_hashtags = parse_hashtags(get_default_hashtags())[:5] or ["#Reels", "#Viral", "#Bangladesh", "#Offer"]
         offer_badge = (
             f"অফার মূল্য {prod['offer_price']} {prod['currency']}"
             if prod and prod.get("offer_price") and language == "bn"
             else (
                 f"Offer: {prod['offer_price']} {prod['currency']}"
                 if prod and prod.get("offer_price")
-                else "Unique Store BD"
+                else shop_name
             )
         )
 
@@ -1378,9 +1389,9 @@ def generate_scripts_from_ingest(
                         order_no=cta_idx,
                         duration_sec=3.0,
                         narration_text=(
-                            f"অর্ডার করতে কমেন্টে '{kw}' লিখুন অথবা ভিজিট করুন uniquestorebd.top"
+                            f"অর্ডার করতে কমেন্টে '{kw}' লিখুন অথবা ভিজিট করুন {shop_url or shop_name}"
                             if language == "bn"
-                            else f"Comment '{kw}' or visit uniquestorebd.top to order now!"
+                            else f"Comment '{kw}' or visit {shop_url or shop_name} to order now!"
                         ),
                         on_screen_headline="এখনই অর্ডার করুন!" if language == "bn" else "ORDER NOW",
                         on_screen_subtext=f"{offer_badge} • কমেন্টে '{kw}' লিখুন" if language == "bn" else f"{offer_badge} • Comment '{kw}'",
@@ -1397,9 +1408,9 @@ def generate_scripts_from_ingest(
                 language=language,
                 hook=smart_truncate(hook_headline, 140),
                 seo_description=(
-                    f"{prod_name}\n\n{offer_badge}\n\n#Reels #UniqueStoreBD #Bangladesh #Viral"
+                    f"{prod_name}\n\n{offer_badge}\n\n{' '.join(shop_hashtags)}"
                 ),
-                hashtags=["#Reels", "#UniqueStoreBD", "#Bangladesh", "#Viral", "#Offer"],
+                hashtags=shop_hashtags,
                 scenes=scenes_list[:8],
             )
             persisted = _persist_script(
@@ -1492,9 +1503,9 @@ def generate_scripts_from_ingest(
                 script_obj = ai_router.gemini_structured(
                     prompt=prompt,
                     schema_cls=GeneratedScript,
-                    model=settings.gemini_script_model,
+                    model=get_model("script"),
                 )
-                used_provider = settings.gemini_script_model
+                used_provider = get_model("script")
             except Exception:
                 script_obj = None
 
@@ -1611,7 +1622,7 @@ def generate_scripts_from_ingest(
                     "framing_mode": framing_mode,
                     "audio_mix_mode": "tts_only",
                     "license_type": "gemini_omni_generated",
-                    "source_url": "gemini://gemini-omni-1.2-flash",
+                    "source_url": f"gemini://{get_model('video')}",
                 }
             except Exception:
                 pass

@@ -14,6 +14,7 @@ from typing import Any
 import duckdb
 
 from core.config import settings
+from core.events import job_events
 
 
 def utcnow_iso() -> str:
@@ -270,6 +271,9 @@ CREATE TABLE IF NOT EXISTS reach_metrics (
     shares INTEGER NOT NULL DEFAULT 0,
     recorded_at TIMESTAMP NOT NULL DEFAULT current_timestamp
 );
+
+ALTER TABLE reach_metrics ADD COLUMN IF NOT EXISTS hook_variant VARCHAR DEFAULT '';
+ALTER TABLE reach_metrics ADD COLUMN IF NOT EXISTS ingest_group BIGINT DEFAULT 0;
 """
 
 
@@ -457,13 +461,45 @@ class SQLiteStore:
 
     def create_job(self, job_type: str, payload: dict[str, Any] | None = None) -> int:
         now = utcnow_iso()
-        return self.execute(
+        job_id = self.execute(
             """
             INSERT INTO jobs (job_type, payload_json, status, attempts, logs, created_at, updated_at)
             VALUES (?, ?, 'queued', 0, '', ?, ?)
             """,
             (job_type, json.dumps(payload or {}), now, now),
         )
+        job_events.notify()
+        return job_id
+
+    def claim_next_job(self, job_types: tuple[str, ...] | None = None) -> dict[str, Any] | None:
+        """Atomically claim the oldest queued job (optionally restricted to ``job_types``).
+
+        Uses a guarded UPDATE ... WHERE status='queued' inside a single write transaction
+        so concurrent worker tracks can poll for work without ever double-claiming.
+        """
+        with self.write_conn() as conn:
+            if job_types:
+                placeholders = ",".join("?" for _ in job_types)
+                sel_sql = (
+                    f"SELECT id FROM jobs WHERE status = 'queued' "
+                    f"AND job_type IN ({placeholders}) ORDER BY id ASC LIMIT 1"
+                )
+                row = conn.execute(sel_sql, tuple(job_types)).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT id FROM jobs WHERE status = 'queued' ORDER BY id ASC LIMIT 1"
+                ).fetchone()
+            if not row:
+                return None
+            job_id = int(row["id"])
+            cur = conn.execute(
+                "UPDATE jobs SET status = 'running' WHERE id = ? AND status = 'queued'",
+                (job_id,),
+            )
+            if cur.rowcount == 0:
+                return None
+            claimed = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            return dict(claimed) if claimed else None
 
     def append_job_log(self, job_id: int, line: str) -> None:
         now = utcnow_iso()
@@ -477,6 +513,7 @@ class SQLiteStore:
                 """,
                 (line, line, now, job_id),
             )
+        job_events.notify()
 
     def set_job_progress(
         self,
@@ -511,6 +548,7 @@ class SQLiteStore:
                     """,
                     (pct, stage_label[:120], now, job_id),
                 )
+        job_events.notify()
 
 
 class DuckDBAnalytics:
@@ -624,6 +662,8 @@ class DuckDBAnalytics:
         publication_id: int,
         render_id: int,
         hook_framework: str,
+        hook_variant: str,
+        ingest_group: int,
         source_mode: str,
         language: str,
         post_hour_local: int,
@@ -643,14 +683,17 @@ class DuckDBAnalytics:
                 conn.execute(
                     """
                     INSERT INTO reach_metrics (
-                        publication_id, render_id, hook_framework, source_mode,
-                        language, post_hour_local, plays, reach, likes, comments, shares
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        publication_id, render_id, hook_framework, hook_variant,
+                        ingest_group, source_mode, language, post_hour_local,
+                        plays, reach, likes, comments, shares
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     [
                         publication_id,
                         render_id,
                         hook_framework,
+                        hook_variant,
+                        ingest_group,
                         source_mode,
                         language,
                         post_hour_local,
@@ -694,6 +737,23 @@ class DuckDBAnalytics:
                     ORDER BY avg_reach DESC
                     """
                 ).fetchall()
+                by_variant = conn.execute(
+                    """
+                    SELECT
+                        ingest_group,
+                        hook_variant,
+                        COUNT(*) AS posts,
+                        SUM(plays) AS total_plays,
+                        AVG(reach) AS avg_reach,
+                        SUM(likes) AS total_likes,
+                        SUM(comments) AS total_comments,
+                        SUM(shares) AS total_shares
+                    FROM reach_metrics
+                    WHERE hook_variant != ''
+                    GROUP BY ingest_group, hook_variant
+                    ORDER BY ingest_group DESC, avg_reach DESC
+                    """
+                ).fetchall()
                 return {
                     "by_hook": [
                         {
@@ -714,6 +774,19 @@ class DuckDBAnalytics:
                             "total_plays": int(r[3] or 0),
                         }
                         for r in by_hour
+                    ],
+                    "by_variant": [
+                        {
+                            "ingest_group": int(r[0]),
+                            "hook_variant": r[1],
+                            "posts": int(r[2]),
+                            "total_plays": int(r[3] or 0),
+                            "avg_reach": round(float(r[4] or 0.0), 1),
+                            "total_likes": int(r[5] or 0),
+                            "total_comments": int(r[6] or 0),
+                            "total_shares": int(r[7] or 0),
+                        }
+                        for r in by_variant
                     ],
                 }
             finally:

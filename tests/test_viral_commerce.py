@@ -396,6 +396,8 @@ def test_ecommerce_multipage_publish_autopilot_and_group_share(
             publication_id=1,
             render_id=rid,
             hook_framework="price_offer_shock",
+            hook_variant="৯০% মানুষ এটা জানত না! মাত্র ৮৯০ টাকায়",
+            ingest_group=sid,
             source_mode="hybrid_hook_clip",
             language="bn",
             post_hour_local=21,
@@ -407,6 +409,7 @@ def test_ecommerce_multipage_publish_autopilot_and_group_share(
         )
         analytics = client.get("/api/analytics").json()
         assert analytics["reach"]["by_hook"][0]["hook_framework"] == "price_offer_shock"
+        assert any(v["ingest_group"] == sid for v in analytics["reach"]["by_variant"])
         assert analytics["reach"]["by_hour"][0]["hour"] == 21
 
 
@@ -491,8 +494,19 @@ def test_pro_editor_silence_trim_upload_storage_cleanup_and_copy(
     assert out_wav is not None and out_wav.exists()
 
     with TestClient(app) as client:
-        # 2. Setup Unique Store BD
-        st_res = client.post("/api/commerce/setup-uniquestorebd")
+        # 2. Configure shop settings generically (brand-agnostic) & set up defaults
+        set_res = client.put(
+            "/api/settings",
+            json={
+                "updates": {
+                    "SHOP_NAME": "Unique Store BD",
+                    "SHOP_URL": "https://uniquestorebd.top/",
+                    "DEFAULT_HASHTAGS": "#UniqueStoreBD #Bangladesh #Reels #SmartGadgets #Viral",
+                }
+            },
+        )
+        assert set_res.status_code == 200
+        st_res = client.post("/api/commerce/setup-shop")
         assert st_res.status_code == 200
         assert st_res.json()["shop_url"] == "https://uniquestorebd.top/"
 

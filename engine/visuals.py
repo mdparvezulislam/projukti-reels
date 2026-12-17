@@ -17,6 +17,7 @@ from agent.scene_director import direct_script_scenes
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
+from core.shop import get_default_cta_keyword, get_shop_name
 from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -93,8 +94,8 @@ def render_scene_visuals(
                 "offer_price": prod.get("offer_price") or "",
                 "currency": prod.get("currency") or "BDT",
                 "benefits": json.loads(prod.get("benefits_json") or "[]"),
-                "cta_keyword": prod.get("cta_keyword") or "DAM",
-                "brand_name": prod.get("brand_name") or "",
+                "cta_keyword": prod.get("cta_keyword") or get_default_cta_keyword() or "DAM",
+                "brand_name": prod.get("brand_name") or get_shop_name(),
                 "image_uri": prod_img_uri,
             }
 

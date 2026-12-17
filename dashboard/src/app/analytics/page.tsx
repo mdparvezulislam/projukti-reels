@@ -170,6 +170,59 @@ export default function AnalyticsPage() {
         </div>
       )}
 
+      {/* A/B Hook Variant Leaderboard (same ingested source, different hooks) */}
+      {data?.reach && (data.reach.by_variant?.length ?? 0) > 0 && (
+        <div className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]">
+          <div className="border-b border-[#1E293B] px-4 py-3 text-sm font-semibold text-[#F8FAFC]">
+            A/B Hook Variant Performance
+          </div>
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[#1E293B] text-xs text-[#94A3B8]">
+                <th className="px-4 py-2.5">Sources</th>
+                <th className="px-3 py-2.5">Hook</th>
+                <th className="px-3 py-2.5 text-right">Posts</th>
+                <th className="px-3 py-2.5 text-right">Plays</th>
+                <th className="px-3 py-2.5 text-right">Avg Reach</th>
+                <th className="px-3 py-2.5 text-right">Likes</th>
+                <th className="px-3 py-2.5 text-right">Comments</th>
+                <th className="px-4 py-2.5 text-right">Shares</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#1E293B]">
+              {data.reach.by_variant!.map((row, idx) => (
+                <tr key={`${row.ingest_group}-${idx}`} className="hover:bg-[#161F33]/50">
+                  <td className="px-4 py-2.5 font-mono text-xs text-[#94A3B8]">
+                    #{row.ingest_group}
+                  </td>
+                  <td className="max-w-[300px] px-3 py-2.5 text-xs text-[#F8FAFC]">
+                    {row.hook_variant || "—"}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                    {row.posts}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#CBD5E1]">
+                    {row.total_plays}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#06B6D4]">
+                    {row.avg_reach.toFixed(1)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                    {row.total_likes}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                    {row.total_comments}
+                  </td>
+                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#10B981]">
+                    {row.total_shares}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {!data || data.top_hooks.length === 0 ? (
         <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
           No word candidates mined yet. Run <strong>Scrape &amp; Rank</strong> or ingest a <strong>Video Link</strong> from the Queue view.

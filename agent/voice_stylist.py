@@ -12,6 +12,7 @@ from google import genai
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
+from core.model_registry import get_model
 
 BUILTIN_GEMINI_VOICES: list[dict[str, str]] = [
     {
@@ -140,7 +141,7 @@ def analyze_video_delivery_style(source_url: str) -> str:
         client = _voices_client()
         audio_b64 = base64.b64encode(tmp_mp3.read_bytes()).decode("utf-8")
         resp = client.interactions.create(
-            model=settings.gemini_fast_model,
+            model=get_model("fast"),
             input=[
                 {
                     "type": "audio",
@@ -315,7 +316,7 @@ def replicate_own_voice(
     replicated = client.voices.create(
         store=True,
         voice={
-            "model": "gemini-3.8-flash-tts",
+            "model": get_model("tts"),
             "type": "replicated",
             "display_name": display_name[:64],
             "replicated": {

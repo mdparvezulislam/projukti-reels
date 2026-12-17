@@ -164,6 +164,16 @@ export interface AnalyticsResponse {
       avg_reach: number;
       total_plays: number;
     }>;
+    by_variant?: Array<{
+      ingest_group: number;
+      hook_variant: string;
+      posts: number;
+      total_plays: number;
+      avg_reach: number;
+      total_likes: number;
+      total_comments: number;
+      total_shares: number;
+    }>;
   };
 }
 

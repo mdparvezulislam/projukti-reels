@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import concurrent.futures
 import json
 import shutil
@@ -12,7 +13,13 @@ from typing import Annotated, Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 
 from agent.hook_extractor import analyze_ingest_for_viral_hooks
 from agent.publisher import (
@@ -51,10 +58,13 @@ from api.worker import worker
 from core.ai_router import ai_router
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
+from core.events import job_events
+from core.model_registry import get_model
 from core.models import (
     AddSceneRequest,
     AutoPerfectRequest,
     AutopilotRuleRequest,
+    BatchRenderRequest,
     CustomScriptRequest,
     DesignVoiceRequest,
     DestinationCreateRequest,
@@ -75,6 +85,13 @@ from core.models import (
     StorageCleanupRequest,
     SynthesizeVoicesRequest,
     VideoLinkIngestRequest,
+)
+from core.shop import (
+    get_default_cta_keyword,
+    get_default_hashtags,
+    get_shop_name,
+    get_shop_url,
+    parse_hashtags,
 )
 from engine.tts import synthesize_scene_audio, synthesize_script_audio
 from engine.visuals import render_scene_visuals
@@ -450,6 +467,41 @@ def start_render(
         {"script_id": script_id, **opts.model_dump()},
     )
     return {"status": "queued", "job_id": job_id, "script_id": script_id, "quality": opts.quality}
+
+
+@app.post("/api/renders/batch")
+def start_batch_render(req: BatchRenderRequest) -> dict[str, Any]:
+    """Queue renders for several scripts at once with shared option presets."""
+    script_ids = []
+    missing: list[int] = []
+    for sid in req.script_ids:
+        exists = sqlite_store.query_one("SELECT id FROM scripts WHERE id = ?", (sid,))
+        if exists:
+            script_ids.append(sid)
+        else:
+            missing.append(sid)
+    if not script_ids:
+        raise HTTPException(status_code=404, detail="None of the provided scripts exist")
+    opts = {
+        "quality": req.quality,
+        "tts_provider": req.tts_provider,
+        "voice": req.voice,
+        "regenerate_voices": req.regenerate_voices,
+        "regenerate_visuals": req.regenerate_visuals,
+        "use_mlx_whisper": req.use_mlx_whisper,
+        "burn_captions": req.burn_captions,
+    }
+    job_ids = []
+    for sid in script_ids:
+        job_ids.append(sqlite_store.create_job("render_script", {"script_id": sid, **opts}))
+    return {
+        "status": "queued",
+        "queued": len(job_ids),
+        "script_ids": script_ids,
+        "job_ids": job_ids,
+        "missing": missing,
+        "quality": req.quality,
+    }
 
 
 @app.post("/api/renders/{render_id}/upgrade")
@@ -834,7 +886,7 @@ def create_product(req: ProductCreateRequest) -> dict[str, Any]:
             req.offer_price.strip(),
             req.currency.strip() or "BDT",
             json.dumps([b.strip() for b in req.benefits if b.strip()], ensure_ascii=False),
-            req.cta_keyword.strip() or "DAM",
+            req.cta_keyword.strip() or get_default_cta_keyword() or "DAM",
             req.order_url.strip(),
             req.brand_name.strip(),
             req.image_path.strip(),
@@ -866,7 +918,7 @@ def update_product(product_id: int, req: ProductCreateRequest) -> dict[str, Any]
             req.offer_price.strip(),
             req.currency.strip() or "BDT",
             json.dumps([b.strip() for b in req.benefits if b.strip()], ensure_ascii=False),
-            req.cta_keyword.strip() or "DAM",
+            req.cta_keyword.strip() or get_default_cta_keyword() or "DAM",
             req.order_url.strip(),
             req.brand_name.strip(),
             req.image_path.strip(),
@@ -909,7 +961,7 @@ def delete_product(product_id: int) -> dict[str, Any]:
 
 @app.post("/api/products/from-url")
 def extract_product_from_url(payload: dict[str, str]) -> dict[str, Any]:
-    """Fetch public store/product OpenGraph & meta details (e.g., https://uniquestorebd.top/) cleanly."""
+    """Fetch public store/product OpenGraph & meta details from any e-commerce URL cleanly."""
     from urllib.parse import urlparse
 
     import httpx
@@ -1177,8 +1229,9 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
     pid = req.product_id or (script.get("product_id") if script else None)
     prod = sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (int(pid),)) if pid else None
 
-    shop_name = sqlite_store.get_setting("SHOP_NAME", "Unique Store BD") or "Unique Store BD"
-    shop_url = sqlite_store.get_setting("SHOP_URL", "https://uniquestorebd.top/") or "https://uniquestorebd.top/"
+    shop_name = get_shop_name()
+    shop_url = get_shop_url()
+    brand_hashtags = parse_hashtags(get_default_hashtags())
 
     title_txt = str(script.get("title") or (prod["name"] if prod else shop_name)) if script else (prod["name"] if prod else shop_name)
     hook_txt = str(script.get("hook") or "") if script else ""
@@ -1209,19 +1262,19 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
             f"2. page_caption MUST be concise, engaging, end with a Comment Keyword CTA, and contain ZERO external URLs (links hurt FB Reels reach!).\n"
             f"3. group_caption should feel conversational for Bangladeshi e-commerce Facebook Groups.\n"
             f"4. first_comment_cta should include the exact order URL ({prod['order_url'] if prod and prod.get('order_url') else shop_url}), offer price, and inbox prompt.\n"
-            f"5. Return 5-8 relevant hashtags including #UniqueStoreBD #Bangladesh #Reels."
+            f"5. Return 5-8 relevant hashtags including {' '.join(brand_hashtags[:3]) or '#Reels #Bangladesh'}."
         )
         try:
             res = ai_router.gemini_structured(
                 prompt=prompt,
                 schema_cls=GeneratedSocialCopy,
-                model=settings.gemini_fast_model,
+                model=get_model("fast"),
             )
             return res.model_dump()
         except Exception:
             pass
 
-    kw = prod["cta_keyword"] if prod else "DAM"
+    kw = prod["cta_keyword"] if prod and prod.get("cta_keyword") else get_default_cta_keyword() or "DAM"
     offer = f"মাত্র {prod['offer_price']} {prod['currency']}" if prod and prod.get("offer_price") else "সেরা অফারে"
     order_link = (prod["order_url"] if prod and prod.get("order_url") else shop_url)
     if req.language == "bn":
@@ -1233,15 +1286,15 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
             ],
             page_caption=(
                 f"🔥 {hook_txt or title_txt}\n\n"
-                f"✅ সেরা কোয়ালিটি এখন {shop_name}-তে ({offer})!\n"
+                f"✅ সেরা কোয়ালিটি এখন {shop_name}-তে ({offer})!\n"
                 f"👇 দাম ও অর্ডার লিংক পেতে কমেন্টে '{kw}' লিখুন বা First Comment দেখুন!"
             ),
             group_caption=(
                 f"ভাই/আপু, যারা ভালো মানের {title_txt[:45]} খুঁজছেন তারা ভিডিওটা শেষ পর্যন্ত দেখুন! "
-                f"{offer} স্টক থাকা অবস্থায় নিতে ইনবক্স বা কমেন্টে '{kw}' লিখুন।"
+                f"{offer} স্টক থাকা অবস্থায় নিতে ইনবক্স বা কমেন্টে '{kw}' লিখুন।"
             ),
             first_comment_cta=f"🛒 সরাসরি অর্ডার করুন ({shop_name}): {order_link} | অফার: {offer} | ইনবক্স করুন বা '{kw}' লিখুন!",
-            hashtags=["#UniqueStoreBD", "#FacebookReels", "#Bangladesh", "#ViralGadgets", "#OfferBD"],
+            hashtags=[*(brand_hashtags[:3]), "#FacebookReels", "#Bangladesh", "#ViralGadgets", "#OfferBD"],
         ).model_dump()
 
     return GeneratedSocialCopy(
@@ -1259,39 +1312,39 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
             f"Check out this quick demo of {title_txt}! Comment '{kw}' if you want the current offer & delivery details."
         ),
         first_comment_cta=f"🛒 Order directly at {shop_name}: {order_link}",
-        hashtags=["#UniqueStoreBD", "#Reels", "#SmartGadgets", "#Bangladesh", "#Viral"],
+        hashtags=[*(brand_hashtags[:2]), "#Reels", "#SmartGadgets", "#Bangladesh", "#Viral"],
     ).model_dump()
 
 
-# --- Unique Store BD Shop Setup & Storage Cleanup ---
+# --- Shop Setup & Storage Cleanup ---
 
 
-@app.post("/api/commerce/setup-uniquestorebd")
-def setup_uniquestore_bd() -> dict[str, Any]:
-    """Idempotently configure Unique Store BD (https://uniquestorebd.top/) shop defaults."""
-    sqlite_store.set_setting("SHOP_NAME", "Unique Store BD", is_secret=False)
-    sqlite_store.set_setting("SHOP_URL", "https://uniquestorebd.top/", is_secret=False)
-    sqlite_store.set_setting(
-        "DEFAULT_HASHTAGS", "#UniqueStoreBD #Bangladesh #Reels #SmartGadgets #Viral", is_secret=False
-    )
+@app.post("/api/commerce/setup-shop")
+def setup_shop() -> dict[str, Any]:
+    """Idempotently configure the shop defaults from settings (name, URL, hashtags, CTA)."""
+    shop_name = get_shop_name()
+    shop_url = get_shop_url()
+    default_hashtags = get_default_hashtags()
 
     page = sqlite_store.query_one(
-        "SELECT id FROM destinations WHERE name = 'Unique Store BD Official Page'"
+        "SELECT id FROM destinations WHERE name = ?",
+        (shop_name,),
     )
-    if not page:
+    if not page and shop_url:
         sqlite_store.execute(
             """
             INSERT INTO destinations (
                 dest_type, name, external_id, url, access_token, niche, language,
                 daily_limit, default_hashtags, default_cta, enabled, created_at
-            ) VALUES ('facebook_page', 'Unique Store BD Official Page', '', 'https://uniquestorebd.top/', '', 'ecommerce', 'bn', 6, '#UniqueStoreBD #Bangladesh #Reels #Offer', 'অর্ডার করতে কমেন্টে DAM লিখুন অথবা uniquestorebd.top ভিজিট করুন!', 1, ?)
+            ) VALUES ('facebook_page', ?, '', ?, '', 'ecommerce', 'bn', 6, ?, 'অর্ডার করতে কমেন্টে করুন অথবা স্টোর ভিজিট করুন!', 1, ?)
             """,
-            (utcnow_iso(),),
+            (shop_name, shop_url, default_hashtags, utcnow_iso()),
         )
     return {
         "ok": True,
-        "shop_name": "Unique Store BD",
-        "shop_url": "https://uniquestorebd.top/",
+        "shop_name": shop_name,
+        "shop_url": shop_url,
+        "default_hashtags": default_hashtags,
     }
 
 
@@ -1427,6 +1480,37 @@ def api_storage_cleanup(req: StorageCleanupRequest) -> dict[str, Any]:
 @app.get("/api/jobs")
 def list_jobs(limit: int = 30) -> list[dict[str, Any]]:
     return sqlite_store.query_all("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,))
+
+
+@app.get("/api/jobs/stream")
+async def stream_jobs(request: Request) -> Response:
+    """Server-Sent Events feed broadcasting the live job list on every change."""
+
+    async def event_source():
+        yield _sse("snapshot", sqlite_store.query_all("SELECT * FROM jobs ORDER BY id DESC LIMIT 30"))
+        while True:
+            try:
+                await asyncio.wait_for(job_events.wait_and_reset(), timeout=20.0)
+            except TimeoutError:
+                yield ": keepalive\n\n"
+                continue
+            if await request.is_disconnected():
+                break
+            yield _sse("jobs", sqlite_store.query_all("SELECT * FROM jobs ORDER BY id DESC LIMIT 30"))
+
+    return StreamingResponse(
+        event_source(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+def _sse(event: str, data: Any) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 @app.get("/api/jobs/{job_id}")

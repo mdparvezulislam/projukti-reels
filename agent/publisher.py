@@ -17,6 +17,8 @@ from google.oauth2.credentials import Credentials
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
+from core.model_registry import get_model
+from core.shop import get_default_cta_keyword, get_shop_url
 
 
 def mask_token(token: str) -> str:
@@ -38,17 +40,19 @@ def _build_default_first_comment(script: dict[str, Any]) -> str:
     if not prod:
         return ""
     lang = "en" if script.get("language") == "en" else "bn"
+    order_url = prod.get("order_url") or get_shop_url()
     price_part = (
         f"অফার মূল্য: {prod['offer_price']} {prod['currency']}"
         if prod.get("offer_price") and lang == "bn"
         else (f"Offer Price: {prod['offer_price']} {prod['currency']}" if prod.get("offer_price") else "")
     )
+    link = str(order_url or "").strip()
     link_part = (
-        f"অর্ডার লিংক: {prod['order_url']}"
-        if prod.get("order_url") and lang == "bn"
-        else (f"Order Link: {prod['order_url']}" if prod.get("order_url") else "")
+        f"অর্ডার লিংক: {link}"
+        if link and lang == "bn"
+        else (f"Order Link: {link}" if link else "")
     )
-    kw = prod.get("cta_keyword") or "DAM"
+    kw = prod.get("cta_keyword") or get_default_cta_keyword() or "DAM"
     if lang == "bn":
         parts = [f"🔥 {prod['name']}", price_part, link_part, f"অথবা কমেন্টে '{kw}' লিখে ইনবক্স করুন!"]
     else:
@@ -94,7 +98,7 @@ def spin_caption_variation(
                     f"Keep hashtags at the bottom and DO NOT include external URLs.\n\nOriginal:\n{clean[:900]}"
                 ),
                 schema_cls=SpunCaption,
-                model=settings.gemini_fast_model,
+                model=get_model("fast"),
             )
             return res.caption
         except Exception:
@@ -595,7 +599,8 @@ def sync_facebook_insights(limit: int = 25) -> dict[str, Any]:
     """Fetch live Facebook Reels video_insights into SQLite & DuckDB reach analytics."""
     pubs = sqlite_store.query_all(
         """
-        SELECT p.*, r.script_id, s.hook_framework, s.source_mode, s.language
+        SELECT p.*, r.script_id, s.hook_framework, s.source_mode, s.language,
+               s.hook, s.source_ingest_id
         FROM publications p
         JOIN renders r ON p.render_id = r.id
         JOIN scripts s ON r.script_id = s.id
@@ -670,6 +675,8 @@ def sync_facebook_insights(limit: int = 25) -> dict[str, Any]:
                     publication_id=int(pub["id"]),
                     render_id=int(pub["render_id"]),
                     hook_framework=str(pub.get("hook_framework") or "auto"),
+                    hook_variant=str(pub.get("hook") or "")[:160],
+                    ingest_group=int(pub.get("source_ingest_id") or 0),
                     source_mode=str(pub.get("source_mode") or "ai_original"),
                     language=str(pub.get("language") or "bn"),
                     post_hour_local=post_hour,

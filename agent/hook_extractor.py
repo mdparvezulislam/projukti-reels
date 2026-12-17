@@ -10,6 +10,7 @@ from typing import Any
 from core.ai_router import ai_router
 from core.config import settings
 from core.db import sqlite_store
+from core.model_registry import get_model
 from core.models import ViralIngestAnalysis, ViralMomentCandidate
 
 
@@ -207,8 +208,8 @@ def analyze_ingest_for_viral_hooks(
             f"4. Pick the strongest recommended_framework for Facebook Reels reach.\n"
             f"5. Inspect the frames carefully: set has_burned_captions=true ONLY if subtitles/captions are already permanently burned onto the video frames."
         )
-        # Fast-fail model cascade: gemini-4-hydrogen (frames+text) -> gemini-3.5-flash-lite (frames+text)
-        for candidate_model in (settings.gemini_vision_model, settings.gemini_fast_model):
+        # Fast-fail model cascade: primary vision model -> fast model (frames+text)
+        for candidate_model in (get_model("vision"), get_model("fast")):
             try:
                 analysis = ai_router.gemini_analyze_media_structured(
                     prompt=prompt,

@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
+from core.model_registry import get_model
 
 FALLBACK_VIDEO_QUERIES = [
     "software developer coding laptop dark",
@@ -348,7 +349,7 @@ def fetch_scene_broll_pack(
                 asset_type="image",
                 path=img_path,
                 license_type="gemini_nano_banana_generated",
-                source_url="gemini://gemini-nano-banana-2.1",
+                source_url=f"gemini://{get_model('image')}",
             )
             items.append({"path": str(img_path), "kind": "image", "license": "gemini_nano_banana_generated"})
         except Exception:
@@ -413,7 +414,7 @@ def fetch_scene_broll(scene: dict[str, Any]) -> dict[str, Any]:
                 asset_type="image",
                 path=img_path,
                 license_type="gemini_nano_banana_generated",
-                source_url="gemini://gemini-nano-banana-2.1",
+                source_url=f"gemini://{get_model('image')}",
             )
             return {
                 "path": str(img_path),

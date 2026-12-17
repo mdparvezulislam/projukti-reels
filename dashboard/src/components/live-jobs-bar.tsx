@@ -12,7 +12,7 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { apiFetch, type JobItem } from "@/lib/api";
+import { apiFetch, API_BASE, type JobItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -107,6 +107,9 @@ export function LiveJobsBar({ jobs: externalJobs, onRefresh, onJobFinished }: Li
   useEffect(() => {
     if (externalJobs !== undefined) return;
     let active = true;
+    let source: EventSource | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
     const fetchJobs = () => {
       apiFetch<JobItem[]>("/api/jobs?limit=15")
         .then((list) => {
@@ -114,11 +117,42 @@ export function LiveJobsBar({ jobs: externalJobs, onRefresh, onJobFinished }: Li
         })
         .catch(() => {});
     };
+
+    const connect = () => {
+      try {
+        source = new EventSource(`${API_BASE}/api/jobs/stream`);
+        source.addEventListener("snapshot", (ev: MessageEvent<string>) => {
+          try {
+            const list = JSON.parse(ev.data) as JobItem[];
+            if (active) setInternalJobs(list);
+          } catch {
+            // ignore malformed frame
+          }
+        });
+        source.addEventListener("jobs", (ev: MessageEvent<string>) => {
+          try {
+            const list = JSON.parse(ev.data) as JobItem[];
+            if (active) setInternalJobs(list);
+          } catch {
+            // ignore malformed frame
+          }
+        });
+        source.onerror = () => {
+          // EventSource auto-reconnects; keep a light polling safety net.
+        };
+      } catch {
+        // EventSource unavailable (older browser) — fall back to polling.
+        source = null;
+      }
+    };
+
+    connect();
     fetchJobs();
-    const timer = setInterval(fetchJobs, 1500);
+    timer = setInterval(fetchJobs, 15000);
     return () => {
       active = false;
-      clearInterval(timer);
+      if (source) source.close();
+      if (timer) clearInterval(timer);
     };
   }, [externalJobs]);
 

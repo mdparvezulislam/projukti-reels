@@ -13,6 +13,7 @@ from PIL import Image
 from core.ai_router import ai_router
 from core.config import settings
 from core.db import sqlite_store
+from core.model_registry import get_model
 from core.models import QCVisualInspection
 
 
@@ -56,7 +57,13 @@ def compute_phash_signature(frame_paths: list[Path]) -> str:
 
 
 def check_phash_duplicate(signature: str, render_id: int, script_id: int) -> tuple[bool, int]:
-    """Return (is_duplicate, min_avg_distance) against previous distinct scripts."""
+    """Return (is_duplicate, min_avg_distance) against prior QC-passed renders.
+
+    Compares against *all* previously QC-passed renders — including other renders
+    of the same script — so accidentally publishing near-identical frames twice is
+    caught, while failed auto-fix re-renders (which never reached ``qc_passed=1``)
+    still proceed through the fix loop.
+    """
     if not signature:
         return False, 99
     current_hashes = [imagehash.hex_to_hash(h) for h in signature.split("|") if h]
@@ -67,9 +74,9 @@ def check_phash_duplicate(signature: str, render_id: int, script_id: int) -> tup
         """
         SELECT id, script_id, phash_signature
         FROM renders
-        WHERE id != ? AND script_id != ? AND phash_signature != ''
+        WHERE id != ? AND qc_passed = 1 AND phash_signature != ''
         """,
-        (render_id, script_id),
+        (render_id,),
     )
     min_dist = 99
     for row in prev_rows:
@@ -205,7 +212,7 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
                 ),
                 image_paths=frames,
                 schema_cls=QCVisualInspection,
-                model=settings.gemini_fast_model,
+                model=get_model("fast"),
             )
             qc_score = round(
                 (inspection.sync_score + inspection.readability_score + inspection.copyright_safety_score)

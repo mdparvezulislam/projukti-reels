@@ -8,7 +8,26 @@ API_PORT=8000
 WEB_PORT=3000
 OLLAMA_PORT=11434
 
+MODE="dev"
+RUN_PREFLIGHT=0
+for arg in "$@"; do
+  case "$arg" in
+    --prod) MODE="prod" ;;
+    --check) RUN_PREFLIGHT=1 ;;
+    --open) OPEN_BROWSER=1 ;;
+  esac
+done
+
 mkdir -p "$PID_DIR" "$LOG_DIR"
+
+preflight_check() {
+  echo "Running pre-flight checks (ruff + pytest + eslint + tsc)..."
+  (cd "$ROOT_DIR" && uv run ruff check .)
+  (cd "$ROOT_DIR" && uv run pytest -q)
+  (cd "$ROOT_DIR/dashboard" && pnpm lint)
+  (cd "$ROOT_DIR/dashboard" && pnpm exec tsc --noEmit)
+  echo "Pre-flight checks passed."
+}
 
 spawn_detached() {
   local workdir="$1"
@@ -53,6 +72,10 @@ wait_for_url() {
   return 1
 }
 
+if [[ "$RUN_PREFLIGHT" -eq 1 ]]; then
+  preflight_check || exit 1
+fi
+
 if [[ ! -f "$ROOT_DIR/db/projukti.db" ]]; then
   echo "Initializing SQLite & DuckDB schemas..."
   (cd "$ROOT_DIR" && uv run python -m scripts.init_db)
@@ -85,9 +108,17 @@ fi
 if is_port_listening "$WEB_PORT"; then
   echo "Dashboard already running on http://127.0.0.1:$WEB_PORT"
 else
-  echo "Starting Next.js 16 dashboard on http://127.0.0.1:$WEB_PORT ..."
-  spawn_detached "$ROOT_DIR/dashboard" "$LOG_DIR/dashboard.log" "$PID_DIR/dashboard.pid" \
-    env NODE_ENV=development ./node_modules/.bin/next dev --hostname 127.0.0.1 --port "$WEB_PORT"
+  if [[ "$MODE" == "prod" ]]; then
+    echo "Building Next.js 16 dashboard (production)..."
+    (cd "$ROOT_DIR/dashboard" && env NODE_ENV=production pnpm build)
+    echo "Starting Next.js 16 dashboard (production) on http://127.0.0.1:$WEB_PORT ..."
+    spawn_detached "$ROOT_DIR/dashboard" "$LOG_DIR/dashboard.log" "$PID_DIR/dashboard.pid" \
+      env NODE_ENV=production PORT="$WEB_PORT" HOSTNAME=127.0.0.1 ./node_modules/.bin/next start --hostname 127.0.0.1 --port "$WEB_PORT"
+  else
+    echo "Starting Next.js 16 dashboard (development) on http://127.0.0.1:$WEB_PORT ..."
+    spawn_detached "$ROOT_DIR/dashboard" "$LOG_DIR/dashboard.log" "$PID_DIR/dashboard.pid" \
+      env NODE_ENV=development ./node_modules/.bin/next dev --hostname 127.0.0.1 --port "$WEB_PORT"
+  fi
   wait_for_url "http://127.0.0.1:$WEB_PORT/queue" "Next.js dashboard" 30 || {
     tail -n 30 "$LOG_DIR/dashboard.log" || true
     exit 1
@@ -95,13 +126,14 @@ else
 fi
 
 echo ""
-echo "Projukti Reels Studio is running:"
+echo "Projukti Reels Studio is running (mode: $MODE):"
 echo "  Dashboard : http://127.0.0.1:$WEB_PORT"
 echo "  API Docs  : http://127.0.0.1:$API_PORT/docs"
 echo "  Ollama    : http://127.0.0.1:$OLLAMA_PORT"
 echo "  Logs      : $LOG_DIR/{api.log,dashboard.log,ollama.log}"
 echo "  Stop      : ./stop.sh"
+echo "  Help      : ./start.sh [--prod] [--check] [--open]"
 
-if [[ "${1:-}" == "--open" ]] && command -v open >/dev/null 2>&1; then
+if [[ "${OPEN_BROWSER:-0}" -eq 1 ]] && command -v open >/dev/null 2>&1; then
   open "http://127.0.0.1:$WEB_PORT"
 fi

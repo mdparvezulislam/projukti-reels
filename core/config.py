@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     gemini_decision_model: str = "gemini-decision-1"
     gemini_transcribe_model: str = "gemini-3.5-transcribe"
     gemini_tts_model: str = "gemini-3.8-flash-tts"
+    gemini_tts31_model: str = "gemini-3.1-flash-tts-preview"
+    gemini_tts_live_model: str = "gemini-4-live"
     gemini_image_model: str = "gemini-nano-banana-2.1"
     gemini_video_model: str = "gemini-omni-1.2-flash"
     gemini_music_model: str = "lyria-3.5"
@@ -60,6 +62,12 @@ class Settings(BaseSettings):
     auto_publish_enabled: bool = False
     schedule_hours: str = "11:00,21:00"
     timezone: str = "Asia/Dhaka"
+
+    # E-Commerce / Shop (generalized; overridable via SQLite settings)
+    shop_name: str = "My Shop"
+    shop_url: str = ""
+    default_cta_keyword: str = ""
+    default_hashtags: str = "#Reels #Bangladesh #Viral #Offer"
 
     # Defaults
     default_language: Literal["bn", "en"] = "bn"

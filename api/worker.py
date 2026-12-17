@@ -30,20 +30,54 @@ from agent.video_ingestor import ingest_local_video_file, ingest_video_link
 from core.ai_router import get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
+from core.events import job_events
 from engine.render import render_script_video
 from engine.tts import synthesize_script_audio
 from engine.visuals import render_scene_visuals
 
+_ALL_JOB_TYPES: tuple[str, ...] = (
+    "scrape_and_rank",
+    "generate_script",
+    "generate_custom",
+    "render_script",
+    "auto_perfect_script",
+    "run_qc",
+    "fix_rerender",
+    "publish_due",
+    "ingest_video_link",
+    "ingest_uploaded_video",
+    "generate_from_ingest",
+    "autopilot_run",
+)
+
 
 class PipelineWorker:
-    """Processes queued jobs sequentially so M1 8GB RAM never spikes across parallel renders."""
+    """Two-track worker for M1 8GB RAM safety + throughput.
+
+    Heavy jobs (renders/TTS/visuals/ingest) run one-at-a-time on the serial loop.
+    Light jobs (publish, autopilot, scrape/rank, QC) run on a small concurrent pool
+    that never overlaps the RAM-hungry heavy stages, lifting daily volume without
+    risking memory spikes.
+    """
+
+    # Job types that are safe to run concurrently: pure network/DB/API work with
+    # no Playwright/FFmpeg/Whisper/Ollama heavy-load stages.
+    LIGHT_JOB_TYPES: tuple[str, ...] = (
+        "publish_due",
+        "autopilot_run",
+        "run_qc",
+        "scrape_and_rank",
+    )
+    LIGHT_WORKERS = 2
 
     def __init__(self) -> None:
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        self._light_tasks: list[asyncio.Task[None]] = []
         self.scheduler = AsyncIOScheduler(timezone=settings.timezone)
 
     def start(self) -> None:
+        job_events.bind_loop()
         # Recover any orphaned 'running' jobs left behind by a previous shutdown/restart
         sqlite_store.execute(
             """
@@ -58,6 +92,10 @@ class PipelineWorker:
         if self._task is None:
             self._stop_event.clear()
             self._task = asyncio.create_task(self._loop())
+            self._light_tasks = [
+                asyncio.create_task(self._light_loop())
+                for _ in range(self.LIGHT_WORKERS)
+            ]
         if not self.scheduler.running:
             self.scheduler.add_job(self._check_scheduled_publications, "interval", seconds=30, id="pub_tick", replace_existing=True)
             self.scheduler.add_job(self._check_autopilot_rules, "interval", seconds=60, id="autopilot_tick", replace_existing=True)
@@ -68,12 +106,14 @@ class PipelineWorker:
         if self.scheduler.running:
             self.scheduler.shutdown(wait=False)
         if self._task:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
+            for t in [self._task, *self._light_tasks]:
+                t.cancel()
+                try:
+                    await t
+                except asyncio.CancelledError:
+                    pass
             self._task = None
+            self._light_tasks = []
 
     async def _check_scheduled_publications(self) -> None:
         now_iso = datetime.now(UTC).isoformat()
@@ -122,14 +162,26 @@ class PipelineWorker:
                 sqlite_store.create_job("autopilot_run", {"rule_id": rule_id, "slot": slot})
 
     async def _loop(self) -> None:
+        """Serial track: heavy jobs (renders, TTS, visuals, ingests) run one-at-a-time."""
         while not self._stop_event.is_set():
-            job = sqlite_store.query_one(
-                "SELECT * FROM jobs WHERE status = 'queued' ORDER BY id ASC LIMIT 1"
+            job = sqlite_store.claim_next_job(
+                tuple(t for t in _ALL_JOB_TYPES if t not in self.LIGHT_JOB_TYPES)
             )
             if job:
+                job_events.notify()
                 await asyncio.to_thread(self._execute_job, job)
             else:
-                await asyncio.sleep(1.5)
+                await asyncio.sleep(1.2)
+
+    async def _light_loop(self) -> None:
+        """Concurrent track: light jobs (publish/autopilot/scrape/QC) run in a small pool."""
+        while not self._stop_event.is_set():
+            job = sqlite_store.claim_next_job(self.LIGHT_JOB_TYPES)
+            if job:
+                job_events.notify()
+                await asyncio.to_thread(self._execute_job, job)
+            else:
+                await asyncio.sleep(0.8)
 
     def _execute_render_stage(
         self,
@@ -212,6 +264,7 @@ class PipelineWorker:
             """,
             (f"Starting {jtype.replace('_', ' ')}", start_now, start_now, job_id),
         )
+        job_events.notify()
         sqlite_store.append_job_log(job_id, f"Started {jtype}: {json.dumps(payload)}")
 
         try:
@@ -429,6 +482,7 @@ class PipelineWorker:
                 "UPDATE jobs SET status = 'completed', progress_pct = 100, stage_label = CASE WHEN stage_label = '' THEN 'Completed' ELSE stage_label END, finished_at = ?, updated_at = ? WHERE id = ?",
                 (end_now, end_now, job_id),
             )
+            job_events.notify()
         except Exception as exc:
             end_now = utcnow_iso()
             sqlite_store.append_job_log(job_id, f"ERROR: {exc}")
@@ -436,6 +490,7 @@ class PipelineWorker:
                 "UPDATE jobs SET status = 'failed', stage_label = ?, finished_at = ?, updated_at = ? WHERE id = ?",
                 (f"Failed: {str(exc)[:110]}", end_now, end_now, job_id),
             )
+            job_events.notify()
 
 
 worker = PipelineWorker()

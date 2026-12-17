@@ -13,6 +13,10 @@ DEFAULT_SETTINGS = [
     ("OLLAMA_MODEL", settings.ollama_model, False),
     ("SCHEDULE_HOURS", settings.schedule_hours, False),
     ("TIMEZONE", settings.timezone, False),
+    ("SHOP_NAME", settings.shop_name, False),
+    ("SHOP_URL", settings.shop_url, False),
+    ("DEFAULT_CTA_KEYWORD", settings.default_cta_keyword, False),
+    ("DEFAULT_HASHTAGS", settings.default_hashtags, False),
 ]
 
 

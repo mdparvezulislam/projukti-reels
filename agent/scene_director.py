@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from core.ai_router import ai_router
-from core.config import settings
+from core.model_registry import get_model
 
 PaletteKey = Literal[
     "crimson_breach",
@@ -327,7 +327,7 @@ def direct_script_scenes(
             plan = ai_router.gemini_structured(
                 prompt=prompt,
                 schema_cls=ScriptDirectionPlan,
-                model=settings.gemini_fast_model,
+                model=get_model("fast"),
             )
             for item in plan.scenes:
                 directed[int(item.order_no)] = item.model_dump()

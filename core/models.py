@@ -342,6 +342,19 @@ class RenderStartRequest(BaseModel):
     burn_captions: bool | None = None
 
 
+class BatchRenderRequest(BaseModel):
+    """Queue renders for many scripts at once (per-script options optional)."""
+
+    script_ids: list[int] = Field(min_length=1, max_length=20)
+    quality: RenderQuality = "high"
+    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    voice: str | None = None
+    regenerate_voices: bool = False
+    regenerate_visuals: bool = False
+    use_mlx_whisper: bool = False
+    burn_captions: bool | None = None
+
+
 class SceneRewriteRequest(BaseModel):
     """AI rewrite / upgrade request for a single scene."""
 

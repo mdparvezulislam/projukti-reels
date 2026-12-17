@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from core.config import settings
 from core.db import sqlite_store
+from core.model_registry import get_model, ollama_base_url
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -89,8 +90,8 @@ class AIRouter:
         return self._get_client("v1beta", timeout_ms=timeout_ms)
 
     def ollama_status(self) -> dict[str, Any]:
-        base = get_runtime_setting("OLLAMA_BASE_URL", settings.ollama_base_url).rstrip("/")
-        model = get_runtime_setting("OLLAMA_MODEL", settings.ollama_model)
+        base = ollama_base_url().rstrip("/")
+        model = get_model("ollama")
         try:
             with httpx.Client(timeout=1.5) as client:
                 resp = client.get(f"{base}/api/tags")
@@ -116,8 +117,8 @@ class AIRouter:
 
     def unload_ollama(self) -> None:
         """Explicitly unload Ollama model from 8GB M1 unified memory."""
-        base = get_runtime_setting("OLLAMA_BASE_URL", settings.ollama_base_url).rstrip("/")
-        model = get_runtime_setting("OLLAMA_MODEL", settings.ollama_model)
+        base = ollama_base_url().rstrip("/")
+        model = get_model("ollama")
         try:
             with httpx.Client(timeout=2.0) as client:
                 client.post(f"{base}/api/generate", json={"model": model, "keep_alive": 0})
@@ -165,7 +166,7 @@ class AIRouter:
     ) -> T:
         """Call Gemini Interactions API with strict Pydantic JSON schema."""
         client = self._gemini_v1()
-        model_name = model or settings.gemini_script_model
+        model_name = model or get_model("script")
         kwargs: dict[str, Any] = {
             "model": model_name,
             "input": prompt,
@@ -193,7 +194,7 @@ class AIRouter:
     ) -> T:
         """Evaluate images + text prompt with Gemini Interactions API structured output."""
         client = self._gemini_v1()
-        model_name = model or settings.gemini_script_model
+        model_name = model or get_model("script")
         content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
         for img_path in image_paths:
             if img_path.exists():
@@ -231,7 +232,7 @@ class AIRouter:
                 parts.append({"type": "image", "mime_type": mime, "data": b64})
 
         result = client.decisions.create(
-            model=settings.gemini_decision_model,
+            model=get_model("decision"),
             input=parts,
             questions=questions,
         )
@@ -257,9 +258,7 @@ class AIRouter:
         if ann:
             text_block["annotations"] = ann
 
-        tts_model = get_runtime_setting("GEMINI_TTS_MODEL", settings.gemini_tts_model)
-        if tts_model == "gemini-3.8-flash-lite-tts":
-            tts_model = "gemini-3.8-flash-tts"
+        tts_model = get_model("tts")
         resp: httpx.Response | None = None
         for attempt in range(2):
             try:
@@ -330,7 +329,7 @@ class AIRouter:
         prompt = f"Speak as a {gender} narrator in a {style} voice in {lang_hint}: {text}"
         try:
             resp = client.models.generate_content(
-                model="gemini-3.1-flash-tts-preview",
+                model=get_model("tts31"),
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_modalities=["AUDIO"],
@@ -400,7 +399,7 @@ class AIRouter:
                 system_instruction=types.Content(parts=[types.Part(text=sys_text)]),
             )
             pcm = bytearray()
-            async with live_client.aio.live.connect(model="gemini-4-live", config=cfg) as session:
+            async with live_client.aio.live.connect(model=get_model("tts_live"), config=cfg) as session:
                 await session.send_client_content(
                     turns=types.Content(role="user", parts=[types.Part(text=text)]),
                     turn_complete=True,
@@ -448,7 +447,7 @@ class AIRouter:
         """Generate vertical B-roll illustration via v1beta Nano Banana models."""
         client = self._gemini_v1beta(timeout_ms=15_000)
         interaction = client.interactions.create(
-            model=settings.gemini_image_model,
+            model=get_model("image"),
             input=prompt,
             response_modalities=["image"],
             response_format={"type": "image", "aspect_ratio": aspect_ratio},
@@ -489,9 +488,7 @@ class AIRouter:
     ) -> T:
         """Analyze video/audio/frames with Gemini and return strict Pydantic JSON."""
         client = self._get_client("v1", timeout_ms=45_000, fast_fail=fast_fail)
-        model_name = model or get_runtime_setting(
-            "GEMINI_VISION_MODEL", settings.gemini_vision_model
-        )
+        model_name = model or get_model("vision")
         content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
         uploaded_names: list[str] = []
         try:
@@ -546,9 +543,7 @@ class AIRouter:
     def gemini_transcribe_audio(self, audio_path: Path, language_hint: str = "bn") -> str:
         """Transcribe speech via gemini-3.5-transcribe when local mlx-whisper is unavailable."""
         client = self._get_client("v1", timeout_ms=90_000)
-        model_name = get_runtime_setting(
-            "GEMINI_TRANSCRIBE_MODEL", settings.gemini_transcribe_model
-        )
+        model_name = get_model("transcribe")
         mime = "audio/wav" if audio_path.suffix.lower() == ".wav" else "audio/mp3"
         uploaded_name: str | None = None
         try:
@@ -598,7 +593,7 @@ class AIRouter:
     ) -> Path:
         """Generate a short 9:16 pattern-interrupt clip via Gemini Omni 1.2 Flash."""
         client = self._get_client("v1", timeout_ms=300_000)
-        model_name = get_runtime_setting("GEMINI_VIDEO_MODEL", settings.gemini_video_model)
+        model_name = get_model("video")
         dur = max(3, min(15, int(duration_sec)))
         interaction = client.interactions.create(
             model=model_name,
@@ -627,7 +622,7 @@ class AIRouter:
     def gemini_generate_music(self, prompt: str, out_audio: Path) -> Path:
         """Generate a royalty-free background music track via Lyria 3.5."""
         client = self._get_client("v1", timeout_ms=120_000)
-        model_name = get_runtime_setting("GEMINI_MUSIC_MODEL", settings.gemini_music_model)
+        model_name = get_model("music")
         interaction = client.interactions.create(
             model=model_name,
             input=prompt,

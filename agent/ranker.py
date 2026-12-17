@@ -6,8 +6,8 @@ import json
 from typing import Any
 
 from core.ai_router import ai_router
-from core.config import settings
 from core.db import analytics_db, sqlite_store
+from core.model_registry import get_model
 from core.models import TopicRankingBatch
 
 
@@ -55,7 +55,7 @@ def rank_pending_topics(limit: int = 15) -> list[dict[str, Any]]:
             res = ai_router.gemini_structured(
                 prompt=prompt,
                 schema_cls=TopicRankingBatch,
-                model=settings.gemini_fast_model,
+                model=get_model("fast"),
             )
             for item in res.rankings:
                 ranked_map[item.topic_id] = item.model_dump()

@@ -336,19 +336,19 @@ export default function CommercePage() {
     }
   }
 
-  async function handleSetupUniqueStore() {
-    setBusy("unique-store");
+  async function handleSetupShop() {
+    setBusy("set-shop");
     setNotice("");
     setError("");
     try {
-      const res = await apiFetch<{ shop_name: string; shop_url: string }>(
-        "/api/commerce/setup-uniquestorebd",
+      const res = await apiFetch<{ shop_name: string; shop_url: string; default_hashtags: string }>(
+        "/api/commerce/setup-shop",
         { method: "POST" }
       );
       setNotice(`Configured ${res.shop_name} (${res.shop_url}) defaults & Official Page slot.`);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Store setup failed");
+      setError(err instanceof Error ? err.message : "Shop setup failed");
     } finally {
       setBusy(null);
     }
@@ -372,11 +372,11 @@ export default function CommercePage() {
           type="button"
           variant="outline"
           disabled={busy !== null}
-          onClick={handleSetupUniqueStore}
+          onClick={handleSetupShop}
           className="min-h-[40px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs font-medium text-[#22D3EE] hover:bg-[#06B6D4]/20"
         >
           <ShoppingBag className="mr-1.5 h-3.5 w-3.5" />
-          Setup Unique Store BD
+          Setup Shop Defaults
         </Button>
       </div>
 
