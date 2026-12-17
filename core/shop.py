@@ -9,23 +9,27 @@ from __future__ import annotations
 import re
 
 from core.config import settings
-from core.db import sqlite_store
+from core.runtime import get_runtime_setting
+
+
+def get_studio_name(default: str = "") -> str:
+    return get_runtime_setting("STUDIO_NAME", settings.studio_name) or default or "Projukti Reels"
 
 
 def get_shop_name(default: str = "") -> str:
-    return sqlite_store.get_setting("SHOP_NAME", settings.shop_name) or default or "My Shop"
+    return get_runtime_setting("SHOP_NAME", settings.shop_name) or default or "My Shop"
 
 
 def get_shop_url(default: str = "") -> str:
-    return sqlite_store.get_setting("SHOP_URL", settings.shop_url) or default or ""
+    return get_runtime_setting("SHOP_URL", settings.shop_url) or default or ""
 
 
 def get_default_cta_keyword() -> str:
-    return sqlite_store.get_setting("DEFAULT_CTA_KEYWORD", settings.default_cta_keyword)
+    return get_runtime_setting("DEFAULT_CTA_KEYWORD", settings.default_cta_keyword)
 
 
 def get_default_hashtags() -> str:
-    return sqlite_store.get_setting("DEFAULT_HASHTAGS", settings.default_hashtags)
+    return get_runtime_setting("DEFAULT_HASHTAGS", settings.default_hashtags)
 
 
 def parse_hashtags(raw: str) -> list[str]:

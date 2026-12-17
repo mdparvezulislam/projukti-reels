@@ -17,7 +17,7 @@ from agent.scene_director import direct_script_scenes
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
-from core.shop import get_default_cta_keyword, get_shop_name
+from core.shop import get_default_cta_keyword, get_shop_name, get_studio_name
 from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -109,6 +109,7 @@ def render_scene_visuals(
         autoescape=select_autoescape(["html"]),
     )
     fonts = _resolve_fonts()
+    studio_name = get_studio_name()
     art_plan = direct_script_scenes(all_scenes, str(script.get("title") or ""), genre=genre)
     poster_bg_uri = (
         str(product_ctx["image_uri"]) if product_ctx and product_ctx.get("image_uri") else ""
@@ -168,7 +169,15 @@ def render_scene_visuals(
                                 utcnow_iso(),
                             ),
                         )
-                        rendered.append({"scene_id": int(scene["id"]), "visual_path": source_clip})
+                        rendered.append(
+                            {
+                                "scene_id": int(scene["id"]),
+                                "order_no": order_no,
+                                "visual_path": source_clip,
+                            }
+                        )
+                        if progress_cb:
+                            progress_cb(idx_s, len(scenes), f"Visuals {idx_s}/{len(scenes)}")
                         continue
 
                     if source_clip and Path(source_clip).exists():
@@ -219,6 +228,7 @@ def render_scene_visuals(
                         transparent_hud=transparent_hud,
                         clean_cinema=clean_cinema,
                         product=product_ctx,
+                        studio_name=studio_name,
                         art=art,
                     )
 
@@ -324,6 +334,7 @@ def render_scene_visuals(
                         hook=raw_hook[:115],
                         kicker=kicker,
                         watch_label=watch_label,
+                        studio_name=studio_name,
                     )
                     poster_html_path = out_dir / f"poster_{script_id}.html"
                     poster_png_path = out_dir / f"poster_{script_id}.png"

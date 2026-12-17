@@ -15,6 +15,7 @@ from core.config import settings
 from core.db import sqlite_store
 from core.model_registry import get_model
 from core.models import QCVisualInspection
+from core.runtime import get_runtime_int
 
 
 def _probe_video_streams(mp4_path: Path) -> dict[str, Any]:
@@ -87,7 +88,8 @@ def check_phash_duplicate(signature: str, render_id: int, script_id: int) -> tup
                 / len(current_hashes)
             )
             min_dist = min(min_dist, avg_dist)
-    return min_dist < settings.phash_max_distance, min_dist
+    max_dist = get_runtime_int("PHASH_MAX_DISTANCE", settings.phash_max_distance)
+    return min_dist < max_dist, min_dist
 
 
 def _audit_assets_copyright(script_id: int) -> tuple[bool, list[str]]:

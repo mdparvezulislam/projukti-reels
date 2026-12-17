@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from core.config import settings
-from core.db import sqlite_store
+from core.runtime import get_runtime_setting
 
 
 @dataclass(frozen=True)
@@ -30,16 +30,6 @@ class ModelSpec:
             if name and name not in out:
                 out.append(name)
         return tuple(out)
-
-
-def _resolve_setting(key: str, default: str) -> str:
-    db_val = sqlite_store.get_setting(key, "")
-    if db_val != "":
-        return db_val
-    env_val = getattr(settings, key.lower(), None)
-    if env_val is not None and str(env_val) != "":
-        return str(env_val)
-    return default
 
 
 # Role -> (SQLite/.env key, settings fallback attr, alias names)
@@ -62,7 +52,7 @@ _MODEL_ROLE_MAP: dict[str, tuple[str, str, tuple[str, ...]]] = {
 def get_model_spec(role: str) -> ModelSpec:
     """Return the primary + alias chain for a logical role."""
     key, default, aliases = _MODEL_ROLE_MAP[role]
-    primary = _resolve_setting(key, default)
+    primary = get_runtime_setting(key, default)
     return ModelSpec(primary=primary, aliases=aliases)
 
 
@@ -77,4 +67,4 @@ def get_model_chain(role: str) -> tuple[str, ...]:
 
 
 def ollama_base_url() -> str:
-    return _resolve_setting("OLLAMA_BASE_URL", settings.ollama_base_url)
+    return get_runtime_setting("OLLAMA_BASE_URL", settings.ollama_base_url)

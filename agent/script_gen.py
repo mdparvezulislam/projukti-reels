@@ -19,11 +19,13 @@ from core.models import (
     RemixMode,
     SceneDraft,
 )
+from core.runtime import get_runtime_int
 from core.shop import (
     get_default_cta_keyword,
     get_default_hashtags,
     get_shop_name,
     get_shop_url,
+    get_studio_name,
     parse_hashtags,
 )
 from engine.clipper import extract_reframed_clip, probe_video_info
@@ -185,6 +187,7 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
     """6-scene cinematic storyboard fallback when Gemini API key is not configured yet."""
     title_clean = smart_truncate(topic["title"], 78)
     angle_clean = smart_truncate(topic.get("recommended_angle") or topic["raw_text"], 115)
+    studio = get_studio_name()
 
     if language == "bn":
         return GeneratedScript(
@@ -254,7 +257,7 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
                     duration_sec=4.2,
                     narration_text="আপনার কাছে এই ফিচারটি কেমন লাগল, কমেন্টে জানান! আর প্রতিদিন এমন টেক আপডেট পেতে চ্যানেলটি ফলো করে রাখুন!",
                     on_screen_headline="আরো টেক টিপস চান?",
-                    on_screen_subtext="ফলো ও সাবস্ক্রাইব করুন • Projukti Reels",
+                    on_screen_subtext=f"ফলো ও সাবস্ক্রাইব করুন • {studio}",
                     template_type="cta_outro_card",
                     visual_prompt="minimalist dark tech studio outro",
                     use_broll=False,
@@ -330,7 +333,7 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
                 duration_sec=4.0,
                 narration_text="Would you switch to this workflow? Drop a comment and follow for daily tech breakdowns!",
                 on_screen_headline="STAY AHEAD",
-                on_screen_subtext="Subscribe • Projukti Reels",
+                on_screen_subtext=f"Subscribe • {studio}",
                 template_type="cta_outro_card",
                 visual_prompt="clean dark tech studio outro",
                 use_broll=False,
@@ -414,8 +417,9 @@ def _enforce_safety_constraints(
                 scene.use_broll = False
         total_dur += scene.duration_sec
 
-    if total_dur > settings.max_reel_seconds:
-        ratio = settings.max_reel_seconds / total_dur
+    max_reel_sec = max(15, get_runtime_int("MAX_REEL_SECONDS", settings.max_reel_seconds))
+    if total_dur > max_reel_sec:
+        ratio = max_reel_sec / total_dur
         for scene in script.scenes:
             scene.duration_sec = round(max(2.5, scene.duration_sec * ratio), 2)
 
@@ -1068,11 +1072,17 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
     target_count = max(4, min(8, len(scenes) or 6))
 
     upgraded: GeneratedScript | None = None
+    has_product = bool(script.get("product_id"))
     if ai_router.has_gemini():
         lang_txt = (
             "Authentic Bangladeshi Bangla podcast/storytelling cadence (warm, conversational, clear English tech words only where natural)."
             if lang == "bn"
             else "Crisp, high-retention creator English."
+        )
+        promo_rule = (
+            "4. Vary templates across scenes (hook_title_card, product_showcase_card, comparison_split_card, metric_counter_card, cta_outro_card) while preserving the product offer & comment CTA."
+            if has_product
+            else f"4. Vary templates across scenes (hook_title_card, news_headline_card, comparison_split_card, {'code_diff_card, metric_counter_card, ' if genre != 'story' else ''}cta_outro_card) and mix motions; NEVER use product_showcase_card or say 'Order Now'."
         )
         prompt = (
             f"Auto-perfect this existing {target_count}-scene {genre} Reel for maximum viewer retention and audio/visual harmony.\n"
@@ -1083,7 +1093,7 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
             f"1. Preserve the core topic/storyline cleanly while elevating emotional pacing and clarity.\n"
             f"2. Language: {lang_txt}\n"
             f"3. Return strictly {target_count} scenes (total 35-52s). Scene 1 must be hook_title_card (use_broll=false); final scene must be cta_outro_card.\n"
-            f"4. Vary templates across scenes (hook_title_card, news_headline_card, comparison_split_card, {'code_diff_card, metric_counter_card, ' if genre != 'story' else ''}cta_outro_card) and mix motions; NEVER use product_showcase_card or say 'Order Now'.\n"
+            f"{promo_rule}\n"
             f"5. Ensure every scene's narration_text ends cleanly with proper punctuation and natural pause cadence for TTS.\n"
         )
         try:
@@ -1091,7 +1101,7 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
                 prompt=prompt, schema_cls=GeneratedScript, model=get_model("script")
             )
             upgraded = _enforce_safety_constraints(
-                upgraded, has_product=bool(script.get("product_id"))
+                upgraded, has_product=has_product
             )
         except Exception:
             upgraded = None

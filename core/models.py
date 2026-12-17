@@ -389,6 +389,7 @@ class AutoPerfectRequest(BaseModel):
     """AI polish entire script (hooks, templates, Bangla voice pacing) and optionally render."""
 
     auto_render: bool = True
+    regenerate_voices: bool = True
     quality: RenderQuality = "ultra"
     tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None

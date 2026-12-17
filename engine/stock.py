@@ -49,22 +49,31 @@ def _record_asset(
     )
 
 
-def _fetch_pexels_vertical(query: str, out_dir: Path, scene_id: int) -> dict[str, Any] | None:
+def _fetch_pexels_vertical(
+    query: str,
+    out_dir: Path,
+    scene_id: int,
+    exclude_urls: set[str] | None = None,
+) -> dict[str, Any] | None:
     api_key = get_runtime_setting("PEXELS_API_KEY", settings.pexels_api_key)
     if not api_key:
         return None
 
+    seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
     queries = [query] + [q for q in FALLBACK_VIDEO_QUERIES if q != query]
     try:
         with httpx.Client(timeout=25.0, headers={"Authorization": api_key}) as client:
             for q in queries:
                 resp = client.get(
                     "https://api.pexels.com/videos/search",
-                    params={"query": q, "orientation": "portrait", "per_page": 4, "size": "medium"},
+                    params={"query": q, "orientation": "portrait", "per_page": 6, "size": "medium"},
                 )
                 resp.raise_for_status()
                 videos = resp.json().get("videos", [])
                 for vid in videos:
+                    vid_page = str(vid.get("url") or f"pexels://{vid.get('id')}")
+                    if vid_page in seen_urls:
+                        continue
                     files = sorted(
                         [f for f in vid.get("video_files", []) if f.get("file_type") == "video/mp4"],
                         key=lambda x: abs(int(x.get("width") or 0) - 1080),
@@ -72,6 +81,7 @@ def _fetch_pexels_vertical(query: str, out_dir: Path, scene_id: int) -> dict[str
                     if not files:
                         continue
                     dl_url = files[0]["link"]
+                    seen_urls.add(vid_page)
                     out_path = out_dir / f"pexels_{vid['id']}.mp4"
                     if not out_path.exists():
                         video_bytes = client.get(dl_url).content
@@ -308,11 +318,6 @@ def _fetch_open_stock_pack(
     return collected
 
 
-def _fetch_open_stock_broll(query: str, out_dir: Path, scene_id: int) -> dict[str, Any] | None:
-    pack = _fetch_open_stock_pack(query, out_dir, scene_id, max_images=1)
-    return pack[0] if pack else None
-
-
 def fetch_scene_broll_pack(
     scene: dict[str, Any],
     count: int = 3,
@@ -325,7 +330,9 @@ def fetch_scene_broll_pack(
     stock_dir.mkdir(parents=True, exist_ok=True)
     items: list[dict[str, Any]] = []
 
-    pexels = _fetch_pexels_vertical(scene["visual_prompt"], stock_dir, scene_id)
+    pexels = _fetch_pexels_vertical(
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+    )
     if pexels:
         items.append(pexels)
         return items
@@ -383,59 +390,3 @@ def fetch_scene_broll_pack(
         )
         items.append({"path": str(proc_path), "kind": "image", "license": "procedural_original"})
     return items
-
-
-def fetch_scene_broll(scene: dict[str, Any]) -> dict[str, Any]:
-    """Resolve copyright-safe videography/B-roll (Pexels MP4 -> Gemini Image -> Openverse/Wikimedia -> Studio)."""
-    scene_id = int(scene["id"])
-    stock_dir = settings.assets_dir / "stock" / f"script_{scene['script_id']}"
-    stock_dir.mkdir(parents=True, exist_ok=True)
-
-    pexels = _fetch_pexels_vertical(scene["visual_prompt"], stock_dir, scene_id)
-    if pexels:
-        return pexels
-
-    enable_img = get_runtime_setting(
-        "ENABLE_GEMINI_IMAGE", "true" if settings.enable_gemini_image else "false"
-    ).lower() in {"1", "true", "yes"}
-    if enable_img and ai_router.has_gemini():
-        img_path = stock_dir / f"nano_scene_{scene['order_no']:02d}.png"
-        try:
-            ai_router.gemini_generate_image(
-                prompt=(
-                    f"Cinematic 35mm shallow depth-of-field editorial photography, {scene['visual_prompt']}, "
-                    "dark studio lighting, rich realistic textures, no text, no logos, no watermarks, 9:16 vertical"
-                ),
-                out_path=img_path,
-                aspect_ratio="9:16",
-            )
-            _record_asset(
-                scene_id=scene_id,
-                asset_type="image",
-                path=img_path,
-                license_type="gemini_nano_banana_generated",
-                source_url=f"gemini://{get_model('image')}",
-            )
-            return {
-                "path": str(img_path),
-                "kind": "image",
-                "license": "gemini_nano_banana_generated",
-            }
-        except Exception:
-            pass
-
-    open_stock = _fetch_open_stock_broll(scene["visual_prompt"], stock_dir, scene_id)
-    if open_stock:
-        return open_stock
-
-    proc_path = _cinematic_studio_backdrop(
-        stock_dir / f"studio_scene_{scene['order_no']:02d}.png", seed_idx=int(scene["order_no"])
-    )
-    _record_asset(
-        scene_id=scene_id,
-        asset_type="image",
-        path=proc_path,
-        license_type="procedural_original",
-        source_url="local://cinematic-studio-backdrop",
-    )
-    return {"path": str(proc_path), "kind": "image", "license": "procedural_original"}

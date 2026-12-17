@@ -14,13 +14,35 @@ import httpx
 import yt_dlp
 from bs4 import BeautifulSoup
 
+from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
+from core.runtime import get_runtime_setting
 
-RSS_FEEDS = [
+DEFAULT_RSS_FEEDS: list[tuple[str, str]] = [
     ("theverge", "https://www.theverge.com/rss/index.xml"),
     ("techcrunch", "https://techcrunch.com/feed/"),
     ("hackernews", "https://hnrss.org/frontpage?count=20"),
 ]
+
+
+def _get_rss_feeds() -> list[tuple[str, str]]:
+    """Resolve RSS feeds dynamically from RSS_FEEDS_JSON setting or defaults."""
+    raw = get_runtime_setting("RSS_FEEDS_JSON", settings.rss_feeds_json).strip()
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            feeds: list[tuple[str, str]] = []
+            for item in parsed:
+                if isinstance(item, (list, tuple)) and len(item) >= 2:
+                    src = str(item[0]).strip()
+                    url = str(item[1]).strip()
+                    if src and url.startswith("http"):
+                        feeds.append((src, url))
+            if feeds:
+                return feeds
+        except Exception:
+            pass
+    return DEFAULT_RSS_FEEDS
 
 HOOK_POWER_WORDS = {
     "ai", "agent", "gemini", "claude", "openai", "apple", "m1", "mac", "free",
@@ -75,7 +97,7 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
     word_rows: list[tuple[Any, ...]] = []
 
     with httpx.Client(timeout=15.0, follow_redirects=True, headers={"User-Agent": "ProjuktiReels/1.0"}) as client:
-        for source, url in RSS_FEEDS:
+        for source, url in _get_rss_feeds():
             try:
                 resp = client.get(url)
                 resp.raise_for_status()
@@ -167,8 +189,13 @@ def _parse_json3_subtitles(raw_json: str) -> str:
         return ""
 
 
-def scrape_youtube_subtitles(search_query: str = "tech news ai shorts", max_videos: int = 3) -> dict[str, int]:
+def scrape_youtube_subtitles(search_query: str | None = None, max_videos: int = 3) -> dict[str, int]:
     """Download ONLY subtitle/transcript metadata via yt-dlp (never video footage) into DuckDB."""
+    effective_query = (
+        search_query
+        or get_runtime_setting("YOUTUBE_SCRAPE_QUERY", settings.youtube_scrape_query)
+        or "tech news ai shorts"
+    )
     saved_subs = 0
     word_rows: list[tuple[Any, ...]] = []
 
@@ -187,7 +214,7 @@ def scrape_youtube_subtitles(search_query: str = "tech news ai shorts", max_vide
         }
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                target = search_query if search_query.startswith("http") else f"ytsearch{max_videos}:{search_query}"
+                target = effective_query if effective_query.startswith("http") else f"ytsearch{max_videos}:{effective_query}"
                 info = ydl.extract_info(target, download=True)
         except Exception:
             return {"subtitles_saved": 0, "word_candidates_added": 0}

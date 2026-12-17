@@ -60,6 +60,7 @@ from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.events import job_events
 from core.model_registry import get_model
+from core.runtime import SECRET_KEYS, get_effective_settings, get_runtime_setting
 from core.models import (
     AddSceneRequest,
     AutoPerfectRequest,
@@ -91,17 +92,21 @@ from core.shop import (
     get_default_hashtags,
     get_shop_name,
     get_shop_url,
+    get_studio_name,
     parse_hashtags,
 )
 from engine.tts import synthesize_scene_audio, synthesize_script_audio
 from engine.visuals import render_scene_visuals
 
-SECRET_KEYS = {
-    "GEMINI_API_KEY",
-    "PEXELS_API_KEY",
-    "YOUTUBE_REFRESH_TOKEN",
-    "META_PAGE_ACCESS_TOKEN",
-}
+
+def _cors_origins() -> list[str]:
+    base = ["http://127.0.0.1:3000", "http://localhost:3000"]
+    extra = [
+        o.strip()
+        for o in get_runtime_setting("CORS_ORIGINS", settings.cors_origins).split(",")
+        if o.strip()
+    ]
+    return list(dict.fromkeys([*base, *extra]))
 
 
 @asynccontextmanager
@@ -117,7 +122,8 @@ app = FastAPI(title="Projukti Reels Studio API", version="0.1.0", lifespan=lifes
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:3000", "http://localhost:3000"],
+    allow_origins=_cors_origins(),
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -126,15 +132,17 @@ app.add_middleware(
 
 @app.get("/", include_in_schema=False)
 def root(request: Request):
+    host = request.url.hostname or "127.0.0.1"
+    dash_url = f"http://{host}:3000/queue"
     accept = request.headers.get("accept", "")
     if "text/html" in accept:
-        return RedirectResponse(url="http://127.0.0.1:3000/queue", status_code=307)
+        return RedirectResponse(url=dash_url, status_code=307)
     return JSONResponse(
         {
             "status": "ok",
-            "service": "Projukti Reels Studio API",
-            "dashboard_url": "http://127.0.0.1:3000/queue",
-            "docs_url": "http://127.0.0.1:8000/docs",
+            "service": f"{get_studio_name()} Studio API",
+            "dashboard_url": dash_url,
+            "docs_url": f"{str(request.base_url).rstrip('/')}/docs",
         }
     )
 
@@ -148,9 +156,27 @@ def favicon():
 def health() -> dict[str, Any]:
     return {
         "status": "ok",
+        "studio_name": get_studio_name(),
         "ffmpeg_available": shutil.which("ffmpeg") is not None,
         "gemini_configured": ai_router.has_gemini(),
         "ollama": ai_router.ollama_status(),
+        "models": {
+            "script": get_model("script"),
+            "fast": get_model("fast"),
+            "vision": get_model("vision"),
+            "ollama": get_model("ollama"),
+        },
+        "defaults": {
+            "studio_name": get_studio_name(),
+            "shop_name": get_shop_name(),
+            "shop_url": get_shop_url(),
+            "default_cta_keyword": get_default_cta_keyword(),
+            "default_hashtags": get_default_hashtags(),
+            "language": get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language),
+            "tts_provider": get_runtime_setting("DEFAULT_TTS_PROVIDER", settings.default_tts_provider),
+            "active_voice": get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice),
+            "publish_mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
+        },
         "analytics": analytics_db.corpus_stats(),
         "counts": {
             "topics": sqlite_store.query_one("SELECT COUNT(*) AS c FROM topics")["c"],
@@ -1103,7 +1129,7 @@ def test_destination_token(dest_id: int) -> dict[str, Any]:
     page_id = str(row.get("external_id") or "").strip()
     if not token or not page_id:
         raise HTTPException(status_code=400, detail="Page ID and Page Access Token are required.")
-    version = settings.meta_graph_version or "v27.0"
+    version = get_runtime_setting("META_GRAPH_VERSION", settings.meta_graph_version) or "v27.0"
     import httpx
 
     try:
@@ -1527,6 +1553,7 @@ def cancel_job(job_id: int) -> dict[str, Any]:
         "UPDATE jobs SET status = 'failed', stage_label = 'Cancelled by user', logs = logs || '\nCancelled by user', updated_at = ? WHERE id = ? AND status IN ('queued', 'running')",
         (utcnow_iso(), job_id),
     )
+    job_events.notify()
     return {"cancelled": True, "job_id": job_id}
 
 
@@ -1547,6 +1574,7 @@ def clear_jobs(include_queued: bool = True) -> dict[str, Any]:
         sqlite_store.execute("DELETE FROM jobs WHERE status IN ('completed', 'failed', 'queued')")
     else:
         sqlite_store.execute("DELETE FROM jobs WHERE status IN ('completed', 'failed')")
+    job_events.notify()
     return {"cleared": True}
 
 
@@ -1600,7 +1628,21 @@ def remove_voice_profile(voice_id: str) -> dict[str, Any]:
 
 @app.get("/api/settings")
 def get_settings() -> dict[str, Any]:
-    return sqlite_store.get_all_settings(mask_secrets=True)
+    return get_effective_settings(mask_secrets=True, store=sqlite_store)
+
+
+@app.delete("/api/settings/{key}")
+def reset_setting(key: str) -> dict[str, Any]:
+    """Delete a SQLite setting override so it falls back dynamically to .env / default."""
+    sqlite_store.execute("DELETE FROM settings WHERE key = ?", (key,))
+    if key in {
+        "GEMINI_API_KEY",
+        "GEMINI_TTS_MODEL",
+        "GEMINI_TTS31_MODEL",
+        "GEMINI_TTS_LIVE_MODEL",
+    }:
+        ai_router.clear_tts_cooldown()
+    return get_effective_settings(mask_secrets=True, store=sqlite_store)
 
 
 @app.put("/api/settings")
@@ -1610,6 +1652,25 @@ def update_settings(req: SettingsUpdateRequest) -> dict[str, Any]:
         if key in SECRET_KEYS and ("••••" in val or "..." in val):
             continue
         sqlite_store.set_setting(key, val, is_secret=(key in SECRET_KEYS))
-        if key in {"GEMINI_API_KEY", "GEMINI_TTS_MODEL"}:
+        if key in {
+            "GEMINI_API_KEY",
+            "GEMINI_TTS_MODEL",
+            "GEMINI_TTS31_MODEL",
+            "GEMINI_TTS_LIVE_MODEL",
+        }:
             ai_router.clear_tts_cooldown()
-    return sqlite_store.get_all_settings(mask_secrets=True)
+    return get_effective_settings(mask_secrets=True, store=sqlite_store)
+
+
+@app.delete("/api/settings/{key}")
+def reset_setting(key: str) -> dict[str, Any]:
+    """Delete a SQLite setting override so it falls back dynamically to .env / default."""
+    sqlite_store.execute("DELETE FROM settings WHERE key = ?", (key,))
+    if key in {
+        "GEMINI_API_KEY",
+        "GEMINI_TTS_MODEL",
+        "GEMINI_TTS31_MODEL",
+        "GEMINI_TTS_LIVE_MODEL",
+    }:
+        ai_router.clear_tts_cooldown()
+    return get_effective_settings(mask_secrets=True, store=sqlite_store)

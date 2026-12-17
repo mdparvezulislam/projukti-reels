@@ -1,0 +1,179 @@
+"""Unified dynamic runtime configuration resolver & studio settings schema.
+
+Every configuration value resolves dynamically at call time in priority order:
+  1. SQLite `settings` table override (editable live in Dashboard Settings)
+  2. `.env` / environment variable (`core.config.settings`)
+  3. Built-in default
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from core.config import settings
+from core.db import sqlite_store
+
+
+@dataclass(frozen=True)
+class SettingFieldSpec:
+    """Declarative metadata for a runtime-configurable studio setting."""
+
+    key: str
+    label: str
+    group: str  # ai | voice | publish | models | sources
+    secret: bool = False
+    placeholder: str = ""
+    options: tuple[str, ...] = ()
+    multiline: bool = False
+
+
+SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
+    # AI & Pipeline Controls
+    SettingFieldSpec("GEMINI_API_KEY", "Gemini API Key", "ai", secret=True, placeholder="AIza..."),
+    SettingFieldSpec("OLLAMA_BASE_URL", "Ollama Base URL", "ai", placeholder="http://127.0.0.1:11434"),
+    SettingFieldSpec("OLLAMA_MODEL", "Local Ollama Model (8GB M1)", "ai", placeholder="qwen3.5:4b"),
+    SettingFieldSpec("PEXELS_API_KEY", "Pexels API Key (Optional B-Roll)", "ai", secret=True),
+    SettingFieldSpec("ENABLE_GEMINI_IMAGE", "Enable Gemini Nano Banana Images", "ai", options=("false", "true")),
+    SettingFieldSpec("ENABLE_GEMINI_OMNI", "Enable Gemini Omni Video Hook", "ai", options=("false", "true")),
+    SettingFieldSpec("ENABLE_LYRIA_BGM", "Enable Lyria Custom BGM", "ai", options=("false", "true")),
+    SettingFieldSpec("MAX_REEL_SECONDS", "Max Reel Duration (Seconds)", "ai", placeholder="58"),
+    SettingFieldSpec("PHASH_MAX_DISTANCE", "pHash Duplicate Guard Threshold", "ai", placeholder="6"),
+    # Voice & Language
+    SettingFieldSpec("DEFAULT_LANGUAGE", "Default Language", "voice", options=("bn", "en")),
+    SettingFieldSpec("DEFAULT_TTS_PROVIDER", "Default TTS Provider", "voice", options=("auto", "gemini", "piper", "edge")),
+    SettingFieldSpec("DEFAULT_GEMINI_VOICE", "Active Gemini Voice ID", "voice", placeholder="Puck"),
+    SettingFieldSpec("DEFAULT_VOICE_BN", "Bangla Edge-TTS Fallback Voice", "voice", placeholder="bn-BD-NabanitaNeural"),
+    SettingFieldSpec("DEFAULT_VOICE_EN", "English Edge-TTS Fallback Voice", "voice", placeholder="en-US-GuyNeural"),
+    # Brand, Shop & Publishing
+    SettingFieldSpec("STUDIO_NAME", "Studio Brand Name", "publish", placeholder="Projukti Reels"),
+    SettingFieldSpec("SHOP_NAME", "Store / Brand Name", "publish", placeholder="My Shop"),
+    SettingFieldSpec("SHOP_URL", "Store / Website Domain", "publish", placeholder="https://yourstore.example/"),
+    SettingFieldSpec("DEFAULT_CTA_KEYWORD", "Default Order Comment Keyword", "publish", placeholder="DAM"),
+    SettingFieldSpec("DEFAULT_HASHTAGS", "Default Brand Hashtags", "publish", placeholder="#Reels #Bangladesh #Viral"),
+    SettingFieldSpec("PUBLISH_MODE", "Publish Mode", "publish", options=("sandbox", "live")),
+    SettingFieldSpec("TIMEZONE", "Studio Timezone", "publish", placeholder="Asia/Dhaka"),
+    SettingFieldSpec("SCHEDULE_HOURS", "Daily Schedule Slots (HH:MM)", "publish", placeholder="11:00,21:00"),
+    SettingFieldSpec("FACEBOOK_COOKIES_PATH", "Facebook Cookies File Path", "publish"),
+    SettingFieldSpec("META_PAGE_ID", "Facebook Page ID", "publish"),
+    SettingFieldSpec("META_PAGE_ACCESS_TOKEN", "Facebook Page Access Token", "publish", secret=True),
+    SettingFieldSpec("META_GRAPH_VERSION", "Meta Graph API Version", "publish", placeholder="v27.0"),
+    SettingFieldSpec("YOUTUBE_CLIENT_SECRETS_PATH", "YouTube client_secret.json Path", "publish"),
+    SettingFieldSpec("YOUTUBE_REFRESH_TOKEN", "YouTube OAuth Refresh Token", "publish", secret=True),
+    # Model Overrides (Dynamic Registry)
+    SettingFieldSpec("GEMINI_SCRIPT_MODEL", "Script Storyboard Model", "models", placeholder="gemini-3.5-flash-lite"),
+    SettingFieldSpec("GEMINI_FAST_MODEL", "Fast Ranker & Copy Model", "models", placeholder="gemini-3.5-flash-lite"),
+    SettingFieldSpec("GEMINI_VISION_MODEL", "Multimodal Vision / Hook Model", "models", placeholder="gemini-4-hydrogen"),
+    SettingFieldSpec("GEMINI_DECISION_MODEL", "Calibrated QC Decision Model", "models", placeholder="gemini-decision-1"),
+    SettingFieldSpec("GEMINI_TRANSCRIBE_MODEL", "Audio Transcription Model", "models", placeholder="gemini-3.5-transcribe"),
+    SettingFieldSpec("GEMINI_TTS_MODEL", "Expressive TTS Model", "models", placeholder="gemini-3.8-flash-tts"),
+    SettingFieldSpec("GEMINI_TTS31_MODEL", "Studio Acting TTS Model", "models", placeholder="gemini-3.1-flash-tts-preview"),
+    SettingFieldSpec("GEMINI_TTS_LIVE_MODEL", "Realtime Live Audio Model", "models", placeholder="gemini-4-live"),
+    SettingFieldSpec("GEMINI_IMAGE_MODEL", "Image Generation Model", "models", placeholder="gemini-nano-banana-2.1"),
+    SettingFieldSpec("GEMINI_VIDEO_MODEL", "Video Clip Generation Model", "models", placeholder="gemini-omni-1.2-flash"),
+    SettingFieldSpec("GEMINI_MUSIC_MODEL", "BGM Generation Model", "models", placeholder="lyria-3.5"),
+    # Sources & Network
+    SettingFieldSpec("YOUTUBE_SCRAPE_QUERY", "YouTube Subtitle Mining Query", "sources", placeholder="tech news ai shorts"),
+    SettingFieldSpec(
+        "RSS_FEEDS_JSON",
+        "Custom RSS Feeds JSON ([[\"name\",\"url\"],...])",
+        "sources",
+        placeholder='[["theverge","https://www.theverge.com/rss/index.xml"]]',
+        multiline=True,
+    ),
+    SettingFieldSpec("CORS_ORIGINS", "Extra Allowed CORS Origins (comma-separated)", "sources", placeholder="http://127.0.0.1:3000"),
+)
+
+SECRET_KEYS: set[str] = {s.key for s in SETTINGS_SCHEMA if s.secret}
+
+
+def _stringify_env_val(val: Any) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    return str(val)
+
+
+def get_runtime_setting(key: str, default: str = "") -> str:
+    """Resolve setting from SQLite overrides first, then environment settings."""
+    db_val = sqlite_store.get_setting(key, "")
+    if db_val != "":
+        return db_val
+    env_val = getattr(settings, key.lower(), None)
+    if env_val is not None:
+        s_val = _stringify_env_val(env_val)
+        if s_val != "":
+            return s_val
+    return default
+
+
+def get_runtime_bool(key: str, default: bool = False) -> bool:
+    raw = get_runtime_setting(key, "true" if default else "false").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def get_runtime_int(key: str, default: int = 0) -> int:
+    raw = get_runtime_setting(key, str(default)).strip()
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def mask_secret(val: str) -> str:
+    if not val:
+        return ""
+    return f"{val[:4]}...{val[-4:]}" if len(val) > 8 else "••••••••"
+
+
+def get_effective_settings(mask_secrets: bool = True, store: Any | None = None) -> dict[str, Any]:
+    """Merge SQLite overrides with .env/Settings defaults and declarative UI schema."""
+    active_store = store or sqlite_store
+    db_map = active_store.get_all_settings(mask_secrets=False)
+    result: dict[str, Any] = {}
+
+    for spec in SETTINGS_SCHEMA:
+        db_entry = db_map.get(spec.key)
+        if db_entry and db_entry.get("value", "") != "":
+            raw_val = str(db_entry["value"])
+            source = "db"
+            updated_at = str(db_entry.get("updated_at") or "")
+        else:
+            env_attr = getattr(settings, spec.key.lower(), None)
+            raw_val = _stringify_env_val(env_attr)
+            source = "env" if raw_val != "" else "default"
+            updated_at = ""
+
+        display_val = mask_secret(raw_val) if (mask_secrets and spec.secret and raw_val) else raw_val
+        spec_dict = asdict(spec)
+        spec_dict["options"] = list(spec.options)
+        result[spec.key] = {
+            "value": display_val,
+            "is_secret": spec.secret,
+            "updated_at": updated_at,
+            "source": source,
+            **spec_dict,
+        }
+
+    # Include any custom DB settings not in schema (excluding internal autopilot markers)
+    for k, row in db_map.items():
+        if k in result or k.startswith("AUTOPILOT_FIRED_"):
+            continue
+        is_sec = bool(row.get("is_secret")) or k in SECRET_KEYS
+        raw_val = str(row.get("value") or "")
+        result[k] = {
+            "value": mask_secret(raw_val) if (mask_secrets and is_sec and raw_val) else raw_val,
+            "is_secret": is_sec,
+            "updated_at": str(row.get("updated_at") or ""),
+            "source": "db",
+            "key": k,
+            "label": k,
+            "group": "sources",
+            "secret": is_sec,
+            "placeholder": "",
+            "options": [],
+            "multiline": False,
+        }
+
+    return result

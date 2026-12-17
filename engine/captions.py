@@ -289,7 +289,6 @@ def build_caption_overlay_concat(
     }}
     .active {{
       color: #FACC15;
-    }}
       text-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
     }}
     """

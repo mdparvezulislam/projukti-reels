@@ -613,7 +613,11 @@ def sync_facebook_insights(limit: int = 25) -> dict[str, Any]:
     default_token = get_runtime_setting("META_PAGE_ACCESS_TOKEN", settings.meta_page_access_token)
     synced = 0
     errors: list[str] = []
-    tz = ZoneInfo(settings.timezone)
+    tz_name = get_runtime_setting("TIMEZONE", settings.timezone) or "Asia/Dhaka"
+    try:
+        tz = ZoneInfo(tz_name)
+    except Exception:
+        tz = ZoneInfo("Asia/Dhaka")
 
     with httpx.Client(timeout=20.0) as client:
         for pub in pubs:

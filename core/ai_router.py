@@ -19,24 +19,13 @@ from google.genai import types
 from pydantic import BaseModel
 
 from core.config import settings
-from core.db import sqlite_store
 from core.model_registry import get_model, ollama_base_url
+from core.runtime import get_runtime_setting
 
 T = TypeVar("T", bound=BaseModel)
 
 # Ensures heavy local memory stages (Ollama, mlx-whisper, Playwright+FFmpeg) run sequentially on 8GB M1.
 heavy_stage_lock = threading.Lock()
-
-
-def get_runtime_setting(key: str, default: str = "") -> str:
-    """Resolve setting from SQLite overrides first, then environment settings."""
-    db_val = sqlite_store.get_setting(key, "")
-    if db_val != "":
-        return db_val
-    env_val = getattr(settings, key.lower(), None)
-    if env_val is not None and str(env_val) != "":
-        return str(env_val)
-    return default
 
 
 class AIRouter:

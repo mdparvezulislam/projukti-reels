@@ -59,15 +59,19 @@ class Settings(BaseSettings):
     meta_page_id: str = ""
     meta_page_access_token: str = ""
     meta_graph_version: str = "v27.0"
-    auto_publish_enabled: bool = False
     schedule_hours: str = "11:00,21:00"
     timezone: str = "Asia/Dhaka"
 
-    # E-Commerce / Shop (generalized; overridable via SQLite settings)
+    # E-Commerce / Shop & Studio Branding (generalized; overridable via SQLite settings)
+    studio_name: str = "Projukti Reels"
     shop_name: str = "My Shop"
     shop_url: str = ""
     default_cta_keyword: str = ""
     default_hashtags: str = "#Reels #Bangladesh #Viral #Offer"
+
+    # Scraping & Feed Discovery (overridable via SQLite settings)
+    youtube_scrape_query: str = "tech news ai shorts"
+    rss_feeds_json: str = ""
 
     # Defaults
     default_language: Literal["bn", "en"] = "bn"
@@ -75,13 +79,13 @@ class Settings(BaseSettings):
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
     default_gemini_voice: str = "voice_f12qf5t2ud2z"
-    target_resolution: str = "1080x1920"
     max_reel_seconds: int = 58
     phash_max_distance: int = 6
 
-    # Server
+    # Server & CORS
     api_host: str = "127.0.0.1"
     api_port: int = 8000
+    cors_origins: str = ""
 
 
 settings = Settings()

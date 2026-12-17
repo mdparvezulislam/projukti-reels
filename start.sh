@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PID_DIR="$ROOT_DIR/out/pids"
 LOG_DIR="$ROOT_DIR/out/logs"
-API_PORT=8000
+API_PORT="${API_PORT:-8000}"
 WEB_PORT=3000
 OLLAMA_PORT=11434
 
@@ -81,6 +81,12 @@ if [[ ! -f "$ROOT_DIR/db/projukti.db" ]]; then
   (cd "$ROOT_DIR" && uv run python -m scripts.init_db)
 fi
 
+# Keep the health-check port in sync with Settings (.env / API_PORT)
+resolved_port="$(cd "$ROOT_DIR" && uv run python -c 'from core.config import settings; print(settings.api_port)' 2>/dev/null || true)"
+if [[ -n "$resolved_port" ]]; then
+  API_PORT="$resolved_port"
+fi
+
 if is_port_listening "$OLLAMA_PORT"; then
   echo "Ollama already running on http://127.0.0.1:$OLLAMA_PORT"
 elif command -v ollama >/dev/null 2>&1; then
@@ -98,7 +104,7 @@ if is_port_listening "$API_PORT"; then
 else
   echo "Starting FastAPI backend on http://127.0.0.1:$API_PORT ..."
   spawn_detached "$ROOT_DIR" "$LOG_DIR/api.log" "$PID_DIR/api.pid" \
-    uv run uvicorn api.main:app --host 127.0.0.1 --port "$API_PORT"
+    uv run python -m api.serve
   wait_for_url "http://127.0.0.1:$API_PORT/api/health" "FastAPI backend" 20 || {
     tail -n 30 "$LOG_DIR/api.log" || true
     exit 1

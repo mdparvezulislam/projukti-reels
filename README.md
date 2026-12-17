@@ -20,10 +20,16 @@ Edit `.env` (copied from `.env.example`) to add your `GEMINI_API_KEY`, optional 
 
 Or run them manually in separate terminals:
 ```bash
-uv run uvicorn api.main:app --host 127.0.0.1 --port 8000
+uv run python -m api.serve          # host/port from .env (API_HOST / API_PORT)
 cd dashboard && pnpm dev
 ```
 Open `http://127.0.0.1:3000`.
+
+Production / pre-flight gate:
+```bash
+./start.sh --prod    # Next.js production build + next start
+./start.sh --check   # ruff + pytest + eslint + tsc, then boot
+```
 
 ### 4. CLI Pipeline Run (Optional)
 ```bash

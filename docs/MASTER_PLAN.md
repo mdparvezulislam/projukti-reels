@@ -149,3 +149,14 @@
 - **Phase 4 — FastAPI Backend & Async Worker:** REST + SSE API, SQLite job queue runner, APScheduler cron slots, `publisher.py` (YouTube Data API v3 + Meta Graph API v27.0 + Sandbox mode).
 - **Phase 5 — Next.js 16 Studio Dashboard:** `DESIGN.md`, Next.js 16 + Tailwind v4 + `shadcn/ui`, all routes (`/queue`, `/studio/[id]`, `/renders`, `/publish`, `/analytics`, `/settings`), responsive 320px–1920px.
 - **Phase 6 — End-to-End Verification & Polish:** `pytest` suite, live end-to-end sample Bangla tech reel render + `ffprobe` check, `pnpm build`/`lint`/`tsc`, Playwright MCP real-browser QA across mobile & desktop.
+- **Phase 7 — Studio Hardening Upgrades (complete):**
+  - `core/model_registry.py` — single alias registry (`get_model('script'|'image'|'tts'|'music'|...)`) with an ordered fallback chain, so upstream Gemini/Ollama renames are a one-line change instead of a repo-wide hunt.
+  - `core/shop.py` — commerce brand (name, domain, CTA keyword, hashtags) generalized out of Unique Store BD/DAM into SQLite settings + `.env`, so any store can run the same pipeline.
+  - Same-script pHash duplicate bypass — re-renders of one script are no longer blocked as "duplicates" while cross-script guards stay strict.
+  - `api/worker.py` multi-track worker pool — non-RAM-bound jobs (publish, sync, QC) run in parallel while render/TTS stay serialized under `heavy_stage_lock`.
+  - `POST /api/render/batch` — queue many QC-passed scripts in one call.
+  - `core/events.py` + `/api/jobs/stream` SSE — dashboard live-jobs bar updates without polling.
+  - DuckDB A/B hook variant tracking — `reach_metrics.hook_variant` + `ingest_group` columns, `by_variant` breakout in `/api/analytics` and the Analytics page, so competing hooks for the same source video compare on reach.
+  - `ENABLE_LYRIA_BGM` — now functional: a Lyria 3.5 cinematic bed is generated once per day into `assets/bgm/generated/` and preferred for render mixing.
+  - Dead code removed (`fetch_scene_broll`, `_fetch_open_stock_broll`, unused `AUTO_PUBLISH_ENABLED` / `TARGET_RESOLUTION` knobs).
+  - `start.sh --prod/--check` — production run path plus a ruff + pytest + eslint + tsc pre-flight gate.

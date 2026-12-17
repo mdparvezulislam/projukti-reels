@@ -49,7 +49,7 @@
 {% block body %}
   <div class="ae-hook-wrap">
     <div class="ae-brand-chip">
-      <span>{% if product and product.brand_name %}{{ product.brand_name }}{% elif genre == 'story' %}STORY HIGHLIGHT{% else %}PROJUKTI REELS{% endif %}</span>
+      <span>{% if product and product.brand_name %}{{ product.brand_name }}{% elif genre == 'story' %}STORY HIGHLIGHT{% else %}{{ (studio_name or 'PROJUKTI REELS') | upper }}{% endif %}</span>
       {% if product and product.offer_price %}
         <span>• {{ product.offer_price }} {{ product.currency }}</span>
       {% endif %}

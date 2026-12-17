@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -228,57 +229,60 @@ def extract_reframed_clip(
         seg_wavs: list[Path] = []
         tmp_dir = out_mp4.parent / f"_segs_{out_mp4.stem}"
         tmp_dir.mkdir(parents=True, exist_ok=True)
-        for idx, (s_t, e_t) in enumerate(intervals[:12]):
-            seg_mp4 = tmp_dir / f"seg_{idx:02d}.mp4"
-            dur = max(0.45, e_t - s_t)
-            cmd = ["ffmpeg", "-y", "-ss", f"{s_t:.3f}", "-t", f"{dur:.3f}", "-i", str(source_video)]
-            speed_chain = f",setpts=PTS/{speed:.3f}" if abs(speed - 1.0) > 0.01 else ""
-            if "[" in vf_base:
-                cmd.extend(["-filter_complex", f"[0:v]{vf_base}{speed_chain}[vout]", "-map", "[vout]"])
-            else:
-                cmd.extend(["-vf", f"{vf_base}{speed_chain}", "-map", "0:v:0"])
-            cmd.extend(["-an", "-c:v", "h264_videotoolbox", "-b:v", "10M", "-pix_fmt", "yuv420p", str(seg_mp4)])
-            subprocess.run(cmd, capture_output=True, check=True)
-            seg_files.append(seg_mp4)
+        try:
+            for idx, (s_t, e_t) in enumerate(intervals[:12]):
+                seg_mp4 = tmp_dir / f"seg_{idx:02d}.mp4"
+                dur = max(0.45, e_t - s_t)
+                cmd = ["ffmpeg", "-y", "-ss", f"{s_t:.3f}", "-t", f"{dur:.3f}", "-i", str(source_video)]
+                speed_chain = f",setpts=PTS/{speed:.3f}" if abs(speed - 1.0) > 0.01 else ""
+                if "[" in vf_base:
+                    cmd.extend(["-filter_complex", f"[0:v]{vf_base}{speed_chain}[vout]", "-map", "[vout]"])
+                else:
+                    cmd.extend(["-vf", f"{vf_base}{speed_chain}", "-map", "0:v:0"])
+                cmd.extend(["-an", "-c:v", "h264_videotoolbox", "-b:v", "10M", "-pix_fmt", "yuv420p", str(seg_mp4)])
+                subprocess.run(cmd, capture_output=True, check=True)
+                seg_files.append(seg_mp4)
 
-            if keep_audio and has_audio:
-                seg_wav = tmp_dir / f"seg_{idx:02d}.wav"
-                a_flt = f"atempo={speed:.3f}," if abs(speed - 1.0) > 0.01 else ""
-                subprocess.run(
-                    [
-                        "ffmpeg", "-y", "-ss", f"{s_t:.3f}", "-t", f"{dur:.3f}", "-i", str(source_video),
-                        "-vn", "-af", f"{a_flt}aresample=44100", "-ac", "2", "-c:a", "pcm_s16le", str(seg_wav),
-                    ],
-                    capture_output=True,
-                    check=True,
-                )
-                seg_wavs.append(seg_wav)
+                if keep_audio and has_audio:
+                    seg_wav = tmp_dir / f"seg_{idx:02d}.wav"
+                    a_flt = f"atempo={speed:.3f}," if abs(speed - 1.0) > 0.01 else ""
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y", "-ss", f"{s_t:.3f}", "-t", f"{dur:.3f}", "-i", str(source_video),
+                            "-vn", "-af", f"{a_flt}aresample=44100", "-ac", "2", "-c:a", "pcm_s16le", str(seg_wav),
+                        ],
+                        capture_output=True,
+                        check=True,
+                    )
+                    seg_wavs.append(seg_wav)
 
-        v_list = tmp_dir / "v_list.txt"
-        v_list.write_text("\n".join(f"file '{p.resolve()}'" for p in seg_files), encoding="utf-8")
-        subprocess.run(
-            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(v_list), "-c", "copy", str(out_mp4)],
-            capture_output=True,
-            check=True,
-        )
-
-        audio_wav: Path | None = None
-        if keep_audio and has_audio and seg_wavs:
-            audio_wav = out_mp4.with_suffix(".wav")
-            a_list = tmp_dir / "a_list.txt"
-            a_list.write_text("\n".join(f"file '{p.resolve()}'" for p in seg_wavs), encoding="utf-8")
-            master_af = (
-                "highpass=f=85,afftdn=nf=-22,equalizer=f=200:t=q:w=1.2:g=2.4,"
-                "equalizer=f=3200:t=q:w=1.5:g=2.0,acompressor=threshold=-18dB:ratio=2.6:attack=10:release=120,aresample=44100"
-                if master_voice
-                else "aresample=44100"
-            )
+            v_list = tmp_dir / "v_list.txt"
+            v_list.write_text("\n".join(f"file '{p.resolve()}'" for p in seg_files), encoding="utf-8")
             subprocess.run(
-                ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list), "-af", master_af, "-c:a", "pcm_s16le", str(audio_wav)],
+                ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(v_list), "-c", "copy", str(out_mp4)],
                 capture_output=True,
                 check=True,
             )
-        return out_mp4, audio_wav
+
+            audio_wav: Path | None = None
+            if keep_audio and has_audio and seg_wavs:
+                audio_wav = out_mp4.with_suffix(".wav")
+                a_list = tmp_dir / "a_list.txt"
+                a_list.write_text("\n".join(f"file '{p.resolve()}'" for p in seg_wavs), encoding="utf-8")
+                master_af = (
+                    "highpass=f=85,afftdn=nf=-22,equalizer=f=200:t=q:w=1.2:g=2.4,"
+                    "equalizer=f=3200:t=q:w=1.5:g=2.0,acompressor=threshold=-18dB:ratio=2.6:attack=10:release=120,aresample=44100"
+                    if master_voice
+                    else "aresample=44100"
+                )
+                subprocess.run(
+                    ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list), "-af", master_af, "-c:a", "pcm_s16le", str(audio_wav)],
+                    capture_output=True,
+                    check=True,
+                )
+            return out_mp4, audio_wav
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
     audio_wav = None
     if keep_audio and has_audio:

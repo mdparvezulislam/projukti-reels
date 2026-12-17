@@ -7,10 +7,12 @@ import shutil
 import subprocess
 import uuid
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
-from core.ai_router import heavy_stage_lock
+from core.ai_router import ai_router, get_runtime_setting, heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
 from engine.captions import build_ass_subtitles, build_caption_overlay_concat
@@ -66,8 +68,43 @@ def _zoompan_filter(motion: str, frames: int) -> str:
     )
 
 
+def _lyria_bgm_enabled() -> bool:
+    return get_runtime_setting(
+        "ENABLE_LYRIA_BGM", "true" if settings.enable_lyria_bgm else "false"
+    ).lower() in {"1", "true", "yes"}
+
+
+def _lyria_bgm_track(bgm_dir: Path) -> Path | None:
+    """Generate one Lyria 3.5 cinematic bed per day (cached) when ENABLE_LYRIA_BGM is on."""
+    out_dir = bgm_dir / "generated"
+    stamp = datetime.now(ZoneInfo(get_runtime_setting("TIMEZONE", settings.timezone) or "Asia/Dhaka")).strftime("%Y-%m-%d")
+    cached = out_dir / f"lyria_bed_{stamp}.mp3"
+    if cached.exists() and cached.stat().st_size > 0:
+        return cached
+    if not ai_router.has_gemini():
+        return None
+    try:
+        ai_router.gemini_generate_music(
+            prompt=(
+                "Royalty-free loopable cinematic background music bed for a vertical short-form product reel: "
+                "modern tech-house pulse, warm analog sub bass, soft analog pad, subtle risers, "
+                "no vocals, no melody hooks that fight narration, 60 seconds, steady bed level"
+            ),
+            out_audio=cached,
+        )
+    except Exception:
+        return None
+    return cached if cached.exists() and cached.stat().st_size > 0 else None
+
+
 def _select_bgm_track() -> Path | None:
+    """Pick a background bed: Lyria 3.5 (when enabled) -> seeded manifest -> first seeded track."""
     bgm_dir = settings.assets_dir / "bgm"
+    if _lyria_bgm_enabled():
+        lyria = _lyria_bgm_track(bgm_dir)
+        if lyria:
+            return lyria
+
     manifest = bgm_dir / "manifest.json"
     if manifest.exists():
         try:
