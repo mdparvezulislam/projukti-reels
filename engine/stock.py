@@ -213,6 +213,9 @@ def _fetch_open_stock_pack(
         "fakulti", "faculty", "building", "campus", "universit", "school",
         "street", "road", "parking", "sign", "facade", "plaza", "station",
         "museum", "hospital", "map", "poster", "flyer", "wall",
+        "screenshot", "css", "html", "stylesheet", "bootstrap", "code_snippet",
+        "snowglobe", "christmas", "snowman", "toy", "ornament", "clipart",
+        "barcode", "qrcode", "text_", "watermark",
     )
     query_variants = [
         f"{search_q.split()[0]} Unsplash" if search_q.split() else "",

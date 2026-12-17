@@ -738,6 +738,26 @@ def extract_speech_mouth_frames(
     return [min(100, max(0, int(round((val / peak) ** 0.72 * 100)))) for val in raw_rms]
 
 
+_SPOKEN_FILLER_PREFIXES = (
+    "আচ্ছা", "নাম্বারস যদি দেখেন", "সবচেয়ে অবাক করা ব্যাপার", "সবচেয়ে অবাক করা ব্যাপার",
+    "টেকনিক্যালি বলতে গেলে", "কিন্তু এখানে একটা টুইস্ট", "একটা টুইস্ট আছে",
+    "ভাই আসল কথা", "তাহলে এখন প্রশ্ন", "চলুন দেখি", "দেখেন ভাই", "আরে ভাই",
+    "একটু খেয়াল করুন", "একটু খেয়াল করুন", "মানে বুঝতে পারছেন",
+    "listen closely", "here is the catch", "let's look at", "to be honest",
+)
+
+
+def _usable_stage_clause(phrase: str, max_len: int, language: str) -> str:
+    """Return cleaned visual stage pill/label text, skipping conversational filler."""
+    cleaned = _clean_stage_text(phrase, max_len, language)
+    low = cleaned.lower().strip(" :-—।,!?")
+    if len(low) < 4:
+        return ""
+    if any(low.startswith(fp.lower()) for fp in _SPOKEN_FILLER_PREFIXES):
+        return ""
+    return cleaned
+
+
 def direct_explainer_clone_scenes(
     scenes: list[dict[str, Any]],
     title: str,
@@ -955,30 +975,65 @@ def direct_explainer_clone_scenes(
         raw_stage_title = headline or (ai_s.stage_title.strip() if ai_s else "") or subtext
         stage_title = _clean_stage_text(raw_stage_title, 68, language)
 
-        pills: list[str] = [
-            _clean_stage_text(p, 56, language) for p in (ai_s.pills if ai_s else []) if p and p.strip()
-        ]
-        pills = [p for p in pills if len(p) >= 2][:4]
+        pills: list[str] = []
+        stage_title_low = stage_title.lower().strip(" .!?।")
+        for raw_p in (ai_s.pills if ai_s else []):
+            usable = _usable_stage_clause(raw_p, 56, language)
+            if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
+                pills.append(usable)
+        pills = pills[:4]
         if language == "bn":
             pills = [re.sub(r"\bরিজিনাল\b", "অরিজিনাল", p) for p in pills]
         if len(pills) < 2:
-            raw_parts = [p.strip() for p in re.split(r"[।,;?•!\n]+", f"{subtext}। {sc.get('narration_text', '')}") if len(p.strip()) >= 4]
+            factual_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", f"{subtext}। {headline}") if len(p.strip()) >= 4]
+            narration_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", str(sc.get("narration_text", ""))) if len(p.strip()) >= 4]
+            raw_parts = factual_src + narration_src
             if language == "bn":
                 bn_first = [p for p in raw_parts if re.search(r"[\u0980-\u09FF]", p)]
                 if len(bn_first) >= 2:
-                    raw_parts = bn_first
-            pills = [_clean_stage_text(p, 54, language) for p in raw_parts[:3]] or [_clean_stage_text(headline, 44, language) or clean_badge]
+                    raw_parts = bn_first + [p for p in raw_parts if p not in bn_first]
+            for part in raw_parts:
+                usable = _usable_stage_clause(part, 54, language)
+                if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
+                    pills.append(usable)
+                if len(pills) >= 3:
+                    break
+            if not pills:
+                pills = [_clean_stage_text(subtext or headline, 44, language) or clean_badge]
 
-        c_left = _clean_stage_text(ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else (pills[0] if pills else headline), 52, language)
-        c_right = _clean_stage_text(ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else (pills[1] if len(pills) > 1 else subtext), 52, language)
-
-        # Extract concrete metric readout for metric_surge mode and factual spec lines for code_terminal
-        m_num = re.search(
-            r"(\$?[\d০-৯]+(?:[.,][\d০-৯]+)*\s*(?:x|×|%|mAh|GB|TB|fps|ms|s|Hz|W|গুণ)?)",
-            f"{headline} {subtext} {sc.get('narration_text', '')}",
-            re.IGNORECASE,
+        c_left_raw = ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else ""
+        c_right_raw = ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else ""
+        c_left_fb = next((p for p in pills if p.lower().strip(" .!?।") != stage_title_low), _clean_stage_text(headline, 52, language))
+        c_right_fb = next(
+            (p for p in pills if p != c_left_fb and p.lower().strip(" .!?।") != stage_title_low),
+            _usable_stage_clause(subtext, 52, language) or _clean_stage_text(subtext, 52, language),
         )
-        metric_val = m_num.group(1).strip() if (m_num and m_num.group(1).strip()) else ("২.৪x" if language == "bn" else "2.4x")
+        c_left = _usable_stage_clause(c_left_raw, 52, language)
+        if not c_left or c_left.lower().strip(" .!?।") == stage_title_low:
+            c_left = c_left_fb
+        c_right = _usable_stage_clause(c_right_raw, 52, language)
+        if not c_right or c_right.lower().strip(" .!?।") in {stage_title_low, c_left.lower().strip(" .!?।")}:
+            c_right = c_right_fb
+
+        # Extract concrete metric readout for metric_surge mode; avoid matching bare "0" without units
+        metric_text = f"{headline} {subtext} {sc.get('narration_text', '')}"
+        metric_matches = [
+            m.group(1).strip()
+            for m in re.finditer(
+                r"([$৳€£]?[\d০-৯]+(?:[.,][\d০-৯]+)*\s*(?:°[CFcf]?|°|x|×|%|(?:mAh|GB|TB|MB|fps|ms|ns|Hz|kHz|GHz|Wh|nm|MP|W|V|K|M|B|s|গুণ|কোটি|লাখ|হাজার)\b)?)",
+                metric_text,
+            )
+            if m.group(1).strip()
+        ]
+        unit_metric = next(
+            (cand for cand in metric_matches if re.search(r"[^\d০-৯.,\s]", cand)),
+            "",
+        )
+        nonzero_metric = next(
+            (cand for cand in metric_matches if re.sub(r"[0০.,\s]", "", cand)),
+            "",
+        )
+        metric_val = unit_metric or nonzero_metric or ("২.৪x" if language == "bn" else "2.4x")
         if len(metric_val) > 10:
             metric_val = metric_val[:10]
 
@@ -998,9 +1053,16 @@ def direct_explainer_clone_scenes(
             except Exception:
                 persisted = {}
 
+        is_hw_topic = any(
+            k in f"{title} {sc_txt}".lower()
+            for k in ("phone", "snapdragon", "chip", "battery", "display", "camera", "ram", "oled", "honor", "iphone", "galaxy", "pixel", "gadget")
+        )
+        terminal_title = "hardware_specs.log" if is_hw_topic else "system_trace.log"
+
         stage_payload = {
             "topic_badge": clean_badge,
             "character_style": resolved_char,
+            "terminal_title": str(persisted.get("terminal_title") or terminal_title),
             "milestones": milestones_out,
             "theme_key": theme_key,
             "theme": theme,

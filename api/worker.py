@@ -303,7 +303,7 @@ class PipelineWorker:
                 sqlite_store.set_job_progress(job_id, 20, "Scraping RSS, GitHub & Shorts")
                 s_res = run_all_scrapers(include_youtube=bool(payload.get("include_youtube", True)))
                 sqlite_store.set_job_progress(job_id, 65, "Ranking candidates with AI", f"Scraped: {json.dumps(s_res)}")
-                r_res = rank_pending_topics(limit=int(payload.get("limit", 15)))
+                r_res = rank_pending_topics(limit=int(payload.get("limit", 45)))
                 sqlite_store.set_job_progress(job_id, 96, f"Ranked {len(r_res)} topics", f"Ranked {len(r_res)} topics")
 
             elif jtype in {"generate_script", "auto_produce_viral"}:
@@ -325,7 +325,7 @@ class PipelineWorker:
                 if wants_scrape:
                     sqlite_store.set_job_progress(job_id, 4, "Fetching latest viral gadget & tech news")
                     run_all_scrapers(include_youtube=(jtype == "auto_produce_viral"))
-                    rank_pending_topics(limit=15)
+                    rank_pending_topics(limit=45)
                 sqlite_store.set_job_progress(job_id, 8, "Enriching full news specs & generating 40-80s storyboard")
                 res = generate_script_for_topic(
                     topic_id=payload.get("topic_id"),

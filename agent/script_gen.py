@@ -617,19 +617,23 @@ def generate_script_for_topic(
 
     genre = _infer_genre(str(topic.get("title") or ""), str(topic.get("raw_text") or ""), genre)
     hot_hooks = [r["phrase"] for r in analytics_db.top_hook_candidates(limit=12)]
+    studio = get_studio_name()
 
     if lang == "bn":
         lang_instruction = (
             "Write narration_text like a real, charismatic Bangladeshi tech & gadget YouTuber explaining complete news to friends on mic "
             "(everyday Dhaka conversational Bangla: 'আচ্ছা দেখেন...', 'সবচেয়ে অবাক করা ব্যাপার হলো...', 'কিন্তু এখানে একটা টুইস্ট আছে...'). "
-            "Cover EVERY critical detail from the news article: product/model name, concrete specs, numbers/prices, real-world use, pros & caveats. "
+            "Cover EVERY critical detail from the news article cleanly: product/model name, concrete specs, numbers/prices, real-world use, pros & caveats. "
+            "CRITICAL FACTUAL PRECISION: Preserve every number, measurement, and unit faithfully (e.g., write '120Hz', '233 গ্রাম', '6.8 ইঞ্চি', '5000mAh', '$999' as digits+units; NEVER distort '233g' into '২৩ গ্রাম' or '120Hz' into 'বারো হাজার্জ্ব'). "
+            f"BRANDING RULE: Mention only '{studio}' or say 'কমেন্টে আপনার মতামত জানান আর ফলো ও সাবস্ক্রাইব করুন' — NEVER invent third-party YouTube channel names. "
             "Use natural commas and occasional ellipses (...) for authentic human breathing pauses so it sounds 100% real and never like a stiff newsreader. "
             "Avoid awkward Bangla phonetic jargon — blend familiar English tech/gadget words cleanly alongside natural Bangla explanations."
         )
     else:
         lang_instruction = (
-            "Write conversational, expressive real-creator spoken English covering the COMPLETE news breakdown cleanly (specs, pricing, numbers, real impact, pros/cons) "
-            "with natural contractions, curious hooks, and a direct viewer comment prompt."
+            "Write conversational, expressive real-creator spoken English covering the COMPLETE news breakdown cleanly "
+            "(exact specs, pricing, numbers, real impact, pros/cons — never distort numbers) "
+            f"with natural contractions, curious hooks, and a direct viewer comment prompt for '{studio}'."
         )
 
     raw_text_full = str(topic.get("raw_text") or "")

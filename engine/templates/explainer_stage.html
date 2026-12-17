@@ -339,6 +339,13 @@
     position: absolute; top: 20px; left: 22px; right: 22px;
     display: flex; align-items: center; justify-content: space-between; z-index: 5;
   }
+  .media-window-hud .kicker-pill {
+    background: rgba(6, 10, 18, 0.88);
+    border-color: var(--accent-border);
+    color: #F8FAFC;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  }
   .media-corner-emblem {
     position: absolute; right: 22px; bottom: 20px; width: 118px; height: 118px;
     padding: 16px; border-radius: 24px; background: rgba(6, 10, 18, 0.80);
@@ -724,7 +731,7 @@
         <div class="ide-window cue-item" data-cue="0">
           <div class="ide-topbar">
             <div class="ide-dots"><span style="background:#EF4444;"></span><span style="background:#F59E0B;"></span><span style="background:#22C55E;"></span></div>
-            <span style="font-family:'ProjuktiMono',monospace;font-size:22px;color:#94A3B8;">runtime_workflow.py</span>
+            <span style="font-family:'ProjuktiMono',monospace;font-size:22px;color:#94A3B8;">{{ stage.terminal_title | default('system_monitor.log') }}</span>
           </div>
           <div class="ide-body">
             {% for ln in stage.code_lines[:4] %}

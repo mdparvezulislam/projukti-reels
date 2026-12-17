@@ -1176,5 +1176,49 @@ def test_viral_gadget_ranker_enrichment_and_40_80s_pipeline(
     assert "$449" in enriched["raw_text"]
     assert "Menu" not in enriched["raw_text"]
 
+    # Verify stage metric capture (0°C instead of bare 0) and conversational filler exclusion
+    from agent.scene_director import direct_explainer_clone_scenes
+    from core.ai_router import ai_router
+
+    monkeypatch.setattr(ai_router, "has_gemini", lambda: False)
+    monkeypatch.setattr(ai_router, "ollama_generate_json", lambda *a, **kw: None)
+    metric_scenes = [
+        {
+            "order_no": 1,
+            "narration_text": "আচ্ছা দেখেন, নাম্বারস যদি দেখেন এই মেটেরিয়াল 0°C তাপমাত্রায় কাজ করে",
+            "on_screen_headline": "0°C সুপারকন্ডাক্টর!",
+            "on_screen_subtext": "১০০% লস-ফ্রি পাওয়ার, ম্যাস প্রোডাকশন চ্যালেঞ্জ",
+            "visual_prompt": "laboratory close-up macro superconductor sensor",
+        },
+        {
+            "order_no": 2,
+            "narration_text": "কিন্তু এখানে একটা টুইস্ট আছে ভাই, কুলিং খরচ ০ টাকা",
+            "on_screen_headline": "জিরো কুলিং খরচ",
+            "on_screen_subtext": "তরল নাইট্রোজেন লাগে না, সাধারণ রুমেই চলে",
+            "visual_prompt": "clean electronics chip board close-up",
+        },
+    ]
+    refined_plan = direct_explainer_clone_scenes(
+        metric_scenes, "সুপারকন্ডাক্টর ব্রেকথ্রু 0°C", genre="tech", language="bn"
+    )
+    assert refined_plan[1]["metric_value"] == "0°C"
+    for sc_plan in refined_plan.values():
+        joined_pills = " ".join(sc_plan["pills"])
+        assert "আচ্ছা দেখেন" not in joined_pills
+        assert "নাম্বারস যদি দেখেন" not in joined_pills
+        assert "কিন্তু এখানে একটা টুইস্ট" not in joined_pills
+        assert sc_plan["stage_title"] not in sc_plan["pills"]
+
+    from engine.tts import _humanize_gemini_text
+
+    assert _humanize_gemini_text("120Hz OLED ডিসপ্লে", language="bn", emotion="neutral") == "120 হার্জ OLED ডিসপ্লে"
+    hw_plan = direct_explainer_clone_scenes(
+        [{"order_no": 1, "narration_text": "নতুন ফ্ল্যাগশিপ চিপ", "on_screen_headline": "Snapdragon 8 Elite", "on_screen_subtext": "5.01GHz প্রসেসর", "visual_prompt": "phone chip"}],
+        "Honor Magic9 Pro Max smartphone review",
+        genre="tech",
+        language="bn",
+    )
+    assert hw_plan[1]["terminal_title"] == "hardware_specs.log"
+
 
 

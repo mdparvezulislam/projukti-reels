@@ -7,6 +7,7 @@ import concurrent.futures
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from collections.abc import Callable
@@ -310,6 +311,8 @@ def _humanize_gemini_text(
         cleaned = re.sub(r"([\d০-৯]+)\.([\d০-৯]+)\s*[xX×]", r"\1 দশমিক \2 গুণ", cleaned)
         cleaned = re.sub(r"([\d০-৯]+)\s*[xX×](?![a-zA-Z])", r"\1 গুণ", cleaned)
         cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*%", r"\1 পার্সেন্ট", cleaned)
+        cleaned = re.sub(r"([\d০-৯]+)\s*Hz\b", r"\1 হার্জ", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "120 হার্জ", cleaned)
         cleaned = re.sub(r"\s*/\s*", " বা ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if emotion == "sad":
@@ -727,6 +730,40 @@ def synthesize_scene_audio(
         _apply_emotion_dsp(audio_path, emotion)
 
     raw_duration = probe_duration_sec(audio_path)
+    # Guard against Gemini TTS rare duplicate-take hallucinations (speaking the whole script twice)
+    word_count = max(4, len(re.findall(r"\S+", narration)))
+    if provider_used in {"gemini", "gemini_31", "gemini_live"} and raw_duration > max(13.0, word_count * 0.70):
+        backup_wav = audio_path.with_suffix(".once.wav")
+        shutil.copy2(audio_path, backup_wav)
+        retry_ok = False
+        try:
+            retry_path: Path | None = None
+            if ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
+                retry_path = _synthesize_gemini_31_scene(
+                    scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                )
+                retry_prov = "gemini_31"
+            elif ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
+                retry_path = _synthesize_gemini_scene(
+                    scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                )
+                retry_prov = "gemini"
+            else:
+                retry_prov = provider_used
+            if retry_path and retry_path.exists():
+                retry_dur = probe_duration_sec(retry_path)
+                if 2.2 <= retry_dur < raw_duration * 0.78:
+                    audio_path = retry_path
+                    raw_duration = retry_dur
+                    provider_used = retry_prov
+                    retry_ok = True
+        except Exception:
+            retry_ok = False
+        if not retry_ok and backup_wav.exists():
+            os.replace(backup_wav, audio_path)
+        else:
+            backup_wav.unlink(missing_ok=True)
+
     scene_duration = round(max(2.2, raw_duration + 0.25), 2)
 
     sqlite_store.execute(

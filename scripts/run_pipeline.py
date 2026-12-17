@@ -83,7 +83,7 @@ def auto_produce_latest_reel(
     ranked_count = 0
     if scrape_fresh:
         scrape_res = run_all_scrapers(include_youtube=include_youtube)
-        ranked = rank_pending_topics(limit=20)
+        ranked = rank_pending_topics(limit=50)
         ranked_count = len(ranked)
     produced = produce_full_reel(
         topic_id=None,
