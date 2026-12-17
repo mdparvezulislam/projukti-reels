@@ -39,7 +39,7 @@ def _ensure_demo_topic() -> int:
 def produce_full_reel(
     topic_id: int | None = None,
     language: Literal["bn", "en"] = "bn",
-    tts_provider: Literal["edge", "gemini"] | None = None,
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None,
     voice: str | None = None,
     visual_style: Literal["explainer_clone", "cinematic_cards"] | None = None,
     auto_fix_retries: int = 1,

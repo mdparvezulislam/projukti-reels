@@ -21,6 +21,7 @@ import httpx
 from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import sqlite_store
+from engine.voice_clone import clone_scenes_with_seed_vc, is_seed_vc_ready
 
 # Exact Bangla phonetic mapping for English tech acronyms/terms so Edge-TTS bn-BD never reads "AI" as "aee".
 BN_TECH_PHONETICS: dict[str, str] = {
@@ -444,6 +445,8 @@ def _synthesize_edge_with_retries(
     out_audio: Path,
     out_words_json: Path,
     emotion: str = "neutral",
+    rate_override: str | None = None,
+    pitch_override: str | None = None,
 ) -> list[dict[str, Any]]:
     alt_voice = (
         "bn-BD-PradeepNeural"
@@ -451,7 +454,8 @@ def _synthesize_edge_with_retries(
         else ("bn-BD-NabanitaNeural" if language == "bn" else "en-US-AriaNeural")
     )
     prof = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
-    er, ep = str(prof["edge_rate"]), str(prof["edge_pitch"])
+    er = rate_override or str(prof["edge_rate"])
+    ep = pitch_override or str(prof["edge_pitch"])
     attempts = [
         (voice, er, ep),
         (alt_voice, er, ep),
@@ -481,6 +485,8 @@ def _synthesize_edge_scene(
     voice_override: str | None,
     words_json: Path,
     emotion: str = "neutral",
+    rate_override: str | None = None,
+    pitch_override: str | None = None,
 ) -> Path:
     """Synthesize a single scene using Bangla-phonetic Edge-TTS with emotion rate/pitch."""
     out_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
@@ -491,7 +497,16 @@ def _synthesize_edge_scene(
     )
     voice = voice_override or default_voice
     spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
-    _synthesize_edge_with_retries(spoken, voice, language, out_mp3, words_json, emotion=emotion)
+    _synthesize_edge_with_retries(
+        spoken,
+        voice,
+        language,
+        out_mp3,
+        words_json,
+        emotion=emotion,
+        rate_override=rate_override,
+        pitch_override=pitch_override,
+    )
     stale_wav = scene_dir / f"scene_{order_no:02d}.wav"
     stale_wav.unlink(missing_ok=True)
     return out_mp3
@@ -702,14 +717,28 @@ def _synthesize_fast_fallback(
         )
 
 
+def _seed_vc_ref_wav() -> Path:
+    return settings.assets_dir / "voices" / "ref_clone_clean.wav"
+
+
+def _should_use_seed_vc(provider: str, voice_override: str | None) -> bool:
+    raw_voice = (
+        voice_override or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)
+    ).strip()
+    if provider == "seed_vc" or raw_voice == "seed_vc_ref_clone":
+        return is_seed_vc_ready(_seed_vc_ref_wav())
+    return False
+
+
 def synthesize_scene_audio(
     script_id: int,
     scene: dict[str, Any],
     language: Literal["bn", "en"],
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None,
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None,
     voice_override: str | None = None,
+    _defer_clone: bool = False,
 ) -> dict[str, Any]:
-    """Generate emotion-aware natural audio for one scene, apply DSP if needed, and update SQLite."""
+    """Generate emotion-aware natural audio for one scene, apply DSP/VC if needed, and update SQLite."""
     provider = tts_provider or get_runtime_setting(
         "DEFAULT_TTS_PROVIDER", settings.default_tts_provider
     )
@@ -720,8 +749,44 @@ def synthesize_scene_audio(
 
     words_json = scene_dir / f"scene_{order_no:02d}_words.json"
     narration = str(scene["narration_text"]).strip()
+    use_seed_vc = _should_use_seed_vc(str(provider), voice_override)
 
-    if provider == "piper" or (voice_override and voice_override.startswith("piper:")):
+    if use_seed_vc:
+        backbone_voice = "bn-BD-PradeepNeural" if language == "bn" else "en-US-AndrewNeural"
+        try:
+            src_audio = _synthesize_edge_scene(
+                scene_dir,
+                order_no,
+                narration,
+                language,
+                backbone_voice,
+                words_json,
+                emotion=emotion,
+                rate_override="-2%",
+                pitch_override="+5Hz",
+            )
+        except Exception:
+            src_audio = _synthesize_piper_scene(
+                scene_dir, order_no, narration, language, None, words_json, emotion=emotion
+            )
+        target_wav = scene_dir / f"scene_{order_no:02d}.wav"
+        if _defer_clone:
+            audio_path = src_audio
+            provider_used = "seed_vc_pending"
+        else:
+            ok = clone_scenes_with_seed_vc(
+                [{"source_wav": str(src_audio), "out_wav": str(target_wav)}],
+                target_wav=_seed_vc_ref_wav(),
+            )
+            if ok and target_wav.exists():
+                if src_audio != target_wav:
+                    src_audio.unlink(missing_ok=True)
+                audio_path = target_wav
+                provider_used = "seed_vc_clone"
+            else:
+                audio_path = src_audio
+                provider_used = "edge"
+    elif provider == "piper" or (voice_override and voice_override.startswith("piper:")):
         audio_path = _synthesize_piper_scene(
             scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
         )
@@ -813,7 +878,7 @@ def synthesize_scene_audio(
 
 def synthesize_script_audio(
     script_id: int,
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None,
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None,
     voice_override: str | None = None,
     only_missing: bool = False,
     progress_cb: Callable[[int, int, str], None] | None = None,
@@ -861,10 +926,14 @@ def synthesize_script_audio(
     total_scenes = len(scenes)
     completed_count = len(results_by_order)
     if pending:
-        # Run first scene as quota probe so if Gemini hits 429, remaining scenes skip straight to fast backup
+        resolved_prov = tts_provider or get_runtime_setting(
+            "DEFAULT_TTS_PROVIDER", settings.default_tts_provider
+        )
+        defer_vc = _should_use_seed_vc(str(resolved_prov), voice_override)
+        # Run first scene as probe/backbone
         first = pending[0]
         results_by_order[int(first["order_no"])] = synthesize_scene_audio(
-            script_id, first, language, tts_provider, voice_override
+            script_id, first, language, tts_provider, voice_override, _defer_clone=defer_vc
         )
         completed_count += 1
         if progress_cb:
@@ -878,7 +947,13 @@ def synthesize_script_audio(
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                 futs = {
                     pool.submit(
-                        synthesize_scene_audio, script_id, s, language, tts_provider, voice_override
+                        synthesize_scene_audio,
+                        script_id,
+                        s,
+                        language,
+                        tts_provider,
+                        voice_override,
+                        defer_vc,
                     ): int(s["order_no"])
                     for s in rest
                 }
@@ -892,5 +967,42 @@ def synthesize_script_audio(
                             total_scenes,
                             f"Voice {completed_count}/{total_scenes} ({results_by_order[ord_no].get('provider_used', 'tts')})",
                         )
+
+        # Single batch Seed-VC neural voice cloning pass across all deferred scenes (1 model load!)
+        if defer_vc:
+            vc_pending = [
+                results_by_order[int(s["order_no"])]
+                for s in pending
+                if results_by_order.get(int(s["order_no"]), {}).get("provider_used") == "seed_vc_pending"
+            ]
+            if vc_pending:
+                if progress_cb:
+                    progress_cb(total_scenes, total_scenes, "Cloning reference voice (M1 Seed-VC)…")
+                vc_items = []
+                for r in vc_pending:
+                    src_p = Path(str(r["audio_path"]))
+                    dst_p = src_p.with_suffix(".wav")
+                    vc_items.append({"source_wav": str(src_p), "out_wav": str(dst_p), "_res": r})
+                ok = clone_scenes_with_seed_vc(
+                    [{"source_wav": it["source_wav"], "out_wav": it["out_wav"]} for it in vc_items],
+                    target_wav=_seed_vc_ref_wav(),
+                )
+                for it in vc_items:
+                    r = it["_res"]
+                    src_p = Path(it["source_wav"])
+                    dst_p = Path(it["out_wav"])
+                    if ok and dst_p.exists() and dst_p.stat().st_size > 2000:
+                        if src_p != dst_p:
+                            src_p.unlink(missing_ok=True)
+                        new_dur = round(max(2.2, probe_duration_sec(dst_p) + 0.25), 2)
+                        sqlite_store.execute(
+                            "UPDATE scenes SET duration_sec = ?, audio_path = ? WHERE id = ?",
+                            (new_dur, str(dst_p), int(r["scene_id"])),
+                        )
+                        r["audio_path"] = str(dst_p)
+                        r["duration_sec"] = new_dur
+                        r["provider_used"] = "seed_vc_clone"
+                    else:
+                        r["provider_used"] = "edge"
 
     return [results_by_order[int(s["order_no"])] for s in scenes]

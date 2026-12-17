@@ -943,7 +943,7 @@ def test_explainer_clone_director_captions_and_template(
         collect_timeline_words,
     )
 
-    assert settings.default_gemini_voice == "voice_78doznkty8sp"
+    assert settings.default_gemini_voice == "seed_vc_ref_clone"
     assert settings.default_visual_style == "explainer_clone"
     assert format_locale_digits(100, "bn") == "১০০"
 

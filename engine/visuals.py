@@ -13,12 +13,17 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from playwright.sync_api import sync_playwright
 
-from agent.scene_director import direct_explainer_clone_scenes, direct_script_scenes
+from agent.scene_director import (
+    build_explainer_cue_timeline,
+    direct_explainer_clone_scenes,
+    direct_script_scenes,
+)
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
 from core.shop import get_default_cta_keyword, get_shop_name, get_studio_name
+from engine.captions import _align_words_energy_aware
 from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -130,13 +135,35 @@ def render_scene_visuals(
         )
         for s_row in all_scenes:
             ono = int(s_row["order_no"])
-            if ono in explainer_plan and (not s_row.get("stage_data_json") or s_row.get("stage_data_json") == "{}"):
-                # Save compact stage metadata without huge inline SVG string
-                compact = {k: v for k, v in explainer_plan[ono].items() if k != "emblem_svg"}
-                sqlite_store.execute(
-                    "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
-                    (json.dumps(compact, ensure_ascii=False), int(s_row["id"])),
+            if ono in explainer_plan:
+                ap = Path(str(s_row["audio_path"])) if s_row.get("audio_path") else None
+                sc_dur = float(s_row.get("duration_sec") or 5.5)
+                w_ev = _align_words_energy_aware(str(s_row.get("narration_text") or ""), ap, sc_dur)
+                explainer_plan[ono]["sub_cues"] = build_explainer_cue_timeline(
+                    scene_dur=sc_dur,
+                    narration_text=str(s_row.get("narration_text") or ""),
+                    stage_payload=explainer_plan[ono],
+                    language=str(script.get("language") or "bn"),
+                    word_events=w_ev,
                 )
+                # Persist compact stage metadata + synced sub_cues (without huge inline SVG)
+                if not s_row.get("stage_data_json") or s_row.get("stage_data_json") == "{}":
+                    compact = {k: v for k, v in explainer_plan[ono].items() if k != "emblem_svg"}
+                    sqlite_store.execute(
+                        "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
+                        (json.dumps(compact, ensure_ascii=False), int(s_row["id"])),
+                    )
+                else:
+                    try:
+                        existing_st = json.loads(str(s_row["stage_data_json"]))
+                        if isinstance(existing_st, dict):
+                            existing_st["sub_cues"] = explainer_plan[ono]["sub_cues"]
+                            sqlite_store.execute(
+                                "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
+                                (json.dumps(existing_st, ensure_ascii=False), int(s_row["id"])),
+                            )
+                    except Exception:
+                        pass
     poster_bg_uri = (
         str(product_ctx["image_uri"]) if product_ctx and product_ctx.get("image_uri") else ""
     )
@@ -288,9 +315,11 @@ def render_scene_visuals(
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
                             if is_explainer_clone:
-                                page.wait_for_timeout(1150)
+                                total_rec_ms = max(3500, int(round((float(scene.get("duration_sec") or 5.0) + 0.75) * 1000)))
+                                snap_ms = min(1950, total_rec_ms // 2)
+                                page.wait_for_timeout(snap_ms)
                                 page.screenshot(path=str(png_path), full_page=False)
-                                page.wait_for_timeout(6600)
+                                page.wait_for_timeout(max(600, total_rec_ms - snap_ms))
                             else:
                                 page.wait_for_timeout(750)
                                 page.screenshot(path=str(png_path), full_page=False)

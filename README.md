@@ -1,9 +1,10 @@
 # Projukti Reels — Automated Tech Reels Studio (Mac Mini M1)
 
-100% automated, copyright-safe vertical tech reel (`1080×1920`) pipeline built for Apple Silicon M1 (`8 GB Unified Memory`), featuring Bangla (`bn-BD`) + English (`en-US`) storytelling, DuckDB hook analytics, Gemini 4 / Ollama routing, Playwright motion cards, FFmpeg VideoToolbox rendering, pHash copyright guard, and a Next.js 16 studio dashboard.
+100% automated, copyright-safe vertical tech reel (`1080×1920`) pipeline built for Apple Silicon M1 (`8 GB Unified Memory`), featuring neural voice cloning (`Seed-VC` local M1 MPS over `bn-BD` / `en-US` backbones), dynamic 4-zone explainer motion stages (`explainer_clone`), DuckDB hook analytics, Gemini 4 / Ollama routing, Playwright 3D/SVG choreography, FFmpeg VideoToolbox rendering, pHash copyright guard, and a Next.js 16 studio dashboard.
 
 ## Architecture & Docs
 - Master Design & Decision Log: [MASTER_PLAN.md](docs/MASTER_PLAN.md)
+- Updated Features & Future Upgrade Roadmap: [UPGRADE_ROADMAP.md](docs/UPGRADE_ROADMAP.md)
 - Dashboard Design Tokens: [DESIGN.md](DESIGN.md)
 
 ## Quick Start

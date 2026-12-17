@@ -131,7 +131,7 @@ class GeneratePipelineRequest(BaseModel):
     genre: Literal["tech", "story", "news", "tutorial"] = "tech"
     scene_count: int | None = Field(default=None, ge=4, le=8)
     visual_style: VisualStyle | None = None
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     auto_render: bool = True
 
@@ -147,7 +147,7 @@ class CustomScriptRequest(BaseModel):
     visual_style: VisualStyle | None = None
     input_mode: Literal["brief", "full_script"] = "brief"
     ai_engine: Literal["auto", "ollama", "gemini"] = "auto"
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     quality: Literal["standard", "high", "ultra"] = "high"
     auto_render: bool = True
@@ -239,7 +239,7 @@ class GenerateFromIngestRequest(BaseModel):
     generate_ab_variants: int = Field(default=1, ge=1, le=3)
     moment_index: int = Field(default=0, ge=0, le=3)
     scene_count: int = Field(default=4, ge=2, le=8)
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     auto_render: bool = True
     use_gemini_omni: bool = False
@@ -339,7 +339,7 @@ class RenderStartRequest(BaseModel):
     """Options for queuing a fresh render in Studio or Renders & QC."""
 
     quality: RenderQuality = "high"
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     regenerate_voices: bool = False
     regenerate_visuals: bool = False
@@ -352,7 +352,7 @@ class BatchRenderRequest(BaseModel):
 
     script_ids: list[int] = Field(min_length=1, max_length=20)
     quality: RenderQuality = "high"
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     regenerate_voices: bool = False
     regenerate_visuals: bool = False
@@ -365,7 +365,7 @@ class SceneRewriteRequest(BaseModel):
 
     instruction: str = Field(default="", max_length=600)
     regenerate_media: bool = True
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
 
 
@@ -386,7 +386,7 @@ class SynthesizeVoicesRequest(BaseModel):
     """Synthesize missing or all scene audios for a script."""
 
     only_missing: bool = False
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
 
 
@@ -396,7 +396,7 @@ class AutoPerfectRequest(BaseModel):
     auto_render: bool = True
     regenerate_voices: bool = True
     quality: RenderQuality = "ultra"
-    tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
+    tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
 
 

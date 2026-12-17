@@ -264,6 +264,7 @@ def render_script_video(
     scene_durations: list[float] = []
     voice_clips: list[Path] = []
     transition_offsets_ms: list[int] = []
+    micro_cue_offsets_ms: list[int] = []
     total_duration = 0.0
 
     with heavy_stage_lock:
@@ -273,6 +274,14 @@ def render_script_video(
             scene_durations.append(dur)
             if idx > 0:
                 transition_offsets_ms.append(int(round(total_duration * 1000)))
+            if is_explainer and scene.get("stage_data_json"):
+                try:
+                    st = json.loads(str(scene["stage_data_json"]))
+                    for cue in st.get("sub_cues") or []:
+                        if cue.get("sfx") in {"pop", "tick"} and float(cue.get("t", 0)) > 0.2:
+                            micro_cue_offsets_ms.append(int(round((total_duration + float(cue["t"])) * 1000)))
+                except Exception:
+                    pass
             total_duration += dur
 
             # Pad every non-final clip by xfade_sec so xfade overlap matches exact audio length
@@ -340,11 +349,11 @@ def render_script_video(
             elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
                 is_webm = visual_src.suffix.lower() == ".webm"
                 if is_explainer and is_webm and not is_source_clip:
-                    # Rock-steady 1:1 explainer HUD frame (zero camera pan/crop distortion)
+                    # Rock-steady 1:1 explainer HUD frame recorded for exact cue-synced duration
                     _run_ffmpeg(
                         [
                             "ffmpeg", "-y", "-stream_loop", "-1",
-                            "-ss", "0.25", "-i", str(visual_src),
+                            "-ss", "0.14", "-i", str(visual_src),
                             "-t", f"{clip_dur:.3f}",
                             "-vf", "scale=1080:1920,setsar=1,fps=30,format=yuv420p",
                             "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
@@ -524,10 +533,10 @@ def render_script_video(
         voice_mix = work_dir / "voice_full.wav"
         vocal_af = (
             (
-                "highpass=f=70,"
-                "equalizer=f=185:t=q:w=1.2:g=2.4,"
-                "equalizer=f=3000:t=q:w=1.4:g=1.4,"
-                "acompressor=threshold=-18dB:ratio=2.4:attack=14:release=160,"
+                "highpass=f=80,"
+                "equalizer=f=180:t=q:w=1.2:g=1.4,"
+                "equalizer=f=1850:t=q:w=1.4:g=1.8,"
+                "acompressor=threshold=-17dB:ratio=2.4:attack=12:release=140,"
                 "aresample=44100"
             )
             if is_explainer
@@ -580,6 +589,16 @@ def render_script_video(
                     f"[{next_in}:a]aresample=44100,volume={sfx_vol},adelay={delay_ms}|{delay_ms}[sfx{s_idx}]"
                 )
                 mix_inputs.append(f"[sfx{s_idx}]")
+                next_in += 1
+
+        pop_cue_sfx = settings.assets_dir / "sfx" / "pop_reveal.wav"
+        if is_explainer and pop_cue_sfx.exists() and micro_cue_offsets_ms:
+            for c_idx, delay_ms in enumerate(micro_cue_offsets_ms[:10]):
+                audio_cmd.extend(["-i", str(pop_cue_sfx)])
+                filter_parts.append(
+                    f"[{next_in}:a]aresample=44100,volume=0.075,adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"
+                )
+                mix_inputs.append(f"[csfx{c_idx}]")
                 next_in += 1
 
         audio_cmd.extend(["-t", f"{total_duration:.3f}"])

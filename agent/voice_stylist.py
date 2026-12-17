@@ -16,6 +16,14 @@ from core.model_registry import get_model
 
 BUILTIN_GEMINI_VOICES: list[dict[str, str]] = [
     {
+        "voice_id": "seed_vc_ref_clone",
+        "display_name": "Reference Reel Neural Clone (Local M1 Seed-VC)",
+        "profile_type": "seed_vc_clone",
+        "language_code": "bn-BD",
+        "gender": "male",
+        "style_prompt": "Zero-shot Apple M1 Seed-VC clone seeded with denoised reference reel vocals over native Bangladeshi Dhaka speech.",
+    },
+    {
         "voice_id": "Puck",
         "display_name": "Bangla Male Energetic Creator (Human Studio)",
         "profile_type": "prebuilt",

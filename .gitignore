@@ -81,3 +81,4 @@ tmp/
 ._*
 .vscode/
 .idea/
+vendor/

@@ -476,6 +476,16 @@ def format_locale_digits(value: int | str, language: str = "bn") -> str:
     return txt.translate(_BN_DIGIT_TRANS) if language == "bn" else txt
 
 
+def _clean_stage_text(text: str, max_len: int = 34, language: str = "bn") -> str:
+    """Strip non-Bangla typo scripts (e.g. stray Cyrillic) and truncate cleanly at word boundaries."""
+    cleaned = re.sub(r"[\u0400-\u04FF]+", "", text or "")  # Remove accidental LLM Cyrillic mixups
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    cut = cleaned[:max_len].rsplit(" ", 1)[0].strip()
+    return cut if len(cut) >= 3 else cleaned[:max_len].strip()
+
+
 class ExplainerMilestone(BaseModel):
     step_no: int = Field(ge=1, le=5)
     label: str = Field(max_length=22, description="Ultra-concise 1-2 word Bengali or English milestone tile label.")
@@ -622,6 +632,7 @@ def direct_explainer_clone_scenes(
     prompt = (
         f"You are directing an animated 2D Vector Explainer Reel (cloned visual format: dark luminous studio + golden central Progress Tracker Card + animated vector character & diagram stage).\n"
         f"Title: {title} | Language: {language} | Genre: {genre}\n"
+        f"SCRIPT VALIDATION: Every Bangla word MUST use strictly valid Unicode Bengali script (never mix Cyrillic, Hindi Devanagari, or Roman phonetic characters inside Bangla words).\n"
         f"Plan:\n"
         f"1. topic_badge: ultra-short header label (15-28 chars, matching language={language}) for top-left of Progress Card.\n"
         f"2. milestones: exactly {milestone_target} chronological milestone tiles inside the Progress Card (each step_no 1..{milestone_target}, label 1-2 short words in {language}).\n"
@@ -678,7 +689,7 @@ def direct_explainer_clone_scenes(
                 {
                     "step_no": i + 1,
                     "step_label": format_locale_digits(i + 1, language),
-                    "label": m.label.strip()[:22] or fallback_labels[i],
+                    "label": _clean_stage_text(m.label, 22, language) or fallback_labels[i],
                 }
             )
     while len(milestones_out) < milestone_target:
@@ -692,9 +703,10 @@ def direct_explainer_clone_scenes(
         )
 
     clean_badge = (
-        plan_obj.topic_badge.strip()[:34]
+        _clean_stage_text(plan_obj.topic_badge, 32, language)
         if plan_obj and plan_obj.topic_badge.strip()
-        else re.sub(r"#\S+", "", title).strip()[:28] or ("সহজ গাইড" if language == "bn" else "Step-by-Step Guide")
+        else _clean_stage_text(re.sub(r"#\S+", "", title), 28, language)
+        or ("সহজ গাইড" if language == "bn" else "Step-by-Step Guide")
     )
     resolved_char = plan_obj.character_style if plan_obj else char_style
     if char_style == "traditional_scholar":
@@ -762,19 +774,30 @@ def direct_explainer_clone_scenes(
             else ("plum_gold" if idx == 0 else theme_cycle[idx % len(theme_cycle)])
         )
         theme = EXPLAINER_THEMES[theme_key]
-        emblem: EmblemKey = ai_s.emblem if (ai_s and ai_s.emblem) else _infer_explainer_emblem(sc_txt, title)
+        emblem: EmblemKey = (
+            "shield_check"
+            if mode == "shield_summary"
+            else (ai_s.emblem if (ai_s and ai_s.emblem) else _infer_explainer_emblem(sc_txt, title))
+        )
 
         headline = str(sc.get("on_screen_headline") or "").strip()
         subtext = str(sc.get("on_screen_subtext") or "").strip()
-        stage_title = (ai_s.stage_title.strip() if ai_s and ai_s.stage_title.strip() else headline) or subtext[:42]
+        raw_stage_title = ai_s.stage_title.strip() if (ai_s and ai_s.stage_title.strip()) else headline
+        stage_title = _clean_stage_text(raw_stage_title or subtext, 48, language)
 
-        pills: list[str] = [p.strip() for p in (ai_s.pills if ai_s else []) if p and p.strip()][:4]
+        pills: list[str] = [
+            _clean_stage_text(p, 34, language) for p in (ai_s.pills if ai_s else []) if p and p.strip()
+        ]
+        pills = [p for p in pills if len(p) >= 2][:4]
+        # Avoid Cyrillic-dropped garbled partial words like 'রিজিনাল' if AI wrote 'ориজিনাল'
+        if language == "bn":
+            pills = [re.sub(r"\bরিজিনাল\b", "অরিজিনাল", p) for p in pills]
         if len(pills) < 2:
             raw_parts = [p.strip() for p in re.split(r"[।,;•|\n]+", f"{subtext}। {sc.get('narration_text', '')}") if len(p.strip()) >= 4]
-            pills = [p[:34] for p in raw_parts[:3]] or [headline[:30] or clean_badge]
+            pills = [_clean_stage_text(p, 32, language) for p in raw_parts[:3]] or [_clean_stage_text(headline, 28, language) or clean_badge]
 
-        c_left = (ai_s.compare_left.strip() if ai_s and ai_s.compare_left.strip() else (pills[0][:28] if pills else headline[:24]))
-        c_right = (ai_s.compare_right.strip() if ai_s and ai_s.compare_right.strip() else (pills[1][:28] if len(pills) > 1 else subtext[:24]))
+        c_left = _clean_stage_text(ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else (pills[0] if pills else headline), 28, language)
+        c_right = _clean_stage_text(ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else (pills[1] if len(pills) > 1 else subtext), 28, language)
 
         # Check persisted override inside scene row if user edited stage_data_json
         persisted_raw = str(sc.get("stage_data_json") or "").strip()
@@ -809,6 +832,93 @@ def direct_explainer_clone_scenes(
             "cta_share": "শেয়ার" if language == "bn" else "Share",
             "cta_follow": "+ ফলো" if language == "bn" else "+ Follow",
         }
+        stage_payload["sub_cues"] = build_explainer_cue_timeline(
+            scene_dur=float(sc.get("duration_sec") or 5.5),
+            narration_text=str(sc.get("narration_text") or ""),
+            stage_payload=stage_payload,
+            language=language,
+            word_events=None,
+        )
         out[order_no] = stage_payload
     return out
+
+
+def build_explainer_cue_timeline(
+    scene_dur: float,
+    narration_text: str,
+    stage_payload: dict[str, Any],
+    language: str = "bn",
+    word_events: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Build 0.8s-1.8s word-synced choreography cues (poses, spotlights, mid-ticks, morphs, micro-SFX).
+
+    When word_events are available from the synthesized audio WAV, cue times lock onto
+    exact spoken clause/keyword timestamps; otherwise evenly spaced beat intervals across scene_dur.
+    """
+    dur = max(2.2, float(scene_dur))
+    mode = str(stage_payload.get("stage_mode") or "hook_question")
+    pct_start = int(stage_payload.get("prev_progress_pct", 0))
+    pct_end = int(stage_payload.get("progress_pct", 0))
+    pills = list(stage_payload.get("pills") or [])
+
+    # Compute phrase trigger times from real word events when present
+    trigger_times: list[float] = [0.0]
+    if word_events and len(word_events) >= 4:
+        total_w = len(word_events)
+        for frac in (0.24, 0.48, 0.72, 0.88):
+            idx = min(total_w - 1, max(1, int(round(frac * (total_w - 1)))))
+            t_val = float(word_events[idx].get("start", frac * dur))
+            if t_val - trigger_times[-1] >= 0.75 and t_val < dur - 0.35:
+                trigger_times.append(round(t_val, 3))
+    else:
+        step = max(0.95, min(1.55, dur / 4.2))
+        cur = step
+        while cur < dur - 0.45 and len(trigger_times) < 5:
+            trigger_times.append(round(cur, 3))
+            cur += step
+
+    def _pct_at(frac: float) -> tuple[int, str]:
+        val = int(round(pct_start + (pct_end - pct_start) * frac))
+        return val, f"{format_locale_digits(val, language)}%"
+
+    cues: list[dict[str, Any]] = []
+    n_t = len(trigger_times)
+    for i, t_sec in enumerate(trigger_times):
+        frac = min(1.0, (i + 1) / max(1, n_t)) if i > 0 else 0.15
+        p_val, p_lbl = _pct_at(frac)
+        if mode == "hook_question":
+            poses = ["walk_enter", "point_up", "explain_gesture", "think_question", "point_up"]
+            fx_list = ["hero_enter", "q_orb_pop", "pill_1_pop", "crowd_peek", "spotlight_surge"]
+        elif mode == "character_compare":
+            poses = ["walk_enter", "present_right", "point_compare", "focus_lean", "present_right"]
+            fx_list = ["hero_enter", "rival_slide", "vs_beam_ignite", "emblem_peek", "spotlight_surge"]
+        elif mode == "step_checklist":
+            poses = ["walk_enter", "present_right", "explain_gesture", "point_compare", "nod_confirm"]
+            fx_list = ["hero_enter", "check_1", "check_2", "check_3", "check_complete"]
+        elif mode == "numbered_circles":
+            poses = ["walk_enter", "point_up", "explain_gesture", "present_right", "nod_confirm"]
+            fx_list = ["beam_draw", "node_1_2_glow", "node_3_4_glow", "pill_drop", "all_nodes_pulse"]
+        elif mode == "follow_cta":
+            poses = ["walk_enter", "explain_gesture", "celebrate", "present_right", "celebrate"]
+            fx_list = ["hero_enter", "subtitle_drop", "cta_buttons_pop", "follow_pulse", "gold_sparks"]
+        else:
+            # emblem_reveal / shield_summary
+            poses = ["walk_enter", "point_up", "present_right", "focus_lean", "celebrate"]
+            fx_list = ["halo_expand", "emblem_ignite", "pill_fan_in", "aura_pulse", "shield_glow"]
+
+        cue_sfx = "pop" if i in (1, 2, 3) else ("tick" if pct_end > pct_start and i == n_t - 1 else "")
+        cues.append(
+            {
+                "t": round(t_sec, 3),
+                "pose": poses[i % len(poses)],
+                "fx": fx_list[i % len(fx_list)],
+                "pct": p_val if i < n_t - 1 else pct_end,
+                "pct_label": p_lbl if i < n_t - 1 else f"{format_locale_digits(pct_end, language)}%",
+                "reveal_pills": min(len(pills), i + 1),
+                "camera_scale": round(1.0 + (0.025 if i % 2 == 1 else 0.045 if i == n_t - 1 else 0.01), 3),
+                "sfx": cue_sfx,
+            }
+        )
+    return cues
+
 

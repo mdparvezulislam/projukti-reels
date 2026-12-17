@@ -75,10 +75,10 @@ class Settings(BaseSettings):
 
     # Defaults
     default_language: Literal["bn", "en"] = "bn"
-    default_tts_provider: Literal["auto", "edge", "gemini", "piper"] = "auto"
+    default_tts_provider: Literal["auto", "seed_vc", "edge", "gemini", "piper"] = "auto"
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
-    default_gemini_voice: str = "voice_78doznkty8sp"
+    default_gemini_voice: str = "seed_vc_ref_clone"
     default_visual_style: Literal["explainer_clone", "cinematic_cards"] = "explainer_clone"
     max_reel_seconds: int = 58
     phash_max_distance: int = 6
