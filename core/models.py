@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 TemplateType = Literal[
+    "explainer_stage",
     "hook_title_card",
     "news_headline_card",
     "code_diff_card",
@@ -16,6 +17,8 @@ TemplateType = Literal[
     "product_showcase_card",
     "split_reaction_hook",
 ]
+
+VisualStyle = Literal["explainer_clone", "cinematic_cards"]
 
 FramingMode = Literal["auto_fill", "smart_crop", "blur_pad", "split_stack"]
 AudioMixMode = Literal["tts_only", "source_original", "voiceover_over_ducked_source"]
@@ -127,6 +130,7 @@ class GeneratePipelineRequest(BaseModel):
     language: Literal["bn", "en"] = "bn"
     genre: Literal["tech", "story", "news", "tutorial"] = "tech"
     scene_count: int | None = Field(default=None, ge=4, le=8)
+    visual_style: VisualStyle | None = None
     tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None
     voice: str | None = None
     auto_render: bool = True
@@ -140,6 +144,7 @@ class CustomScriptRequest(BaseModel):
     genre: Literal["tech", "story", "news", "tutorial"] = "story"
     language: Literal["bn", "en"] = "bn"
     scene_count: int | None = Field(default=None, ge=4, le=8)
+    visual_style: VisualStyle | None = None
     input_mode: Literal["brief", "full_script"] = "brief"
     ai_engine: Literal["auto", "ollama", "gemini"] = "auto"
     tts_provider: Literal["auto", "edge", "gemini", "piper"] | None = None

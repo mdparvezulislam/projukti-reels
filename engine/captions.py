@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import html
 import json
+import math
 import re
+import struct
+import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from playwright.sync_api import sync_playwright
 
@@ -58,15 +61,98 @@ def _proportional_fallback_words(text: str, duration: float) -> list[dict[str, A
     tokens = [t for t in re.split(r"\s+", text.strip()) if t]
     if not tokens:
         return []
-    usable = max(0.4, duration - 0.25)
+    usable = max(0.4, duration - 0.20)
     weights = [max(2, len(t)) for t in tokens]
     total_w = sum(weights)
-    cursor = 0.08
+    cursor = 0.05
     out: list[dict[str, Any]] = []
     for tok, w in zip(tokens, weights, strict=True):
         seg = usable * (w / total_w)
         out.append({"word": tok, "start": round(cursor, 3), "end": round(cursor + seg, 3)})
         cursor += seg
+    return out
+
+
+def _align_words_energy_aware(
+    text: str, audio_path: Path | None, duration: float
+) -> list[dict[str, Any]]:
+    """Align words to voiced WAV energy regions so pauses match Gemini TTS breaths naturally."""
+    tokens = [t for t in re.split(r"\s+", text.strip()) if t]
+    if not tokens or not audio_path or not audio_path.exists() or audio_path.suffix.lower() != ".wav":
+        return _proportional_fallback_words(text, duration)
+
+    try:
+        with wave.open(str(audio_path), "rb") as wf:
+            n_ch = wf.getnchannels()
+            sw = wf.getsampwidth()
+            sr = wf.getframerate()
+            n_frames = wf.getnframes()
+            if sw != 2 or sr <= 0 or n_frames < int(sr * 0.25):
+                return _proportional_fallback_words(text, duration)
+            pcm = wf.readframes(n_frames)
+    except Exception:
+        return _proportional_fallback_words(text, duration)
+
+    step = max(1, int(sr * 0.025))  # 25ms energy frames
+    total_samples = len(pcm) // (2 * n_ch)
+    energies: list[float] = []
+    for i in range(0, total_samples, step):
+        end_i = min(total_samples, i + step)
+        if end_i <= i:
+            break
+        acc = 0.0
+        cnt = end_i - i
+        for s in range(i, end_i):
+            val = struct.unpack_from("<h", pcm, s * 2 * n_ch)[0] / 32768.0
+            acc += val * val
+        energies.append(math.sqrt(acc / max(1, cnt)))
+
+    if not energies:
+        return _proportional_fallback_words(text, duration)
+
+    peak = max(energies)
+    if peak < 0.015:
+        return _proportional_fallback_words(text, duration)
+
+    thresh = max(0.012, peak * 0.075)
+    frame_sec = step / sr
+    # Merge short dips (< 150ms) inside active speech regions
+    active = [e >= thresh for e in energies]
+    min_gap_frames = max(4, int(0.15 / frame_sec))
+    i = 0
+    while i < len(active):
+        if not active[i]:
+            j = i
+            while j < len(active) and not active[j]:
+                j += 1
+            if i > 0 and j < len(active) and (j - i) < min_gap_frames:
+                for k in range(i, j):
+                    active[k] = True
+            i = j
+        else:
+            i += 1
+
+    # Collect monotonic active timestamps normalized over total voiced frames
+    voiced_indices = [idx for idx, flag in enumerate(active) if flag]
+    if len(voiced_indices) < max(6, len(tokens)):
+        return _proportional_fallback_words(text, duration)
+
+    weights = [max(2, len(re.sub(r"[।,.?!—\-]", "", t))) for t in tokens]
+    total_w = sum(weights)
+    out: list[dict[str, Any]] = []
+    w_cursor = 0.0
+    n_voiced = len(voiced_indices)
+    for idx_t, (tok, w) in enumerate(zip(tokens, weights, strict=True)):
+        frac_start = w_cursor / total_w
+        w_cursor += w
+        frac_end = w_cursor / total_w
+        v_start_pos = min(n_voiced - 1, int(frac_start * n_voiced))
+        v_end_pos = min(n_voiced - 1, max(v_start_pos, int(frac_end * n_voiced) - 1))
+        st = max(0.0, min(duration - 0.08, voiced_indices[v_start_pos] * frame_sec))
+        en = min(duration - 0.02, (voiced_indices[v_end_pos] + 1) * frame_sec)
+        if idx_t == 0 and st < 0.25:
+            st = 0.04
+        out.append({"word": tok, "start": round(st, 3), "end": round(max(st + 0.09, en), 3)})
     return out
 
 
@@ -117,7 +203,7 @@ def collect_timeline_words(
                     scene_words = []
 
         if not scene_words:
-            scene_words = _proportional_fallback_words(scene["narration_text"], dur)
+            scene_words = _align_words_energy_aware(scene["narration_text"], audio_path, dur)
 
         for w in scene_words:
             start_t = cursor_sec + float(w["start"])
@@ -136,8 +222,11 @@ def collect_timeline_words(
     return all_words, lang
 
 
-def _build_caption_chunks(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Group words into 3-word active-highlight caption frames, strictly per scene."""
+def _build_caption_chunks(
+    words: list[dict[str, Any]],
+    style_mode: Literal["classic_bottom", "explainer_top"] = "classic_bottom",
+) -> list[dict[str, Any]]:
+    """Group words into active-highlight caption frames (3 words bottom OR 5-7 word top phrase)."""
     chunks: list[dict[str, Any]] = []
     if not words:
         return chunks
@@ -156,17 +245,43 @@ def _build_caption_chunks(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if current_group:
         scenes_words.append(current_group)
 
-    chunk_size = 3
-    for s_words in scenes_words:
+    for s_idx, s_words in enumerate(scenes_words):
         scene_end = float(s_words[0].get("scene_end", s_words[-1]["end"]))
-        for i in range(0, len(s_words), chunk_size):
-            chunk = s_words[i : i + chunk_size]
+        if style_mode == "explainer_top":
+            # Build crisp 5-6 word phrases breaking naturally on clause punctuation
+            phrases: list[list[dict[str, Any]]] = []
+            buf: list[dict[str, Any]] = []
+            for w in s_words:
+                buf.append(w)
+                tok = str(w["word"])
+                char_len = sum(len(x["word"]) + 1 for x in buf)
+                clause_end = tok.endswith(("।", ",", "?", "!", "—", ";"))
+                if len(buf) >= 6 or char_len >= 34 or (clause_end and len(buf) >= 3):
+                    phrases.append(buf)
+                    buf = []
+            if buf:
+                if phrases and len(buf) == 1 and len(phrases[-1]) <= 6:
+                    phrases[-1].extend(buf)
+                else:
+                    phrases.append(buf)
+            grouped = phrases
+        else:
+            grouped = [s_words[i : i + 3] for i in range(0, len(s_words), 3)]
+
+        for p_idx, chunk in enumerate(grouped):
             if not chunk:
                 continue
             chunk_start = chunk[0]["start"]
-            chunk_end = min(scene_end, max(chunk[-1]["end"], chunk_start + 0.25))
+            if style_mode == "explainer_top" and s_idx == 0 and p_idx == 0:
+                chunk_start = 0.0
+            next_phrase_start = (
+                grouped[p_idx + 1][0]["start"]
+                if (style_mode == "explainer_top" and p_idx + 1 < len(grouped))
+                else scene_end
+            )
+            chunk_end = min(scene_end, max(chunk[-1]["end"], next_phrase_start, chunk_start + 0.25))
             for active_idx in range(len(chunk)):
-                w_start = chunk[active_idx]["start"]
+                w_start = chunk_start if active_idx == 0 else chunk[active_idx]["start"]
                 w_end = (
                     chunk[active_idx + 1]["start"]
                     if active_idx + 1 < len(chunk)
@@ -238,65 +353,111 @@ def build_caption_overlay_concat(
     total_duration: float,
     font_scale: float = 1.0,
     use_mlx_whisper: bool = False,
+    style_mode: Literal["classic_bottom", "explainer_top"] = "classic_bottom",
 ) -> Path:
-    """Render transparent 1080x260 Bangla/English PNG caption frames via Chromium & emit ffconcat."""
+    """Render transparent PNG caption frames via Chromium & emit ffconcat."""
     words, lang = collect_timeline_words(script_id, use_mlx_whisper=use_mlx_whisper)
-    chunks = _build_caption_chunks(words)
+    chunks = _build_caption_chunks(words, style_mode=style_mode)
     frames_dir = out_dir / "caption_frames"
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     fonts_dir = settings.assets_dir / "fonts"
-    bn_font = fonts_dir / "AnekBangla-Variable.ttf"
+    bn_font = fonts_dir / "HindSiliguri-Bold.ttf" if style_mode == "explainer_top" else fonts_dir / "AnekBangla-Variable.ttf"
     if not bn_font.exists():
         bn_font = fonts_dir / "HindSiliguri-Bold.ttf"
     en_font = fonts_dir / "Inter-Variable.ttf"
     bn_src = f"file://{bn_font}" if bn_font.exists() else ""
     en_src = f"file://{en_font}" if en_font.exists() else ""
-    font_px = int(round(54 * font_scale))
+    is_top = style_mode == "explainer_top"
+    canvas_h = 290 if is_top else 260
+    font_px = int(round((50 if is_top else 54) * font_scale))
 
-    base_css = f"""
-    @font-face {{
-      font-family: 'CapBN';
-      src: url('{bn_src}') format('truetype');
-      font-weight: 400 800;
-    }}
-    @font-face {{
-      font-family: 'CapEN';
-      src: url('{en_src}') format('truetype');
-      font-weight: 400 800;
-    }}
-    html, body {{
-      margin: 0; padding: 0;
-      width: 1080px; height: 260px;
-      background: transparent;
-      display: flex; align-items: center; justify-content: center;
-      font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
-    }}
-    .pill {{
-      max-width: 900px;
-      margin-right: 40px;
-      padding: 8px 18px;
-      background: transparent;
-      border: none;
-      font-size: {font_px}px;
-      line-height: 1.24;
-      font-weight: 900;
-      text-align: center;
-      color: #FFFFFF;
-      -webkit-text-stroke: 8px #090D16;
-      paint-order: stroke fill;
-      text-shadow: 0 6px 22px rgba(0, 0, 0, 0.95);
-    }}
-    .active {{
-      color: #FACC15;
-      text-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
-    }}
-    """
+    if is_top:
+        base_css = f"""
+        @font-face {{
+          font-family: 'CapBN';
+          src: url('{bn_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        @font-face {{
+          font-family: 'CapEN';
+          src: url('{en_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        html, body {{
+          margin: 0; padding: 0;
+          width: 1080px; height: {canvas_h}px;
+          background: transparent;
+          display: flex; align-items: center; justify-content: center;
+          font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
+        }}
+        .pill {{
+          max-width: 920px;
+          padding: 12px 24px;
+          background: transparent;
+          border: none;
+          font-size: {font_px}px;
+          line-height: 1.36;
+          font-weight: 800;
+          text-align: center;
+          text-shadow: 0 4px 18px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.85);
+          word-spacing: 0.04em;
+        }}
+        .spoken {{
+          color: #F8FAFC;
+        }}
+        .active {{
+          color: #F6C851;
+          text-shadow: 0 0 22px rgba(246, 200, 81, 0.55), 0 4px 16px rgba(0, 0, 0, 0.92);
+        }}
+        .upcoming {{
+          color: rgba(248, 250, 252, 0.44);
+        }}
+        """
+    else:
+        base_css = f"""
+        @font-face {{
+          font-family: 'CapBN';
+          src: url('{bn_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        @font-face {{
+          font-family: 'CapEN';
+          src: url('{en_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        html, body {{
+          margin: 0; padding: 0;
+          width: 1080px; height: {canvas_h}px;
+          background: transparent;
+          display: flex; align-items: center; justify-content: center;
+          font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
+        }}
+        .pill {{
+          max-width: 900px;
+          margin-right: 40px;
+          padding: 8px 18px;
+          background: transparent;
+          border: none;
+          font-size: {font_px}px;
+          line-height: 1.24;
+          font-weight: 900;
+          text-align: center;
+          color: #FFFFFF;
+          -webkit-text-stroke: 8px #090D16;
+          paint-order: stroke fill;
+          text-shadow: 0 6px 22px rgba(0, 0, 0, 0.95);
+        }}
+        .active {{
+          color: #FACC15;
+          text-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+        }}
+        """
 
     timeline_entries: list[tuple[Path, float]] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1080, "height": 260}, device_scale_factor=1)
+        page = browser.new_page(viewport={"width": 1080, "height": canvas_h}, device_scale_factor=1)
         try:
             blank_png = frames_dir / "cap_blank.png"
             page.set_content(f"<html><style>{base_css}</style><body></body></html>")
@@ -314,6 +475,9 @@ def build_caption_overlay_concat(
                     esc = html.escape(tok)
                     if t_idx == frame["active_idx"]:
                         spans.append(f'<span class="active">{esc}</span>')
+                    elif is_top:
+                        cls = "spoken" if t_idx < frame["active_idx"] else "upcoming"
+                        spans.append(f'<span class="{cls}">{esc}</span>')
                     else:
                         spans.append(f"<span>{esc}</span>")
 

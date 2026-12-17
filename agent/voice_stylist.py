@@ -109,32 +109,31 @@ def _render_bangla_preview(voice_id: str, out_wav: Path, language_code: str = "b
 
 
 def analyze_video_delivery_style(source_url: str) -> str:
-    """Download a 20s speech snippet via yt-dlp, extract pure style/cadence traits, and purge snippet."""
-    tmp_mp3 = settings.out_dir / "voices" / "_tmp_style_probe.mp3"
-    tmp_mp3.parent.mkdir(parents=True, exist_ok=True)
+    """Download a 25s speech snippet via yt-dlp (YouTube or Facebook Reel), extract style traits, and purge temp files."""
+    voice_dir = settings.out_dir / "voices"
+    voice_dir.mkdir(parents=True, exist_ok=True)
+    tmp_raw = voice_dir / "_tmp_style_probe_raw.mp3"
+    tmp_mp3 = voice_dir / "_tmp_style_probe.mp3"
+    tmp_raw.unlink(missing_ok=True)
     tmp_mp3.unlink(missing_ok=True)
 
     try:
-        subprocess.run(
-            [
-                "yt-dlp",
-                "--no-playlist",
-                "--download-sections",
-                "*0:05-0:25",
-                "-x",
-                "--audio-format",
-                "mp3",
-                "--audio-quality",
-                "5",
-                "-o",
-                str(tmp_mp3),
-                source_url,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=45,
-        )
+        attempts = [
+            ["yt-dlp", "--no-playlist", "--download-sections", "*0:05-0:28", "-x", "--audio-format", "mp3", "--audio-quality", "5", "-o", str(tmp_mp3), source_url],
+            ["yt-dlp", "--no-playlist", "-x", "--audio-format", "mp3", "--audio-quality", "5", "-o", str(tmp_raw), source_url],
+            ["yt-dlp", "--no-playlist", "--cookies-from-browser", "chrome", "-x", "--audio-format", "mp3", "--audio-quality", "5", "-o", str(tmp_raw), source_url],
+        ]
+        for cmd in attempts:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
+            if res.returncode == 0 and (tmp_mp3.exists() or tmp_raw.exists()):
+                break
+        if tmp_raw.exists() and not tmp_mp3.exists():
+            subprocess.run(
+                ["ffmpeg", "-y", "-ss", "2", "-t", "24", "-i", str(tmp_raw), "-c:a", "libmp3lame", "-q:a", "5", str(tmp_mp3)],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
         if not tmp_mp3.exists() or tmp_mp3.stat().st_size < 5000:
             raise RuntimeError("Could not extract speech audio clip from reference URL.")
 
@@ -168,6 +167,7 @@ def analyze_video_delivery_style(source_url: str) -> str:
         return extracted[:450]
     finally:
         tmp_mp3.unlink(missing_ok=True)
+        tmp_raw.unlink(missing_ok=True)
 
 
 def list_voice_profiles() -> dict[str, Any]:

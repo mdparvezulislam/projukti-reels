@@ -38,8 +38,25 @@ export default function RendersPage() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    apiFetch<RenderItem[]>("/api/renders")
+      .then((data) => {
+        if (!active) return;
+        setRenders(data);
+        setError("");
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load renders");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function runQc(renderId: number) {
     setBusyId(renderId);

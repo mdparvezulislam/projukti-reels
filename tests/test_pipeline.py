@@ -928,3 +928,87 @@ def test_dynamic_runtime_settings_health_and_ai_perfect(
         assert ap.json()["status"] == "completed"
 
 
+def test_explainer_clone_director_captions_and_template(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import math
+    import struct
+    import wave
+
+    from agent.scene_director import direct_explainer_clone_scenes, format_locale_digits
+    from core.config import settings
+    from engine.captions import (
+        _align_words_energy_aware,
+        _build_caption_chunks,
+        collect_timeline_words,
+    )
+
+    assert settings.default_gemini_voice == "voice_78doznkty8sp"
+    assert settings.default_visual_style == "explainer_clone"
+    assert format_locale_digits(100, "bn") == "১০০"
+
+    test_store = SQLiteStore(tmp_path / "exp_clone.db")
+    monkeypatch.setattr("core.runtime.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("agent.scene_director.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.scene_director.ai_router.ollama_generate_json", lambda *a, **kw: None)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
+
+    from agent.script_gen import generate_custom_script
+
+    created = generate_custom_script(
+        title="এআই এজেন্ট দিয়ে কাজ সহজ করার ৪টি ধাপ",
+        details="প্রথমে গোল ঠিক করুন। দ্বিতীয়ত টুল যুক্ত করুন। তৃতীয়ত টেস্ট করুন। শেষে অটোমেশন চালু করুন।",
+        genre="tutorial",
+        language="bn",
+        scene_count=4,
+        ai_engine="auto",
+    )
+    assert created["visual_style"] == "explainer_clone"
+    sid = int(created["script_id"])
+    script_row = test_store.query_one("SELECT * FROM scripts WHERE id = ?", (sid,))
+    assert script_row is not None
+    assert script_row["visual_style"] == "explainer_clone"
+
+    scenes = test_store.query_all(
+        "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (sid,)
+    )
+    plan = direct_explainer_clone_scenes(scenes, script_row["title"], genre="tutorial", language="bn")
+    assert len(plan) == len(scenes)
+    pcts = [plan[int(s["order_no"])]["progress_pct"] for s in scenes]
+    assert pcts[0] == 0
+    assert pcts[-1] == 100
+    assert pcts == sorted(pcts)
+    assert plan[int(scenes[0]["order_no"])]["stage_mode"] == "hook_question"
+    assert "<svg" in plan[int(scenes[0]["order_no"])]["emblem_svg"]
+
+    # Verify RMS pause-aware word alignment on synthetic 2-burst WAV + top-caption chunking
+    wav_path = tmp_path / "speech.wav"
+    sr = 16000
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        frames = bytearray()
+        for i in range(int(sr * 2.2)):
+            t = i / sr
+            amp = 0.4 if (0.15 <= t <= 0.85 or 1.25 <= t <= 2.05) else 0.0
+            val = int(amp * math.sin(2 * math.pi * 170 * t) * 32767)
+            frames.extend(struct.pack("<h", val))
+        wf.writeframes(frames)
+
+    aligned = _align_words_energy_aware("প্রথম কথা হলো, কাজটি খুব সহজ।", wav_path, 2.2)
+    assert len(aligned) == 6
+    assert aligned[0]["start"] < aligned[-1]["start"]
+
+    monkeypatch.setattr("engine.captions.sqlite_store", test_store)
+    monkeypatch.setattr("engine.captions.settings.out_dir", tmp_path / "out")
+    words, lang = collect_timeline_words(sid, use_mlx_whisper=False)
+    assert lang == "bn"
+    chunks = _build_caption_chunks(words, style_mode="explainer_top")
+    assert chunks[0]["start"] == 0.0
+    assert all(1 <= len(c["tokens"]) <= 7 for c in chunks)
+
+
+

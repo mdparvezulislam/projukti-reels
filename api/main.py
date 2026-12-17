@@ -175,6 +175,7 @@ def health() -> dict[str, Any]:
             "language": get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language),
             "tts_provider": get_runtime_setting("DEFAULT_TTS_PROVIDER", settings.default_tts_provider),
             "active_voice": get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice),
+            "visual_style": get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style),
             "publish_mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
         },
         "analytics": analytics_db.corpus_stats(),
@@ -249,6 +250,7 @@ def trigger_generate_script(req: GeneratePipelineRequest) -> dict[str, Any]:
             language=req.language,
             genre=req.genre,
             scene_count=req.scene_count,
+            visual_style=req.visual_style,
         )
     job_id = sqlite_store.create_job("generate_script", req.model_dump())
     return {"status": "queued", "job_id": job_id}
@@ -270,6 +272,7 @@ def trigger_custom_script(req: CustomScriptRequest) -> dict[str, Any]:
             scene_count=req.scene_count,
             input_mode=req.input_mode,
             ai_engine=req.ai_engine,
+            visual_style=req.visual_style,
         )
     job_id = sqlite_store.create_job("generate_custom", req.model_dump())
     return {"status": "queued", "job_id": job_id}

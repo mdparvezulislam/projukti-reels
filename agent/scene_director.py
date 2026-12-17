@@ -397,3 +397,418 @@ def direct_script_scenes(
 
 def strip_ai_markdown_fences(text: str) -> str:
     return re.sub(r"^```[a-zA-Z]*\n|\n```$", "", text.strip())
+
+
+# =====================================================================
+# Explainer Clone Art Director ("explainer_clone" — 4-Zone Vector Reel)
+# =====================================================================
+
+StageArchetype = Literal[
+    "hook_question",
+    "emblem_reveal",
+    "character_compare",
+    "step_checklist",
+    "numbered_circles",
+    "shield_summary",
+    "follow_cta",
+]
+
+ExplainerThemeKey = Literal["plum_gold", "emerald_gold", "bronze_gold"]
+
+EmblemKey = Literal[
+    "spark_ai",
+    "code_terminal",
+    "shield_check",
+    "lightbulb_idea",
+    "clock_process",
+    "rocket_scale",
+    "lantern_guidance",
+    "compass_path",
+]
+
+EXPLAINER_THEMES: dict[str, dict[str, str]] = {
+    "plum_gold": {
+        "bg_top": "#1A0B12",
+        "bg_mid": "#11070C",
+        "bg_bot": "#070A0D",
+        "accent": "#F6C851",
+        "accent_soft": "rgba(246, 200, 81, 0.22)",
+        "accent_border": "rgba(246, 200, 81, 0.65)",
+        "horizon_line": "#D4AE4B",
+        "floor_top": "#0C3E2A",
+        "floor_bot": "#041910",
+        "orb_a": "rgba(246, 200, 81, 0.16)",
+        "orb_b": "rgba(16, 185, 129, 0.14)",
+    },
+    "emerald_gold": {
+        "bg_top": "#072216",
+        "bg_mid": "#05140E",
+        "bg_bot": "#030A08",
+        "accent": "#FAD261",
+        "accent_soft": "rgba(250, 210, 97, 0.24)",
+        "accent_border": "rgba(250, 210, 97, 0.68)",
+        "horizon_line": "#D9B352",
+        "floor_top": "#0D452F",
+        "floor_bot": "#051C13",
+        "orb_a": "rgba(34, 197, 94, 0.16)",
+        "orb_b": "rgba(246, 200, 81, 0.16)",
+    },
+    "bronze_gold": {
+        "bg_top": "#211707",
+        "bg_mid": "#140E05",
+        "bg_bot": "#090805",
+        "accent": "#F7CD5A",
+        "accent_soft": "rgba(247, 205, 90, 0.24)",
+        "accent_border": "rgba(247, 205, 90, 0.70)",
+        "horizon_line": "#CFA848",
+        "floor_top": "#0C3B28",
+        "floor_bot": "#04170F",
+        "orb_a": "rgba(245, 158, 11, 0.18)",
+        "orb_b": "rgba(16, 185, 129, 0.12)",
+    },
+}
+
+_BN_DIGIT_TRANS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+
+
+def format_locale_digits(value: int | str, language: str = "bn") -> str:
+    txt = str(value)
+    return txt.translate(_BN_DIGIT_TRANS) if language == "bn" else txt
+
+
+class ExplainerMilestone(BaseModel):
+    step_no: int = Field(ge=1, le=5)
+    label: str = Field(max_length=22, description="Ultra-concise 1-2 word Bengali or English milestone tile label.")
+
+
+class ExplainerSceneStage(BaseModel):
+    order_no: int
+    theme: ExplainerThemeKey
+    stage_mode: StageArchetype
+    emblem: EmblemKey = "spark_ai"
+    progress_pct: int = Field(ge=0, le=100)
+    completed_steps: int = Field(ge=0, le=5)
+    active_step: int = Field(ge=1, le=5)
+    stage_title: str = Field(default="", max_length=65)
+    pills: list[str] = Field(default_factory=list, max_length=4)
+    compare_left: str = Field(default="", max_length=32)
+    compare_right: str = Field(default="", max_length=32)
+
+
+class ExplainerPlan(BaseModel):
+    topic_badge: str = Field(max_length=34, description="Short topic label shown top-left of central progress tracker.")
+    character_style: Literal["tech_creator", "modern_explainer", "traditional_scholar"] = "modern_explainer"
+    milestones: list[ExplainerMilestone] = Field(min_length=4, max_length=5)
+    scenes: list[ExplainerSceneStage] = Field(min_length=2, max_length=8)
+
+
+def _infer_character_style(title: str, genre: str) -> str:
+    txt = f"{title} {genre}".lower()
+    if any(k in txt for k in ("নামাজ", "ইসলাম", "সুরা", "রমজান", "হাদিস", "কুরআন", "prayer", "islam")):
+        return "traditional_scholar"
+    if any(k in txt for k in ("ai", "code", "python", "api", "app", "tech", "software", "এআই", "কোড", "টেক", "অ্যাপ")):
+        return "tech_creator"
+    return "modern_explainer"
+
+
+def _infer_explainer_emblem(scene_txt: str, title: str) -> EmblemKey:
+    txt = f"{scene_txt} {title}".lower()
+    if any(k in txt for k in ("নামাজ", "ইসলাম", "সিজদা", "রাকাত", "আল্লাহ", "prayer", "lantern")):
+        return "lantern_guidance"
+    if any(k in txt for k in ("code", "bug", "git", "api", "terminal", "python", "কোড", "ডেটা")):
+        return "code_terminal"
+    if any(k in txt for k in ("shield", "safe", "security", "নিরাপদ", "ভুল", "সুরক্ষা", "rule")):
+        return "shield_check"
+    if any(k in txt for k in ("fast", "speed", "growth", "launch", "rocket", "দ্রুত", "আয়", "গ্রোথ")):
+        return "rocket_scale"
+    if any(k in txt for k in ("time", "wait", "step", "রাকাত", "সময়", "ধাপ", "মিনিট")):
+        return "clock_process"
+    if any(k in txt for k in ("idea", "secret", "tip", "রহস্য", "জানেন", "আইডিয়া")):
+        return "lightbulb_idea"
+    if any(k in txt for k in ("path", "guide", "way", "নিয়ম", "উপায়", "পদ্ধতি")):
+        return "compass_path"
+    return "spark_ai"
+
+
+def render_explainer_emblem_svg(emblem: str, accent: str = "#F6C851") -> str:
+    """Return high-craft glowing 2D vector SVG illustration for the lower explainer stage."""
+    glow_bg = '<defs><filter id="eglow" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="' + accent + '" flood-opacity="0.55"/></filter></defs>'
+    if emblem == "shield_check":
+        return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <path d="M130 22 L218 58 V126 C218 182 178 220 130 238 C82 220 42 182 42 126 V58 Z"
+                fill="rgba(246,200,81,0.14)" stroke="{accent}" stroke-width="8" filter="url(#eglow)"/>
+          <path d="M130 42 L198 70 V126 C198 170 166 198 130 214 C94 198 62 170 62 126 V70 Z"
+                fill="rgba(16,185,129,0.16)" stroke="rgba(255,255,255,0.28)" stroke-width="2.5"/>
+          <path d="M92 128 L120 156 L172 100" fill="none" stroke="#22C55E" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>"""
+    if emblem == "code_terminal":
+        return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <rect x="24" y="42" width="212" height="176" rx="22" fill="rgba(12,20,30,0.9)" stroke="{accent}" stroke-width="6" filter="url(#eglow)"/>
+          <line x1="24" y1="84" x2="236" y2="84" stroke="rgba(255,255,255,0.16)" stroke-width="3"/>
+          <circle cx="54" cy="63" r="6" fill="#EF4444"/><circle cx="76" cy="63" r="6" fill="{accent}"/><circle cx="98" cy="63" r="6" fill="#22C55E"/>
+          <path d="M62 122 L92 146 L62 170" fill="none" stroke="{accent}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="110" y1="170" x2="178" y2="170" stroke="#22C55E" stroke-width="10" stroke-linecap="round"/>
+          <line x1="110" y1="128" x2="196" y2="128" stroke="rgba(248,250,252,0.5)" stroke-width="7" stroke-linecap="round"/>
+        </svg>"""
+    if emblem == "clock_process":
+        return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <circle cx="130" cy="130" r="96" fill="rgba(246,200,81,0.12)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
+          <circle cx="130" cy="130" r="76" fill="none" stroke="#22C55E" stroke-width="4" stroke-dasharray="14 10"/>
+          <path d="M130 68 V130 L172 152" fill="none" stroke="#F8FAFC" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="130" cy="130" r="10" fill="{accent}"/>
+        </svg>"""
+    if emblem == "rocket_scale":
+        return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <circle cx="130" cy="130" r="94" fill="rgba(16,185,129,0.10)" stroke="rgba(246,200,81,0.35)" stroke-width="3" stroke-dasharray="10 10"/>
+          <path d="M130 34 C162 66 174 114 162 162 H98 C86 114 98 66 130 34 Z" fill="rgba(246,200,81,0.22)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
+          <circle cx="130" cy="108" r="18" fill="#22C55E" stroke="#F8FAFC" stroke-width="4"/>
+          <path d="M98 142 L68 172 H98 Z M162 142 L192 172 H162 Z" fill="{accent}"/>
+          <path d="M114 166 L130 222 L146 166" fill="#F97316" opacity="0.88"/>
+        </svg>"""
+    if emblem == "lightbulb_idea":
+        return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <circle cx="130" cy="104" r="64" fill="rgba(246,200,81,0.18)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
+          <path d="M104 158 H156 L148 196 H112 Z" fill="rgba(255,255,255,0.18)" stroke="{accent}" stroke-width="5"/>
+          <line x1="112" y1="214" x2="148" y2="214" stroke="#22C55E" stroke-width="8" stroke-linecap="round"/>
+          <path d="M130 74 V118 M112 96 H148" fill="none" stroke="#F8FAFC" stroke-width="8" stroke-linecap="round"/>
+        </svg>"""
+    if emblem == "lantern_guidance":
+        return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <circle cx="130" cy="130" r="88" fill="rgba(246,200,81,0.10)" stroke="rgba(246,200,81,0.38)" stroke-width="3"/>
+          <path d="M104 54 H156 L176 92 L162 184 H98 L84 92 Z" fill="rgba(246,200,81,0.18)" stroke="{accent}" stroke-width="6.5" filter="url(#eglow)"/>
+          <path d="M130 100 C142 118 142 140 130 154 C118 140 118 118 130 100 Z" fill="#FDE68A"/>
+          <circle cx="130" cy="40" r="10" fill="none" stroke="{accent}" stroke-width="5"/>
+          <line x1="88" y1="204" x2="172" y2="204" stroke="#22C55E" stroke-width="8" stroke-linecap="round"/>
+        </svg>"""
+    if emblem == "compass_path":
+        return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <circle cx="130" cy="130" r="94" fill="rgba(16,185,129,0.12)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
+          <polygon points="130,54 152,130 130,206 108,130" fill="rgba(248,250,252,0.22)" stroke="#F8FAFC" stroke-width="3"/>
+          <polygon points="130,54 152,130 108,130" fill="{accent}"/>
+          <polygon points="130,206 152,130 108,130" fill="#22C55E"/>
+          <circle cx="130" cy="130" r="10" fill="#0B1218" stroke="#F8FAFC" stroke-width="3"/>
+        </svg>"""
+    # Default: spark_ai
+    return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+      <circle cx="130" cy="130" r="92" fill="rgba(246,200,81,0.12)" stroke="{accent}" stroke-width="5" stroke-dasharray="14 8"/>
+      <path d="M130 38 L152 108 L222 130 L152 152 L130 222 L108 152 L38 130 L108 108 Z"
+            fill="rgba(246,200,81,0.26)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
+      <circle cx="130" cy="130" r="22" fill="#22C55E" stroke="#F8FAFC" stroke-width="4"/>
+    </svg>"""
+
+
+def direct_explainer_clone_scenes(
+    scenes: list[dict[str, Any]],
+    title: str,
+    genre: str = "tech",
+    language: str = "bn",
+) -> dict[int, dict[str, Any]]:
+    """Plan the 4-zone explainer clone timeline: persistent progress milestones + per-scene lower vector stage."""
+    if not scenes:
+        return {}
+
+    char_style = _infer_character_style(title, genre)
+    milestone_target = 4 if len(scenes) <= 5 else 5
+    summary = [
+        {
+            "order_no": int(s["order_no"]),
+            "headline": str(s.get("on_screen_headline") or "")[:65],
+            "subtext": str(s.get("on_screen_subtext") or "")[:80],
+            "narration": str(s.get("narration_text") or "")[:140],
+        }
+        for s in scenes
+    ]
+
+    prompt = (
+        f"You are directing an animated 2D Vector Explainer Reel (cloned visual format: dark luminous studio + golden central Progress Tracker Card + animated vector character & diagram stage).\n"
+        f"Title: {title} | Language: {language} | Genre: {genre}\n"
+        f"Plan:\n"
+        f"1. topic_badge: ultra-short header label (15-28 chars, matching language={language}) for top-left of Progress Card.\n"
+        f"2. milestones: exactly {milestone_target} chronological milestone tiles inside the Progress Card (each step_no 1..{milestone_target}, label 1-2 short words in {language}).\n"
+        f"3. scenes: for EVERY scene in input order_no:\n"
+        f"   - theme: cycle naturally across 'plum_gold', 'emerald_gold', 'bronze_gold' (Scene 1 preferably 'plum_gold', climax 'emerald_gold', summary/outro 'bronze_gold' or 'emerald_gold').\n"
+        f"   - stage_mode: pick the best archetype for the scene:\n"
+        f"       Scene 1 -> 'hook_question' (hero poses question + 3 stacked keyword pills)\n"
+        f"       Outro/last scene -> 'follow_cta' (hero beside Share & Follow CTA) or 'shield_summary'\n"
+        f"       Steps/lists -> 'step_checklist' (3-4 short pill steps) or 'numbered_circles'\n"
+        f"       Contrast/difference -> 'character_compare' (compare_left vs compare_right short phrases)\n"
+        f"       Concept/mechanism -> 'emblem_reveal' or 'shield_summary'\n"
+        f"     Never repeat identical stage_mode in two consecutive scenes!\n"
+        f"   - emblem: one of spark_ai, code_terminal, shield_check, lightbulb_idea, clock_process, rocket_scale, lantern_guidance, compass_path.\n"
+        f"   - progress_pct: smooth progression starting at 0 in scene 1, increasing monotonically, reaching 100 on the final or penultimate summary scene.\n"
+        f"   - completed_steps: integer 0..{milestone_target} (checks off tiles smoothly across scenes).\n"
+        f"   - active_step: integer 1..{milestone_target}.\n"
+        f"   - stage_title: concise title above/inside lower stage (max 50 chars).\n"
+        f"   - pills: 3-4 short pill items (2-5 words each, matching language={language}) for checklists/hooks/circles.\n"
+        f"   - compare_left / compare_right: short phrases when stage_mode is character_compare.\n"
+        f"Scenes:\n{json.dumps(summary, ensure_ascii=False)}"
+    )
+
+    plan_obj: ExplainerPlan | None = None
+    if ai_router.has_gemini():
+        try:
+            plan_obj = ai_router.gemini_structured(
+                prompt=prompt,
+                schema_cls=ExplainerPlan,
+                model=get_model("fast"),
+            )
+        except Exception:
+            plan_obj = None
+
+    if plan_obj is None:
+        raw_ollama = ai_router.ollama_generate_json(
+            'Return JSON {"topic_badge":str,"character_style":"modern_explainer","milestones":[{"step_no":1,"label":str}],"scenes":[{"order_no":1,"theme":"plum_gold","stage_mode":"hook_question","emblem":"spark_ai","progress_pct":0,"completed_steps":0,"active_step":1,"stage_title":str,"pills":[str],"compare_left":"","compare_right":""}]}. '
+            + prompt
+        )
+        if raw_ollama:
+            try:
+                plan_obj = ExplainerPlan.model_validate(raw_ollama)
+            except Exception:
+                plan_obj = None
+
+    # Build guaranteed rock-solid normalized plan even without AI
+    default_labels_bn = ["শুরু", "মূল নিয়ম", "ধাপসমূহ", "ফলাফল", "সারাংশ"]
+    default_labels_en = ["Hook", "Core Rule", "Steps", "Key Proof", "Summary"]
+    fallback_labels = default_labels_bn if language == "bn" else default_labels_en
+
+    milestones_out: list[dict[str, Any]] = []
+    if plan_obj and plan_obj.milestones:
+        for i, m in enumerate(plan_obj.milestones[:milestone_target]):
+            milestones_out.append(
+                {
+                    "step_no": i + 1,
+                    "step_label": format_locale_digits(i + 1, language),
+                    "label": m.label.strip()[:22] or fallback_labels[i],
+                }
+            )
+    while len(milestones_out) < milestone_target:
+        idx = len(milestones_out)
+        milestones_out.append(
+            {
+                "step_no": idx + 1,
+                "step_label": format_locale_digits(idx + 1, language),
+                "label": fallback_labels[idx % len(fallback_labels)],
+            }
+        )
+
+    clean_badge = (
+        plan_obj.topic_badge.strip()[:34]
+        if plan_obj and plan_obj.topic_badge.strip()
+        else re.sub(r"#\S+", "", title).strip()[:28] or ("সহজ গাইড" if language == "bn" else "Step-by-Step Guide")
+    )
+    resolved_char = plan_obj.character_style if plan_obj else char_style
+    if char_style == "traditional_scholar":
+        resolved_char = "traditional_scholar"
+
+    ai_scene_map = {int(s.order_no): s for s in plan_obj.scenes} if plan_obj else {}
+
+    archetype_cycle: list[StageArchetype] = [
+        "hook_question",
+        "emblem_reveal",
+        "step_checklist",
+        "character_compare",
+        "numbered_circles",
+        "shield_summary",
+        "follow_cta",
+    ]
+    theme_cycle: list[ExplainerThemeKey] = ["plum_gold", "emerald_gold", "bronze_gold"]
+
+    n = len(scenes)
+    out: dict[int, dict[str, Any]] = {}
+    prev_mode = ""
+    for idx, sc in enumerate(scenes):
+        order_no = int(sc["order_no"])
+        ai_s = ai_scene_map.get(order_no)
+        sc_txt = f"{sc.get('on_screen_headline', '')} {sc.get('on_screen_subtext', '')} {sc.get('narration_text', '')}"
+
+        # Deterministic monotonic progress schedule matching the reference reel (0 -> 25 -> 50 -> 75 -> 100)
+        if n == 1:
+            pct = 100
+        elif idx == 0:
+            pct = 0
+        elif idx == n - 1:
+            pct = 100
+        elif idx == n - 2 and n >= 5:
+            pct = 100
+        else:
+            step_unit = int(round((idx / max(1, n - (2 if n >= 5 else 1))) * 100 / 25) * 25)
+            pct = max(25, min(75 if n >= 5 else 100, step_unit))
+
+        prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
+        if ai_s and ai_s.progress_pct >= prev_pct and (idx > 0 or ai_s.progress_pct <= 15):
+            # Prefer smooth 25%-step readability when close, else accept monotonic
+            pct = max(prev_pct, min(100, ai_s.progress_pct))
+
+        # Milestone state derived cleanly from progress_pct
+        completed = min(milestone_target, int((pct / 100) * milestone_target + 0.001))
+        if idx == n - 1:
+            completed = milestone_target
+        active_step = min(milestone_target, completed + 1)
+
+        if idx == 0:
+            mode: StageArchetype = "hook_question"
+        elif idx == n - 1:
+            mode = ai_s.stage_mode if (ai_s and ai_s.stage_mode in {"follow_cta", "shield_summary"}) else "follow_cta"
+        elif ai_s and ai_s.stage_mode != prev_mode:
+            mode = ai_s.stage_mode
+        else:
+            fallback_m = archetype_cycle[(idx) % len(archetype_cycle)]
+            mode = fallback_m if fallback_m != prev_mode else archetype_cycle[(idx + 1) % len(archetype_cycle)]
+        prev_mode = mode
+
+        theme_key: ExplainerThemeKey = (
+            ai_s.theme
+            if ai_s and ai_s.theme in EXPLAINER_THEMES
+            else ("plum_gold" if idx == 0 else theme_cycle[idx % len(theme_cycle)])
+        )
+        theme = EXPLAINER_THEMES[theme_key]
+        emblem: EmblemKey = ai_s.emblem if (ai_s and ai_s.emblem) else _infer_explainer_emblem(sc_txt, title)
+
+        headline = str(sc.get("on_screen_headline") or "").strip()
+        subtext = str(sc.get("on_screen_subtext") or "").strip()
+        stage_title = (ai_s.stage_title.strip() if ai_s and ai_s.stage_title.strip() else headline) or subtext[:42]
+
+        pills: list[str] = [p.strip() for p in (ai_s.pills if ai_s else []) if p and p.strip()][:4]
+        if len(pills) < 2:
+            raw_parts = [p.strip() for p in re.split(r"[।,;•|\n]+", f"{subtext}। {sc.get('narration_text', '')}") if len(p.strip()) >= 4]
+            pills = [p[:34] for p in raw_parts[:3]] or [headline[:30] or clean_badge]
+
+        c_left = (ai_s.compare_left.strip() if ai_s and ai_s.compare_left.strip() else (pills[0][:28] if pills else headline[:24]))
+        c_right = (ai_s.compare_right.strip() if ai_s and ai_s.compare_right.strip() else (pills[1][:28] if len(pills) > 1 else subtext[:24]))
+
+        # Check persisted override inside scene row if user edited stage_data_json
+        persisted_raw = str(sc.get("stage_data_json") or "").strip()
+        persisted: dict[str, Any] = {}
+        if persisted_raw and persisted_raw != "{}":
+            try:
+                loaded = json.loads(persisted_raw)
+                if isinstance(loaded, dict):
+                    persisted = loaded
+            except Exception:
+                persisted = {}
+
+        stage_payload = {
+            "topic_badge": clean_badge,
+            "character_style": resolved_char,
+            "milestones": milestones_out,
+            "theme_key": theme_key,
+            "theme": theme,
+            "stage_mode": persisted.get("stage_mode") or mode,
+            "emblem": persisted.get("emblem") or emblem,
+            "emblem_svg": render_explainer_emblem_svg(str(persisted.get("emblem") or emblem), theme["accent"]),
+            "progress_pct": int(persisted.get("progress_pct", pct)),
+            "prev_progress_pct": prev_pct,
+            "pct_label": format_locale_digits(int(persisted.get("progress_pct", pct)), language) + "%",
+            "completed_steps": int(persisted.get("completed_steps", completed)),
+            "active_step": int(persisted.get("active_step", active_step)),
+            "stage_title": str(persisted.get("stage_title") or stage_title),
+            "pills": persisted.get("pills") or pills,
+            "compare_left": str(persisted.get("compare_left") or c_left),
+            "compare_right": str(persisted.get("compare_right") or c_right),
+            "circle_labels": [format_locale_digits(i + 1, language) for i in range(max(3, min(4, len(pills))))],
+            "cta_share": "শেয়ার" if language == "bn" else "Share",
+            "cta_follow": "+ ফলো" if language == "bn" else "+ Follow",
+        }
+        out[order_no] = stage_payload
+    return out
+

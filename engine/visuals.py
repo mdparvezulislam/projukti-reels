@@ -13,10 +13,11 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from playwright.sync_api import sync_playwright
 
-from agent.scene_director import direct_script_scenes
+from agent.scene_director import direct_explainer_clone_scenes, direct_script_scenes
 from core.ai_router import heavy_stage_lock
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
+from core.runtime import get_runtime_setting
 from core.shop import get_default_cta_keyword, get_shop_name, get_studio_name
 from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack
 
@@ -79,6 +80,14 @@ def render_scene_visuals(
 
     genre = str(script.get("genre") or "tech")
     clean_cinema = str(script.get("source_mode") or "") == "pro_video_edit"
+    visual_style = str(
+        script.get("visual_style")
+        or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
+        or settings.default_visual_style
+    )
+    is_explainer_clone = visual_style == "explainer_clone" and not clean_cinema and (
+        TEMPLATES_DIR / "explainer_stage.html"
+    ).exists()
     product_ctx: dict[str, Any] | None = None
     if script.get("product_id"):
         prod = sqlite_store.query_one(
@@ -111,6 +120,23 @@ def render_scene_visuals(
     fonts = _resolve_fonts()
     studio_name = get_studio_name()
     art_plan = direct_script_scenes(all_scenes, str(script.get("title") or ""), genre=genre)
+    explainer_plan: dict[int, dict[str, Any]] = {}
+    if is_explainer_clone:
+        explainer_plan = direct_explainer_clone_scenes(
+            all_scenes,
+            str(script.get("title") or ""),
+            genre=genre,
+            language=str(script.get("language") or "bn"),
+        )
+        for s_row in all_scenes:
+            ono = int(s_row["order_no"])
+            if ono in explainer_plan and (not s_row.get("stage_data_json") or s_row.get("stage_data_json") == "{}"):
+                # Save compact stage metadata without huge inline SVG string
+                compact = {k: v for k, v in explainer_plan[ono].items() if k != "emblem_svg"}
+                sqlite_store.execute(
+                    "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
+                    (json.dumps(compact, ensure_ascii=False), int(s_row["id"])),
+                )
     poster_bg_uri = (
         str(product_ctx["image_uri"]) if product_ctx and product_ctx.get("image_uri") else ""
     )
@@ -183,6 +209,8 @@ def render_scene_visuals(
                     if source_clip and Path(source_clip).exists():
                         broll_video_path = source_clip
                         transparent_hud = True
+                    elif is_explainer_clone and order_no in explainer_plan:
+                        template_name = "explainer_stage.html"
                     elif int(scene.get("use_broll") or 0) == 1 or order_no == 1:
                         # First 3s hook (Scene 1) and B-roll scenes always fetch crisp topic imagery
                         pack = fetch_scene_broll_pack(
@@ -230,6 +258,7 @@ def render_scene_visuals(
                         product=product_ctx,
                         studio_name=studio_name,
                         art=art,
+                        stage=explainer_plan.get(order_no) if is_explainer_clone else None,
                     )
 
                     html_path = out_dir / f"scene_{order_no:02d}.html"
@@ -258,9 +287,14 @@ def render_scene_visuals(
                             page = ctx.new_page()
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
-                            page.wait_for_timeout(750)
-                            page.screenshot(path=str(png_path), full_page=False)
-                            page.wait_for_timeout(7200)
+                            if is_explainer_clone:
+                                page.wait_for_timeout(1150)
+                                page.screenshot(path=str(png_path), full_page=False)
+                                page.wait_for_timeout(6600)
+                            else:
+                                page.wait_for_timeout(750)
+                                page.screenshot(path=str(png_path), full_page=False)
+                                page.wait_for_timeout(7200)
                             rec_video = page.video
                             ctx.close()
                             if rec_video:
@@ -296,8 +330,8 @@ def render_scene_visuals(
                     if progress_cb:
                         progress_cb(idx_s, len(scenes), f"Visuals {idx_s}/{len(scenes)}")
 
-                # Generate bespoke 1080x1920 high-CTR cover poster matching video title & visual tone
-                if scene_id is None and (TEMPLATES_DIR / "poster_cover.html").exists():
+                # Generate bespoke 1080x1920 high-CTR cover poster for non-explainer reels
+                if scene_id is None and not is_explainer_clone and (TEMPLATES_DIR / "poster_cover.html").exists():
                     art1 = art_plan.get(1) or next(iter(art_plan.values()))
                     if not poster_bg_uri:
                         fallback_bg = _cinematic_studio_backdrop(

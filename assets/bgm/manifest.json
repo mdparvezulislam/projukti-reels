@@ -19,5 +19,12 @@
     "mood": "coding_fast",
     "license_type": "procedural_cc0_original",
     "source_url": "local://generated-ambient-synth"
+  },
+  {
+    "filename": "explainer_calm_ambient.wav",
+    "path": "/Users/parvez/CODE/projukti_reels/assets/bgm/explainer_calm_ambient.wav",
+    "mood": "explainer_clone",
+    "license_type": "procedural_cc0_original",
+    "source_url": "local://generated-ambient-synth"
   }
 ]

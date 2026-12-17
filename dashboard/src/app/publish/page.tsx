@@ -437,7 +437,7 @@ function PublishWorkspace() {
                 Generates scroll-stopping titles, link-free Facebook Page caption, Group post variation &amp; {shopName} first-comment CTA.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Copy language"
                 value={copyLang}

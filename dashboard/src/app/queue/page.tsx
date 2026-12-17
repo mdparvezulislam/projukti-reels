@@ -169,6 +169,9 @@ export default function QueuePage() {
   const [customTts, setCustomTts] = useState<"auto" | "gemini" | "piper" | "edge">("auto");
   const [customInputMode, setCustomInputMode] = useState<"brief" | "full_script">("brief");
   const [customAiEngine, setCustomAiEngine] = useState<"auto" | "ollama" | "gemini">("auto");
+  const [customVisualStyle, setCustomVisualStyle] = useState<"explainer_clone" | "cinematic_cards">(
+    "explainer_clone"
+  );
   const [customQuality, setCustomQuality] = useState<"high" | "ultra">("high");
   const [showPromptReadme, setShowPromptReadme] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -230,6 +233,9 @@ export default function QueuePage() {
         }
         if (h.defaults?.tts_provider) {
           setCustomTts(h.defaults.tts_provider);
+        }
+        if (h.defaults?.visual_style) {
+          setCustomVisualStyle(h.defaults.visual_style);
         }
       }
       setCustomVoice((prev) => prev || v.active_voice || h.defaults?.active_voice || "");
@@ -368,6 +374,7 @@ export default function QueuePage() {
           topic_id: topicId ?? null,
           language,
           genre: "tech",
+          visual_style: customVisualStyle,
           tts_provider: customTts,
           voice: customVoice || undefined,
           auto_render: true,
@@ -432,6 +439,7 @@ export default function QueuePage() {
           scene_count: Number(customScenes) > 0 ? Number(customScenes) : undefined,
           input_mode: customInputMode,
           ai_engine: customAiEngine,
+          visual_style: customVisualStyle,
           quality: customQuality,
           tts_provider: customTts,
           voice: customVoice || undefined,
@@ -1432,7 +1440,24 @@ export default function QueuePage() {
                 </select>
               </div>
 
-              <div className="flex items-end pb-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-visual-style">Reel Design Style</Label>
+                <select
+                  id="custom-visual-style"
+                  value={customVisualStyle}
+                  onChange={(e) =>
+                    setCustomVisualStyle(
+                      e.target.value === "cinematic_cards" ? "cinematic_cards" : "explainer_clone"
+                    )
+                  }
+                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                >
+                  <option value="explainer_clone">Explainer Clone (Top Karaoke + Progress HUD)</option>
+                  <option value="cinematic_cards">Cinematic Cards (Classic B-Roll)</option>
+                </select>
+              </div>
+
+              <div className="flex items-end pb-2 sm:col-span-2 lg:col-span-3">
                 <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-[#CBD5E1] cursor-pointer">
                   <input
                     type="checkbox"

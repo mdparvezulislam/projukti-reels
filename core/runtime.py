@@ -42,7 +42,8 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     # Voice & Language
     SettingFieldSpec("DEFAULT_LANGUAGE", "Default Language", "voice", options=("bn", "en")),
     SettingFieldSpec("DEFAULT_TTS_PROVIDER", "Default TTS Provider", "voice", options=("auto", "gemini", "piper", "edge")),
-    SettingFieldSpec("DEFAULT_GEMINI_VOICE", "Active Gemini Voice ID", "voice", placeholder="Puck"),
+    SettingFieldSpec("DEFAULT_GEMINI_VOICE", "Active Gemini Voice ID", "voice", placeholder="voice_78doznkty8sp"),
+    SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("explainer_clone", "cinematic_cards")),
     SettingFieldSpec("DEFAULT_VOICE_BN", "Bangla Edge-TTS Fallback Voice", "voice", placeholder="bn-BD-NabanitaNeural"),
     SettingFieldSpec("DEFAULT_VOICE_EN", "English Edge-TTS Fallback Voice", "voice", placeholder="en-US-GuyNeural"),
     # Brand, Shop & Publishing

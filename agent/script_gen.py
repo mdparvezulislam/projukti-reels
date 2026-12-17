@@ -439,9 +439,15 @@ def _persist_script(
     source_mode: str = "ai_original",
     scene_extras: dict[int, dict[str, Any]] | None = None,
     burn_captions: int | None = None,
+    visual_style: str | None = None,
 ) -> dict[str, Any]:
     now = utcnow_iso()
     extras = scene_extras or {}
+    resolved_style = str(
+        visual_style
+        or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
+        or settings.default_visual_style
+    )
     with sqlite_store.write_conn() as conn:
         cur = conn.execute(
             """
@@ -449,8 +455,8 @@ def _persist_script(
                 topic_id, title, language, genre, hook, seo_description,
                 hashtags_json, body_json, scene_count, status,
                 product_id, source_ingest_id, hook_framework, source_mode,
-                burn_captions, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)
+                burn_captions, visual_style, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 topic_id,
@@ -467,6 +473,7 @@ def _persist_script(
                 hook_framework,
                 source_mode,
                 burn_captions,
+                resolved_style,
                 now,
                 now,
             ),
@@ -530,6 +537,7 @@ def _persist_script(
         "genre": genre,
         "hook_framework": hook_framework,
         "source_mode": source_mode,
+        "visual_style": resolved_style,
         "scene_count": len(script.scenes),
         "provider": provider,
     }
@@ -540,10 +548,16 @@ def generate_script_for_topic(
     language: Literal["bn", "en"] | None = None,
     genre: Literal["tech", "story", "news", "tutorial"] = "tech",
     scene_count: int | None = None,
+    visual_style: str | None = None,
 ) -> dict[str, Any]:
     """Select topic (or best ranked topic), generate multi-scene storyboard, and save to SQLite."""
     lang: Literal["bn", "en"] = language or (
         "en" if get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language) == "en" else "bn"
+    )
+    resolved_style = str(
+        visual_style
+        or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
+        or settings.default_visual_style
     )
 
     if topic_id is not None:
@@ -564,17 +578,36 @@ def generate_script_for_topic(
     genre = _infer_genre(str(topic.get("title") or ""), str(topic.get("raw_text") or ""), genre)
     hot_hooks = [r["phrase"] for r in analytics_db.top_hook_candidates(limit=12)]
 
-    lang_instruction = (
-        "Write narration_text like a top Bangladeshi tech YouTuber / podcast host (Sohag360 / PC Builder BD conversational vibe). "
-        "Start Scene 1 with a punchy 2-3 second curiosity or shock hook (e.g., 'ভাই, এখনো কি পুরনো নিয়মে...', 'মাত্র ১ মিনিটেই পুরো...'). "
-        "Use effortless natural Dhaka Bangla — NEVER transliterate heavy jargon like 'পেনিট্রেশন/ভালনারেবিলিটি/পেন্টেসার' into awkward Bangla spelling; instead say natural Bangla phrases like 'সিকিউরিটি পরীক্ষা', 'অ্যাপের দুর্বলতা', 'নিরাপত্তা যাচাই'. "
-        "Write acronyms as spaced English uppercase (AI, API, UI, GPU, M1, HTML) so voice synthesis reads every syllable cleanly."
-        if lang == "bn"
-        else "Write conversational, engaging spoken English like a tech creator podcast host, starting with a 2-second hook and ending with a question CTA."
-    )
+    is_explainer = resolved_style == "explainer_clone"
+    if is_explainer:
+        lang_instruction = (
+            "Write narration_text in the calm, warm, thoughtful, crystal-clear Bangladeshi Dhaka-Bangla explainer voice "
+            "(like a trustworthy knowledgeable mentor walking viewers gently step-by-step from confusion to clarity). "
+            "Scene 1 opens with a relatable real-life question or dilemma where people often get confused (no screaming hype!). "
+            "Middle scenes walk calmly through concrete numbered steps ('প্রথমত...', 'দ্বিতীয়ত...', comparison, summary). "
+            "Use natural effortless Bangla phrases instead of clunky jargon; write acronyms as spaced English uppercase (AI, API, UI, GPU, M1, HTML)."
+            if lang == "bn"
+            else "Write in a calm, warm, authoritative step-by-step explainer voice starting with a relatable question and building clearly to 100% completion."
+        )
+    else:
+        lang_instruction = (
+            "Write narration_text like a top Bangladeshi tech YouTuber / podcast host (Sohag360 / PC Builder BD conversational vibe). "
+            "Start Scene 1 with a punchy 2-3 second curiosity or shock hook (e.g., 'ভাই, এখনো কি পুরনো নিয়মে...', 'মাত্র ১ মিনিটেই পুরো...'). "
+            "Use effortless natural Dhaka Bangla — NEVER transliterate heavy jargon like 'পেনিট্রেশন/ভালনারেবিলিটি/পেন্টেসার' into awkward Bangla spelling; instead say natural Bangla phrases like 'সিকিউরিটি পরীক্ষা', 'অ্যাপের দুর্বলতা', 'নিরাপত্তা যাচাই'. "
+            "Write acronyms as spaced English uppercase (AI, API, UI, GPU, M1, HTML) so voice synthesis reads every syllable cleanly."
+            if lang == "bn"
+            else "Write conversational, engaging spoken English like a tech creator podcast host, starting with a 2-second hook and ending with a question CTA."
+        )
 
     raw_len = len(str(topic.get("raw_text") or "").split())
-    target_scenes = scene_count or (5 if raw_len < 35 else (7 if raw_len < 110 else 8))
+    target_scenes = scene_count or (5 if is_explainer else (5 if raw_len < 35 else (7 if raw_len < 110 else 8)))
+    emotion_rule = (
+        "7. Keep emotion steady across scenes using mostly 'neutral' and 'warm' so vocal cadence stays serene, dignified, and reassuring (avoid 'angry'/'loud').\n"
+        "8. Set use_broll=false on all scenes (rendered via our unified 2D animated vector explainer stage), put comma-separated 3-word bullet pills in on_screen_subtext.\n"
+        if is_explainer
+        else "7. Set an appropriate emotion per scene (excited/warm/sad/angry/loud/suspense/neutral) so the narrator rises in energy on hooks/climaxes and warms down on morals.\n"
+        "8. visual_prompt MUST be vivid cinematic English with zero logos or watermarks.\n"
+    )
     prompt = (
         f"Create a 36-54 second multi-scene vertical Reel/Short storyboard about this topic.\n"
         f"Genre: {genre}\n"
@@ -586,12 +619,11 @@ def generate_script_for_topic(
         f"Rules:\n"
         f"1. {lang_instruction}\n"
         f"2. Original commentary ONLY — never copy third-party scripts verbatim.\n"
-        f"3. Create {target_scenes} dynamic scenes (acceptable range 5-8, each scene punchy 12-22 spoken words ~4.5-7.0s so no scene drags!) mixing varied templates (hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card), total duration 34-52 seconds (strictly under 58s).\n"
-        f"4. Scene 1 MUST use template_type='hook_title_card' as an irresistible 3-second hook with use_broll=false (visuals engine automatically blends hero photo + light sweep); NEVER write 'Part 1', '01/06', or numbered labels.\n"
-        f"5. Set use_broll=true on 2-3 middle scenes so multiple real visual cuts blend smoothly.\n"
-        f"6. Final scene MUST use template_type='cta_outro_card' asking viewers to follow/subscribe/comment (NEVER say 'Order Now' or 'অর্ডার করুন').\n"
-        f"7. Set an appropriate emotion per scene (excited/warm/sad/angry/loud/suspense/neutral) so the narrator rises in energy on hooks/climaxes and warms down on morals.\n"
-        f"8. visual_prompt MUST be vivid cinematic English with zero logos or watermarks.\n"
+        f"3. Create {target_scenes} structured progressive scenes (acceptable range 5-7, total duration 36-54 seconds, strictly under 58s).\n"
+        f"4. Scene 1 MUST use template_type='hook_title_card' posing the central question clearly with use_broll=false; NEVER write 'Part 1', '01/06', or numbered meta-labels.\n"
+        f"5. Middle scenes advance sequentially like 25% -> 50% -> 75% milestones with concise on_screen_headline (<=5 words) and comma-separated takeaways in on_screen_subtext.\n"
+        f"6. Final scene MUST use template_type='cta_outro_card' giving a clear 100% summary and asking viewers to share & follow warmly.\n"
+        f"{emotion_rule}"
     )
 
     used_provider = "fallback_template"
@@ -609,7 +641,7 @@ def generate_script_for_topic(
         script = _fallback_script(topic, lang)
 
     script = _enforce_safety_constraints(script)
-    return _persist_script(int(topic["id"]), script, genre, used_provider)
+    return _persist_script(int(topic["id"]), script, genre, used_provider, visual_style=resolved_style)
 
 
 def _ollama_custom_script(prompt: str, schema_prompt_hint: str) -> GeneratedScript | None:
@@ -638,8 +670,14 @@ def generate_custom_script(
     scene_count: int | None = None,
     input_mode: Literal["brief", "full_script"] = "brief",
     ai_engine: Literal["auto", "ollama", "gemini"] = "auto",
+    visual_style: str | None = None,
 ) -> dict[str, Any]:
     """Generate a custom story, brief, or pasted full-script reel via Gemini and/or local Ollama."""
+    resolved_style = str(
+        visual_style
+        or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
+        or settings.default_visual_style
+    )
     clean_details = details.strip()
     if len(clean_details) < 10:
         clean_details = expand_custom_brief(title=title, genre=genre, language=language)["details"]
@@ -664,7 +702,16 @@ def generate_custom_script(
         (title[:280], topic_url, details[:12000], f"Custom {genre} reel", utcnow_iso()),
     )
 
-    if genre == "story":
+    if resolved_style == "explainer_clone" and not is_full_script:
+        style_guide = (
+            "Deliver this in a calm, warm, reassuring Bangladeshi step-by-step explainer tone — clear conversational sentences, chronological milestones, zero shouting hype."
+            if language == "bn"
+            else "Deliver this in a calm, warm, authoritative step-by-step explainer tone with clear progression."
+        )
+        template_hint = (
+            "Structure progressively across hook_title_card, news_headline_card, comparison_split_card, metric_counter_card, cta_outro_card with concise bullets in on_screen_subtext and steady 'neutral'/'warm' emotions."
+        )
+    elif genre == "story":
         style_guide = (
             "Tell this as an emotionally engaging, vivid short story in natural Bangladeshi Bangla storytelling cadence "
             "(warm narrator voice, vivid imagery, character dialogue/moments, clear twist, and heartwarming moral at the end)."
@@ -751,7 +798,7 @@ def generate_custom_script(
         )
 
     script = _enforce_safety_constraints(script, has_product=False)
-    return _persist_script(topic_id, script, genre, used_provider)
+    return _persist_script(topic_id, script, genre, used_provider, visual_style=resolved_style)
 
 
 def expand_custom_brief(

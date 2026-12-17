@@ -320,11 +320,19 @@ class SQLiteStore:
                     )
                 if "burn_captions" not in cols:
                     conn.execute("ALTER TABLE scripts ADD COLUMN burn_captions INTEGER")
+                if "visual_style" not in cols:
+                    conn.execute(
+                        "ALTER TABLE scripts ADD COLUMN visual_style TEXT NOT NULL DEFAULT 'cinematic_cards'"
+                    )
 
                 scene_cols = {
                     row["name"]
                     for row in conn.execute("PRAGMA table_info(scenes)").fetchall()
                 }
+                if "stage_data_json" not in scene_cols:
+                    conn.execute(
+                        "ALTER TABLE scenes ADD COLUMN stage_data_json TEXT NOT NULL DEFAULT '{}'"
+                    )
                 if "emotion" not in scene_cols:
                     conn.execute(
                         "ALTER TABLE scenes ADD COLUMN emotion TEXT NOT NULL DEFAULT 'neutral'"

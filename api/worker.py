@@ -282,6 +282,7 @@ class PipelineWorker:
                     language=payload.get("language", "bn"),
                     genre=payload.get("genre", "tech"),
                     scene_count=payload.get("scene_count"),
+                    visual_style=payload.get("visual_style"),
                 )
                 sqlite_store.set_job_progress(
                     job_id,
@@ -308,6 +309,7 @@ class PipelineWorker:
                     scene_count=int(sc_raw) if sc_raw else None,
                     input_mode=payload.get("input_mode", "brief"),
                     ai_engine=ai_eng,  # type: ignore[arg-type]
+                    visual_style=payload.get("visual_style"),
                 )
                 sqlite_store.set_job_progress(
                     job_id,

@@ -183,16 +183,16 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
     if ai_router.has_gemini():
         try:
             decisions = ai_router.gemini_decision_check(
-                text_context=f"Title: {script['title']}\nTranscript:\n{transcript}",
+                text_context=f"Title: {script['title']}\nVisualStyle: {script.get('visual_style') or 'explainer_clone'}\nTranscript:\n{transcript}",
                 image_paths=frames,
                 questions={
                     "text_clipped": {
                         "type": "noul",
-                        "instructions": "Is any Bangla or English text clipped off the screen edges or overlapping UI chrome?",
+                        "instructions": "Is any Bangla or English text clipped off the screen edges or overlapping central card borders? Note: intentional top captions above the progress card are valid.",
                     },
                     "watermark_detected": {
                         "type": "noul",
-                        "instructions": "Is there any third-party watermark, stock logo, or TV channel watermark visible?",
+                        "instructions": "Is there any third-party watermark, stock logo, or TV channel logo visible? Ignore our own small centered top studio header.",
                     },
                 },
             )

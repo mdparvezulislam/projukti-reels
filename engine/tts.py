@@ -266,11 +266,11 @@ def probe_duration_sec(media_path: Path) -> float:
 
 EMOTION_PROFILES: dict[str, dict[str, Any]] = {
     "neutral": {
-        "gemini_style": "lively, warm, conversational",
-        "edge_rate": "+2%",
-        "edge_pitch": "+0Hz",
-        "piper_len": 0.95,
-        "ff_af": "",
+        "gemini_style": "calm, warm, steady and authoritative explainer",
+        "edge_rate": "-4%",
+        "edge_pitch": "-2Hz",
+        "piper_len": 1.04,
+        "ff_af": "highpass=f=70,equalizer=f=185:t=q:w=1.2:g=2.4,equalizer=f=3000:t=q:w=1.4:g=1.2,volume=1.04",
     },
     "excited": {
         "gemini_style": "very excited, high energy and enthusiastic",
@@ -280,11 +280,11 @@ EMOTION_PROFILES: dict[str, dict[str, Any]] = {
         "ff_af": "atempo=1.06,highpass=f=80,equalizer=f=3200:t=q:w=1.4:g=2.8,acompressor=threshold=-18dB:ratio=3:attack=10:release=120,volume=1.18",
     },
     "warm": {
-        "gemini_style": "warm, empathetic and heartfelt storytelling",
-        "edge_rate": "-2%",
-        "edge_pitch": "-1Hz",
-        "piper_len": 1.00,
-        "ff_af": "highpass=f=75,equalizer=f=200:t=q:w=1.2:g=2.4,equalizer=f=2800:t=q:w=1.4:g=1.4,volume=1.05",
+        "gemini_style": "deeply warm, calm, wise and reassuring storytelling",
+        "edge_rate": "-5%",
+        "edge_pitch": "-2Hz",
+        "piper_len": 1.06,
+        "ff_af": "highpass=f=70,equalizer=f=185:t=q:w=1.2:g=2.8,equalizer=f=2800:t=q:w=1.4:g=1.4,volume=1.05",
     },
     "sad": {
         "gemini_style": "deeply sad, gentle and melancholic",
@@ -366,17 +366,21 @@ def _humanize_gemini_text(
         if "!" in cleaned:
             cleaned = cleaned.replace("!", "! <short pause>", 1)
     elif emotion in {"warm", "excited"}:
-        if "<breath>" not in cleaned and len(cleaned) > 45:
+        if "<breath>" not in cleaned and len(cleaned) > 65:
             cleaned = f"<breath> {cleaned}"
         if "!" in cleaned:
             cleaned = cleaned.replace("!", "! <short pause>", 1)
         elif "?" in cleaned:
             cleaned = cleaned.replace("?", "? <short pause>", 1)
+        elif ", " in cleaned and len(cleaned) > 70:
+            cleaned = cleaned.replace(", ", ", <short pause> ", 1)
     else:
         if "!" in cleaned:
             cleaned = cleaned.replace("!", "! <short pause>", 1)
         elif "?" in cleaned:
             cleaned = cleaned.replace("?", "? <short pause>", 1)
+        elif ", " in cleaned and len(cleaned) > 70:
+            cleaned = cleaned.replace(", ", ", <short pause> ", 1)
     return cleaned
 
 

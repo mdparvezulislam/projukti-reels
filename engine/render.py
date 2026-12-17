@@ -97,15 +97,26 @@ def _lyria_bgm_track(bgm_dir: Path) -> Path | None:
     return cached if cached.exists() and cached.stat().st_size > 0 else None
 
 
-def _select_bgm_track() -> Path | None:
-    """Pick a background bed: Lyria 3.5 (when enabled) -> seeded manifest -> first seeded track."""
+def _select_bgm_track(visual_style: str = "cinematic_cards") -> Path | None:
+    """Pick a background bed: explainer ambient (for explainer_clone) -> Lyria 3.5 -> manifest -> first seeded track."""
     bgm_dir = settings.assets_dir / "bgm"
+    manifest = bgm_dir / "manifest.json"
+    if visual_style == "explainer_clone" and manifest.exists():
+        try:
+            items = json.loads(manifest.read_text(encoding="utf-8"))
+            for item in items:
+                if item.get("mood") == "explainer_clone":
+                    p = Path(item["path"])
+                    if p.exists():
+                        return p
+        except Exception:
+            pass
+
     if _lyria_bgm_enabled():
         lyria = _lyria_bgm_track(bgm_dir)
         if lyria:
             return lyria
 
-    manifest = bgm_dir / "manifest.json"
     if manifest.exists():
         try:
             items = json.loads(manifest.read_text(encoding="utf-8"))
@@ -126,7 +137,12 @@ def _run_ffmpeg(cmd: list[str]) -> None:
 
 
 def _concat_with_xfade(
-    clips: list[Path], scene_durations: list[float], out_mp4: Path, bitrate: str = "10M"
+    clips: list[Path],
+    scene_durations: list[float],
+    out_mp4: Path,
+    bitrate: str = "10M",
+    xfade_sec: float = XFADE_SEC,
+    trans_override: str | None = None,
 ) -> None:
     """Join scene clips with smooth xfade transitions while preserving exact audio timeline."""
     if len(clips) == 1:
@@ -141,11 +157,11 @@ def _concat_with_xfade(
     cum_dur = scene_durations[0]
     prev_label = "[0:v]"
     for idx in range(1, len(clips)):
-        trans = XFADE_TYPES[(idx - 1) % len(XFADE_TYPES)]
+        trans = trans_override or XFADE_TYPES[(idx - 1) % len(XFADE_TYPES)]
         out_label = "[vout]" if idx == len(clips) - 1 else f"[vx{idx}]"
         offset = max(0.2, cum_dur - 0.0)
         filters.append(
-            f"{prev_label}[{idx}:v]xfade=transition={trans}:duration={XFADE_SEC:.2f}:offset={offset:.3f}{out_label}"
+            f"{prev_label}[{idx}:v]xfade=transition={trans}:duration={xfade_sec:.2f}:offset={offset:.3f}{out_label}"
         )
         prev_label = out_label
         cum_dur += scene_durations[idx]
@@ -191,6 +207,13 @@ def render_script_video(
         effective_burn_captions = True
 
     clean_cinema = str(script.get("source_mode") or "") == "pro_video_edit"
+    visual_style = str(
+        script.get("visual_style")
+        or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
+        or settings.default_visual_style
+    )
+    is_explainer = visual_style == "explainer_clone" and not clean_cinema
+    xfade_sec = 0.35 if is_explainer else XFADE_SEC
 
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
@@ -252,8 +275,8 @@ def render_script_video(
                 transition_offsets_ms.append(int(round(total_duration * 1000)))
             total_duration += dur
 
-            # Pad every non-final clip by XFADE_SEC so xfade overlap matches exact audio length
-            clip_dur = dur + (XFADE_SEC if idx < len(scenes) - 1 else 0.0)
+            # Pad every non-final clip by xfade_sec so xfade overlap matches exact audio length
+            clip_dur = dur + (xfade_sec if idx < len(scenes) - 1 else 0.0)
             frames = max(30, int(round(clip_dur * 30)))
 
             visual_src = Path(scene["visual_path"]) if scene.get("visual_path") else None
@@ -316,7 +339,19 @@ def render_script_video(
                 )
             elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
                 is_webm = visual_src.suffix.lower() == ".webm"
-                if (order_no == 1 and clip_dur >= 5.2) or clip_dur >= 7.2:
+                if is_explainer and is_webm and not is_source_clip:
+                    # Rock-steady 1:1 explainer HUD frame (zero camera pan/crop distortion)
+                    _run_ffmpeg(
+                        [
+                            "ffmpeg", "-y", "-stream_loop", "-1",
+                            "-ss", "0.25", "-i", str(visual_src),
+                            "-t", f"{clip_dur:.3f}",
+                            "-vf", "scale=1080:1920,setsar=1,fps=30,format=yuv420p",
+                            "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                            str(clip_mp4),
+                        ]
+                    )
+                elif (order_no == 1 and clip_dur >= 5.2) or clip_dur >= 7.2:
                     # Purposeful 2-beat cinema edit: First 3s Hook Punch -> smooth angle shift (no rapid jitter)
                     first_dur = 3.0 if order_no == 1 else clip_dur * 0.50
                     sub_durs = [first_dur, max(1.8, clip_dur - first_dur)]
@@ -377,9 +412,9 @@ def render_script_video(
                     ]
                 )
 
-            # Smoothly dissolve 0.14s Title Cover Poster -> Scene 1 Hero Hook so Frame 0 & opening 3s both look rich
+            # Smoothly dissolve 0.14s Title Cover Poster -> Scene 1 Hero Hook (skipped in explainer_clone so Frame 0 matches top-caption HUD)
             poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
-            if order_no == 1 and poster_png.exists():
+            if order_no == 1 and not is_explainer and poster_png.exists():
                 poster_clip = clips_dir / "poster_intro.mp4"
                 clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
                 _run_ffmpeg(
@@ -474,31 +509,54 @@ def render_script_video(
             progress_cb(88, "Joining scene transitions & audio")
         # Join scene clips with smooth xfade transitions
         raw_video = work_dir / "video_raw.mp4"
-        _concat_with_xfade(scene_clips, scene_durations, raw_video, bitrate=preset["concat"])
+        _concat_with_xfade(
+            scene_clips,
+            scene_durations,
+            raw_video,
+            bitrate=preset["concat"],
+            xfade_sec=xfade_sec,
+            trans_override="dissolve" if is_explainer else None,
+        )
 
         # Concat voice clips + apply studio condenser vocal EQ & warm compression
         a_list = work_dir / "voice_concat.txt"
         a_list.write_text("\n".join(f"file '{a.resolve()}'" for a in voice_clips), encoding="utf-8")
         voice_mix = work_dir / "voice_full.wav"
+        vocal_af = (
+            (
+                "highpass=f=70,"
+                "equalizer=f=185:t=q:w=1.2:g=2.4,"
+                "equalizer=f=3000:t=q:w=1.4:g=1.4,"
+                "acompressor=threshold=-18dB:ratio=2.4:attack=14:release=160,"
+                "aresample=44100"
+            )
+            if is_explainer
+            else (
+                "highpass=f=85,"
+                "equalizer=f=210:t=q:w=1.2:g=2.5,"
+                "equalizer=f=3200:t=q:w=1.5:g=1.8,"
+                "acompressor=threshold=-18dB:ratio=2.8:attack=12:release=140,"
+                "aresample=44100"
+            )
+        )
         _run_ffmpeg(
             [
                 "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list),
-                "-af",
-                (
-                    "highpass=f=85,"
-                    "equalizer=f=210:t=q:w=1.2:g=2.5,"
-                    "equalizer=f=3200:t=q:w=1.5:g=1.8,"
-                    "acompressor=threshold=-18dB:ratio=2.8:attack=12:release=140,"
-                    "aresample=44100"
-                ),
+                "-af", vocal_af,
                 "-c:a", "pcm_s16le",
                 str(voice_mix),
             ]
         )
 
-        # Build audio master: voice + sidechain-ducked BGM + subtle transition whoosh SFX + loudnorm
-        bgm_track = _select_bgm_track()
-        whoosh_sfx = settings.assets_dir / "sfx" / "whoosh_transition.wav"
+        # Build audio master: voice + sidechain-ducked BGM + subtle transition SFX + loudnorm
+        bgm_track = _select_bgm_track(visual_style=visual_style if is_explainer else "cinematic_cards")
+        sfx_name = "pop_reveal.wav" if is_explainer else "whoosh_transition.wav"
+        whoosh_sfx = settings.assets_dir / "sfx" / sfx_name
+        if not whoosh_sfx.exists():
+            whoosh_sfx = settings.assets_dir / "sfx" / "whoosh_transition.wav"
+        bgm_vol = "0.14" if is_explainer else "0.26"
+        sfx_vol = "0.14" if is_explainer else "0.35"
+        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if is_explainer else "loudnorm=I=-14:LRA=11:TP=-1.5"
         mixed_audio = work_dir / "audio_master.wav"
 
         audio_cmd = ["ffmpeg", "-y", "-i", str(voice_mix)]
@@ -509,7 +567,7 @@ def render_script_video(
         if bgm_track and bgm_track.exists():
             audio_cmd.extend(["-stream_loop", "-1", "-i", str(bgm_track)])
             filter_parts.append(
-                f"[{next_in}:a]aresample=44100,volume=0.26[bgm];"
+                f"[{next_in}:a]aresample=44100,volume={bgm_vol}[bgm];"
                 f"[bgm][v2]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[ducked]"
             )
             mix_inputs.append("[ducked]")
@@ -519,7 +577,7 @@ def render_script_video(
             for s_idx, delay_ms in enumerate(transition_offsets_ms):
                 audio_cmd.extend(["-i", str(whoosh_sfx)])
                 filter_parts.append(
-                    f"[{next_in}:a]aresample=44100,volume=0.35,adelay={delay_ms}|{delay_ms}[sfx{s_idx}]"
+                    f"[{next_in}:a]aresample=44100,volume={sfx_vol},adelay={delay_ms}|{delay_ms}[sfx{s_idx}]"
                 )
                 mix_inputs.append(f"[sfx{s_idx}]")
                 next_in += 1
@@ -528,11 +586,11 @@ def render_script_video(
         if len(mix_inputs) > 1:
             filter_parts.append(
                 f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:duration=first:normalize=0,"
-                f"loudnorm=I=-14:LRA=11:TP=-1.5,aresample=44100[outa]"
+                f"{loudnorm_af},aresample=44100[outa]"
             )
             audio_cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", "[outa]"])
         else:
-            audio_cmd.extend(["-af", "loudnorm=I=-14:LRA=11:TP=-1.5,aresample=44100"])
+            audio_cmd.extend(["-af", f"{loudnorm_af},aresample=44100"])
 
         audio_cmd.extend(["-c:a", "pcm_s16le", str(mixed_audio)])
         _run_ffmpeg(audio_cmd)
@@ -549,8 +607,10 @@ def render_script_video(
                 total_duration=total_duration,
                 font_scale=font_scale,
                 use_mlx_whisper=effective_whisper,
+                style_mode="explainer_top" if is_explainer else "classic_bottom",
             )
-            overlay_y = max(1260, 1920 - margin_v - 210)
+            overlay_y = 112 if is_explainer else max(1260, 1920 - margin_v - 210)
+            post_grade = "" if is_explainer else preset["grade"]
             _run_ffmpeg(
                 [
                     "ffmpeg", "-y",
@@ -558,7 +618,7 @@ def render_script_video(
                     "-f", "concat", "-safe", "0", "-i", str(cap_concat),
                     "-i", str(mixed_audio),
                     "-filter_complex",
-                    f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,{preset['grade']}format=yuv420p[vout]",
+                    f"[1:v]fps=30,format=rgba[cap];[0:v][cap]overlay=0:{overlay_y}:eof_action=pass,{post_grade}format=yuv420p[vout]",
                     "-map", "[vout]", "-map", "2:a:0",
                     "-c:v", "h264_videotoolbox", "-b:v", preset["final"], "-pix_fmt", "yuv420p",
                     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",

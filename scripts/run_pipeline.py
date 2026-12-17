@@ -41,10 +41,13 @@ def produce_full_reel(
     language: Literal["bn", "en"] = "bn",
     tts_provider: Literal["edge", "gemini"] | None = None,
     voice: str | None = None,
+    visual_style: Literal["explainer_clone", "cinematic_cards"] | None = None,
     auto_fix_retries: int = 1,
 ) -> dict[str, Any]:
     """Execute Script -> TTS -> Visuals -> FFmpeg Render -> QC (+ auto-fix retry)."""
-    script_info = generate_script_for_topic(topic_id=topic_id, language=language)
+    script_info = generate_script_for_topic(
+        topic_id=topic_id, language=language, visual_style=visual_style
+    )
     script_id = int(script_info["script_id"])
     tts_res = synthesize_script_audio(script_id, tts_provider=tts_provider, voice_override=voice)
     vis_res = render_scene_visuals(script_id)
@@ -74,6 +77,7 @@ def main() -> None:
     parser.add_argument("--demo-seed", action="store_true", help="Seed a demo topic if DB is empty")
     parser.add_argument("--topic-id", type=int, default=None)
     parser.add_argument("--language", choices=["bn", "en"], default="bn")
+    parser.add_argument("--style", choices=["explainer_clone", "cinematic_cards"], default=None)
     parser.add_argument("--rerender-script", type=int, default=None)
     parser.add_argument("--font-scale", type=float, default=1.0)
     parser.add_argument("--margin-v", type=int, default=380)
@@ -96,7 +100,9 @@ def main() -> None:
         q = run_qc_for_render(int(r["render_id"]))
         out["rerender"] = {"render": r, "qc": q}
     elif args.produce:
-        out["produce"] = produce_full_reel(topic_id=args.topic_id, language=args.language)
+        out["produce"] = produce_full_reel(
+            topic_id=args.topic_id, language=args.language, visual_style=args.style
+        )
 
     print(json.dumps(out, ensure_ascii=False, indent=2))
 

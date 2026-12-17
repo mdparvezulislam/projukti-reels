@@ -571,12 +571,12 @@ export default function SettingsPage() {
               </div>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="vd-url">Reference YouTube URL (Optional style analyzer)</Label>
+              <Label htmlFor="vd-url">Reference YouTube or Facebook Reel URL (Optional style analyzer)</Label>
               <Input
                 id="vd-url"
                 value={designUrl}
                 onChange={(e) => setDesignUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=..."
+                placeholder="https://www.youtube.com/... or https://www.facebook.com/reel/..."
                 className="bg-[#101624] border-[#1E293B] font-mono text-xs"
               />
             </div>
@@ -737,9 +737,9 @@ export default function SettingsPage() {
             variant="outline"
             disabled={cleaningScope !== null}
             onClick={() => handleStorageCleanup("temp_caches")}
-            className="min-h-[44px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE]"
+            className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE]"
           >
-            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+            <Trash2 className="mr-1.5 h-3.5 w-3.5 shrink-0" />
             {cleaningScope === "temp_caches"
               ? "Cleaning…"
               : "Clean Temp Caches (Keep Final MP4s)"}
@@ -749,9 +749,9 @@ export default function SettingsPage() {
             variant="outline"
             disabled={cleaningScope !== null}
             onClick={() => handleStorageCleanup("old_ingests")}
-            className="min-h-[44px] border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs text-[#FBBF24]"
+            className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs text-[#FBBF24]"
           >
-            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+            <Trash2 className="mr-1.5 h-3.5 w-3.5 shrink-0" />
             {cleaningScope === "old_ingests"
               ? "Cleaning…"
               : "Delete Raw Downloaded / Uploaded Videos"}
@@ -761,7 +761,7 @@ export default function SettingsPage() {
             variant="outline"
             disabled={cleaningScope !== null}
             onClick={() => handleStorageCleanup("failed_renders")}
-            className="min-h-[44px] border-[#334155] bg-[#090D16] text-xs text-[#CBD5E1]"
+            className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#334155] bg-[#090D16] text-xs text-[#CBD5E1]"
           >
             Delete Failed Renders
           </Button>
@@ -770,7 +770,7 @@ export default function SettingsPage() {
             variant="outline"
             disabled={cleaningScope !== null}
             onClick={() => handleStorageCleanup("all_safe")}
-            className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 text-xs text-[#FCA5A5]"
+            className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#EF4444]/40 bg-[#EF4444]/10 text-xs text-[#FCA5A5]"
           >
             Clean All Caches &amp; Sources
           </Button>
