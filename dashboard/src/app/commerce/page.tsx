@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 import {
   apiFetch,
+  getApiBase,
   type AutopilotRuleItem,
   type DestinationItem,
+  type HealthInfo,
   type ProductItem,
 } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +44,7 @@ export default function CommercePage() {
   const [pBrand, setPBrand] = useState("");
   const [pFile, setPFile] = useState<File | null>(null);
   const [pImportUrl, setPImportUrl] = useState("");
+  const [shopUrlHint, setShopUrlHint] = useState("");
 
   // Destination form
   const [dType, setDType] = useState<"facebook_page" | "facebook_group" | "youtube_channel">("facebook_page");
@@ -86,12 +89,19 @@ export default function CommercePage() {
       apiFetch<ProductItem[]>("/api/products"),
       apiFetch<DestinationItem[]>("/api/destinations"),
       apiFetch<AutopilotRuleItem[]>("/api/autopilot"),
+      apiFetch<HealthInfo>("/api/health").catch(() => null),
     ])
-      .then(([p, d, r]) => {
+      .then(([p, d, r, health]) => {
         if (!active) return;
         setProducts(p);
         setDestinations(d);
         setRules(r);
+        if (health?.defaults) {
+          if (health.defaults.default_cta_keyword) setPKeyword(health.defaults.default_cta_keyword);
+          if (health.defaults.language) setDLang(health.defaults.language);
+          if (health.defaults.default_hashtags) setDHashtags(health.defaults.default_hashtags);
+          if (health.defaults.shop_url) setShopUrlHint(health.defaults.shop_url);
+        }
         setError("");
       })
       .catch((err) => {
@@ -160,7 +170,7 @@ export default function CommercePage() {
         const fd = new FormData();
         fd.append("file", pFile);
         const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000"}/api/products/${created.id}/image`,
+          `${getApiBase()}/api/products/${created.id}/image`,
           { method: "POST", body: fd }
         );
         if (!res.ok) {
@@ -412,7 +422,7 @@ export default function CommercePage() {
                 <Label htmlFor="prod-import-url">Auto-Fill from Store or Product URL (Optional)</Label>
                 <Input
                   id="prod-import-url"
-                  placeholder="https://uniquestorebd.top/ or product URL"
+                  placeholder={shopUrlHint ? `${shopUrlHint} or product URL` : "https://yourstore.example/ or product URL"}
                   value={pImportUrl}
                   onChange={(e) => setPImportUrl(e.target.value)}
                   className="h-10 bg-[#101624] border-[#1E293B]"

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, Maximize2, RefreshCw, ShieldCheck, Sparkles, Trash2, Wrench } from "lucide-react";
-import { apiFetch, outMediaUrl, type JobItem, type RenderItem } from "@/lib/api";
+import { apiFetch, outMediaUrl, type RenderItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +22,6 @@ export default function RendersPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<RenderItem | null>(null);
   const [fullscreenItem, setFullscreenItem] = useState<RenderItem | null>(null);
-  const [activeJob, setActiveJob] = useState<JobItem | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -39,36 +38,8 @@ export default function RendersPage() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      apiFetch<RenderItem[]>("/api/renders"),
-      apiFetch<JobItem[]>("/api/jobs?limit=10"),
-    ])
-      .then(([data, jobs]) => {
-        if (!active) return;
-        setRenders(data);
-        const live = jobs.find(
-          (j) =>
-            ["queued", "running"].includes(j.status) &&
-            ["render_script", "auto_perfect_script", "fix_rerender", "generate_script", "generate_custom"].includes(
-              j.job_type
-            )
-        );
-        if (live) setActiveJob(live);
-        setError("");
-      })
-      .catch((err) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Failed to load renders");
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    void load();
+  }, [load]);
 
   async function runQc(renderId: number) {
     setBusyId(renderId);
@@ -86,29 +57,6 @@ export default function RendersPage() {
     }
   }
 
-  useEffect(() => {
-    if (!activeJob || !["queued", "running"].includes(activeJob.status)) return;
-    let active = true;
-    const timer = setInterval(() => {
-      apiFetch<JobItem>(`/api/jobs/${activeJob.id}`)
-        .then((job) => {
-          if (!active) return;
-          setActiveJob(job);
-          if (job.status === "completed") {
-            setNotice(`Render Job #${job.id} finished!`);
-            load();
-          } else if (job.status === "failed") {
-            setError(`Job #${job.id} failed. Check logs below.`);
-          }
-        })
-        .catch(() => {});
-    }, 2000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [activeJob, load]);
-
   async function fixRerender(renderId: number) {
     setBusyId(renderId);
     try {
@@ -116,8 +64,6 @@ export default function RendersPage() {
         `/api/renders/${renderId}/fix-rerender`,
         { method: "POST" }
       );
-      const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
-      setActiveJob(job);
       setNotice(`Fix & re-render queued (Job #${res.job_id}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Fix & re-render failed");
@@ -133,8 +79,6 @@ export default function RendersPage() {
         `/api/renders/${renderId}/upgrade`,
         { method: "POST" }
       );
-      const job = await apiFetch<JobItem>(`/api/jobs/${res.job_id}`);
-      setActiveJob(job);
       setNotice(`Ultra 15M quality new render queued (Job #${res.job_id}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upgrade render failed");
@@ -191,7 +135,17 @@ export default function RendersPage() {
         </div>
       )}
 
-      <LiveJobsBar onJobFinished={() => { void load(); }} onRefresh={load} />
+      <LiveJobsBar
+        onJobFinished={(job) => {
+          if (job.status === "completed") {
+            setNotice(`Pipeline Job #${job.id} finished!`);
+          } else if (job.status === "failed") {
+            setError(`Job #${job.id} failed. Check logs above.`);
+          }
+          void load();
+        }}
+        onRefresh={load}
+      />
 
       {loading ? (
         <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">

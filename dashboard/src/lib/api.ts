@@ -1,3 +1,12 @@
+export function getApiBase(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  if (envUrl) return envUrl;
+  if (typeof window !== "undefined") {
+    return `${window.location.protocol}//${window.location.hostname}:8000`;
+  }
+  return "http://127.0.0.1:8000";
+}
+
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
 
@@ -115,12 +124,30 @@ export interface JobItem {
 
 export interface HealthInfo {
   status: string;
+  studio_name?: string;
   ffmpeg_available: boolean;
   gemini_configured: boolean;
   ollama: {
     running: boolean;
     configured_model: string;
     model_pulled: boolean;
+  };
+  models?: {
+    script: string;
+    fast: string;
+    vision: string;
+    ollama: string;
+  };
+  defaults?: {
+    studio_name: string;
+    shop_name: string;
+    shop_url: string;
+    default_cta_keyword: string;
+    default_hashtags: string;
+    language: "bn" | "en";
+    tts_provider: "auto" | "gemini" | "piper" | "edge";
+    active_voice: string;
+    publish_mode: "sandbox" | "live";
   };
   analytics: {
     subtitles: number;
@@ -288,10 +315,20 @@ export interface GeneratedCopyResponse {
   hashtags: string[];
 }
 
-export type SettingsMap = Record<
-  string,
-  { value: string; is_secret: boolean; updated_at: string }
->;
+export interface SettingEntry {
+  value: string;
+  is_secret: boolean;
+  updated_at: string;
+  source?: "db" | "env" | "default";
+  key?: string;
+  label?: string;
+  group?: "ai" | "voice" | "publish" | "models" | "sources";
+  placeholder?: string;
+  options?: string[];
+  multiline?: boolean;
+}
+
+export type SettingsMap = Record<string, SettingEntry>;
 
 export interface VoiceProfileItem {
   id: number;
@@ -313,7 +350,7 @@ export interface VoiceListResponse {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -333,5 +370,5 @@ export function outMediaUrl(absPath: string): string {
   const idx = absPath.indexOf("/out/");
   if (idx === -1) return "";
   const rel = absPath.slice(idx + "/out/".length);
-  return `${API_BASE}/api/media/${rel}`;
+  return `${getApiBase()}/api/media/${rel}`;
 }

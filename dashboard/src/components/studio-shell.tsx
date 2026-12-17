@@ -65,12 +65,14 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
         });
     };
     load();
-    const timer = setInterval(load, 8000);
+    const timer = setInterval(load, 15000);
     return () => {
       active = false;
       clearInterval(timer);
     };
   }, []);
+
+  const studioName = health?.studio_name || health?.defaults?.studio_name || "Projukti Reels";
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
@@ -81,7 +83,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
           className="mb-6 flex items-center gap-2.5 rounded-md px-2 py-1 text-sm font-semibold tracking-tight text-[#F8FAFC]"
         >
           <BrandMark />
-          <span>Projukti Reels</span>
+          <span className="truncate">{studioName}</span>
         </Link>
 
         <nav aria-label="Studio navigation" className="space-y-1">
@@ -142,7 +144,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
       <header className="flex h-14 items-center justify-between border-b border-[#1E293B] bg-[#101624] px-4 lg:hidden">
         <Link href="/queue" className="flex items-center gap-2.5 text-sm font-semibold">
           <BrandMark />
-          <span>Projukti Reels</span>
+          <span className="truncate">{studioName}</span>
         </Link>
         <button
           type="button"

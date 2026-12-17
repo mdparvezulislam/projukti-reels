@@ -1,10 +1,23 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Eye, EyeOff, HardDrive, Mic, Save, Sparkles, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  HardDrive,
+  Mic,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import {
   apiFetch,
   outMediaUrl,
+  type SettingEntry,
   type SettingsMap,
   type StorageStatsResponse,
   type VoiceListResponse,
@@ -16,34 +29,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-const SETTING_FIELDS: Array<{
+const FALLBACK_FIELD_META: Array<{
   key: string;
   label: string;
-  group: "ai" | "voice" | "publish";
+  group: "ai" | "voice" | "publish" | "models" | "sources";
   secret?: boolean;
   placeholder?: string;
 }> = [
   { key: "GEMINI_API_KEY", label: "Gemini API Key", group: "ai", secret: true, placeholder: "AIza..." },
+  { key: "OLLAMA_BASE_URL", label: "Ollama Base URL", group: "ai", placeholder: "http://127.0.0.1:11434" },
   { key: "OLLAMA_MODEL", label: "Local Ollama Model (8GB M1)", group: "ai", placeholder: "qwen3.5:4b" },
   { key: "PEXELS_API_KEY", label: "Pexels API Key (Optional B-Roll)", group: "ai", secret: true },
-  { key: "ENABLE_GEMINI_OMNI", label: "Enable Gemini Omni 1.2 Video Hook (true/false)", group: "ai", placeholder: "false" },
-  { key: "ENABLE_LYRIA_BGM", label: "Enable Lyria 3.5 Custom BGM (true/false)", group: "ai", placeholder: "false" },
+  { key: "DEFAULT_LANGUAGE", label: "Default Language", group: "voice", placeholder: "bn" },
+  { key: "DEFAULT_TTS_PROVIDER", label: "Default TTS Provider", group: "voice", placeholder: "auto" },
+  { key: "STUDIO_NAME", label: "Studio Brand Name", group: "publish", placeholder: "Projukti Reels" },
   { key: "SHOP_NAME", label: "Store / Brand Name", group: "publish", placeholder: "My Shop" },
   { key: "SHOP_URL", label: "Store / Website Domain", group: "publish", placeholder: "https://yourstore.example/" },
-  { key: "DEFAULT_CTA_KEYWORD", label: "Default Order Comment Keyword", group: "publish", placeholder: "DAM" },
-  { key: "DEFAULT_HASHTAGS", label: "Default Brand Hashtags", group: "publish", placeholder: "#Reels #Bangladesh #Viral" },
-  { key: "FACEBOOK_COOKIES_PATH", label: "Facebook Cookies File Path (Optional for yt-dlp)", group: "publish" },
-  { key: "DEFAULT_LANGUAGE", label: "Default Language (bn / en)", group: "voice", placeholder: "bn" },
-  { key: "DEFAULT_TTS_PROVIDER", label: "TTS Provider (auto / gemini / piper / edge)", group: "voice", placeholder: "auto" },
-  { key: "DEFAULT_GEMINI_VOICE", label: "Active Gemini Voice ID", group: "voice", placeholder: "Puck" },
-  { key: "DEFAULT_VOICE_BN", label: "Bangla Voice (Edge-TTS Fallback)", group: "voice", placeholder: "bn-BD-NabanitaNeural" },
-  { key: "DEFAULT_VOICE_EN", label: "English Voice (Edge-TTS Fallback)", group: "voice", placeholder: "en-US-GuyNeural" },
-  { key: "PUBLISH_MODE", label: "Publish Mode (sandbox / live)", group: "publish", placeholder: "sandbox" },
-  { key: "SCHEDULE_HOURS", label: "Daily Schedule Slots (HH:MM)", group: "publish", placeholder: "11:00,21:00" },
-  { key: "META_PAGE_ID", label: "Facebook Page ID", group: "publish" },
-  { key: "META_PAGE_ACCESS_TOKEN", label: "Facebook Page Access Token", group: "publish", secret: true },
-  { key: "YOUTUBE_CLIENT_SECRETS_PATH", label: "YouTube client_secret.json Path", group: "publish" },
-  { key: "YOUTUBE_REFRESH_TOKEN", label: "YouTube OAuth Refresh Token", group: "publish", secret: true },
+  { key: "PUBLISH_MODE", label: "Publish Mode", group: "publish", placeholder: "sandbox" },
 ];
 
 function fileToBase64(file: File): Promise<string> {
@@ -60,8 +62,10 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 export default function SettingsPage() {
+  const [schemaMap, setSchemaMap] = useState<SettingsMap>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [voices, setVoices] = useState<VoiceProfileItem[]>([]);
   const [designUrl, setDesignUrl] = useState("");
   const [designName, setDesignName] = useState("BD Creator Energetic Tone");
@@ -77,22 +81,27 @@ export default function SettingsPage() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
+  const hydrateSettings = useCallback((map: SettingsMap) => {
+    setSchemaMap(map);
+    const next: Record<string, string> = {};
+    for (const [k, entry] of Object.entries(map)) {
+      next[k] = entry?.value ?? "";
+    }
+    setValues(next);
+  }, []);
+
   const refreshAll = useCallback(async () => {
     try {
       const [map, vResp] = await Promise.all([
         apiFetch<SettingsMap>("/api/settings"),
         apiFetch<VoiceListResponse>("/api/voices"),
       ]);
-      const next: Record<string, string> = {};
-      for (const f of SETTING_FIELDS) {
-        next[f.key] = map[f.key]?.value ?? "";
-      }
-      setValues(next);
+      hydrateSettings(map);
       setVoices(vResp.profiles || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load settings");
     }
-  }, []);
+  }, [hydrateSettings]);
 
   useEffect(() => {
     let active = true;
@@ -103,11 +112,7 @@ export default function SettingsPage() {
     ])
       .then(([map, vResp, st]) => {
         if (!active) return;
-        const next: Record<string, string> = {};
-        for (const f of SETTING_FIELDS) {
-          next[f.key] = map[f.key]?.value ?? "";
-        }
-        setValues(next);
+        hydrateSettings(map);
         setVoices(vResp.profiles || []);
         setStorage(st);
       })
@@ -117,7 +122,7 @@ export default function SettingsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [hydrateSettings]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -125,14 +130,45 @@ export default function SettingsPage() {
     setStatus("");
     setError("");
     try {
-      await apiFetch<SettingsMap>("/api/settings", {
+      // Only persist keys whose value differs from inherited env/default or was already in DB
+      const dirtyUpdates: Record<string, string> = {};
+      for (const [k, val] of Object.entries(values)) {
+        const entry = schemaMap[k];
+        if (!entry) {
+          dirtyUpdates[k] = val;
+          continue;
+        }
+        if (entry.source === "db" || val !== (entry.value ?? "")) {
+          dirtyUpdates[k] = val;
+        }
+      }
+      const updated = await apiFetch<SettingsMap>("/api/settings", {
         method: "PUT",
-        body: JSON.stringify({ updates: values }),
+        body: JSON.stringify({ updates: dirtyUpdates }),
       });
-      await refreshAll();
-      setStatus("Settings saved to local SQLite studio configuration.");
+      hydrateSettings(updated);
+      const vResp = await apiFetch<VoiceListResponse>("/api/voices");
+      setVoices(vResp.profiles || []);
+      setStatus("Settings saved dynamically to SQLite studio configuration.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleResetKey(key: string) {
+    setSaving(true);
+    setStatus("");
+    setError("");
+    try {
+      const updated = await apiFetch<SettingsMap>(`/api/settings/${encodeURIComponent(key)}`, {
+        method: "DELETE",
+      });
+      hydrateSettings(updated);
+      setStatus(`Reverted ${key} to its .env / built-in default.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to reset ${key}`);
     } finally {
       setSaving(false);
     }
@@ -259,40 +295,135 @@ export default function SettingsPage() {
     }
   }
 
-  function renderGroup(group: "ai" | "voice" | "publish", title: string) {
-    const fields = SETTING_FIELDS.filter((f) => f.group === group);
+  function getGroupFields(group: "ai" | "voice" | "publish" | "models" | "sources"): SettingEntry[] {
+    const fromApi = Object.entries(schemaMap)
+      .filter(([, entry]) => entry.group === group)
+      .map(([k, entry]) => ({ ...entry, key: entry.key || k }));
+    if (fromApi.length > 0) return fromApi;
+    return FALLBACK_FIELD_META.filter((f) => f.group === group).map((f) => ({
+      key: f.key,
+      label: f.label,
+      group: f.group,
+      value: values[f.key] ?? "",
+      is_secret: Boolean(f.secret),
+      updated_at: "",
+      placeholder: f.placeholder || "",
+      options: [],
+      multiline: false,
+    }));
+  }
+
+  function renderGroup(
+    group: "ai" | "voice" | "publish" | "models" | "sources",
+    title: string
+  ) {
+    const fields = getGroupFields(group);
+    if (fields.length === 0) return null;
     return (
       <fieldset className="min-w-0 space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5">
         <legend className="px-2 text-sm font-semibold text-[#F8FAFC]">{title}</legend>
         <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {fields.map((f) => {
-            const isHidden = f.secret && !revealed[f.key];
+            const key = f.key || "";
+            const isHidden = f.is_secret && !revealed[key];
+            const opts = f.options || [];
+            const val = values[key] ?? "";
             return (
-              <div key={f.key} className="min-w-0 space-y-1.5">
-                <Label htmlFor={`set-${f.key}`}>{f.label}</Label>
+              <div
+                key={key}
+                className={`min-w-0 space-y-1.5 ${f.multiline ? "md:col-span-2" : ""}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor={`set-${key}`} className="truncate">
+                    {f.label || key}
+                  </Label>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {f.source && (
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                          f.source === "db"
+                            ? "bg-[#06B6D4]/15 text-[#67E8F9]"
+                            : f.source === "env"
+                            ? "bg-[#10B981]/15 text-[#6EE7B7]"
+                            : "bg-[#161F33] text-[#64748B]"
+                        }`}
+                      >
+                        {f.source}
+                      </span>
+                    )}
+                    {f.source === "db" && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetKey(key)}
+                        disabled={saving}
+                        title={`Reset ${key} to .env / default`}
+                        aria-label={`Reset ${key} to default`}
+                        className="inline-flex h-5 items-center gap-1 rounded border border-[#334155] bg-[#090D16] px-1.5 font-mono text-[10px] text-[#94A3B8] hover:text-[#F8FAFC]"
+                      >
+                        <RotateCcw className="h-2.5 w-2.5" /> Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <div className="flex gap-2">
-                  <Input
-                    id={`set-${f.key}`}
-                    name={f.key}
-                    type={isHidden ? "password" : "text"}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={f.placeholder || ""}
-                    value={values[f.key] ?? ""}
-                    onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                    className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-sm"
-                  />
-                  {f.secret && (
+                  {opts.length > 0 ? (
+                    <select
+                      id={`set-${key}`}
+                      name={key}
+                      value={val}
+                      onChange={(e) =>
+                        setValues((prev) => ({ ...prev, [key]: e.target.value }))
+                      }
+                      className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 font-mono text-sm text-[#F8FAFC]"
+                    >
+                      {!opts.includes(val) && val !== "" && (
+                        <option value={val}>{val}</option>
+                      )}
+                      {opts.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : f.multiline ? (
+                    <Textarea
+                      id={`set-${key}`}
+                      name={key}
+                      rows={2}
+                      spellCheck={false}
+                      placeholder={f.placeholder || ""}
+                      value={val}
+                      onChange={(e) =>
+                        setValues((prev) => ({ ...prev, [key]: e.target.value }))
+                      }
+                      className="bg-[#090D16] border-[#1E293B] font-mono text-xs"
+                    />
+                  ) : (
+                    <Input
+                      id={`set-${key}`}
+                      name={key}
+                      type={isHidden ? "password" : "text"}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder={f.placeholder || ""}
+                      value={val}
+                      onChange={(e) =>
+                        setValues((prev) => ({ ...prev, [key]: e.target.value }))
+                      }
+                      className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-sm"
+                    />
+                  )}
+                  {f.is_secret && (
                     <button
                       type="button"
-                      aria-label={revealed[f.key] ? `Hide ${f.label}` : `Show ${f.label}`}
-                      aria-pressed={Boolean(revealed[f.key])}
+                      aria-label={revealed[key] ? `Hide ${f.label || key}` : `Show ${f.label || key}`}
+                      aria-pressed={Boolean(revealed[key])}
                       onClick={() =>
-                        setRevealed((prev) => ({ ...prev, [f.key]: !prev[f.key] }))
+                        setRevealed((prev) => ({ ...prev, [key]: !prev[key] }))
                       }
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#1E293B] bg-[#090D16] text-[#94A3B8] hover:text-[#F8FAFC]"
                     >
-                      {revealed[f.key] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      {revealed[key] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   )}
                 </div>
@@ -311,7 +442,7 @@ export default function SettingsPage() {
           Settings &amp; Voices
         </h1>
         <p className="text-xs text-[#94A3B8]">
-          Gemini 3.1/4/3.8 Human Voices, Ollama local config, storage &amp; API credentials
+          Dynamic studio runtime configuration, AI model overrides, human voices &amp; storage cleanup
         </p>
       </div>
 
@@ -524,9 +655,34 @@ export default function SettingsPage() {
       </section>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {renderGroup("ai", "AI Models & Stock Media")}
+        {renderGroup("ai", "AI Engines & Pipeline Limits")}
         {renderGroup("voice", "Language & Voice Synthesis")}
-        {renderGroup("publish", "YouTube Shorts & Facebook Reels")}
+        {renderGroup("publish", "Brand, Shop & Publishing")}
+
+        <div className="space-y-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="min-h-[40px] border-[#334155] bg-[#101624] text-xs text-[#CBD5E1] hover:bg-[#161F33]"
+          >
+            {showAdvanced ? (
+              <ChevronUp className="mr-1.5 h-3.5 w-3.5 text-[#06B6D4]" />
+            ) : (
+              <ChevronDown className="mr-1.5 h-3.5 w-3.5 text-[#06B6D4]" />
+            )}
+            {showAdvanced
+              ? "Hide Advanced Model & Source Overrides"
+              : "Show Advanced Model & Source Overrides"}
+          </Button>
+
+          {showAdvanced && (
+            <div className="space-y-6">
+              {renderGroup("models", "Gemini Model Registry Overrides")}
+              {renderGroup("sources", "Scrapers, Feeds & Network Overrides")}
+            </div>
+          )}
+        </div>
 
         <Button
           type="submit"

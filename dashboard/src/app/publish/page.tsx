@@ -17,6 +17,7 @@ import {
   type DestinationItem,
   type GeneratedCopyResponse,
   type GroupShareTaskItem,
+  type HealthInfo,
   type PublicationItem,
   type RenderItem,
 } from "@/lib/api";
@@ -47,6 +48,8 @@ function PublishWorkspace() {
   const [spinCaptions, setSpinCaptions] = useState(true);
   const [createGroupShares, setCreateGroupShares] = useState(true);
   const [copyLang, setCopyLang] = useState<"bn" | "en">("bn");
+  const [shopName, setShopName] = useState("My Shop");
+  const [shopUrl, setShopUrl] = useState("");
   const [generatedCopy, setGeneratedCopy] = useState<GeneratedCopyResponse | null>(null);
   const [generatingCopy, setGeneratingCopy] = useState(false);
 
@@ -84,8 +87,9 @@ function PublishWorkspace() {
       apiFetch<PublicationItem[]>("/api/publish"),
       apiFetch<DestinationItem[]>("/api/destinations"),
       apiFetch<GroupShareTaskItem[]>("/api/group-shares"),
+      apiFetch<HealthInfo>("/api/health").catch(() => null),
     ])
-      .then(([r, p, d, gs]) => {
+      .then(([r, p, d, gs, health]) => {
         if (!active) return;
         const passed = r.filter((x) => x.qc_passed === 1);
         setRenders(passed);
@@ -96,6 +100,12 @@ function PublishWorkspace() {
         setSelectedDestIds(
           d.filter((x) => x.enabled && x.dest_type !== "facebook_group").map((x) => x.id)
         );
+        if (health?.defaults) {
+          if (health.defaults.publish_mode) setMode(health.defaults.publish_mode);
+          if (health.defaults.language) setCopyLang(health.defaults.language);
+          if (health.defaults.shop_name) setShopName(health.defaults.shop_name);
+          if (health.defaults.shop_url) setShopUrl(health.defaults.shop_url);
+        }
         setError("");
       })
       .catch((err) => {
@@ -374,7 +384,7 @@ function PublishWorkspace() {
             </Label>
             <Input
               id="first-comment"
-              placeholder="e.g., https://uniquestorebd.top/ অথবা ইনবক্স করুন!"
+              placeholder={shopUrl ? `e.g., ${shopUrl} অথবা ইনবক্স করুন!` : "e.g., https://yourstore.example/ অথবা ইনবক্স করুন!"}
               value={firstComment}
               onChange={(e) => setFirstComment(e.target.value)}
               className="h-11 bg-[#090D16] border-[#1E293B]"
@@ -424,7 +434,7 @@ function PublishWorkspace() {
                 AI Viral Title, Caption &amp; Hashtags Generator
               </div>
               <p className="text-xs text-[#94A3B8]">
-                Generates scroll-stopping titles, link-free Facebook Page caption, Group post variation &amp; Unique Store BD first-comment CTA.
+                Generates scroll-stopping titles, link-free Facebook Page caption, Group post variation &amp; {shopName} first-comment CTA.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -515,7 +525,7 @@ function PublishWorkspace() {
                       `${generatedCopy.page_caption}\n\n${generatedCopy.hashtags.join(" ")}`
                     );
                     setFirstComment(generatedCopy.first_comment_cta);
-                    setNotice("Applied AI title, caption & Unique Store BD first-comment to Publish form.");
+                    setNotice(`Applied AI title, caption & ${shopName} first-comment to Publish form.`);
                   }}
                   className="min-h-[36px] bg-[#10B981] text-xs font-semibold text-[#041016]"
                 >

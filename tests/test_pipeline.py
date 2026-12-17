@@ -433,7 +433,7 @@ def test_voice_persona_management_and_consent_validation(
     monkeypatch.setattr("api.main.sqlite_store", test_store)
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("agent.voice_stylist.sqlite_store", test_store)
-    monkeypatch.setattr("core.ai_router.sqlite_store", test_store)
+    monkeypatch.setattr("core.runtime.sqlite_store", test_store)
     monkeypatch.setattr("agent.voice_stylist.settings.out_dir", tmp_path / "out")
     monkeypatch.setattr("agent.voice_stylist.ai_router.has_gemini", lambda: False)
 
@@ -846,4 +846,85 @@ def test_custom_full_script_and_local_ollama_mode(
     assert res["provider"].startswith("ollama/")
     assert "FULL SCRIPT PRESERVATION" in seen_ollama["prompt"]
     assert res["scene_count"] == 4
+
+
+def test_dynamic_runtime_settings_health_and_ai_perfect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent.scraper import _get_rss_feeds
+
+    test_store = SQLiteStore(tmp_path / "dyn.db")
+    monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.worker.sqlite_store", test_store)
+    monkeypatch.setattr("core.runtime.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
+    monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
+    monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
+
+    async def _noop_loop(self) -> None:
+        return None
+
+    monkeypatch.setattr("api.worker.PipelineWorker._loop", _noop_loop)
+
+    with TestClient(app) as client:
+        # 1. GET /api/settings returns complete schema with source metadata even before DB writes
+        s_init = client.get("/api/settings").json()
+        assert "STUDIO_NAME" in s_init
+        assert "GEMINI_SCRIPT_MODEL" in s_init
+        assert "RSS_FEEDS_JSON" in s_init
+        assert s_init["STUDIO_NAME"]["source"] in {"env", "default"}
+
+        # 2. Update dynamic studio, language, TTS, and scraper settings live
+        upd = client.put(
+            "/api/settings",
+            json={
+                "updates": {
+                    "STUDIO_NAME": "Dynamic Tech Lab",
+                    "DEFAULT_LANGUAGE": "en",
+                    "DEFAULT_TTS_PROVIDER": "piper",
+                    "RSS_FEEDS_JSON": '[["custom_ai", "https://example.com/rss.xml"]]',
+                }
+            },
+        )
+        assert upd.status_code == 200
+        assert upd.json()["STUDIO_NAME"]["value"] == "Dynamic Tech Lab"
+        assert upd.json()["STUDIO_NAME"]["source"] == "db"
+
+        # 3. /api/health dynamically reflects updated defaults & models
+        h = client.get("/api/health").json()
+        assert h["studio_name"] == "Dynamic Tech Lab"
+        assert h["defaults"]["studio_name"] == "Dynamic Tech Lab"
+        assert h["defaults"]["language"] == "en"
+        assert h["defaults"]["tts_provider"] == "piper"
+        assert "script" in h["models"] and "ollama" in h["models"]
+
+        # 4. Dynamic RSS feed override resolves immediately
+        assert _get_rss_feeds() == [("custom_ai", "https://example.com/rss.xml")]
+
+        # 5. DELETE /api/settings/{key} reverts override cleanly back to default
+        rev = client.delete("/api/settings/STUDIO_NAME")
+        assert rev.status_code == 200
+        assert rev.json()["STUDIO_NAME"]["source"] != "db"
+
+        # 6. AutoPerfectRequest with auto_render=False works cleanly without missing field errors
+        c_res = client.post(
+            "/api/scripts/custom",
+            json={
+                "title": "Dynamic Perfect Test",
+                "details": "Scene 1 intro. Scene 2 twist. Scene 3 resolution. Scene 4 outro.",
+                "genre": "story",
+                "language": "en",
+                "scene_count": 4,
+                "auto_render": False,
+            },
+        )
+        assert c_res.status_code == 200
+        sid = c_res.json()["script_id"]
+        ap = client.post(
+            f"/api/scripts/{sid}/ai-perfect",
+            json={"auto_render": False, "regenerate_voices": False},
+        )
+        assert ap.status_code == 200
+        assert ap.json()["status"] == "completed"
+
 

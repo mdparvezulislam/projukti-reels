@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -18,8 +18,8 @@ import {
   Wand2,
 } from "lucide-react";
 import {
-  API_BASE,
   apiFetch,
+  getApiBase,
   type HealthInfo,
   type JobItem,
   type ProductItem,
@@ -204,6 +204,7 @@ export default function QueuePage() {
   const [paceSpeed, setPaceSpeed] = useState<number>(1.04);
   const [includeCtaOutro, setIncludeCtaOutro] = useState<boolean>(true);
   const [burnCaptionsMode, setBurnCaptionsMode] = useState<"auto" | "on" | "off">("auto");
+  const defaultsHydratedRef = useRef(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -221,7 +222,17 @@ export default function QueuePage() {
       setJobs(j);
       setHealth(h);
       setVoices(v.profiles || []);
-      setCustomVoice((prev) => prev || v.active_voice || "");
+      if (!defaultsHydratedRef.current) {
+        defaultsHydratedRef.current = true;
+        if (h.defaults?.language) {
+          setCustomLang(h.defaults.language);
+          setRemixLang(h.defaults.language);
+        }
+        if (h.defaults?.tts_provider) {
+          setCustomTts(h.defaults.tts_provider);
+        }
+      }
+      setCustomVoice((prev) => prev || v.active_voice || h.defaults?.active_voice || "");
       setIngests(ing);
       setProducts(prods);
       setError("");
@@ -234,28 +245,36 @@ export default function QueuePage() {
 
   useEffect(() => {
     let active = true;
-    apiFetch<VoiceListResponse>("/api/voices")
-      .then((v) => {
-        if (!active) return;
-        setVoices(v.profiles || []);
-        setCustomVoice((prev) => prev || v.active_voice || "");
-      })
-      .catch(() => {});
+    let source: EventSource | null = null;
+
     const sync = () => {
       Promise.all([
         apiFetch<TopicItem[]>("/api/topics"),
         apiFetch<ScriptItem[]>("/api/scripts"),
         apiFetch<JobItem[]>("/api/jobs"),
         apiFetch<HealthInfo>("/api/health"),
+        apiFetch<VoiceListResponse>("/api/voices"),
         apiFetch<SourceIngestItem[]>("/api/ingest"),
         apiFetch<ProductItem[]>("/api/products"),
       ])
-        .then(([t, s, j, h, ing, prods]) => {
+        .then(([t, s, j, h, v, ing, prods]) => {
           if (!active) return;
           setTopics(t);
           setScripts(s);
           setJobs(j);
           setHealth(h);
+          setVoices(v.profiles || []);
+          if (!defaultsHydratedRef.current) {
+            defaultsHydratedRef.current = true;
+            if (h.defaults?.language) {
+              setCustomLang(h.defaults.language);
+              setRemixLang(h.defaults.language);
+            }
+            if (h.defaults?.tts_provider) {
+              setCustomTts(h.defaults.tts_provider);
+            }
+          }
+          setCustomVoice((prev) => prev || v.active_voice || h.defaults?.active_voice || "");
           setIngests(ing);
           setProducts(prods);
           setError("");
@@ -269,10 +288,28 @@ export default function QueuePage() {
           if (active) setLoading(false);
         });
     };
+
+    try {
+      source = new EventSource(`${getApiBase()}/api/jobs/stream`);
+      const handleStream = (ev: MessageEvent<string>) => {
+        try {
+          const list = JSON.parse(ev.data) as JobItem[];
+          if (active) setJobs(list);
+        } catch {
+          // ignore malformed SSE frame
+        }
+      };
+      source.addEventListener("snapshot", handleStream);
+      source.addEventListener("jobs", handleStream);
+    } catch {
+      source = null;
+    }
+
     sync();
-    const timer = setInterval(sync, 2000);
+    const timer = setInterval(sync, 15000);
     return () => {
       active = false;
+      if (source) source.close();
       clearInterval(timer);
     };
   }, []);
@@ -466,7 +503,7 @@ export default function QueuePage() {
       fd.append("title", uploadTitle.trim());
       fd.append("use_mlx_whisper", String(linkUseWhisper));
       if (linkProductId) fd.append("product_id", linkProductId);
-      const res = await fetch(`${API_BASE}/api/ingest/upload-video`, {
+      const res = await fetch(`${getApiBase()}/api/ingest/upload-video`, {
         method: "POST",
         body: fd,
       });
@@ -648,7 +685,13 @@ export default function QueuePage() {
         </div>
       )}
 
-      <LiveJobsBar jobs={jobs} onRefresh={loadAll} />
+      <LiveJobsBar
+        jobs={jobs}
+        onRefresh={loadAll}
+        onJobFinished={() => {
+          void loadAll();
+        }}
+      />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-[#101624] border border-[#1E293B] p-1 sm:w-fit">
@@ -756,7 +799,7 @@ export default function QueuePage() {
                 <Label htmlFor="upload-video-title">Optional Video / Product Title</Label>
                 <Input
                   id="upload-video-title"
-                  placeholder="e.g., Smart Blender Demo — Unique Store BD"
+                  placeholder={`e.g., Smart Blender Demo — ${health?.defaults?.shop_name || "My Shop"}`}
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
                   className="h-11 bg-[#090D16] border-[#1E293B]"
@@ -1106,7 +1149,7 @@ export default function QueuePage() {
                   Custom Story &amp; Full Script Studio
                 </h2>
                 <p className="mt-1 text-xs text-[#94A3B8]">
-                  Enter a short idea or paste a complete multi-scene script — Local Ollama (qwen3.5:4b) &amp; Gemini turn every line into dynamic scenes with Gemini 3.8 human voiceover.
+                  Enter a short idea or paste a complete multi-scene script — Local Ollama ({health?.ollama?.configured_model || "local"}) &amp; Gemini turn every line into dynamic scenes with expressive human voiceover.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1319,8 +1362,8 @@ export default function QueuePage() {
                   className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
                 >
                   <option value="auto">Auto Best (Gemini + Local Ollama)</option>
-                  <option value="ollama">Local AI Full Power (Ollama qwen3.5:4b)</option>
-                  <option value="gemini">Cloud Gemini (gemini-3.5-flash-lite)</option>
+                  <option value="ollama">Local AI Full Power (Ollama {health?.ollama?.configured_model || "local"})</option>
+                  <option value="gemini">Cloud Gemini ({health?.models?.script || "gemini"})</option>
                 </select>
               </div>
 

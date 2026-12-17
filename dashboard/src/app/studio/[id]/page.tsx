@@ -22,6 +22,7 @@ import {
 import {
   apiFetch,
   outMediaUrl,
+  type HealthInfo,
   type JobItem,
   type SceneItem,
   type ScriptItem,
@@ -44,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 const TEMPLATES = [
   "hook_title_card",
   "viral_hook_banner",
+  "viral_hook_pill",
   "product_showcase_card",
   "split_reaction_hook",
   "news_headline_card",
@@ -109,13 +111,17 @@ export default function StudioDetailPage() {
       apiFetch<ScriptItem>(`/api/scripts/${scriptId}`),
       apiFetch<VoiceListResponse>("/api/voices"),
       apiFetch<JobItem[]>("/api/jobs?limit=15"),
+      apiFetch<HealthInfo>("/api/health").catch(() => null),
     ])
-      .then(([data, vResp, jobs]) => {
+      .then(([data, vResp, jobs, health]) => {
         if (!active) return;
         setScript(data);
         setScenes(data.scenes || []);
         setVoices(vResp.profiles || []);
-        setSelectedVoice(vResp.active_voice || "");
+        setSelectedVoice(vResp.active_voice || health?.defaults?.active_voice || "");
+        if (health?.defaults?.tts_provider) {
+          setTtsProvider(health.defaults.tts_provider);
+        }
         const runningJob = jobs.find(
           (j) =>
             ["queued", "running"].includes(j.status) &&
@@ -134,31 +140,17 @@ export default function StudioDetailPage() {
     };
   }, [scriptId]);
 
-  // Poll active render / auto-perfect job until completion or failure
-  useEffect(() => {
-    if (!renderJob || !["queued", "running"].includes(renderJob.status)) return;
-    let active = true;
-    const timer = setInterval(() => {
-      apiFetch<JobItem>(`/api/jobs/${renderJob.id}`)
-        .then((job) => {
-          if (!active) return;
-          setRenderJob(job);
-          if (job.status === "completed") {
-            setStatusMsg(
-              "Reel & QC finished successfully! Watch Fullscreen Preview below or open Renders & QC."
-            );
-            load();
-          } else if (job.status === "failed") {
-            setError("Render job failed. Check logs below.");
-          }
-        })
-        .catch(() => {});
-    }, 2000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [renderJob, load]);
+  const handleJobsChange = useCallback(
+    (jobs: JobItem[]) => {
+      const match = jobs.find((j) =>
+        j.payload_json.includes(`"script_id": ${scriptId}`)
+      );
+      if (match) {
+        setRenderJob(match);
+      }
+    },
+    [scriptId]
+  );
 
   function updateLocalScene(sceneId: number, patch: Partial<SceneItem>) {
     setScenes((prev) => prev.map((s) => (s.id === sceneId ? { ...s, ...patch } : s)));
@@ -599,7 +591,22 @@ export default function StudioDetailPage() {
         </div>
       </div>
 
-      <LiveJobsBar onJobFinished={() => { void load(); }} onRefresh={load} />
+      <LiveJobsBar
+        onJobsChange={handleJobsChange}
+        onJobFinished={(job) => {
+          if (job.payload_json.includes(`"script_id": ${scriptId}`)) {
+            if (job.status === "completed") {
+              setStatusMsg(
+                "Reel & QC finished successfully! Watch Fullscreen Preview below or open Renders & QC."
+              );
+            } else if (job.status === "failed") {
+              setError("Render job failed. Check logs above.");
+            }
+          }
+          void load();
+        }}
+        onRefresh={load}
+      />
 
       {latestRender && latestVideoUrl && (
         <div className="flex flex-col items-start justify-between gap-4 rounded-md border border-[#10B981]/35 bg-[#101624] p-4 sm:flex-row sm:items-center">

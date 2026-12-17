@@ -492,6 +492,7 @@ def test_pro_editor_silence_trim_upload_storage_cleanup_and_copy(
     )
     assert out_mp4.exists()
     assert out_wav is not None and out_wav.exists()
+    assert not (tmp_path / "_segs_trimmed_pro").exists()
 
     with TestClient(app) as client:
         # 2. Configure shop settings generically (brand-agnostic) & set up defaults

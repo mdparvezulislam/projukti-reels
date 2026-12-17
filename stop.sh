@@ -41,17 +41,39 @@ stop_port() {
   fi
 }
 
+API_PORT="${API_PORT:-8000}"
+WEB_PORT="${WEB_PORT:-3000}"
+OLLAMA_PORT="${OLLAMA_PORT:-11434}"
+
+if [[ -d "$ROOT_DIR/.venv" ]]; then
+  read_ports="$(cd "$ROOT_DIR" && uv run python -c '
+from urllib.parse import urlparse
+from core.config import settings
+from core.runtime import get_runtime_setting
+from core.model_registry import ollama_base_url
+api_p = get_runtime_setting("API_PORT", str(settings.api_port)) or "8000"
+ol_u = urlparse(ollama_base_url())
+ol_p = str(ol_u.port or 11434)
+print(f"{api_p} {ol_p}")
+' 2>/dev/null || true)"
+  if [[ -n "$read_ports" ]]; then
+    read -r resolved_api resolved_ollama <<< "$read_ports"
+    API_PORT="${resolved_api:-$API_PORT}"
+    OLLAMA_PORT="${resolved_ollama:-$OLLAMA_PORT}"
+  fi
+fi
+
 stop_pid_file "$PID_DIR/api.pid" "FastAPI backend"
 stop_pid_file "$PID_DIR/dashboard.pid" "Next.js dashboard"
 stop_pid_file "$PID_DIR/ollama.pid" "Ollama LLM server"
-stop_port 8000 "FastAPI backend"
-stop_port 3000 "Next.js dashboard"
+stop_port "$API_PORT" "FastAPI backend"
+stop_port "$WEB_PORT" "Next.js dashboard"
 
 if command -v brew >/dev/null 2>&1 && brew services list 2>/dev/null | grep -q "^ollama\s\+started"; then
   echo "Stopping Homebrew Ollama service..."
   brew services stop ollama >/dev/null 2>&1 || true
 fi
-stop_port 11434 "Ollama LLM server"
+stop_port "$OLLAMA_PORT" "Ollama LLM server"
 
 # Catch any detached workspace uvicorn, next, or ollama processes whose listening socket already closed
 pkill -f "$ROOT_DIR/.venv/bin/uvicorn api.main:app" 2>/dev/null || true

@@ -60,7 +60,6 @@ from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.events import job_events
 from core.model_registry import get_model
-from core.runtime import SECRET_KEYS, get_effective_settings, get_runtime_setting
 from core.models import (
     AddSceneRequest,
     AutoPerfectRequest,
@@ -87,6 +86,7 @@ from core.models import (
     SynthesizeVoicesRequest,
     VideoLinkIngestRequest,
 )
+from core.runtime import SECRET_KEYS, get_effective_settings, get_runtime_setting
 from core.shop import (
     get_default_cta_keyword,
     get_default_hashtags,
@@ -1628,20 +1628,6 @@ def remove_voice_profile(voice_id: str) -> dict[str, Any]:
 
 @app.get("/api/settings")
 def get_settings() -> dict[str, Any]:
-    return get_effective_settings(mask_secrets=True, store=sqlite_store)
-
-
-@app.delete("/api/settings/{key}")
-def reset_setting(key: str) -> dict[str, Any]:
-    """Delete a SQLite setting override so it falls back dynamically to .env / default."""
-    sqlite_store.execute("DELETE FROM settings WHERE key = ?", (key,))
-    if key in {
-        "GEMINI_API_KEY",
-        "GEMINI_TTS_MODEL",
-        "GEMINI_TTS31_MODEL",
-        "GEMINI_TTS_LIVE_MODEL",
-    }:
-        ai_router.clear_tts_cooldown()
     return get_effective_settings(mask_secrets=True, store=sqlite_store)
 
 

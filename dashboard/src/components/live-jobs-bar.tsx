@@ -12,15 +12,16 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { apiFetch, API_BASE, type JobItem } from "@/lib/api";
+import { apiFetch, getApiBase, type JobItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 interface LiveJobsBarProps {
-  /** Optional externally managed jobs list (e.g., on /queue). If omitted, polls /api/jobs internally. */
+  /** Optional externally managed jobs list (e.g., on /queue). If omitted, streams /api/jobs/stream internally. */
   jobs?: JobItem[];
   onRefresh?: () => Promise<void> | void;
   onJobFinished?: (job: JobItem) => void;
+  onJobsChange?: (jobs: JobItem[]) => void;
 }
 
 const PIPELINE_STEPS = [
@@ -93,7 +94,12 @@ function lastErrorLine(job: JobItem): string {
   return job.stage_label || errLine || "Job failed — inspect logs or retry";
 }
 
-export function LiveJobsBar({ jobs: externalJobs, onRefresh, onJobFinished }: LiveJobsBarProps) {
+export function LiveJobsBar({
+  jobs: externalJobs,
+  onRefresh,
+  onJobFinished,
+  onJobsChange,
+}: LiveJobsBarProps) {
   const [internalJobs, setInternalJobs] = useState<JobItem[]>([]);
   const [busyJobId, setBusyJobId] = useState<number | null>(null);
   const [dismissedIds, setDismissedIds] = useState<number[]>([]);
@@ -101,6 +107,16 @@ export function LiveJobsBar({ jobs: externalJobs, onRefresh, onJobFinished }: Li
   const [showRecent, setShowRecent] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const prevActiveIdsRef = useRef<Set<number>>(new Set());
+  const onJobFinishedRef = useRef(onJobFinished);
+  const onJobsChangeRef = useRef(onJobsChange);
+
+  useEffect(() => {
+    onJobFinishedRef.current = onJobFinished;
+  }, [onJobFinished]);
+
+  useEffect(() => {
+    onJobsChangeRef.current = onJobsChange;
+  }, [onJobsChange]);
 
   const jobs = externalJobs ?? internalJobs;
 
@@ -110,29 +126,31 @@ export function LiveJobsBar({ jobs: externalJobs, onRefresh, onJobFinished }: Li
     let source: EventSource | null = null;
     let timer: ReturnType<typeof setInterval> | null = null;
 
+    const applyJobs = (list: JobItem[]) => {
+      if (!active) return;
+      setInternalJobs(list);
+      onJobsChangeRef.current?.(list);
+    };
+
     const fetchJobs = () => {
       apiFetch<JobItem[]>("/api/jobs?limit=15")
-        .then((list) => {
-          if (active) setInternalJobs(list);
-        })
+        .then(applyJobs)
         .catch(() => {});
     };
 
     const connect = () => {
       try {
-        source = new EventSource(`${API_BASE}/api/jobs/stream`);
+        source = new EventSource(`${getApiBase()}/api/jobs/stream`);
         source.addEventListener("snapshot", (ev: MessageEvent<string>) => {
           try {
-            const list = JSON.parse(ev.data) as JobItem[];
-            if (active) setInternalJobs(list);
+            applyJobs(JSON.parse(ev.data) as JobItem[]);
           } catch {
             // ignore malformed frame
           }
         });
         source.addEventListener("jobs", (ev: MessageEvent<string>) => {
           try {
-            const list = JSON.parse(ev.data) as JobItem[];
-            if (active) setInternalJobs(list);
+            applyJobs(JSON.parse(ev.data) as JobItem[]);
           } catch {
             // ignore malformed frame
           }
@@ -168,13 +186,13 @@ export function LiveJobsBar({ jobs: externalJobs, onRefresh, onJobFinished }: Li
     for (const prevId of prevActiveIdsRef.current) {
       if (!currentlyActive.has(prevId)) {
         const finished = jobs.find((j) => j.id === prevId);
-        if (finished && onJobFinished) {
-          onJobFinished(finished);
+        if (finished && onJobFinishedRef.current) {
+          onJobFinishedRef.current(finished);
         }
       }
     }
     prevActiveIdsRef.current = currentlyActive;
-  }, [jobs, onJobFinished]);
+  }, [jobs]);
 
   const { visibleJobs, finishedCount } = useMemo(() => {
     const active = jobs.filter((j) => j.status === "running" || j.status === "queued");

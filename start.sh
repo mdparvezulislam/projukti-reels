@@ -5,8 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PID_DIR="$ROOT_DIR/out/pids"
 LOG_DIR="$ROOT_DIR/out/logs"
 API_PORT="${API_PORT:-8000}"
-WEB_PORT=3000
-OLLAMA_PORT=11434
+WEB_PORT="${WEB_PORT:-3000}"
+OLLAMA_PORT="${OLLAMA_PORT:-11434}"
 
 MODE="dev"
 RUN_PREFLIGHT=0
@@ -81,10 +81,21 @@ if [[ ! -f "$ROOT_DIR/db/projukti.db" ]]; then
   (cd "$ROOT_DIR" && uv run python -m scripts.init_db)
 fi
 
-# Keep the health-check port in sync with Settings (.env / API_PORT)
-resolved_port="$(cd "$ROOT_DIR" && uv run python -c 'from core.config import settings; print(settings.api_port)' 2>/dev/null || true)"
-if [[ -n "$resolved_port" ]]; then
-  API_PORT="$resolved_port"
+# Keep ports in sync with Settings (.env + SQLite overrides)
+read_ports="$(cd "$ROOT_DIR" && uv run python -c '
+from urllib.parse import urlparse
+from core.config import settings
+from core.runtime import get_runtime_setting
+from core.model_registry import ollama_base_url
+api_p = get_runtime_setting("API_PORT", str(settings.api_port)) or "8000"
+ol_u = urlparse(ollama_base_url())
+ol_p = str(ol_u.port or 11434)
+print(f"{api_p} {ol_p}")
+' 2>/dev/null || true)"
+if [[ -n "$read_ports" ]]; then
+  read -r resolved_api resolved_ollama <<< "$read_ports"
+  API_PORT="${resolved_api:-$API_PORT}"
+  OLLAMA_PORT="${resolved_ollama:-$OLLAMA_PORT}"
 fi
 
 if is_port_listening "$OLLAMA_PORT"; then
