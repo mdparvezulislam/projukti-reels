@@ -66,31 +66,39 @@
     height: 1920px;
     overflow: hidden;
     background:
-      radial-gradient(ellipse 92% 50% at 50% 24%, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%);
+      radial-gradient(ellipse 92% 52% at 50% 24%, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%);
   }
 
   .studio-vignette {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 48%, transparent 42%, rgba(0, 0, 0, 0.58) 100%);
+    background: radial-gradient(circle at 50% 48%, transparent 40%, rgba(0, 0, 0, 0.60) 100%);
     pointer-events: none;
     z-index: 2;
   }
 
-  /* Multi-layer Bokeh + Rising Golden Micro-Sparks */
+  /* Volumetric God-Ray Sweep + Bokeh + Golden Micro-Embers */
   @keyframes orbFloatA {
     0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); opacity: 0.55; }
-    50%      { transform: translate3d(24px, -32px, 0) scale(1.16); opacity: 0.88; }
+    50%      { transform: translate3d(26px, -36px, 0) scale(1.18); opacity: 0.90; }
   }
   @keyframes orbFloatB {
     0%, 100% { transform: translate3d(0px, 0px, 0) scale(1.06); opacity: 0.45; }
-    50%      { transform: translate3d(-26px, 28px, 0) scale(0.94); opacity: 0.82; }
+    50%      { transform: translate3d(-28px, 30px, 0) scale(0.94); opacity: 0.85; }
   }
   @keyframes sparkRise {
-    0%   { transform: translateY(0px) scale(0.6); opacity: 0; }
-    20%  { opacity: 0.85; }
-    80%  { opacity: 0.65; }
-    100% { transform: translateY(-540px) scale(1.15); opacity: 0; }
+    0%   { transform: translateY(0px) translateX(0px) scale(0.5); opacity: 0; }
+    20%  { opacity: 0.92; }
+    80%  { opacity: 0.72; }
+    100% { transform: translateY(-580px) translateX(18px) scale(1.2); opacity: 0; }
+  }
+  @keyframes beamSweep {
+    0%, 100% { transform: rotate(-14deg) translateX(-80px); opacity: 0.22; }
+    50%      { transform: rotate(-8deg) translateX(90px); opacity: 0.42; }
+  }
+  @keyframes dashFlow {
+    0%   { stroke-dashoffset: 120; }
+    100% { stroke-dashoffset: 0; }
   }
 
   .bokeh-layer {
@@ -104,210 +112,180 @@
     border-radius: 999px;
     filter: blur(22px);
   }
-  .b1 { width: 220px; height: 220px; top: 140px; left: 70px; background: var(--orb-a); animation: orbFloatA 6.5s ease-in-out infinite; }
-  .b2 { width: 260px; height: 260px; top: 220px; right: 50px; background: var(--orb-b); animation: orbFloatB 7.2s ease-in-out infinite; }
-  .b3 { width: 170px; height: 170px; top: 760px; left: 110px; background: var(--orb-a); animation: orbFloatB 6.0s ease-in-out infinite; }
-  .b4 { width: 240px; height: 240px; top: 960px; right: 90px; background: var(--orb-a); animation: orbFloatA 6.8s ease-in-out infinite; }
-  .b5 { width: 190px; height: 190px; top: 1290px; left: 360px; background: var(--orb-b); animation: orbFloatA 7.6s ease-in-out infinite; }
+  .b1 { width: 230px; height: 230px; top: 130px; left: 60px; background: var(--orb-a); animation: orbFloatA 6.0s ease-in-out infinite; }
+  .b2 { width: 270px; height: 270px; top: 210px; right: 40px; background: var(--orb-b); animation: orbFloatB 7.0s ease-in-out infinite; }
+  .b3 { width: 180px; height: 180px; top: 750px; left: 100px; background: var(--orb-a); animation: orbFloatB 5.6s ease-in-out infinite; }
+  .b4 { width: 250px; height: 250px; top: 940px; right: 80px; background: var(--orb-a); animation: orbFloatA 6.4s ease-in-out infinite; }
+  .b5 { width: 210px; height: 210px; top: 1280px; left: 340px; background: var(--orb-b); animation: orbFloatA 7.2s ease-in-out infinite; }
+
+  .god-ray {
+    position: absolute;
+    top: -120px;
+    left: 260px;
+    width: 340px;
+    height: 1500px;
+    background: linear-gradient(180deg, rgba(246, 200, 81, 0.16) 0%, rgba(16, 185, 129, 0.05) 60%, transparent 100%);
+    filter: blur(28px);
+    transform-origin: top center;
+    animation: beamSweep 8s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 2;
+  }
 
   .spark {
     position: absolute;
     bottom: 325px;
     border-radius: 999px;
-    background: radial-gradient(circle, #FFFBEB 0%, #F6C851 60%, transparent 100%);
-    box-shadow: 0 0 12px rgba(246, 200, 81, 0.7);
-    animation: sparkRise 5.2s linear infinite;
+    background: radial-gradient(circle, #FFFBEB 0%, #F6C851 62%, transparent 100%);
+    box-shadow: 0 0 14px rgba(246, 200, 81, 0.8);
+    animation: sparkRise 4.8s linear infinite;
   }
-  .sp1 { left: 12%; width: 6px; height: 6px; animation-duration: 4.6s; animation-delay: 0.1s; }
-  .sp2 { left: 24%; width: 5px; height: 5px; animation-duration: 5.8s; animation-delay: 1.2s; }
-  .sp3 { left: 38%; width: 7px; height: 7px; animation-duration: 4.9s; animation-delay: 0.5s; }
-  .sp4 { left: 54%; width: 5px; height: 5px; animation-duration: 6.1s; animation-delay: 1.8s; }
-  .sp5 { left: 68%; width: 8px; height: 8px; animation-duration: 4.3s; animation-delay: 0.7s; }
-  .sp6 { left: 82%; width: 6px; height: 6px; animation-duration: 5.4s; animation-delay: 2.1s; }
-  .sp7 { left: 91%; width: 5px; height: 5px; animation-duration: 4.8s; animation-delay: 0.3s; }
+  .sp1 { left: 9%; width: 6px; height: 6px; animation-duration: 4.3s; animation-delay: 0.1s; }
+  .sp2 { left: 21%; width: 5px; height: 5px; animation-duration: 5.5s; animation-delay: 1.0s; }
+  .sp3 { left: 34%; width: 8px; height: 8px; animation-duration: 4.7s; animation-delay: 0.4s; }
+  .sp4 { left: 48%; width: 5px; height: 5px; animation-duration: 5.9s; animation-delay: 1.6s; }
+  .sp5 { left: 61%; width: 8px; height: 8px; animation-duration: 4.1s; animation-delay: 0.7s; }
+  .sp6 { left: 74%; width: 6px; height: 6px; animation-duration: 5.1s; animation-delay: 1.9s; }
+  .sp7 { left: 84%; width: 7px; height: 7px; animation-duration: 4.5s; animation-delay: 0.3s; }
+  .sp8 { left: 92%; width: 5px; height: 5px; animation-duration: 5.6s; animation-delay: 1.3s; }
 
-  /* Volumetric Studio Spotlights (behind lower stage subjects) */
+  /* Volumetric Studio Spotlights */
   .spotlight {
     position: absolute;
     top: 760px;
-    width: 520px;
-    height: 860px;
+    width: 540px;
+    height: 870px;
     pointer-events: none;
     z-index: 4;
-    opacity: 0.35;
+    opacity: 0.32;
     transition: opacity 0.45s ease, transform 0.6s ease;
     filter: blur(18px);
   }
   .spotlight-left {
-    left: -20px;
-    background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(246, 200, 81, 0.22) 18deg, transparent 36deg);
+    left: -30px;
+    background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(246, 200, 81, 0.25) 18deg, transparent 36deg);
   }
   .spotlight-right {
-    right: -20px;
-    background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(16, 185, 129, 0.20) 18deg, transparent 36deg);
+    right: -30px;
+    background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, rgba(16, 185, 129, 0.22) 18deg, transparent 36deg);
   }
   .spotlight.is-hot {
-    opacity: 0.92;
-    transform: scale(1.06);
+    opacity: 0.96;
+    transform: scale(1.08);
   }
 
-  /* Zone 1: Centered Brand Watermark */
+  /* Shockwave Ripple Ring (fired on milestone / energy cue) */
+  @keyframes shockwaveExpand {
+    0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 0.85; border-width: 5px; }
+    100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; border-width: 1px; }
+  }
+  .shockwave-ring {
+    position: absolute;
+    left: 50%;
+    top: 1250px;
+    width: 240px;
+    height: 240px;
+    border-radius: 999px;
+    border: 4px solid rgba(246, 200, 81, 0.72);
+    box-shadow: 0 0 32px rgba(246, 200, 81, 0.45);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 9;
+  }
+  .shockwave-ring.fire {
+    animation: shockwaveExpand 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* Zone 1: Brand Watermark */
   .brand-header {
     position: absolute;
-    top: 44px;
-    left: 0;
-    right: 0;
+    top: 44px; left: 0; right: 0;
     text-align: center;
     z-index: 20;
     font-family: 'ProjuktiDisplay', 'ProjuktiBengali', 'ProjuktiSans', sans-serif;
-    font-size: 27px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    color: #E7C65E;
-    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
+    font-size: 27px; font-weight: 700; letter-spacing: 0.14em;
+    color: #E7C65E; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
     opacity: 0.94;
   }
 
   .caption-ambient-glow {
     position: absolute;
-    top: 115px;
-    left: 120px;
-    right: 120px;
-    height: 270px;
+    top: 115px; left: 120px; right: 120px; height: 270px;
     background: radial-gradient(ellipse at 50% 45%, rgba(246, 200, 81, 0.10) 0%, transparent 72%);
-    pointer-events: none;
-    z-index: 3;
+    pointer-events: none; z-index: 3;
   }
 
-  /* Zone 3: Persistent Central Progress Tracker HUD (Rock-Steady) */
+  /* Zone 3: Persistent Central Progress Tracker (HUD) */
   @keyframes activePulse {
     0%, 100% { box-shadow: 0 0 0 0 rgba(246, 200, 81, 0.28), 0 10px 24px rgba(0, 0, 0, 0.35); }
-    50%      { box-shadow: 0 0 28px 3px rgba(246, 200, 81, 0.45), 0 10px 24px rgba(0, 0, 0, 0.35); }
+    50%      { box-shadow: 0 0 28px 3px rgba(246, 200, 81, 0.48), 0 10px 24px rgba(0, 0, 0, 0.35); }
   }
-
   .tracker-card {
     position: absolute;
-    top: 432px;
-    left: 72px;
-    width: 936px;
-    padding: 28px 32px 30px;
-    border-radius: 28px;
+    top: 432px; left: 72px; width: 936px;
+    padding: 28px 32px 30px; border-radius: 28px;
     background: rgba(11, 17, 25, 0.92);
     border: 1.5px solid rgba(255, 255, 255, 0.14);
     box-shadow: 0 26px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     z-index: 15;
   }
-
   .tracker-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px;
   }
-
   .tracker-topic {
-    font-size: 31px;
-    font-weight: 800;
-    color: #F8FAFC;
-    line-height: 1.25;
-    max-width: 720px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 31px; font-weight: 800; color: #F8FAFC; line-height: 1.25;
+    max-width: 720px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-
   .tracker-pct {
-    font-size: 46px;
-    font-weight: 800;
-    line-height: 1;
+    font-size: 46px; font-weight: 800; line-height: 1;
     color: {% if stage.progress_pct >= 100 %}#22C55E{% else %}#F6C851{% endif %};
     text-shadow: 0 2px 18px rgba(246, 200, 81, 0.32);
     font-variant-numeric: tabular-nums;
     transition: color 0.35s ease, transform 0.25s ease;
   }
-
   .progress-track {
-    width: 100%;
-    height: 16px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.09);
-    overflow: hidden;
-    margin-bottom: 24px;
+    width: 100%; height: 16px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.09); overflow: hidden; margin-bottom: 24px;
     border: 1px solid rgba(255, 255, 255, 0.06);
   }
-
   .progress-fill {
-    height: 100%;
-    width: var(--from-pct);
-    border-radius: 999px;
+    height: 100%; width: var(--from-pct); border-radius: 999px;
     background: {% if stage.progress_pct >= 100 %}linear-gradient(90deg, #16A34A, #22C55E){% else %}linear-gradient(90deg, #C88A1E, #FAD261){% endif %};
     box-shadow: 0 0 18px rgba(246, 200, 81, 0.55);
     transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background 0.35s ease;
   }
-
   .milestone-grid {
-    display: grid;
-    grid-template-columns: repeat({{ stage.milestones | length }}, minmax(0, 1fr));
-    gap: 14px;
+    display: grid; grid-template-columns: repeat({{ stage.milestones | length }}, minmax(0, 1fr)); gap: 14px;
   }
-
   .m-tile {
-    border-radius: 18px;
-    padding: 16px 10px 15px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 11px;
-    text-align: center;
-    min-height: 138px;
+    border-radius: 18px; padding: 16px 10px 15px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 11px; text-align: center; min-height: 138px;
     transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.35s ease, border-color 0.35s ease;
   }
-
   .m-tile.is-done {
     background: linear-gradient(180deg, #FBE07B 0%, #F2BE42 100%);
-    border: 2px solid #FFEBA0;
-    box-shadow: 0 10px 24px rgba(246, 200, 81, 0.25);
-    color: #14110A;
+    border: 2px solid #FFEBA0; box-shadow: 0 10px 24px rgba(246, 200, 81, 0.25); color: #14110A;
   }
   .m-tile.is-done .m-badge { background: #14110A; color: #FAD261; }
   .m-tile.is-done .m-label { color: #14110A; font-weight: 800; }
-
   .m-tile.is-active {
-    background: #17212D;
-    border: 2px solid #F6C851;
-    animation: activePulse 2.2s ease-in-out infinite;
-    color: #F8FAFC;
-    transform: translateY(-2px);
+    background: #17212D; border: 2px solid #F6C851;
+    animation: activePulse 2.2s ease-in-out infinite; color: #F8FAFC; transform: translateY(-2px);
   }
   .m-tile.is-active .m-badge { background: rgba(246, 200, 81, 0.16); border: 2px solid #F6C851; color: #FAD261; }
   .m-tile.is-active .m-label { color: #F8FAFC; font-weight: 700; }
-
   .m-tile.is-pending {
-    background: rgba(14, 21, 31, 0.88);
-    border: 1.5px solid rgba(255, 255, 255, 0.08);
-    color: #64748B;
+    background: rgba(14, 21, 31, 0.88); border: 1.5px solid rgba(255, 255, 255, 0.08); color: #64748B;
   }
   .m-tile.is-pending .m-badge { background: rgba(255, 255, 255, 0.04); border: 1.5px solid rgba(255, 255, 255, 0.12); color: #64748B; }
   .m-tile.is-pending .m-label { color: #7C8CA3; font-weight: 600; }
-
   .m-badge {
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 23px;
-    font-weight: 800;
-    line-height: 1;
+    width: 44px; height: 44px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 23px; font-weight: 800; line-height: 1;
   }
-  .m-label {
-    font-size: 21px;
-    line-height: 1.25;
-    word-break: keep-all;
-  }
+  .m-label { font-size: 21px; line-height: 1.25; word-break: keep-all; }
 
   /* 3D Perspective Emerald Horizon Stage Floor */
   @keyframes gridScroll {
@@ -315,70 +293,60 @@
     100% { background-position: 0px 88px; }
   }
   .horizon-floor {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 1598px;
-    bottom: 0;
+    position: absolute; left: 0; right: 0; top: 1598px; bottom: 0;
     background: linear-gradient(180deg, var(--floor-top) 0%, var(--floor-bot) 100%);
     border-top: 2.5px solid var(--horizon-line);
-    box-shadow: 0 -22px 58px rgba(16, 185, 129, 0.20);
-    overflow: hidden;
-    z-index: 6;
-    perspective: 520px;
+    box-shadow: 0 -24px 64px rgba(16, 185, 129, 0.24);
+    overflow: hidden; z-index: 6; perspective: 520px;
   }
   .floor-grid-3d {
-    position: absolute;
-    left: -25%;
-    right: -25%;
-    top: -10px;
-    height: 520px;
-    transform-origin: top center;
-    transform: rotateX(68deg);
+    position: absolute; left: -25%; right: -25%; top: -10px; height: 520px;
+    transform-origin: top center; transform: rotateX(68deg);
     background-image:
-      linear-gradient(to right, rgba(246, 200, 81, 0.18) 1.5px, transparent 1.5px),
-      linear-gradient(to bottom, rgba(34, 197, 94, 0.22) 1.5px, transparent 1.5px);
+      linear-gradient(to right, rgba(246, 200, 81, 0.20) 1.5px, transparent 1.5px),
+      linear-gradient(to bottom, rgba(34, 197, 94, 0.24) 1.5px, transparent 1.5px);
     background-size: 96px 88px;
-    animation: gridScroll 3.8s linear infinite;
-    opacity: 0.72;
+    animation: gridScroll 3.5s linear infinite; opacity: 0.76;
   }
 
-  /* Zone 4: Camera-Driven Lower Vector Stage */
+  /* Zone 4: Camera-Driven Multi-Shot Lower Stage */
   .lower-stage {
-    position: absolute;
-    left: 56px;
-    right: 56px;
-    top: 865px;
-    height: 733px;
-    z-index: 12;
+    position: absolute; left: 56px; right: 56px; top: 865px; height: 733px; z-index: 12;
   }
   .stage-camera-rig {
-    width: 100%;
-    height: 100%;
-    transform-origin: bottom center;
-    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    width: 100%; height: 100%; transform-origin: bottom center;
+    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
   }
 
-  /* Articulated Vector Character Rig + Real-Time Pose Transitions */
+  /* Actor Rig 2.0 (2-Joint Arms, Brows, Blinking, Wav-Synced Mouth) */
   @keyframes blinkLoop {
     0%, 92%, 100% { transform: scaleY(1); }
     96%           { transform: scaleY(0.1); }
   }
+  @keyframes chestBreathe {
+    0%, 100% { transform: translateY(0px) scale(1); }
+    50%      { transform: translateY(-3px) scale(1.008); }
+  }
   @keyframes talkGestureR {
     0%, 100% { transform: rotate(0deg); }
-    50%      { transform: rotate(-9deg) translateY(-4px); }
+    50%      { transform: rotate(-10deg) translateY(-4px); }
   }
   @keyframes talkGestureL {
     0%, 100% { transform: rotate(0deg); }
-    50%      { transform: rotate(6deg); }
+    50%      { transform: rotate(7deg); }
   }
   @keyframes headTalkNod {
     0%, 100% { transform: rotate(0deg) translateY(0px); }
     50%      { transform: rotate(2.5deg) translateY(-3px); }
   }
+  @keyframes walkBob {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-5px); }
+  }
   @keyframes floatQuestion {
     0%, 100% { transform: translateY(0px) rotate(-4deg) scale(1); }
-    50%      { transform: translateY(-14px) rotate(4deg) scale(1.06); }
+    50%      { transform: translateY(-14px) rotate(4deg) scale(1.07); }
   }
   @keyframes spinSlow {
     0%   { transform: rotate(0deg); }
@@ -386,191 +354,150 @@
   }
 
   .char-wrapper {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    position: relative; display: flex; flex-direction: column; align-items: center;
     transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
   }
-  .char-figure {
-    position: relative;
-    z-index: 2;
-    overflow: visible;
-  }
+  .char-figure { position: relative; z-index: 2; overflow: visible; }
   .char-floor-shadow {
-    position: relative;
-    z-index: 1;
-    width: 230px;
-    height: 18px;
-    border-radius: 999px;
-    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, transparent 72%);
+    position: relative; z-index: 1; width: 235px; height: 18px; border-radius: 999px;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.80) 0%, transparent 72%);
     margin: -15px auto 0;
   }
 
-  /* Sub-parts controlled by pose classes */
-  .rig-body {
-    transform-origin: 145px 440px;
-    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .rig-head {
-    transform-origin: 145px 155px;
-    animation: headTalkNod 2.1s ease-in-out infinite;
-    transition: transform 0.4s ease;
-  }
-  .rig-eye {
-    transform-origin: center;
-    transform-box: fill-box;
-    animation: blinkLoop 3.2s ease-in-out infinite;
-  }
-  .rig-arm-l {
-    transform-origin: 98px 188px;
-    animation: talkGestureL 1.8s ease-in-out infinite;
-    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  .rig-arm-r {
-    transform-origin: 192px 190px;
-    animation: talkGestureR 1.5s ease-in-out infinite;
-    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
+  .rig-body { transform-origin: 145px 440px; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); animation: chestBreathe 3.2s ease-in-out infinite; }
+  .rig-head { transform-origin: 145px 155px; animation: headTalkNod 2.0s ease-in-out infinite; transition: transform 0.4s ease; }
+  .rig-eye  { transform-origin: center; transform-box: fill-box; animation: blinkLoop 3.1s ease-in-out infinite; }
+  .rig-brow { transition: transform 0.35s ease; transform-box: fill-box; transform-origin: center; }
+  .rig-arm-l { transform-origin: 98px 188px; animation: talkGestureL 1.8s ease-in-out infinite; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .rig-arm-r { transform-origin: 192px 190px; animation: talkGestureR 1.45s ease-in-out infinite; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .rig-forearm-r { transform-origin: 214px 238px; transition: transform 0.4s ease; }
+  .rig-mouth { transform-origin: center; transform-box: fill-box; transition: rx 0.08s linear, ry 0.08s linear; }
 
-  /* Posture states triggered mid-scene by audio cues */
-  .pose-walk_enter { transform: translateX(-22px) scale(0.98); }
-  .pose-point_up .rig-arm-r { transform: rotate(-105deg) translate(-8px, -16px); }
+  .pose-walk_enter { transform: translateX(-26px) scale(0.98); animation: walkBob 0.55s ease-in-out 2; }
+  .pose-point_up .rig-arm-r { transform: rotate(-108deg) translate(-8px, -18px); }
   .pose-point_up .rig-head  { transform: rotate(-5deg); }
-  .pose-present_right .rig-arm-r { transform: rotate(-56deg) translate(4px, -6px); }
-  .pose-point_compare .rig-arm-r { transform: rotate(-64deg); }
-  .pose-point_compare .rig-arm-l { transform: rotate(28deg); }
+  .pose-point_up .rig-brow  { transform: translateY(-4px); }
+  .pose-think_question .rig-head { transform: rotate(-7deg); }
+  .pose-think_question .rig-brow { transform: translateY(-5px) rotate(-6deg); }
+  .pose-present_right .rig-arm-r { transform: rotate(-58deg) translate(4px, -6px); }
+  .pose-present_right .rig-forearm-r { transform: rotate(-16deg); }
+  .pose-point_compare .rig-arm-r { transform: rotate(-66deg); }
+  .pose-point_compare .rig-arm-l { transform: rotate(32deg); }
   .pose-focus_lean .rig-body { transform: skewX(-5deg) rotate(9deg) translateY(8px); }
   .pose-focus_lean .rig-head { transform: rotate(6deg); }
-  .pose-celebrate .rig-arm-l { transform: rotate(118deg) translate(10px, -10px); }
-  .pose-celebrate .rig-arm-r { transform: rotate(-122deg) translate(-10px, -10px); }
+  .pose-focus_lean .rig-brow { transform: translateY(2px); }
+  .pose-celebrate .rig-arm-l { transform: rotate(122deg) translate(10px, -10px); }
+  .pose-celebrate .rig-arm-r { transform: rotate(-124deg) translate(-10px, -10px); }
   .pose-celebrate .rig-body  { transform: translateY(-8px) scale(1.03); }
 
-  /* Crowd silhouette background peer figures (activated mid-scene on crowd_peek cue) */
-  .crowd-silhouettes {
-    position: absolute;
-    right: 26px;
-    bottom: 2px;
-    display: flex;
-    gap: 18px;
+  /* Intra-Scene Morph Overlay (cross-fades right-side panel into Holographic Emblem mid-scene!) */
+  .primary-right-layer {
+    transition: opacity 0.48s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .primary-right-layer.is-morphed-out {
     opacity: 0;
-    transform: translateY(24px) scale(0.9);
-    transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateY(-18px) scale(0.92);
     pointer-events: none;
-    z-index: 3;
   }
-  .crowd-silhouettes.is-visible {
-    opacity: 0.86;
-    transform: translateY(0) scale(1);
-  }
-
-  /* Animated interactive cue cards & pills */
-  .cue-item {
+  .holo-morph-panel {
+    position: absolute;
+    right: 12px;
+    top: 40px;
+    width: 580px;
+    height: 600px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    text-align: center;
     opacity: 0;
-    transform: translateY(22px) scale(0.94);
-    transition: opacity 0.42s ease, transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.35s ease, background 0.35s ease;
+    transform: translateY(28px) scale(0.90);
+    transition: opacity 0.48s ease, transform 0.58s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+    z-index: 8;
   }
-  .cue-item.is-shown {
+  .holo-morph-panel.is-morphed-in {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 
+  /* Crowd blurred silhouette figures */
+  .crowd-silhouettes {
+    position: absolute; right: 20px; bottom: 2px;
+    display: flex; gap: 18px;
+    opacity: 0; transform: translateY(24px) scale(0.88);
+    transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none; z-index: 3; filter: blur(0.6px);
+  }
+  .crowd-silhouettes.is-visible { opacity: 0.72; transform: translateY(0) scale(0.9); }
+
+  .cue-item {
+    opacity: 0; transform: translateY(22px) scale(0.94);
+    transition: opacity 0.42s ease, transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.35s ease, background 0.35s ease;
+  }
+  .cue-item.is-shown { opacity: 1; transform: translateY(0) scale(1); }
+
   .gold-pill {
-    background: rgba(13, 20, 29, 0.93);
-    border: 2px solid var(--accent-border);
-    border-radius: 18px;
-    padding: 16px 26px;
-    font-size: 28px;
-    font-weight: 700;
-    color: #F8FAFC;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), 0 0 20px rgba(246, 200, 81, 0.14);
+    background: rgba(13, 20, 29, 0.93); border: 2px solid var(--accent-border);
+    border-radius: 18px; padding: 16px 26px; font-size: 28px; font-weight: 700; color: #F8FAFC;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), 0 0 20px rgba(246, 200, 81, 0.16);
   }
-
   .stage-heading {
-    font-size: 36px;
-    font-weight: 800;
-    color: var(--accent);
-    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.72);
-    line-height: 1.25;
+    font-size: 36px; font-weight: 800; color: var(--accent);
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.72); line-height: 1.25;
   }
 
-  /* Layout Modes */
-  .hook-wrap {
-    width: 100%; height: 100%;
-    display: flex; align-items: flex-end; justify-content: space-between;
-    position: relative;
-  }
-  .hook-hero-col {
-    position: relative; width: 340px; height: 640px;
-    display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-  }
+  /* Mode Styles */
+  .hook-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; position: relative; }
+  .hook-hero-col { position: relative; width: 340px; height: 640px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
   .q-orb {
-    position: absolute; top: 8px; left: 112px;
-    width: 122px; height: 122px; border-radius: 999px;
-    background: radial-gradient(circle, rgba(246, 200, 81, 0.34) 0%, rgba(246, 200, 81, 0.08) 68%, transparent 100%);
-    border: 2.5px solid rgba(246, 200, 81, 0.56);
+    position: absolute; top: 8px; left: 112px; width: 122px; height: 122px; border-radius: 999px;
+    background: radial-gradient(circle, rgba(246, 200, 81, 0.36) 0%, rgba(246, 200, 81, 0.08) 68%, transparent 100%);
+    border: 2.5px solid rgba(246, 200, 81, 0.62);
     display: flex; align-items: center; justify-content: center;
     font-size: 76px; font-weight: 800; color: #FAD261;
-    text-shadow: 0 0 26px rgba(246, 200, 81, 0.75);
-    animation: floatQuestion 2.4s ease-in-out infinite;
-    opacity: 0;
-    transition: opacity 0.35s ease;
+    text-shadow: 0 0 28px rgba(246, 200, 81, 0.8);
+    animation: floatQuestion 2.4s ease-in-out infinite; opacity: 0; transition: opacity 0.35s ease;
   }
   .q-orb.is-shown { opacity: 1; }
   .hook-pills-col {
-    width: 585px; height: 640px;
-    display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-bottom: 95px;
+    width: 585px; height: 640px; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-bottom: 95px;
     position: relative; z-index: 6;
   }
 
-  .compare-wrap {
-    width: 100%; height: 100%;
-    display: flex; align-items: flex-end; justify-content: space-between; position: relative;
-  }
-  .compare-side {
-    width: 420px; height: 690px;
-    display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 22px;
-  }
-  .compare-card {
-    width: 100%; padding: 20px 22px; border-radius: 20px; text-align: center;
-    font-size: 27px; font-weight: 700; line-height: 1.3;
-  }
-  .compare-card.is-gold { background: rgba(24, 19, 9, 0.94); border: 2px solid #F6C851; color: #FDE68A; box-shadow: 0 0 26px rgba(246, 200, 81, 0.22); }
+  .compare-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; position: relative; }
+  .compare-side { width: 420px; height: 690px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 22px; }
+  .compare-card { width: 100%; padding: 20px 22px; border-radius: 20px; text-align: center; font-size: 27px; font-weight: 700; line-height: 1.3; }
+  .compare-card.is-gold { background: rgba(24, 19, 9, 0.94); border: 2px solid #F6C851; color: #FDE68A; box-shadow: 0 0 26px rgba(246, 200, 81, 0.24); }
   .compare-card.is-silver { background: rgba(15, 23, 34, 0.94); border: 2px solid rgba(148, 163, 184, 0.58); color: #E2E8F0; }
   .compare-vs {
     position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(0.8);
-    width: 82px; height: 82px; border-radius: 999px;
-    background: #141C26; border: 2.5px solid #F6C851;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 27px; font-weight: 800; color: #F6C851;
+    width: 82px; height: 82px; border-radius: 999px; background: #141C26; border: 2.5px solid #F6C851;
+    display: flex; align-items: center; justify-content: center; font-size: 27px; font-weight: 800; color: #F6C851;
     box-shadow: 0 0 32px rgba(246, 200, 81, 0.45);
-    opacity: 0; transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-    z-index: 4;
+    opacity: 0; transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 4;
   }
   .compare-vs.is-shown { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-
-  .checklist-wrap {
-    width: 100%; height: 100%;
-    display: flex; align-items: flex-end; justify-content: space-between;
+  .energy-connector {
+    position: absolute; left: 260px; right: 260px; top: 44%; height: 6px; pointer-events: none; z-index: 3; opacity: 0; transition: opacity 0.4s ease;
   }
+  .energy-connector.is-shown { opacity: 1; }
+
+  .checklist-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
   .checklist-card {
     width: 600px; margin-bottom: 54px; padding: 28px; border-radius: 24px;
     background: rgba(11, 17, 25, 0.94); border: 1.5px solid rgba(246, 200, 81, 0.44);
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58);
-    display: flex; flex-direction: column; gap: 16px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58); display: flex; flex-direction: column; gap: 16px;
   }
   .check-row {
     display: flex; align-items: center; gap: 16px; padding: 15px 18px; border-radius: 16px;
     background: rgba(15, 23, 34, 0.92); border: 1.5px solid rgba(246, 200, 81, 0.25);
-    font-size: 26px; font-weight: 700; color: #CBD5E1;
-    transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    font-size: 26px; font-weight: 700; color: #CBD5E1; transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .check-row.is-checked {
-    background: rgba(12, 36, 28, 0.96);
-    border-color: rgba(34, 197, 94, 0.75);
-    color: #F8FAFC;
-    box-shadow: 0 0 24px rgba(34, 197, 94, 0.18);
-    transform: translateX(4px);
+    background: rgba(12, 36, 28, 0.96); border-color: rgba(34, 197, 94, 0.75);
+    color: #F8FAFC; box-shadow: 0 0 24px rgba(34, 197, 94, 0.20); transform: translateX(4px);
   }
   .check-dot {
     flex-shrink: 0; width: 38px; height: 38px; border-radius: 999px;
@@ -578,90 +505,41 @@
     display: flex; align-items: center; justify-content: center; font-size: 21px; font-weight: 800;
     transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .check-row.is-checked .check-dot {
-    background: #22C55E; color: #052010; transform: scale(1.12);
-  }
+  .check-row.is-checked .check-dot { background: #22C55E; color: #052010; transform: scale(1.12); }
 
-  .circles-wrap {
-    width: 100%; height: 100%;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding-bottom: 35px;
-  }
-  .circles-bar-stage {
-    position: relative; width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 0 12px;
-  }
+  .circles-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding-bottom: 35px; }
+  .circles-bar-stage { position: relative; width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 0 12px; }
   .circles-beam {
     position: absolute; left: 65px; right: 65px; top: 52px; height: 5px; border-radius: 999px;
-    background: linear-gradient(90deg, #F6C851 0%, #22C55E 100%);
-    box-shadow: 0 0 22px rgba(246, 200, 81, 0.48);
-    transform-origin: left center; transform: scaleX(0);
-    transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-    z-index: 1;
+    background: linear-gradient(90deg, #F6C851 0%, #22C55E 100%); box-shadow: 0 0 22px rgba(246, 200, 81, 0.48);
+    transform-origin: left center; transform: scaleX(0); transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); z-index: 1;
   }
   .circles-beam.is-shown { transform: scaleX(1); }
-  .c-node {
-    position: relative; z-index: 2; flex: 1;
-    display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center;
-  }
+  .c-node { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
   .c-num {
-    width: 106px; height: 106px; border-radius: 999px;
-    background: #131C27; border: 3px solid rgba(246, 200, 81, 0.4);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 46px; font-weight: 800; color: #94A3B8;
-    transition: all 0.4s ease;
+    width: 106px; height: 106px; border-radius: 999px; background: #131C27; border: 3px solid rgba(246, 200, 81, 0.4);
+    display: flex; align-items: center; justify-content: center; font-size: 46px; font-weight: 800; color: #94A3B8; transition: all 0.4s ease;
   }
-  .c-node.is-shown .c-num {
-    border-color: #F6C851; color: #FAD261; box-shadow: 0 0 28px rgba(246, 200, 81, 0.42);
-  }
-  .c-node.is-emerald .c-num {
-    border-color: #22C55E; color: #4ADE80; box-shadow: 0 0 30px rgba(34, 197, 94, 0.45);
-  }
-  .c-pill {
-    width: 100%; padding: 14px 12px; border-radius: 16px;
-    background: rgba(13, 20, 29, 0.92); border: 1.5px solid rgba(255, 255, 255, 0.14);
-    font-size: 22px; font-weight: 700; color: #F8FAFC; line-height: 1.3;
-  }
+  .c-node.is-shown .c-num { border-color: #F6C851; color: #FAD261; box-shadow: 0 0 28px rgba(246, 200, 81, 0.42); }
+  .c-node.is-emerald .c-num { border-color: #22C55E; color: #4ADE80; box-shadow: 0 0 30px rgba(34, 197, 94, 0.45); }
+  .c-pill { width: 100%; padding: 14px 12px; border-radius: 16px; background: rgba(13, 20, 29, 0.92); border: 1.5px solid rgba(255, 255, 255, 0.14); font-size: 22px; font-weight: 700; color: #F8FAFC; line-height: 1.3; }
 
-  .emblem-wrap {
-    width: 100%; height: 100%;
-    display: flex; align-items: flex-end; justify-content: space-between;
-  }
-  .emblem-stage-panel {
-    flex: 1; height: 100%;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding-bottom: 45px; text-align: center;
-  }
-  .emblem-halo {
-    position: relative; width: 280px; height: 280px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .emblem-ring {
-    position: absolute; inset: -14px; border-radius: 999px;
-    border: 2.5px dashed rgba(246, 200, 81, 0.42);
-    animation: spinSlow 20s linear infinite;
-  }
-  .emblem-pills-row {
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 620px;
-  }
+  .emblem-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
+  .emblem-stage-panel { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding-bottom: 45px; text-align: center; }
+  .emblem-halo { position: relative; width: 280px; height: 280px; display: flex; align-items: center; justify-content: center; }
+  .emblem-ring { position: absolute; inset: -14px; border-radius: 999px; border: 2.5px dashed rgba(246, 200, 81, 0.42); animation: spinSlow 20s linear infinite; }
+  .emblem-pills-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 620px; }
 
-  .cta-wrap {
-    width: 100%; height: 100%;
-    display: flex; align-items: flex-end; justify-content: space-between;
-  }
-  .cta-panel {
-    width: 600px; margin-bottom: 72px; display: flex; flex-direction: column; gap: 24px;
-  }
+  .cta-wrap { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
+  .cta-panel { width: 600px; margin-bottom: 72px; display: flex; flex-direction: column; gap: 24px; }
   .cta-btn-row { display: flex; gap: 18px; }
   .cta-share-btn {
-    flex: 1; padding: 22px 24px; border-radius: 20px;
-    background: rgba(15, 23, 34, 0.94); border: 2px solid #F6C851; color: #FAD261;
-    font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 12px;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    flex: 1; padding: 22px 24px; border-radius: 20px; background: rgba(15, 23, 34, 0.94); border: 2px solid #F6C851; color: #FAD261;
+    font-size: 30px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   }
   .cta-follow-btn {
-    flex: 1.15; padding: 22px 26px; border-radius: 20px;
-    background: linear-gradient(135deg, #22C55E 0%, #10B981 100%);
-    border: 2px solid #86EFAC; color: #041D11;
-    font-size: 31px; font-weight: 800; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 14px 36px rgba(34, 197, 94, 0.44);
+    flex: 1.15; padding: 22px 26px; border-radius: 20px; background: linear-gradient(135deg, #22C55E 0%, #10B981 100%); border: 2px solid #86EFAC; color: #041D11;
+    font-size: 31px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 36px rgba(34, 197, 94, 0.44);
   }
 </style>
 
@@ -687,36 +565,45 @@
       </filter>
     </defs>
     <g filter="url(#glow_{{ uid }})">
-      <!-- Legs & shoes -->
+      <!-- Legs & shoes rooted cleanly on floor -->
       <rect x="108" y="314" width="28" height="118" rx="14" fill="url(#body_{{ uid }})"/>
       <rect x="154" y="314" width="28" height="118" rx="14" fill="url(#body_{{ uid }})"/>
       <path d="M96 426 H140 C144 440 140 450 126 450 H96 C88 450 86 436 96 426 Z" fill="{{ c_dk }}" stroke="{{ c_hi }}" stroke-width="2"/>
       <path d="M150 426 H196 C206 436 204 450 194 450 H164 C150 450 146 440 150 426 Z" fill="{{ c_dk }}" stroke="{{ c_hi }}" stroke-width="2"/>
 
       <g class="rig-body">
-        <!-- Left arm -->
+        <!-- Left articulated arm -->
         <g class="rig-arm-l">
           <path d="M98 188 Q62 238 78 292" fill="none" stroke="{{ c_mid }}" stroke-width="24" stroke-linecap="round"/>
           <circle cx="78" cy="296" r="14" fill="{{ c_hi }}"/>
         </g>
 
-        <!-- Torso -->
+        <!-- Sculpted Torso with lapels & studio chest emblem -->
         <rect x="92" y="168" width="106" height="158" rx="34" fill="url(#body_{{ uid }})" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
-        <path d="M126 172 L145 202 L164 172" fill="none" stroke="{{ c_hi }}" stroke-width="4" stroke-linecap="round"/>
+        <path d="M118 170 L145 208 L172 170" fill="none" stroke="{{ c_hi }}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="168" cy="222" r="5" fill="{{ c_hi }}" opacity="0.85"/>
 
-        <!-- Right arm -->
+        <!-- Right 2-segment articulated arm -->
         <g class="rig-arm-r">
-          <path d="M192 190 Q228 240 214 292" fill="none" stroke="{{ c_mid }}" stroke-width="24" stroke-linecap="round"/>
-          <circle cx="214" cy="296" r="14" fill="{{ c_hi }}"/>
+          <path d="M192 190 L214 238" fill="none" stroke="{{ c_mid }}" stroke-width="24" stroke-linecap="round"/>
+          <g class="rig-forearm-r">
+            <path d="M214 238 Q224 268 214 294" fill="none" stroke="{{ c_mid }}" stroke-width="22" stroke-linecap="round"/>
+            <circle cx="214" cy="297" r="14" fill="{{ c_hi }}"/>
+          </g>
         </g>
 
-        <!-- Neck & Articulated Head -->
+        <!-- Neck & Expressive Face Rig 2.0 (Brows + Eyes + Audio Lip-Sync Mouth) -->
         <rect x="131" y="144" width="28" height="28" rx="10" fill="{{ c_mid }}"/>
         <g class="rig-head">
           <circle cx="145" cy="96" r="56" fill="url(#head_{{ uid }})" stroke="rgba(255,255,255,0.28)" stroke-width="2.5"/>
+          <!-- Brows -->
+          <path class="rig-brow" d="M118 81 Q128 75 137 81" fill="none" stroke="#281C08" stroke-width="4" stroke-linecap="round"/>
+          <path class="rig-brow" d="M153 81 Q162 75 172 81" fill="none" stroke="#281C08" stroke-width="4" stroke-linecap="round"/>
+          <!-- Blinking Eyes -->
           <ellipse class="rig-eye" cx="128" cy="96" rx="5.5" ry="7.5" fill="#181209"/>
           <ellipse class="rig-eye" cx="162" cy="96" rx="5.5" ry="7.5" fill="#181209"/>
-          <path d="M132 117 Q145 126 158 117" fill="none" stroke="#181209" stroke-width="4" stroke-linecap="round"/>
+          <!-- Audio-Driven Lip-Sync Mouth -->
+          <ellipse id="{{ elem_id }}_mouth" class="rig-mouth" cx="145" cy="121" rx="11" ry="3.2" fill="#2A1B08" stroke="#FCE28B" stroke-width="1.2"/>
           {% if char_style == 'traditional_scholar' %}
             <path d="M98 68 C100 32 190 32 192 68 Z" fill="#F8FAFC" stroke="{{ c_hi }}" stroke-width="3"/>
             <path d="M96 68 H194" stroke="#D4AE4B" stroke-width="4" stroke-linecap="round"/>
@@ -743,16 +630,15 @@
     <div class="bokeh b3"></div>
     <div class="bokeh b4"></div>
     <div class="bokeh b5"></div>
-    <div class="spark sp1"></div>
-    <div class="spark sp2"></div>
-    <div class="spark sp3"></div>
-    <div class="spark sp4"></div>
-    <div class="spark sp5"></div>
-    <div class="spark sp6"></div>
-    <div class="spark sp7"></div>
+    <div class="god-ray"></div>
+    <div class="spark sp1"></div><div class="spark sp2"></div>
+    <div class="spark sp3"></div><div class="spark sp4"></div>
+    <div class="spark sp5"></div><div class="spark sp6"></div>
+    <div class="spark sp7"></div><div class="spark sp8"></div>
   </div>
   <div id="spot-left" class="spotlight spotlight-left is-hot"></div>
   <div id="spot-right" class="spotlight spotlight-right"></div>
+  <div id="shockwave-ring" class="shockwave-ring"></div>
   <div class="studio-vignette"></div>
   <div class="caption-ambient-glow"></div>
 
@@ -780,7 +666,7 @@
     </div>
   </section>
 
-  <!-- Zone 4: Word-Synced Choreographed 2D/3D Explainer Stage -->
+  <!-- Zone 4: Word-Synced Multi-Shot Animated Stage -->
   <main class="lower-stage">
     <div id="stage-camera-rig" class="stage-camera-rig">
     {% if stage.stage_mode == 'hook_question' %}
@@ -789,11 +675,15 @@
           <div id="q-orb" class="q-orb">?</div>
           {{ character_svg('gold', stage.character_style, 'hero-actor') }}
         </div>
-        <div class="hook-pills-col">
+        <div id="primary-right-layer" class="hook-pills-col primary-right-layer">
           <div class="stage-heading cue-item" data-cue="0" style="margin-bottom: 6px;">{{ stage.stage_title }}</div>
           {% for p in stage.pills[:4] %}
             <div class="gold-pill cue-item" data-cue="{{ loop.index }}">{{ p }}</div>
           {% endfor %}
+        </div>
+        <div id="holo-morph-panel" class="holo-morph-panel">
+          <div class="emblem-halo"><div class="emblem-ring"></div>{{ stage.emblem_svg | safe }}</div>
+          <div class="stage-heading">{{ stage.stage_title }}</div>
         </div>
         <div id="crowd-silhouettes" class="crowd-silhouettes">
           {{ character_svg('silver', 'modern_explainer', 'crowd-1', '') }}
@@ -806,10 +696,17 @@
           <div class="compare-card is-gold cue-item" data-cue="0">{{ stage.compare_left }}</div>
           {{ character_svg('gold', stage.character_style, 'hero-actor') }}
         </div>
+        <svg id="energy-connector" class="energy-connector" viewBox="0 0 440 20">
+          <line x1="0" y1="10" x2="440" y2="10" stroke="#F6C851" stroke-width="4" stroke-dasharray="16 14" style="animation: dashFlow 1.2s linear infinite;"/>
+        </svg>
         <div id="compare-vs" class="compare-vs">VS</div>
-        <div class="compare-side">
+        <div id="primary-right-layer" class="compare-side primary-right-layer">
           <div class="compare-card is-silver cue-item" data-cue="1">{{ stage.compare_right }}</div>
           {{ character_svg('silver', 'modern_explainer', 'rival-actor', 'pose-walk_enter') }}
+        </div>
+        <div id="holo-morph-panel" class="holo-morph-panel">
+          <div class="emblem-halo"><div class="emblem-ring"></div>{{ stage.emblem_svg | safe }}</div>
+          <div class="stage-heading">{{ stage.stage_title }}</div>
         </div>
       </div>
 
@@ -900,17 +797,22 @@
 <script>
 (function() {
   const CUES = {{ (stage.sub_cues or []) | tojson }};
+  const MOUTH_FRAMES = {{ (stage.mouth_frames or []) | tojson }};
   const LANG = {{ language | tojson }};
   const FINAL_PCT = {{ stage.progress_pct }};
-  const FINAL_DONE = {{ stage.completed_steps }};
   const ACTOR = document.getElementById("hero-actor");
   const RIVAL = document.getElementById("rival-actor");
+  const MOUTH = document.getElementById("hero-actor_mouth");
   const RIG = document.getElementById("stage-camera-rig");
   const PCT_EL = document.getElementById("pct-value");
   const FILL_EL = document.getElementById("progress-fill");
   const SPOT_L = document.getElementById("spot-left");
   const SPOT_R = document.getElementById("spot-right");
+  const SHOCK = document.getElementById("shockwave-ring");
   const CROWD = document.getElementById("crowd-silhouettes");
+  const PRIMARY_R = document.getElementById("primary-right-layer");
+  const HOLO_MORPH = document.getElementById("holo-morph-panel");
+  const CONN = document.getElementById("energy-connector");
   const QORB = document.getElementById("q-orb");
   const VS_EL = document.getElementById("compare-vs");
   const BEAM = document.getElementById("circles-beam");
@@ -921,7 +823,18 @@
     return LANG === "bn" ? s.replace(/\d/g, d => BN_DIGITS[Number(d)]) : s;
   }
 
+  let lastShockCue = -1;
   function applyStageAtTime(tSec) {
+    // Drive real-time 12fps WAV-amplitude lip-sync mouth movement
+    if (MOUTH && MOUTH_FRAMES.length) {
+      const mIdx = Math.min(MOUTH_FRAMES.length - 1, Math.max(0, Math.floor(tSec * 12)));
+      const amp = MOUTH_FRAMES[mIdx] || 0;
+      const ry = amp > 12 ? (2.2 + (amp / 100) * 7.8).toFixed(1) : "2.2";
+      const rx = amp > 12 ? (9.5 + (amp / 100) * 3.8).toFixed(1) : "11.0";
+      MOUTH.setAttribute("ry", ry);
+      MOUTH.setAttribute("rx", rx);
+    }
+
     if (!CUES.length) {
       document.querySelectorAll(".cue-item").forEach(el => el.classList.add("is-shown"));
       document.querySelectorAll(".check-row").forEach(el => el.classList.add("is-checked"));
@@ -936,7 +849,6 @@
     }
     const cue = CUES[activeIdx];
 
-    // Smoothly interpolate progress bar & digits across cues
     if (FILL_EL && PCT_EL) {
       FILL_EL.style.width = cue.pct + "%";
       PCT_EL.textContent = cue.pct_label || toLocalePct(cue.pct);
@@ -946,23 +858,32 @@
       }
     }
 
-    // Update Hero Vector Rig posture & micro camera focus
     if (ACTOR && cue.pose) {
       ACTOR.className = "char-wrapper pose-" + cue.pose;
     }
     if (RIVAL) {
-      if (activeIdx >= 1) RIVAL.className = "char-wrapper pose-present_right";
-      else RIVAL.className = "char-wrapper pose-walk_enter";
+      RIVAL.className = activeIdx >= 1 ? "char-wrapper pose-present_right" : "char-wrapper pose-walk_enter";
     }
     if (RIG) {
-      RIG.style.transform = `scale(${cue.camera_scale || 1.0})`;
+      const sc = cue.camera_scale || 1.0;
+      const px = cue.camera_pan_x || 0;
+      RIG.style.transform = `translateX(${px}px) scale(${sc})`;
     }
     if (SPOT_L && SPOT_R) {
       SPOT_L.classList.toggle("is-hot", activeIdx % 2 === 0);
       SPOT_R.classList.toggle("is-hot", activeIdx % 2 === 1);
     }
+    if (SHOCK && cue.shockwave && lastShockCue !== activeIdx) {
+      lastShockCue = activeIdx;
+      SHOCK.classList.remove("fire");
+      void SHOCK.offsetWidth;
+      SHOCK.classList.add("fire");
+    }
 
-    // Trigger elements sequentially on cue arrival
+    const doMorph = Boolean(cue.morph_emblem && HOLO_MORPH && PRIMARY_R);
+    if (PRIMARY_R) PRIMARY_R.classList.toggle("is-morphed-out", doMorph);
+    if (HOLO_MORPH) HOLO_MORPH.classList.toggle("is-morphed-in", doMorph);
+
     document.querySelectorAll(".cue-item").forEach((el) => {
       const targetCue = Number(el.getAttribute("data-cue") || 0);
       if (activeIdx >= targetCue) el.classList.add("is-shown");
@@ -977,10 +898,11 @@
       if (activeIdx >= 2 && nIdx >= 3) el.classList.add("is-shown", "is-emerald");
     });
 
-    if (QORB) QORB.classList.toggle("is-shown", activeIdx >= 1 || CUES.length === 1);
-    if (VS_EL) VS_EL.classList.toggle("is-shown", activeIdx >= 1);
+    if (QORB) QORB.classList.toggle("is-shown", (activeIdx >= 1 || CUES.length === 1) && !doMorph);
+    if (VS_EL) VS_EL.classList.toggle("is-shown", activeIdx >= 1 && !doMorph);
+    if (CONN) CONN.classList.toggle("is-shown", activeIdx >= 1 && !doMorph);
     if (BEAM) BEAM.classList.toggle("is-shown", activeIdx >= 0);
-    if (CROWD) CROWD.classList.toggle("is-visible", cue.fx === "crowd_peek" || activeIdx >= 3);
+    if (CROWD) CROWD.classList.toggle("is-visible", (cue.fx === "crowd_peek" || activeIdx >= 3) && !doMorph);
   }
 
   window.__setStageTime = applyStageAtTime;
@@ -990,7 +912,7 @@
     if (startTs === null) startTs = now;
     const elapsedSec = (now - startTs) / 1000.0;
     applyStageAtTime(elapsedSec);
-    if (elapsedSec < 20.0) requestAnimationFrame(tick);
+    if (elapsedSec < 22.0) requestAnimationFrame(tick);
   }
 
   document.fonts.ready.then(() => {

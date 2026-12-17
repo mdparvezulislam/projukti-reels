@@ -264,7 +264,7 @@ def render_script_video(
     scene_durations: list[float] = []
     voice_clips: list[Path] = []
     transition_offsets_ms: list[int] = []
-    micro_cue_offsets_ms: list[int] = []
+    micro_cue_events: list[tuple[str, int]] = []
     total_duration = 0.0
 
     with heavy_stage_lock:
@@ -278,8 +278,9 @@ def render_script_video(
                 try:
                     st = json.loads(str(scene["stage_data_json"]))
                     for cue in st.get("sub_cues") or []:
-                        if cue.get("sfx") in {"pop", "tick"} and float(cue.get("t", 0)) > 0.2:
-                            micro_cue_offsets_ms.append(int(round((total_duration + float(cue["t"])) * 1000)))
+                        sfx_k = str(cue.get("sfx") or "")
+                        if sfx_k in {"pop", "tick", "chime", "woosh"} and float(cue.get("t", 0)) > 0.2:
+                            micro_cue_events.append((sfx_k, int(round((total_duration + float(cue["t"])) * 1000))))
                 except Exception:
                     pass
             total_duration += dur
@@ -559,7 +560,7 @@ def render_script_video(
 
         # Build audio master: voice + sidechain-ducked BGM + subtle transition SFX + loudnorm
         bgm_track = _select_bgm_track(visual_style=visual_style if is_explainer else "cinematic_cards")
-        sfx_name = "pop_reveal.wav" if is_explainer else "whoosh_transition.wav"
+        sfx_name = "woosh_soft.wav" if is_explainer else "whoosh_transition.wav"
         whoosh_sfx = settings.assets_dir / "sfx" / sfx_name
         if not whoosh_sfx.exists():
             whoosh_sfx = settings.assets_dir / "sfx" / "whoosh_transition.wav"
@@ -591,15 +592,22 @@ def render_script_video(
                 mix_inputs.append(f"[sfx{s_idx}]")
                 next_in += 1
 
-        pop_cue_sfx = settings.assets_dir / "sfx" / "pop_reveal.wav"
-        if is_explainer and pop_cue_sfx.exists() and micro_cue_offsets_ms:
-            for c_idx, delay_ms in enumerate(micro_cue_offsets_ms[:10]):
-                audio_cmd.extend(["-i", str(pop_cue_sfx)])
-                filter_parts.append(
-                    f"[{next_in}:a]aresample=44100,volume=0.075,adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"
-                )
-                mix_inputs.append(f"[csfx{c_idx}]")
-                next_in += 1
+        sfx_bank = {
+            "pop": (settings.assets_dir / "sfx" / "pop_reveal.wav", "0.075"),
+            "tick": (settings.assets_dir / "sfx" / "pop_reveal.wav", "0.085"),
+            "chime": (settings.assets_dir / "sfx" / "chime_milestone.wav", "0.15"),
+            "woosh": (settings.assets_dir / "sfx" / "woosh_soft.wav", "0.10"),
+        }
+        if is_explainer and micro_cue_events:
+            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:12]):
+                sfx_file, s_vol = sfx_bank.get(sfx_k, (None, "0.07"))
+                if sfx_file and sfx_file.exists():
+                    audio_cmd.extend(["-i", str(sfx_file)])
+                    filter_parts.append(
+                        f"[{next_in}:a]aresample=44100,volume={s_vol},adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"
+                    )
+                    mix_inputs.append(f"[csfx{c_idx}]")
+                    next_in += 1
 
         audio_cmd.extend(["-t", f"{total_duration:.3f}"])
         if len(mix_inputs) > 1:

@@ -1010,5 +1010,26 @@ def test_explainer_clone_director_captions_and_template(
     assert chunks[0]["start"] == 0.0
     assert all(1 <= len(c["tokens"]) <= 7 for c in chunks)
 
+    # Verify speech lip-sync RMS mouth frames + Cyrillic typo sanitization + morph cues
+    from agent.scene_director import (
+        _clean_stage_text,
+        build_explainer_cue_timeline,
+        extract_speech_mouth_frames,
+    )
+
+    mouth = extract_speech_mouth_frames(wav_path, 2.2, fps=12)
+    assert len(mouth) == 26
+    assert max(mouth) >= 80 and min(mouth) <= 10
+    assert _clean_stage_text("ориজিনাল চার্জার", 30, "bn") == "জিনাল চার্জার"
+    long_cues = build_explainer_cue_timeline(
+        scene_dur=7.5,
+        narration_text="এটি একটি দীর্ঘ ব্যাখ্যা",
+        stage_payload={"stage_mode": "character_compare", "prev_progress_pct": 0, "progress_pct": 50, "pills": ["ক", "খ"]},
+        language="bn",
+        word_events=aligned,
+    )
+    assert any(c.get("morph_emblem") for c in long_cues)
+    assert any(c.get("sfx") in {"chime", "woosh", "pop"} for c in long_cues)
+
 
 

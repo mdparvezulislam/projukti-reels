@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -545,38 +546,55 @@ def render_explainer_emblem_svg(emblem: str, accent: str = "#F6C851") -> str:
     glow_bg = '<defs><filter id="eglow" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="' + accent + '" flood-opacity="0.55"/></filter></defs>'
     if emblem == "shield_check":
         return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <circle cx="130" cy="130" r="110" fill="none" stroke="rgba(246,200,81,0.3)" stroke-width="2.5" stroke-dasharray="12 10">
+            <animateTransform attributeName="transform" type="rotate" from="0 130 130" to="360 130 130" dur="18s" repeatCount="indefinite"/>
+          </circle>
           <path d="M130 22 L218 58 V126 C218 182 178 220 130 238 C82 220 42 182 42 126 V58 Z"
                 fill="rgba(246,200,81,0.14)" stroke="{accent}" stroke-width="8" filter="url(#eglow)"/>
           <path d="M130 42 L198 70 V126 C198 170 166 198 130 214 C94 198 62 170 62 126 V70 Z"
-                fill="rgba(16,185,129,0.16)" stroke="rgba(255,255,255,0.28)" stroke-width="2.5"/>
+                fill="rgba(16,185,129,0.18)" stroke="rgba(255,255,255,0.28)" stroke-width="2.5"/>
           <path d="M92 128 L120 156 L172 100" fill="none" stroke="#22C55E" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>"""
     if emblem == "code_terminal":
         return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
-          <rect x="24" y="42" width="212" height="176" rx="22" fill="rgba(12,20,30,0.9)" stroke="{accent}" stroke-width="6" filter="url(#eglow)"/>
+          <rect x="24" y="42" width="212" height="176" rx="22" fill="rgba(12,20,30,0.92)" stroke="{accent}" stroke-width="6" filter="url(#eglow)"/>
           <line x1="24" y1="84" x2="236" y2="84" stroke="rgba(255,255,255,0.16)" stroke-width="3"/>
           <circle cx="54" cy="63" r="6" fill="#EF4444"/><circle cx="76" cy="63" r="6" fill="{accent}"/><circle cx="98" cy="63" r="6" fill="#22C55E"/>
           <path d="M62 122 L92 146 L62 170" fill="none" stroke="{accent}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-          <line x1="110" y1="170" x2="178" y2="170" stroke="#22C55E" stroke-width="10" stroke-linecap="round"/>
-          <line x1="110" y1="128" x2="196" y2="128" stroke="rgba(248,250,252,0.5)" stroke-width="7" stroke-linecap="round"/>
+          <line x1="110" y1="170" x2="178" y2="170" stroke="#22C55E" stroke-width="10" stroke-linecap="round">
+            <animate attributeName="opacity" values="1;0.3;1" dur="1.1s" repeatCount="indefinite"/>
+          </line>
+          <line x1="110" y1="128" x2="196" y2="128" stroke="rgba(248,250,252,0.58)" stroke-width="7" stroke-linecap="round"/>
         </svg>"""
     if emblem == "clock_process":
         return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
-          <circle cx="130" cy="130" r="96" fill="rgba(246,200,81,0.12)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
-          <circle cx="130" cy="130" r="76" fill="none" stroke="#22C55E" stroke-width="4" stroke-dasharray="14 10"/>
+          <circle cx="130" cy="130" r="102" fill="rgba(246,200,81,0.10)" stroke="{accent}" stroke-width="6" filter="url(#eglow)"/>
+          <circle cx="130" cy="130" r="80" fill="none" stroke="#22C55E" stroke-width="4" stroke-dasharray="16 10">
+            <animateTransform attributeName="transform" type="rotate" from="0 130 130" to="360 130 130" dur="12s" repeatCount="indefinite"/>
+          </circle>
           <path d="M130 68 V130 L172 152" fill="none" stroke="#F8FAFC" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="130" cy="130" r="10" fill="{accent}"/>
+          <line x1="130" y1="130" x2="130" y2="62" stroke="{accent}" stroke-width="5" stroke-linecap="round">
+            <animateTransform attributeName="transform" type="rotate" from="0 130 130" to="360 130 130" dur="6s" repeatCount="indefinite"/>
+          </line>
+          <circle cx="130" cy="130" r="11" fill="{accent}"/>
         </svg>"""
     if emblem == "rocket_scale":
         return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
-          <circle cx="130" cy="130" r="94" fill="rgba(16,185,129,0.10)" stroke="rgba(246,200,81,0.35)" stroke-width="3" stroke-dasharray="10 10"/>
+          <circle cx="130" cy="130" r="100" fill="rgba(16,185,129,0.10)" stroke="rgba(246,200,81,0.4)" stroke-width="3" stroke-dasharray="10 10">
+            <animateTransform attributeName="transform" type="rotate" from="0 130 130" to="360 130 130" dur="16s" repeatCount="indefinite"/>
+          </circle>
           <path d="M130 34 C162 66 174 114 162 162 H98 C86 114 98 66 130 34 Z" fill="rgba(246,200,81,0.22)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
           <circle cx="130" cy="108" r="18" fill="#22C55E" stroke="#F8FAFC" stroke-width="4"/>
           <path d="M98 142 L68 172 H98 Z M162 142 L192 172 H162 Z" fill="{accent}"/>
-          <path d="M114 166 L130 222 L146 166" fill="#F97316" opacity="0.88"/>
+          <path d="M114 166 L130 226 L146 166" fill="#F97316" opacity="0.9">
+            <animate attributeName="opacity" values="0.95;0.55;0.95" dur="0.35s" repeatCount="indefinite"/>
+          </path>
         </svg>"""
     if emblem == "lightbulb_idea":
         return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
+          <circle cx="130" cy="104" r="82" fill="rgba(246,200,81,0.08)" stroke="{accent}" stroke-width="2.5" stroke-dasharray="8 8">
+            <animateTransform attributeName="transform" type="rotate" from="0 130 104" to="360 130 104" dur="14s" repeatCount="indefinite"/>
+          </circle>
           <circle cx="130" cy="104" r="64" fill="rgba(246,200,81,0.18)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
           <path d="M104 158 H156 L148 196 H112 Z" fill="rgba(255,255,255,0.18)" stroke="{accent}" stroke-width="5"/>
           <line x1="112" y1="214" x2="148" y2="214" stroke="#22C55E" stroke-width="8" stroke-linecap="round"/>
@@ -584,27 +602,92 @@ def render_explainer_emblem_svg(emblem: str, accent: str = "#F6C851") -> str:
         </svg>"""
     if emblem == "lantern_guidance":
         return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
-          <circle cx="130" cy="130" r="88" fill="rgba(246,200,81,0.10)" stroke="rgba(246,200,81,0.38)" stroke-width="3"/>
+          <circle cx="130" cy="130" r="96" fill="rgba(246,200,81,0.10)" stroke="rgba(246,200,81,0.42)" stroke-width="3" stroke-dasharray="12 10">
+            <animateTransform attributeName="transform" type="rotate" from="0 130 130" to="360 130 130" dur="22s" repeatCount="indefinite"/>
+          </circle>
           <path d="M104 54 H156 L176 92 L162 184 H98 L84 92 Z" fill="rgba(246,200,81,0.18)" stroke="{accent}" stroke-width="6.5" filter="url(#eglow)"/>
-          <path d="M130 100 C142 118 142 140 130 154 C118 140 118 118 130 100 Z" fill="#FDE68A"/>
+          <path d="M130 98 C144 118 144 142 130 156 C116 142 116 118 130 98 Z" fill="#FDE68A">
+            <animate attributeName="opacity" values="0.95;0.65;0.95" dur="1.4s" repeatCount="indefinite"/>
+          </path>
           <circle cx="130" cy="40" r="10" fill="none" stroke="{accent}" stroke-width="5"/>
           <line x1="88" y1="204" x2="172" y2="204" stroke="#22C55E" stroke-width="8" stroke-linecap="round"/>
         </svg>"""
     if emblem == "compass_path":
         return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
-          <circle cx="130" cy="130" r="94" fill="rgba(16,185,129,0.12)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
-          <polygon points="130,54 152,130 130,206 108,130" fill="rgba(248,250,252,0.22)" stroke="#F8FAFC" stroke-width="3"/>
-          <polygon points="130,54 152,130 108,130" fill="{accent}"/>
-          <polygon points="130,206 152,130 108,130" fill="#22C55E"/>
+          <circle cx="130" cy="130" r="102" fill="rgba(16,185,129,0.12)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
+          <circle cx="130" cy="130" r="82" fill="none" stroke="rgba(246,200,81,0.45)" stroke-width="2.5" stroke-dasharray="10 8"/>
+          <g>
+            <animateTransform attributeName="transform" type="rotate" values="-8 130 130;8 130 130;-8 130 130" dur="3.5s" repeatCount="indefinite"/>
+            <polygon points="130,54 152,130 108,130" fill="{accent}"/>
+            <polygon points="130,206 152,130 108,130" fill="#22C55E"/>
+          </g>
           <circle cx="130" cy="130" r="10" fill="#0B1218" stroke="#F8FAFC" stroke-width="3"/>
         </svg>"""
-    # Default: spark_ai
+    # Default: spark_ai (multi-layer glowing holographic AI core)
     return f"""<svg viewBox="0 0 260 260" class="w-full h-full overflow-visible">{glow_bg}
-      <circle cx="130" cy="130" r="92" fill="rgba(246,200,81,0.12)" stroke="{accent}" stroke-width="5" stroke-dasharray="14 8"/>
+      <circle cx="130" cy="130" r="100" fill="rgba(246,200,81,0.08)" stroke="{accent}" stroke-width="3" stroke-dasharray="10 8">
+        <animateTransform attributeName="transform" type="rotate" from="0 130 130" to="360 130 130" dur="18s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="130" cy="130" r="76" fill="rgba(16,185,129,0.10)" stroke="#22C55E" stroke-width="3" stroke-dasharray="18 10">
+        <animateTransform attributeName="transform" type="rotate" from="360 130 130" to="0 130 130" dur="12s" repeatCount="indefinite"/>
+      </circle>
       <path d="M130 38 L152 108 L222 130 L152 152 L130 222 L108 152 L38 130 L108 108 Z"
-            fill="rgba(246,200,81,0.26)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
-      <circle cx="130" cy="130" r="22" fill="#22C55E" stroke="#F8FAFC" stroke-width="4"/>
+            fill="rgba(246,200,81,0.28)" stroke="{accent}" stroke-width="7" filter="url(#eglow)"/>
+      <circle cx="130" cy="130" r="24" fill="#22C55E" stroke="#F8FAFC" stroke-width="4">
+        <animate attributeName="r" values="20;26;20" dur="2.2s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="130" cy="30" r="7" fill="#FDE68A"/>
+      <circle cx="230" cy="130" r="6" fill="#4ADE80"/>
     </svg>"""
+
+
+def extract_speech_mouth_frames(
+    audio_path: Path | None, duration_sec: float, fps: int = 12
+) -> list[int]:
+    """Sample normalized speech RMS intensity (0..100) at fixed fps for rhythmic actor lip-sync."""
+    n_frames = max(6, int(round(max(1.0, float(duration_sec)) * fps)))
+    if not audio_path or not audio_path.exists() or audio_path.suffix.lower() != ".wav":
+        # Clean synthetic speech cadence wave when source WAV unavailable
+        return [int(55 + 35 * abs((i % 5) - 2) / 2) if (i % 9) < 7 else 8 for i in range(n_frames)]
+
+    import struct
+    import wave
+
+    try:
+        with wave.open(str(audio_path), "rb") as wf:
+            n_ch = wf.getnchannels()
+            sw = wf.getsampwidth()
+            sr = wf.getframerate()
+            pcm = wf.readframes(wf.getnframes())
+    except Exception:
+        return [50 if (i % 8) < 6 else 5 for i in range(n_frames)]
+
+    if sw != 2 or sr <= 0:
+        return [50] * n_frames
+
+    total_samples = len(pcm) // (2 * n_ch)
+    samples_per_bin = max(1, int(sr / fps))
+    raw_rms: list[float] = []
+    for i in range(n_frames):
+        st = min(total_samples, i * samples_per_bin)
+        en = min(total_samples, st + samples_per_bin)
+        if en <= st:
+            raw_rms.append(0.0)
+            continue
+        acc = 0.0
+        # Subsample every 4th sample for ultra-fast scan
+        step_s = max(1, (en - st) // 160)
+        cnt = 0
+        for s in range(st, en, step_s):
+            v = struct.unpack_from("<h", pcm, s * 2 * n_ch)[0] / 32768.0
+            acc += v * v
+            cnt += 1
+        raw_rms.append((acc / max(1, cnt)) ** 0.5)
+
+    peak = max(raw_rms) if raw_rms else 0.0
+    if peak < 0.01:
+        return [0] * n_frames
+    return [min(100, max(0, int(round((val / peak) ** 0.72 * 100)))) for val in raw_rms]
 
 
 def direct_explainer_clone_scenes(
@@ -831,6 +914,7 @@ def direct_explainer_clone_scenes(
             "circle_labels": [format_locale_digits(i + 1, language) for i in range(max(3, min(4, len(pills))))],
             "cta_share": "শেয়ার" if language == "bn" else "Share",
             "cta_follow": "+ ফলো" if language == "bn" else "+ Follow",
+            "mouth_frames": [],
         }
         stage_payload["sub_cues"] = build_explainer_cue_timeline(
             scene_dur=float(sc.get("duration_sec") or 5.5),
@@ -850,30 +934,25 @@ def build_explainer_cue_timeline(
     language: str = "bn",
     word_events: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Build 0.8s-1.8s word-synced choreography cues (poses, spotlights, mid-ticks, morphs, micro-SFX).
-
-    When word_events are available from the synthesized audio WAV, cue times lock onto
-    exact spoken clause/keyword timestamps; otherwise evenly spaced beat intervals across scene_dur.
-    """
+    """Build 0.8s-1.8s word-synced choreography cues (poses, spotlights, intra-scene morphs, shockwaves, micro-SFX)."""
     dur = max(2.2, float(scene_dur))
     mode = str(stage_payload.get("stage_mode") or "hook_question")
     pct_start = int(stage_payload.get("prev_progress_pct", 0))
     pct_end = int(stage_payload.get("progress_pct", 0))
     pills = list(stage_payload.get("pills") or [])
 
-    # Compute phrase trigger times from real word events when present
     trigger_times: list[float] = [0.0]
-    if word_events and len(word_events) >= 4:
+    if word_events and len(word_events) >= 4 and float(word_events[-1].get("end", 0.0)) >= dur * 0.5:
         total_w = len(word_events)
-        for frac in (0.24, 0.48, 0.72, 0.88):
+        for frac in (0.20, 0.42, 0.64, 0.84):
             idx = min(total_w - 1, max(1, int(round(frac * (total_w - 1)))))
             t_val = float(word_events[idx].get("start", frac * dur))
-            if t_val - trigger_times[-1] >= 0.75 and t_val < dur - 0.35:
+            if t_val - trigger_times[-1] >= 0.72 and t_val < dur - 0.35:
                 trigger_times.append(round(t_val, 3))
     else:
-        step = max(0.95, min(1.55, dur / 4.2))
+        step = max(0.85, min(1.45, dur / 4.5))
         cur = step
-        while cur < dur - 0.45 and len(trigger_times) < 5:
+        while cur < dur - 0.42 and len(trigger_times) < 5:
             trigger_times.append(round(cur, 3))
             cur += step
 
@@ -883,39 +962,51 @@ def build_explainer_cue_timeline(
 
     cues: list[dict[str, Any]] = []
     n_t = len(trigger_times)
+    allow_morph = dur >= 6.4 and mode in {"hook_question", "character_compare"}
     for i, t_sec in enumerate(trigger_times):
-        frac = min(1.0, (i + 1) / max(1, n_t)) if i > 0 else 0.15
+        frac = min(1.0, (i + 1) / max(1, n_t)) if i > 0 else 0.14
         p_val, p_lbl = _pct_at(frac)
         if mode == "hook_question":
-            poses = ["walk_enter", "point_up", "explain_gesture", "think_question", "point_up"]
-            fx_list = ["hero_enter", "q_orb_pop", "pill_1_pop", "crowd_peek", "spotlight_surge"]
+            poses = ["walk_enter", "point_up", "explain_gesture", "think_question", "present_right"]
+            fx_list = ["hero_enter", "q_orb_pop", "pill_1_pop", "crowd_peek", "holo_morph" if allow_morph else "spotlight_surge"]
         elif mode == "character_compare":
-            poses = ["walk_enter", "present_right", "point_compare", "focus_lean", "present_right"]
-            fx_list = ["hero_enter", "rival_slide", "vs_beam_ignite", "emblem_peek", "spotlight_surge"]
+            poses = ["walk_enter", "present_right", "point_compare", "focus_lean", "celebrate" if pct_end >= 90 else "explain_gesture"]
+            fx_list = ["hero_enter", "rival_slide", "vs_beam_ignite", "holo_morph" if allow_morph else "emblem_peek", "spotlight_surge"]
         elif mode == "step_checklist":
-            poses = ["walk_enter", "present_right", "explain_gesture", "point_compare", "nod_confirm"]
+            poses = ["walk_enter", "present_right", "explain_gesture", "focus_lean", "point_compare"]
             fx_list = ["hero_enter", "check_1", "check_2", "check_3", "check_complete"]
         elif mode == "numbered_circles":
-            poses = ["walk_enter", "point_up", "explain_gesture", "present_right", "nod_confirm"]
+            poses = ["walk_enter", "point_up", "explain_gesture", "present_right", "celebrate"]
             fx_list = ["beam_draw", "node_1_2_glow", "node_3_4_glow", "pill_drop", "all_nodes_pulse"]
         elif mode == "follow_cta":
             poses = ["walk_enter", "explain_gesture", "celebrate", "present_right", "celebrate"]
             fx_list = ["hero_enter", "subtitle_drop", "cta_buttons_pop", "follow_pulse", "gold_sparks"]
         else:
-            # emblem_reveal / shield_summary
             poses = ["walk_enter", "point_up", "present_right", "focus_lean", "celebrate"]
             fx_list = ["halo_expand", "emblem_ignite", "pill_fan_in", "aura_pulse", "shield_glow"]
 
-        cue_sfx = "pop" if i in (1, 2, 3) else ("tick" if pct_end > pct_start and i == n_t - 1 else "")
+        fx_name = fx_list[i % len(fx_list)]
+        if fx_name == "holo_morph":
+            cue_sfx = "woosh"
+        elif pct_end > pct_start and i == n_t - 1:
+            cue_sfx = "chime"
+        elif i in (1, 2, 3):
+            cue_sfx = "pop"
+        else:
+            cue_sfx = ""
+
         cues.append(
             {
                 "t": round(t_sec, 3),
                 "pose": poses[i % len(poses)],
-                "fx": fx_list[i % len(fx_list)],
+                "fx": fx_name,
+                "morph_emblem": fx_name == "holo_morph",
+                "shockwave": i == n_t - 1 or fx_name in {"vs_beam_ignite", "check_complete", "emblem_ignite"},
                 "pct": p_val if i < n_t - 1 else pct_end,
                 "pct_label": p_lbl if i < n_t - 1 else f"{format_locale_digits(pct_end, language)}%",
                 "reveal_pills": min(len(pills), i + 1),
-                "camera_scale": round(1.0 + (0.025 if i % 2 == 1 else 0.045 if i == n_t - 1 else 0.01), 3),
+                "camera_scale": round(1.0 + (0.032 if i % 2 == 1 else 0.058 if i == n_t - 1 else 0.012), 3),
+                "camera_pan_x": -10 if (i % 3 == 1) else (8 if (i % 3 == 2) else 0),
                 "sfx": cue_sfx,
             }
         )

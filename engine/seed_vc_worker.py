@@ -15,6 +15,7 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
     warnings.simplefilter("ignore")
     os.chdir(seed_vc_dir)
     os.environ.setdefault("HF_HUB_CACHE", str(seed_vc_dir / "checkpoints" / "hf_cache"))
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
     sys.path.insert(0, str(seed_vc_dir))
 
     import librosa
@@ -24,6 +25,7 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
     import torchaudio
     import yaml
     from hf_utils import load_custom_model_from_hf
+    from huggingface_hub import hf_hub_download
     from modules.audio import mel_spectrogram
     from modules.campplus.DTDNN import CAMPPlus
     from modules.commons import build_model, load_checkpoint, recursive_munch
@@ -31,7 +33,7 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
     payload: dict[str, Any] = json.loads(job_json_path.read_text(encoding="utf-8"))
     target_path = Path(payload["target_wav"])
     items: list[dict[str, str]] = payload["items"]
-    diffusion_steps = int(payload.get("diffusion_steps", 16))
+    diffusion_steps = int(payload.get("diffusion_steps", 20))
     cfg_rate = float(payload.get("inference_cfg_rate", 0.72))
     length_adjust = float(payload.get("length_adjust", 1.0))
 
@@ -42,11 +44,46 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
     else:
         device = torch.device("cpu")
 
-    dit_ckpt, dit_cfg = load_custom_model_from_hf(
-        "Plachta/Seed-VC",
-        "DiT_seed_v2_uvit_whisper_small_wavenet_bigvgan_pruned.pth",
-        "config_dit_mel_seed_uvit_whisper_small_wavenet.yml",
-    )
+    # Auto-prefer 44.1 kHz F0-Conditioned Seed-VC + RMVPE when all weights are cached locally
+    use_44k_f0 = False
+    try:
+        ckpt_cache = str(seed_vc_dir / "checkpoints")
+        hf_hub_download(
+            "Plachta/Seed-VC",
+            "DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth",
+            cache_dir=ckpt_cache,
+            local_files_only=True,
+        )
+        hf_hub_download(
+            "lj1995/VoiceConversionWebUI",
+            "rmvpe.pt",
+            cache_dir=ckpt_cache,
+            local_files_only=True,
+        )
+        hf_hub_download("nvidia/bigvgan_v2_44khz_128band_512x", "bigvgan_generator.pt", local_files_only=True)
+        use_44k_f0 = True
+    except Exception:
+        use_44k_f0 = False
+
+    if use_44k_f0:
+        dit_ckpt, dit_cfg = load_custom_model_from_hf(
+            "Plachta/Seed-VC",
+            "DiT_seed_v2_uvit_whisper_base_f0_44k_bigvgan_pruned_ft_ema_v2.pth",
+            "config_dit_mel_seed_uvit_whisper_base_f0_44k.yml",
+        )
+        from modules.rmvpe import RMVPE
+
+        rmvpe_path = load_custom_model_from_hf("lj1995/VoiceConversionWebUI", "rmvpe.pt", None)
+        f0_extractor = RMVPE(rmvpe_path, is_half=False, device=device)
+        f0_fn = f0_extractor.infer_from_audio
+    else:
+        dit_ckpt, dit_cfg = load_custom_model_from_hf(
+            "Plachta/Seed-VC",
+            "DiT_seed_v2_uvit_whisper_small_wavenet_bigvgan_pruned.pth",
+            "config_dit_mel_seed_uvit_whisper_small_wavenet.yml",
+        )
+        f0_fn = None
+
     config = yaml.safe_load(Path(dit_cfg).read_text(encoding="utf-8"))
     model_params = recursive_munch(config["model_params"])
     model_params.dit_type = "DiT"
@@ -108,9 +145,18 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
         fbank2 = torchaudio.compliance.kaldi.fbank(ref_16k, num_mel_bins=80, dither=0, sample_frequency=16000)
         fbank2 = fbank2 - fbank2.mean(dim=0, keepdim=True)
         style2 = campplus(fbank2.unsqueeze(0))
-        prompt_cond, _, _, _, _ = model.length_regulator(s_ori, ylens=target2_len, n_quantizers=3, f0=None)
+        if use_44k_f0 and f0_fn is not None:
+            f0_ori = torch.from_numpy(f0_fn(ref_16k[0], thred=0.03)).to(device)[None]
+            voiced_log_f0_ori = torch.log(f0_ori[f0_ori > 1] + 1e-5)
+            median_log_f0_ori = torch.median(voiced_log_f0_ori)
+            std_log_f0_ori = torch.std(voiced_log_f0_ori)
+        else:
+            f0_ori = None
+            median_log_f0_ori = None
+            std_log_f0_ori = None
+        prompt_cond, _, _, _, _ = model.length_regulator(s_ori, ylens=target2_len, n_quantizers=3, f0=f0_ori)
 
-    hop_len = 256
+    hop_len = int(spec_p["hop_length"])
     max_ctx = sr // hop_len * 30
     overlap_frames = 16
     overlap_wave = overlap_frames * hop_len
@@ -137,7 +183,20 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
             s_alt = semantic_fn(src_16k[:, : 16000 * 30])
             mel = to_mel(src_t.float())
             t_lens = torch.LongTensor([int(mel.size(2) * length_adjust)]).to(device)
-            cond, _, _, _, _ = model.length_regulator(s_alt, ylens=t_lens, n_quantizers=3, f0=None)
+            if use_44k_f0 and f0_fn is not None and median_log_f0_ori is not None:
+                f0_alt = torch.from_numpy(f0_fn(src_16k[0], thred=0.03)).to(device)[None]
+                log_f0_alt = torch.log(f0_alt + 1e-5)
+                voiced_alt = log_f0_alt[f0_alt > 1]
+                med_alt = torch.median(voiced_alt)
+                std_alt = torch.clamp(torch.std(voiced_alt), min=0.05)
+                dyn_scale = float(torch.clamp(std_log_f0_ori / std_alt, min=0.95, max=1.35)) if std_log_f0_ori is not None else 1.0
+                shifted_log = log_f0_alt.clone()
+                shifted_log[f0_alt > 1] = ((log_f0_alt[f0_alt > 1] - med_alt) * dyn_scale) + median_log_f0_ori
+                shifted_f0 = torch.exp(shifted_log)
+            else:
+                shifted_f0 = None
+
+            cond, _, _, _, _ = model.length_regulator(s_alt, ylens=t_lens, n_quantizers=3, f0=shifted_f0)
 
             proc = 0
             chunks: list[np.ndarray] = []

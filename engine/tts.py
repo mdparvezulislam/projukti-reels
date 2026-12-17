@@ -753,17 +753,34 @@ def synthesize_scene_audio(
 
     if use_seed_vc:
         backbone_voice = "bn-BD-PradeepNeural" if language == "bn" else "en-US-AndrewNeural"
+        vc_rate_map = {
+            "warm": "-3%",
+            "excited": "+2%",
+            "suspense": "-6%",
+            "sad": "-7%",
+            "angry": "+3%",
+            "loud": "+2%",
+        }
+        vc_pitch_map = {
+            "warm": "+5Hz",
+            "excited": "+8Hz",
+            "suspense": "+2Hz",
+            "sad": "+1Hz",
+            "angry": "+7Hz",
+            "loud": "+8Hz",
+        }
+        spoken_vc = narration.replace("—", "... ")
         try:
             src_audio = _synthesize_edge_scene(
                 scene_dir,
                 order_no,
-                narration,
+                spoken_vc,
                 language,
                 backbone_voice,
                 words_json,
                 emotion=emotion,
-                rate_override="-2%",
-                pitch_override="+5Hz",
+                rate_override=vc_rate_map.get(emotion, "-2%"),
+                pitch_override=vc_pitch_map.get(emotion, "+6Hz"),
             )
         except Exception:
             src_audio = _synthesize_piper_scene(

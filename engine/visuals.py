@@ -17,6 +17,7 @@ from agent.scene_director import (
     build_explainer_cue_timeline,
     direct_explainer_clone_scenes,
     direct_script_scenes,
+    extract_speech_mouth_frames,
 )
 from core.ai_router import heavy_stage_lock
 from core.config import settings
@@ -139,6 +140,7 @@ def render_scene_visuals(
                 ap = Path(str(s_row["audio_path"])) if s_row.get("audio_path") else None
                 sc_dur = float(s_row.get("duration_sec") or 5.5)
                 w_ev = _align_words_energy_aware(str(s_row.get("narration_text") or ""), ap, sc_dur)
+                explainer_plan[ono]["mouth_frames"] = extract_speech_mouth_frames(ap, sc_dur, fps=12)
                 explainer_plan[ono]["sub_cues"] = build_explainer_cue_timeline(
                     scene_dur=sc_dur,
                     narration_text=str(s_row.get("narration_text") or ""),
