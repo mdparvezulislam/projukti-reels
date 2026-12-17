@@ -145,11 +145,17 @@ def _lookup_voice_profile(voice_override: str | None) -> dict[str, Any]:
     return {"voice_id": raw or settings.default_gemini_voice, "gender": "male", "style_prompt": ""}
 
 
-def _apply_condenser_mic_polish(wav_path: Path) -> None:
-    """Warm, un-fatiguing broadcast vocal curve preserving natural human chest resonance."""
+def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> None:
+    """Broadcast vocal curve + tight silence cap (>0.22s stalls) preserving natural human warmth."""
     if not wav_path.exists():
         return
     tmp = wav_path.with_suffix(".mic.wav")
+    sil_filter = (
+        "silenceremove=start_periods=1:start_duration=0:start_threshold=-42dB:"
+        "stop_periods=-1:stop_duration=0.22:stop_threshold=-42dB,"
+        if trim_long_gaps
+        else ""
+    )
     res = subprocess.run(
         [
             "ffmpeg",
@@ -157,7 +163,7 @@ def _apply_condenser_mic_polish(wav_path: Path) -> None:
             "-i",
             str(wav_path),
             "-af",
-            "volume=-0.5dB,highpass=f=68,equalizer=f=165:t=q:w=1.2:g=1.2,equalizer=f=2150:t=q:w=1.6:g=0.9,acompressor=threshold=-19dB:ratio=1.8:attack=16:release=160,alimiter=limit=0.95,aresample=44100",
+            f"{sil_filter}volume=-0.5dB,highpass=f=68,equalizer=f=165:t=q:w=1.2:g=1.2,equalizer=f=2150:t=q:w=1.6:g=0.9,acompressor=threshold=-19dB:ratio=1.8:attack=16:release=160,alimiter=limit=0.95,aresample=44100",
             "-c:a",
             "pcm_s16le",
             str(tmp),
@@ -169,6 +175,31 @@ def _apply_condenser_mic_polish(wav_path: Path) -> None:
         os.replace(tmp, wav_path)
     else:
         tmp.unlink(missing_ok=True)
+
+
+def _tighten_sluggish_speech(audio_path: Path, word_count: int) -> float:
+    """Gently tighten overly slow stretched syllables (~<2.35 wps) using pitch-preserving atempo."""
+    dur = probe_duration_sec(audio_path)
+    if word_count < 6 or dur <= 1.5:
+        return dur
+    # Target crisp conversational floor (~2.45 words/sec -> max ~0.41s/word)
+    target_max = max(3.6, word_count * 0.42)
+    if dur <= target_max or dur > word_count * 0.72:
+        return dur
+    max_boost = 1.18 if audio_path.suffix.lower() == ".mp3" else 1.12
+    tempo = min(max_boost, max(1.05, round(dur / target_max, 2)))
+    tmp_out = audio_path.with_suffix(f".fast{audio_path.suffix}")
+    codec_args = ["-c:a", "pcm_s16le"] if audio_path.suffix.lower() == ".wav" else ["-c:a", "libmp3lame", "-q:a", "3"]
+    res = subprocess.run(
+        ["ffmpeg", "-y", "-i", str(audio_path), "-af", f"atempo={tempo:.2f}", *codec_args, str(tmp_out)],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode == 0 and tmp_out.exists() and tmp_out.stat().st_size > 1000:
+        os.replace(tmp_out, audio_path)
+        return probe_duration_sec(audio_path)
+    tmp_out.unlink(missing_ok=True)
+    return dur
 
 
 def _synthesize_google_http_scene(
@@ -236,43 +267,43 @@ def probe_duration_sec(media_path: Path) -> float:
 
 EMOTION_PROFILES: dict[str, dict[str, Any]] = {
     "neutral": {
-        "gemini_style": "",
+        "gemini_style": "crisp, brisk conversational Dhaka creator delivery at steady natural rhythm with clean endings and zero vowel drawl",
         "edge_rate": "-1%",
         "edge_pitch": "-2Hz",
         "ff_af": "highpass=f=75,equalizer=f=2400:t=q:w=1.2:g=1.8,volume=1.04",
     },
     "excited": {
-        "gemini_style": "genuinely excited and upbeat friend sharing an amazing discovery, natural breathing",
+        "gemini_style": "genuinely excited and upbeat friend sharing an amazing discovery at crisp, energetic pace without dragging syllables",
         "edge_rate": "+7%",
         "edge_pitch": "+3Hz",
         "ff_af": "atempo=1.04,highpass=f=80,equalizer=f=3000:t=q:w=1.4:g=2.4,acompressor=threshold=-18dB:ratio=2.8:attack=10:release=120,volume=1.14",
     },
     "warm": {
-        "gemini_style": "warm, sincere, friendly storytelling pace",
+        "gemini_style": "warm, sincere, friendly creator tone with steady brisk flow and clean clause endings—no elongated words",
         "edge_rate": "-2%",
         "edge_pitch": "-2Hz",
         "ff_af": "highpass=f=75,equalizer=f=2100:t=q:w=1.3:g=1.8,volume=1.04",
     },
     "sad": {
-        "gemini_style": "gentle, soft and empathetic human tone",
+        "gemini_style": "gentle, calm, empathetic human tone at steady conversational speed without slow dragging sighs",
         "edge_rate": "-7%",
         "edge_pitch": "-4Hz",
         "ff_af": "atempo=0.95,lowpass=f=6800,equalizer=f=180:t=q:w=1.2:g=2.4,volume=0.95",
     },
     "angry": {
-        "gemini_style": "angry, passionate and pointed human emphasis",
+        "gemini_style": "angry, pointed, passionate human emphasis at crisp punchy speed",
         "edge_rate": "+6%",
         "edge_pitch": "+3Hz",
         "ff_af": "atempo=1.04,highpass=f=90,equalizer=f=2600:t=q:w=1.2:g=3.0,acompressor=threshold=-19dB:ratio=3.2:attack=8:release=100,volume=1.20",
     },
     "loud": {
-        "gemini_style": "bold, confident emphasis without shouting stiffness",
+        "gemini_style": "bold, confident crisp emphasis without stiffness or sluggish drawl",
         "edge_rate": "+5%",
         "edge_pitch": "+4Hz",
         "ff_af": "atempo=1.03,highpass=f=90,equalizer=f=2800:t=q:w=1.3:g=3.2,acompressor=threshold=-19dB:ratio=3.4:attack=7:release=95,volume=1.24",
     },
     "suspense": {
-        "gemini_style": "intrigued, leaning in close, conversational curiosity",
+        "gemini_style": "intrigued, leaning-in conversational curiosity at crisp steady rhythm without trailing pauses",
         "edge_rate": "-4%",
         "edge_pitch": "-2Hz",
         "ff_af": "atempo=0.97,equalizer=f=170:t=q:w=1.2:g=2.2,equalizer=f=2800:t=q:w=1.5:g=1.6,volume=1.02",
@@ -302,21 +333,24 @@ def _apply_emotion_dsp(audio_path: Path, emotion: str) -> None:
 def _humanize_gemini_text(
     text: str, language: Literal["bn", "en"] = "bn", emotion: str = "neutral"
 ) -> str:
-    """Clean visual markup & normalize symbols so Gemini speaks fluent, unhurried human cadence."""
+    """Clean visual markup & normalize symbols so Gemini speaks crisp, unstretched human cadence."""
     cleaned = re.sub(r"<[^>]{1,24}>", " ", text)
     cleaned = re.sub(r"#\S+", "", cleaned)
     cleaned = re.sub(r"[\U00010000-\U0010ffff]", "", cleaned)
-    cleaned = cleaned.replace("•", ", ").replace("—", "... ").replace(" - ", ", ").replace(" & ", " আর " if language == "bn" else " and ")
+    # Replace stretched ellipses & em-dashes with crisp comma breaks (prevents vowel drawls)
+    cleaned = re.sub(r"\.{2,}|…+", ", ", cleaned)
+    cleaned = cleaned.replace("•", ", ").replace("—", ", ").replace(" - ", ", ").replace(" & ", " আর " if language == "bn" else " and ")
+    cleaned = re.sub(r",\s*,+", ", ", cleaned)
     if language == "bn":
         cleaned = re.sub(r"([\d০-৯]+)\.([\d০-৯]+)\s*[xX×]", r"\1 দশমিক \2 গুণ", cleaned)
         cleaned = re.sub(r"([\d০-৯]+)\s*[xX×](?![a-zA-Z])", r"\1 গুণ", cleaned)
         cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*%", r"\1 পার্সেন্ট", cleaned)
         cleaned = re.sub(r"([\d০-৯]+)\s*Hz\b", r"\1 হার্জ", cleaned, flags=re.IGNORECASE)
-        cleaned = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "120 হার্জ", cleaned)
+        cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*°\s*C\b", r"\1 ডিগ্রি সেলসিয়াস", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "১২০ হার্জ", cleaned)
+        cleaned = re.sub(r"(?:Projukti\s*Reels|প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?)", "প্রযুক্তি রিলস", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\s*/\s*", " বা ", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    if emotion == "sad":
-        cleaned = f"<sigh> {cleaned}"
     return cleaned
 
 
@@ -467,23 +501,24 @@ def _synthesize_gemini_scene(
     prof = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
     last_exc: Exception | None = None
     for idx, voice in enumerate(candidates):
-        if ai_router.is_tts_rate_limited():
-            raise RuntimeError("Gemini TTS quota cooldown active")
-        style = str(prof["gemini_style"])
-        try:
-            ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
-            if voice.startswith("voice_"):
-                _apply_condenser_mic_polish(out_wav)
-            stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
-            stale_mp3.unlink(missing_ok=True)
-            if words_json.exists():
-                words_json.unlink()
-            return out_wav
-        except Exception as exc:
-            last_exc = exc
-            if "429" in str(exc) or "rate" in str(exc).lower() or "quota" in str(exc).lower():
-                break
-            time.sleep(0.4 * (idx + 1))
+        for transient_try in range(2):
+            if ai_router.is_tts_rate_limited():
+                raise RuntimeError("Gemini TTS quota cooldown active")
+            style = str(prof["gemini_style"])
+            try:
+                ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
+                if voice.startswith("voice_"):
+                    _apply_condenser_mic_polish(out_wav)
+                stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
+                stale_mp3.unlink(missing_ok=True)
+                if words_json.exists():
+                    words_json.unlink()
+                return out_wav
+            except Exception as exc:
+                last_exc = exc
+                if "429" in str(exc) or "rate" in str(exc).lower() or "quota" in str(exc).lower():
+                    break
+                time.sleep(0.8 * (transient_try + 1))
     raise RuntimeError(f"Gemini TTS failed after retries: {last_exc}")
 
 
@@ -730,32 +765,41 @@ def synthesize_scene_audio(
         _apply_emotion_dsp(audio_path, emotion)
 
     raw_duration = probe_duration_sec(audio_path)
-    # Guard against Gemini TTS rare duplicate-take hallucinations (speaking the whole script twice)
+    # Guard against Gemini TTS duplicate-take hallucinations or sluggish drawls while keeping the SAME active voice
     word_count = max(4, len(re.findall(r"\S+", narration)))
-    if provider_used in {"gemini", "gemini_31", "gemini_live"} and raw_duration > max(13.0, word_count * 0.70):
+    if provider_used == "gemini" and raw_duration > max(7.6, word_count * 0.44):
         backup_wav = audio_path.with_suffix(".once.wav")
         shutil.copy2(audio_path, backup_wav)
         retry_ok = False
         try:
-            retry_path: Path | None = None
-            if ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
-                retry_path = _synthesize_gemini_31_scene(
-                    scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
-                )
-                retry_prov = "gemini_31"
-            elif ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
+            if ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
                 retry_path = _synthesize_gemini_scene(
-                    scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+                    scene_dir, order_no, narration, language, voice_override, words_json, emotion="neutral"
                 )
-                retry_prov = "gemini"
-            else:
-                retry_prov = provider_used
-            if retry_path and retry_path.exists():
-                retry_dur = probe_duration_sec(retry_path)
-                if 2.2 <= retry_dur < raw_duration * 0.78:
+                if retry_path.exists():
+                    retry_dur = probe_duration_sec(retry_path)
+                    if 1.8 <= retry_dur < raw_duration * 0.88:
+                        audio_path = retry_path
+                        raw_duration = retry_dur
+                        retry_ok = True
+        except Exception:
+            retry_ok = False
+        if not retry_ok and backup_wav.exists():
+            os.replace(backup_wav, audio_path)
+        else:
+            backup_wav.unlink(missing_ok=True)
+    elif provider_used in {"gemini_31", "gemini_live"} and raw_duration > max(9.0, word_count * 0.50):
+        backup_wav = audio_path.with_suffix(".once.wav")
+        shutil.copy2(audio_path, backup_wav)
+        retry_ok = False
+        try:
+            if provider_used == "gemini_31" and not ai_router.is_tts31_rate_limited():
+                retry_path = _synthesize_gemini_31_scene(
+                    scene_dir, order_no, narration, language, voice_override, words_json, emotion="neutral"
+                )
+                if retry_path.exists() and 1.8 <= probe_duration_sec(retry_path) < raw_duration * 0.88:
                     audio_path = retry_path
-                    raw_duration = retry_dur
-                    provider_used = retry_prov
+                    raw_duration = probe_duration_sec(retry_path)
                     retry_ok = True
         except Exception:
             retry_ok = False
@@ -764,7 +808,10 @@ def synthesize_scene_audio(
         else:
             backup_wav.unlink(missing_ok=True)
 
-    scene_duration = round(max(2.2, raw_duration + 0.25), 2)
+    # Gently tighten sluggish syllables (<2.35 wps single takes) with pitch-preserving tempo normalization
+    raw_duration = _tighten_sluggish_speech(audio_path, word_count)
+
+    scene_duration = round(max(2.2, raw_duration + 0.18), 2)
 
     sqlite_store.execute(
         "UPDATE scenes SET duration_sec = ?, audio_path = ? WHERE id = ?",

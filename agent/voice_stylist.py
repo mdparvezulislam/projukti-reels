@@ -23,9 +23,9 @@ BUILTIN_GEMINI_VOICES: list[dict[str, str]] = [
         "gender": "male",
         "source_url": "https://www.youtube.com/watch?v=MOpqSI81al8",
         "style_prompt": (
-            "Bangladeshi mid-20s male YouTube tech creator speaking fluent Dhaka Bengali at a brisk, natural ~4.5 syllables/sec pace. "
+            "Bangladeshi mid-20s male YouTube tech creator speaking fluent Dhaka Bengali at a brisk, crisp ~4.7 syllables/sec pace. "
             "Warm-crisp medium baritone around 152 Hz with light relaxed vocal fry, close condenser studio microphone clarity, "
-            "smooth conversational flow, crisp English tech word blending, and minimal pauses—no sluggish theatrical drag."
+            "clean sentence endings, smooth English tech word blending, and tight clause transitions—never stretch final vowels or drag syllables."
         ),
     },
     {

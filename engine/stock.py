@@ -166,7 +166,16 @@ def _cinematic_studio_backdrop(
 
 
 def _extract_stock_query(prompt: str) -> str:
-    """Distill concrete 2-3 visual noun keywords from a detailed English scene prompt."""
+    """Distill concrete 2-3 visual photo nouns from a scene prompt, avoiding code screenshots."""
+    low = prompt.lower()
+    if any(k in low for k in ("honor", "magic", "iphone", "galaxy", "pixel", "smartphone", "flagship", "fingerprint", "oled", "display")):
+        return "smartphone camera close up"
+    if any(k in low for k in ("cloud", "gcp", "azure", "server", "outage", "suspend", "datacenter", "firestore")):
+        return "server room data center"
+    if any(k in low for k in ("superconduct", "physics", "quantum", "laboratory", "material", "chip", "processor", "snapdragon")):
+        return "microchip circuit board macro"
+    if any(k in low for k in ("parking", "garage", "gate", "car", "ev", "vehicle")):
+        return "electric car technology"
     stop = {
         "the", "a", "an", "in", "on", "at", "with", "of", "for", "and", "or", "to", "from",
         "vertical", "portrait", "cinematic", "dark", "studio", "shot", "scene", "lighting",
@@ -174,9 +183,10 @@ def _extract_stock_query(prompt: str) -> str:
         "split", "screen", "comparing", "slow", "fast", "manual", "instant", "processing",
         "process", "review", "advanced", "clean", "minimalist", "glowing", "neon", "setup",
         "modern", "displaying", "light", "bright", "style", "effect", "under", "pressure",
+        "sleek", "aesthetic", "photography", "photo",
     }
-    words = [w for w in re.findall(r"[a-zA-Z]{3,}", prompt.lower()) if w not in stop]
-    return " ".join(words[:3]) or "computer technology"
+    words = [w for w in re.findall(r"[a-zA-Z]{3,}", low) if w not in stop]
+    return " ".join(words[:3]) or "modern electronics hardware"
 
 
 def _crop_to_portrait_png(raw_bytes: bytes, out_path: Path) -> bool:
@@ -214,15 +224,18 @@ def _fetch_open_stock_pack(
         "street", "road", "parking", "sign", "facade", "plaza", "station",
         "museum", "hospital", "map", "poster", "flyer", "wall",
         "screenshot", "css", "html", "stylesheet", "bootstrap", "code_snippet",
+        "wordpress", "php", "syntax", "source_code", "jquery", "javascript", "laravel",
+        "disc", "album", "vinyl", "cover", "label", "stamp", "postcard",
+        "certificate", "scan", "conference", "podium", "lecture", "panel",
         "snowglobe", "christmas", "snowman", "toy", "ornament", "clipart",
-        "barcode", "qrcode", "text_", "watermark",
+        "barcode", "qrcode", "text_", "watermark", "template",
     )
     query_variants = [
-        f"{search_q.split()[0]} Unsplash" if search_q.split() else "",
         search_q,
+        f"{search_q.split()[0]} photography" if search_q.split() else "",
         " ".join(search_q.split()[:2]),
-        "coding Unsplash",
-        "computer technology",
+        "smartphone electronics hardware",
+        "data center technology",
     ]
     query_variants = [q for i, q in enumerate(query_variants) if q.strip() and q not in query_variants[:i]]
 

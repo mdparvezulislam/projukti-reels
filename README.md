@@ -34,5 +34,5 @@ Production / pre-flight gate:
 
 ### 4. CLI Pipeline Run (Optional)
 ```bash
-uv run python -m scripts.run_pipeline --scrape --rank --produce --language bn
+uv run python -m scripts.run_pipeline --auto --language bn
 ```

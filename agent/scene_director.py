@@ -406,6 +406,9 @@ def strip_ai_markdown_fences(text: str) -> str:
 
 StageArchetype = Literal[
     "hook_question",
+    "cinema_fullbleed",
+    "spec_bento",
+    "story_timeline",
     "emblem_reveal",
     "code_terminal",
     "metric_surge",
@@ -414,6 +417,14 @@ StageArchetype = Literal[
     "numbered_circles",
     "shield_summary",
     "follow_cta",
+]
+
+VisualPackKey = Literal[
+    "keynote_editorial",
+    "breaking_incident",
+    "science_magazine",
+    "dev_blueprint",
+    "cinema_story",
 ]
 
 ExplainerThemeKey = Literal[
@@ -738,11 +749,65 @@ def extract_speech_mouth_frames(
     return [min(100, max(0, int(round((val / peak) ** 0.72 * 100)))) for val in raw_rms]
 
 
+def _select_visual_pack(title: str, scenes_text: str, genre: str) -> VisualPackKey:
+    """Choose a distinct visual art direction world tailored specifically to this reel topic."""
+    hay = f"{title} {scenes_text}".lower()
+    if genre == "story":
+        return "cinema_story"
+    if any(k in hay for k in ("suspend", "outage", "ban", "breach", "hack", "leak", "shutdown", "blocked", "warning", "সাসপেন্ড", "ডাউন", "হ্যাক")):
+        return "breaking_incident"
+    if any(k in hay for k in ("superconduct", "physics", "quantum", "scientist", "laboratory", "0°c", "সেলসিয়াস", "সুপারকন্ডাক্টর", "গবেষক", "আবিষ্কার")):
+        return "science_magazine"
+    if any(k in hay for k in ("iphone", "honor", "galaxy", "pixel", "smartphone", "snapdragon", "oled", "battery", "mah", "camera", "ফোন", "ডিসপ্লে", "ক্যামেরা", "ব্যাটারি")):
+        return "keynote_editorial"
+    return "dev_blueprint"
+
+
+def _localize_mode_kicker(mode: StageArchetype, visual_pack: VisualPackKey, language: str) -> str:
+    if language != "bn":
+        en_map = {
+            "hook_question": "KEY STORY",
+            "cinema_fullbleed": "VISUAL BRIEF",
+            "spec_bento": "CORE SPECS",
+            "story_timeline": "HOW IT UNFOLDED",
+            "emblem_reveal": "DEEP DIVE",
+            "code_terminal": "SYSTEM TRACE",
+            "metric_surge": "KEY METRIC",
+            "character_compare": "PROS VS LIMITS",
+            "step_checklist": "TAKEAWAYS",
+            "numbered_circles": "WORKFLOW",
+            "shield_summary": "HIGHLIGHT",
+            "follow_cta": "YOUR VERDICT",
+        }
+        return en_map.get(mode, "TECH BRIEF")
+    if visual_pack == "breaking_incident" and mode in {"hook_question", "story_timeline", "emblem_reveal"}:
+        return "ব্রেকিং ঘটনা" if mode == "hook_question" else ("ঘটনার ধারাবাহিকতা" if mode == "story_timeline" else "মূল সংকট")
+    if visual_pack == "keynote_editorial" and mode in {"spec_bento", "metric_surge", "character_compare"}:
+        return "মূল স্পেকস" if mode == "spec_bento" else ("পরীক্ষিত তথ্য" if mode == "metric_surge" else "ভালো বনাম সীমাবদ্ধতা")
+    bn_map = {
+        "hook_question": "মূল ঘটনা",
+        "cinema_fullbleed": "বিস্তারিত প্রেক্ষাপট",
+        "spec_bento": "গুরুত্বপূর্ণ ফিচার",
+        "story_timeline": "ধাপে ধাপে ঘটনা",
+        "emblem_reveal": "সহজ বিশ্লেষণ",
+        "code_terminal": "সিস্টেম আর্কিটেকচার",
+        "metric_surge": "মূল পরিসংখ্যান",
+        "character_compare": "সুবিধা বনাম চ্যালেঞ্জ",
+        "step_checklist": "জরুরি পয়েন্ট",
+        "numbered_circles": "কার্যপদ্ধতি",
+        "shield_summary": "মূল সারসংক্ষেপ",
+        "follow_cta": "আপনার মতামত",
+    }
+    return bn_map.get(mode, "টেক বিশ্লেষণ")
+
+
 _SPOKEN_FILLER_PREFIXES = (
     "আচ্ছা", "নাম্বারস যদি দেখেন", "সবচেয়ে অবাক করা ব্যাপার", "সবচেয়ে অবাক করা ব্যাপার",
     "টেকনিক্যালি বলতে গেলে", "কিন্তু এখানে একটা টুইস্ট", "একটা টুইস্ট আছে",
     "ভাই আসল কথা", "তাহলে এখন প্রশ্ন", "চলুন দেখি", "দেখেন ভাই", "আরে ভাই",
     "একটু খেয়াল করুন", "একটু খেয়াল করুন", "মানে বুঝতে পারছেন",
+    "প্রযুক্তির দুনিয়ায়", "এরপরই ঘটে", "বাস্তবে এর ফল", "বাস্তবে এর মানে", "এ থেকে বাঁচার",
+    "তাই সিকিউরিটি", "সব মিলিয়ে", "কিন্তু এর পেছনের কারণ", "তবে হ্যাঁ",
     "listen closely", "here is the catch", "let's look at", "to be honest",
 )
 
@@ -764,11 +829,15 @@ def direct_explainer_clone_scenes(
     genre: str = "tech",
     language: str = "bn",
 ) -> dict[int, dict[str, Any]]:
-    """Plan per-scene dynamic motion-graphics compositions tailored uniquely to every beat (zero static boxes)."""
+    """Plan per-scene dynamic motion-graphics compositions tailored uniquely to every topic (zero static boxes)."""
     if not scenes:
         return {}
 
     char_style = _infer_character_style(title, genre)
+    joined_scenes_text = " ".join(
+        f"{s.get('on_screen_headline', '')} {s.get('narration_text', '')}" for s in scenes
+    )
+    visual_pack: VisualPackKey = _select_visual_pack(title, joined_scenes_text, genre)
     milestone_target = 4 if len(scenes) <= 5 else 5
     summary = [
         {
@@ -782,31 +851,33 @@ def direct_explainer_clone_scenes(
     ]
 
     prompt = (
-        f"You are directing a dynamic, real-video-feel Vertical Reel (distinct bespoke visuals & themes on EVERY single cut — zero repetitive HUD templates).\n"
+        f"You are directing a bespoke vertical Reel visually tailored to THIS specific topic (visual_pack={visual_pack}).\n"
+        f"NEVER make two unrelated videos look like the same template card box.\n"
         f"Title: {title} | Language: {language} | Genre: {genre}\n"
-        f"SCRIPT VALIDATION: Every Bangla word MUST use strictly valid Unicode Bengali script.\n"
+        f"CRITICAL LANGUAGE RULE: Write topic_badge, milestones, stage_title, pills, and compare_left/compare_right STRICTLY in language={language} (keep short hardware/unit tokens like 120Hz OLED, 12GB, $449, GCP intact).\n"
         f"Plan:\n"
-        f"1. topic_badge: crisp topic tag (12-28 chars, matching language={language}).\n"
-        f"2. milestones: exactly {milestone_target} brief 1-2 word scene beat labels tailored specifically to this topic in {language}.\n"
-        f"3. scenes: for EVERY scene in input order_no:\n"
-        f"   - theme: cycle distinctly across 'plum_gold', 'cobalt_cyan', 'emerald_gold', 'violet_neon', 'bronze_gold', 'crimson_ember' (NEVER repeat two consecutive scenes!).\n"
-        f"   - stage_mode: pick a visually varied layout per scene:\n"
-        f"       Scene 1 -> 'hook_question' (full-bleed photography cinema hook + bold spotlight title)\n"
-        f"       Outro/last scene -> 'follow_cta' (blurred B-roll recap + glowing Follow/Share CTA)\n"
-        f"       Tech/Code/Automation -> 'code_terminal' (animated 3D IDE/terminal window)\n"
-        f"       Metrics/Speed/Numbers -> 'metric_surge' (animated radial gauge + growing bars)\n"
-        f"       Before/After/Contrast -> 'character_compare' (full-screen split VS comparison)\n"
-        f"       Real-world cutaway/product -> 'emblem_reveal' (framed multi-shot cinema showcase + holographic accent)\n"
-        f"       Workflow steps -> 'step_checklist' (staggered floating 3D glass cards) or 'numbered_circles'\n"
-        f"       Hero spotlight / climax -> 'shield_summary' (use at most ONCE per reel when speaker spotlight adds variety)\n"
+        f"1. topic_badge: crisp topic tag (10-24 chars in language={language}).\n"
+        f"2. milestones: exactly {milestone_target} brief 1-2 word beat labels in {language}.\n"
+        f"3. scenes: for EVERY scene in order_no:\n"
+        f"   - theme: cycle distinctly across 'plum_gold', 'cobalt_cyan', 'emerald_gold', 'violet_neon', 'bronze_gold', 'crimson_ember' fitting {visual_pack} (NEVER repeat two consecutive scenes!).\n"
+        f"   - stage_mode: pick genuinely varied editorial compositions matching scene meaning:\n"
+        f"       'cinema_fullbleed' -> full-bleed motion photography + kinetic lower-third headline (great for hooks/visual reveals!)\n"
+        f"       'spec_bento' -> clean 2-3 tile factual/spec cards (hardware/feature breakdowns)\n"
+        f"       'story_timeline' -> connected Step 1->2->3 causal narrative chain (great for incidents, science & multi-part flows)\n"
+        f"       'metric_surge' -> large stat spotlight (USE ONLY when the scene states an explicit real number/price/metric!)\n"
+        f"       'character_compare' -> Pros/Update vs Caveat/Limitation split\n"
+        f"       'emblem_reveal' -> multi-shot photo cinema frame + compact insight\n"
+        f"       'code_terminal' -> USE ONLY if code, API, CLI, or terminal logs are actually discussed\n"
+        f"       'step_checklist' -> staggered takeaway rows\n"
+        f"       'follow_cta' -> final scene verdict + debate question CTA\n"
         f"     NEVER repeat the same stage_mode in two consecutive scenes!\n"
         f"   - emblem: spark_ai, code_terminal, shield_check, lightbulb_idea, clock_process, rocket_scale, lantern_guidance, compass_path.\n"
         f"   - progress_pct: smooth progression 0 -> 100 across scenes.\n"
         f"   - completed_steps: 0..{milestone_target}.\n"
         f"   - active_step: 1..{milestone_target}.\n"
-        f"   - stage_title: punchy visual headline (max 48 chars).\n"
-        f"   - pills: 2-4 crisp bullet takeaways (2-5 words each, matching language={language}).\n"
-        f"   - compare_left / compare_right: contrasting short phrases when stage_mode is character_compare.\n"
+        f"   - stage_title: punchy visual headline (max 48 chars, in {language}, NO filler).\n"
+        f"   - pills: 2-3 factual highlights (2-6 words each, in {language}; NEVER copy stage_title or conversational filler like 'আচ্ছা দেখেন').\n"
+        f"   - compare_left / compare_right: crisp contrasting phrases (e.g., limitation vs benefit) for character_compare.\n"
         f"Scenes:\n{json.dumps(summary, ensure_ascii=False)}"
     )
 
@@ -883,36 +954,33 @@ def direct_explainer_clone_scenes(
     ai_scene_map = {int(s.order_no): s for s in plan_obj.scenes} if plan_obj else {}
 
     tpl_to_stage: dict[str, StageArchetype] = {
-        "hook_title_card": "hook_question",
+        "hook_title_card": "cinema_fullbleed" if visual_pack in {"science_magazine", "cinema_story"} else "hook_question",
         "viral_hook_banner": "hook_question",
-        "viral_hook_pill": "emblem_reveal",
-        "news_headline_card": "emblem_reveal",
-        "code_diff_card": "code_terminal",
+        "viral_hook_pill": "spec_bento",
+        "news_headline_card": "story_timeline" if visual_pack == "breaking_incident" else ("spec_bento" if visual_pack == "keynote_editorial" else "cinema_fullbleed"),
+        "code_diff_card": "code_terminal" if visual_pack == "dev_blueprint" else "spec_bento",
         "metric_counter_card": "metric_surge",
         "comparison_split_card": "character_compare",
         "split_reaction_hook": "character_compare",
-        "product_showcase_card": "emblem_reveal",
+        "product_showcase_card": "spec_bento",
         "cta_outro_card": "follow_cta",
     }
-    archetype_cycle: list[StageArchetype] = [
-        "hook_question",
-        "emblem_reveal",
-        "code_terminal",
-        "metric_surge",
-        "character_compare",
-        "step_checklist",
-        "numbered_circles",
-        "shield_summary",
-        "follow_cta",
-    ]
-    theme_cycle: list[ExplainerThemeKey] = [
-        "cobalt_cyan",
-        "emerald_gold",
-        "violet_neon",
-        "bronze_gold",
-        "crimson_ember",
-        "plum_gold",
-    ]
+    pack_archetypes: dict[VisualPackKey, list[StageArchetype]] = {
+        "keynote_editorial": ["cinema_fullbleed", "spec_bento", "metric_surge", "emblem_reveal", "character_compare", "step_checklist"],
+        "breaking_incident": ["story_timeline", "cinema_fullbleed", "character_compare", "emblem_reveal", "step_checklist"],
+        "science_magazine": ["cinema_fullbleed", "metric_surge", "story_timeline", "emblem_reveal", "character_compare", "spec_bento"],
+        "dev_blueprint": ["code_terminal", "spec_bento", "metric_surge", "numbered_circles", "character_compare", "emblem_reveal"],
+        "cinema_story": ["cinema_fullbleed", "story_timeline", "shield_summary", "emblem_reveal", "step_checklist"],
+    }
+    pack_themes: dict[VisualPackKey, list[ExplainerThemeKey]] = {
+        "keynote_editorial": ["bronze_gold", "cobalt_cyan", "plum_gold", "emerald_gold", "crimson_ember"],
+        "breaking_incident": ["crimson_ember", "bronze_gold", "cobalt_cyan", "violet_neon", "plum_gold"],
+        "science_magazine": ["emerald_gold", "violet_neon", "cobalt_cyan", "bronze_gold", "plum_gold"],
+        "dev_blueprint": ["cobalt_cyan", "violet_neon", "emerald_gold", "plum_gold", "crimson_ember"],
+        "cinema_story": ["plum_gold", "bronze_gold", "emerald_gold", "cobalt_cyan", "crimson_ember"],
+    }
+    archetype_cycle = pack_archetypes[visual_pack]
+    theme_cycle = pack_themes[visual_pack]
 
     n = len(scenes)
     out: dict[int, dict[str, Any]] = {}
@@ -923,6 +991,29 @@ def direct_explainer_clone_scenes(
         ai_s = ai_scene_map.get(order_no)
         tpl_raw = str(sc.get("template_type") or "").strip()
         sc_txt = f"{sc.get('on_screen_headline', '')} {sc.get('on_screen_subtext', '')} {sc.get('narration_text', '')}"
+        headline = str(sc.get("on_screen_headline") or "").strip()
+        subtext = str(sc.get("on_screen_subtext") or "").strip()
+
+        # Extract concrete verified metric FIRST so metric_surge is NEVER chosen without a real stat
+        metric_text = f"{headline} {subtext} {sc.get('narration_text', '')}"
+        metric_matches = [
+            m.group(1).strip()
+            for m in re.finditer(
+                r"([$৳€£]?[\d০-৯]+(?:[.,][\d০-৯]+)*\s*(?:°[CFcf]?|°|x|×|%|(?:mAh|GB|TB|MB|fps|ms|ns|Hz|kHz|GHz|Wh|nm|MP|W|V|K|M|B|s|গুণ|কোটি|লাখ|হাজার|ঘণ্টা|মিনিট|জিবি|গ্রাম|ইঞ্চি|নিট)\b)?)",
+                metric_text,
+            )
+            if m.group(1).strip()
+        ]
+        unit_metric = next(
+            (cand for cand in metric_matches if re.search(r"[^\d০-৯.,\s]", cand)),
+            "",
+        )
+        nonzero_metric = next(
+            (cand for cand in metric_matches if re.sub(r"[0০.,\s]", "", cand)),
+            "",
+        )
+        real_metric = unit_metric or nonzero_metric
+        metric_val = real_metric[:12] if real_metric else ""
 
         if n == 1:
             pct = 100
@@ -942,25 +1033,38 @@ def direct_explainer_clone_scenes(
             completed = milestone_target
         active_step = min(milestone_target, completed + 1)
 
+        is_code_scene = visual_pack == "dev_blueprint" or any(
+            k in sc_txt.lower() for k in ("code", "api", "terminal", "cli", "git", "python", "server", "এপিআই", "কোড")
+        )
         if idx == 0:
-            mode: StageArchetype = "hook_question"
+            mode: StageArchetype = (
+                "cinema_fullbleed"
+                if (ai_s and ai_s.stage_mode == "cinema_fullbleed") or visual_pack in {"science_magazine", "cinema_story"}
+                else "hook_question"
+            )
         elif idx == n - 1:
             mode = ai_s.stage_mode if (ai_s and ai_s.stage_mode in {"follow_cta", "shield_summary"}) else "follow_cta"
         else:
-            mapped_tpl = tpl_to_stage.get(tpl_raw)
-            cand = mapped_tpl or (ai_s.stage_mode if ai_s else None)
+            cand = ai_s.stage_mode if (ai_s and ai_s.stage_mode) else tpl_to_stage.get(tpl_raw)
+            if cand == "code_terminal" and not is_code_scene:
+                cand = "spec_bento" if visual_pack == "keynote_editorial" else "story_timeline"
+            if cand == "metric_surge" and not metric_val:
+                cand = "spec_bento" if visual_pack == "keynote_editorial" else "cinema_fullbleed"
             if cand and cand != prev_mode and cand not in {"hook_question", "follow_cta"}:
                 mode = cand
             else:
-                fb_m = archetype_cycle[(idx + 1) % len(archetype_cycle)]
-                if fb_m in {"hook_question", "follow_cta"} or fb_m == prev_mode:
-                    fb_m = archetype_cycle[(idx + 2) % len(archetype_cycle)]
-                mode = fb_m
+                alt_pool = [
+                    m for m in archetype_cycle
+                    if m != prev_mode and (m != "metric_surge" or metric_val) and (m != "code_terminal" or is_code_scene)
+                ]
+                mode = alt_pool[(idx + 1) % len(alt_pool)] if alt_pool else "cinema_fullbleed"
         prev_mode = mode
 
         theme_cand = ai_s.theme if (ai_s and ai_s.theme in EXPLAINER_THEMES) else theme_cycle[idx % len(theme_cycle)]
         if theme_cand == prev_theme:
-            theme_cand = theme_cycle[(theme_cycle.index(theme_cand) + 1) % len(theme_cycle)]
+            theme_cand = theme_cycle[(idx + 1) % len(theme_cycle)]
+            if theme_cand == prev_theme:
+                theme_cand = theme_cycle[0] if theme_cycle[0] != prev_theme else theme_cycle[-1]
         prev_theme = theme_cand
         theme_key: ExplainerThemeKey = theme_cand
         theme = EXPLAINER_THEMES[theme_key]
@@ -970,15 +1074,27 @@ def direct_explainer_clone_scenes(
             else (ai_s.emblem if (ai_s and ai_s.emblem) else _infer_explainer_emblem(sc_txt, title))
         )
 
-        headline = str(sc.get("on_screen_headline") or "").strip()
-        subtext = str(sc.get("on_screen_subtext") or "").strip()
-        raw_stage_title = headline or (ai_s.stage_title.strip() if ai_s else "") or subtext
+        # Prefer Bangla headline when language=='bn' so stage never shows pure-English cards under Bangla audio
+        ai_title = ai_s.stage_title.strip() if ai_s else ""
+        has_bn_head = bool(re.search(r"[\u0980-\u09FF]", headline))
+        has_bn_ai = bool(re.search(r"[\u0980-\u09FF]", ai_title))
+        if language == "bn":
+            if has_bn_head:
+                raw_stage_title = headline
+            elif has_bn_ai:
+                raw_stage_title = ai_title
+            else:
+                raw_stage_title = _usable_stage_clause(str(sc.get("narration_text") or ""), 64, language) or headline or subtext
+        else:
+            raw_stage_title = headline or ai_title or subtext
         stage_title = _clean_stage_text(raw_stage_title, 68, language)
 
         pills: list[str] = []
         stage_title_low = stage_title.lower().strip(" .!?।")
         for raw_p in (ai_s.pills if ai_s else []):
             usable = _usable_stage_clause(raw_p, 56, language)
+            if language == "bn" and usable and not re.search(r"[\u0980-\u09FF\d]", usable):
+                usable = ""
             if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
                 pills.append(usable)
         pills = pills[:4]
@@ -986,20 +1102,27 @@ def direct_explainer_clone_scenes(
             pills = [re.sub(r"\bরিজিনাল\b", "অরিজিনাল", p) for p in pills]
         if len(pills) < 2:
             factual_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", f"{subtext}। {headline}") if len(p.strip()) >= 4]
-            narration_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", str(sc.get("narration_text", ""))) if len(p.strip()) >= 4]
-            raw_parts = factual_src + narration_src
-            if language == "bn":
-                bn_first = [p for p in raw_parts if re.search(r"[\u0980-\u09FF]", p)]
-                if len(bn_first) >= 2:
-                    raw_parts = bn_first + [p for p in raw_parts if p not in bn_first]
-            for part in raw_parts:
+            factual_candidates = (
+                [p for p in factual_src if re.search(r"[\u0980-\u09FF]", p)] + factual_src
+                if language == "bn"
+                else factual_src
+            )
+            for part in factual_candidates:
                 usable = _usable_stage_clause(part, 54, language)
                 if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
                     pills.append(usable)
                 if len(pills) >= 3:
                     break
+            if len(pills) < 2:
+                narration_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", str(sc.get("narration_text", ""))) if len(p.strip()) >= 4]
+                for part in narration_src:
+                    usable = _usable_stage_clause(part, 54, language)
+                    if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
+                        pills.append(usable)
+                    if len(pills) >= 2:
+                        break
             if not pills:
-                pills = [_clean_stage_text(subtext or headline, 44, language) or clean_badge]
+                pills = [_clean_stage_text(subtext or stage_title, 44, language) or clean_badge]
 
         c_left_raw = ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else ""
         c_right_raw = ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else ""
@@ -1009,33 +1132,13 @@ def direct_explainer_clone_scenes(
             _usable_stage_clause(subtext, 52, language) or _clean_stage_text(subtext, 52, language),
         )
         c_left = _usable_stage_clause(c_left_raw, 52, language)
-        if not c_left or c_left.lower().strip(" .!?।") == stage_title_low:
+        if not c_left or c_left.lower().strip(" .!?।") == stage_title_low or (language == "bn" and not re.search(r"[\u0980-\u09FF\d]", c_left)):
             c_left = c_left_fb
         c_right = _usable_stage_clause(c_right_raw, 52, language)
-        if not c_right or c_right.lower().strip(" .!?।") in {stage_title_low, c_left.lower().strip(" .!?।")}:
+        if not c_right or c_right.lower().strip(" .!?।") in {stage_title_low, c_left.lower().strip(" .!?।")} or (language == "bn" and not re.search(r"[\u0980-\u09FF\d]", c_right)):
             c_right = c_right_fb
-
-        # Extract concrete metric readout for metric_surge mode; avoid matching bare "0" without units
-        metric_text = f"{headline} {subtext} {sc.get('narration_text', '')}"
-        metric_matches = [
-            m.group(1).strip()
-            for m in re.finditer(
-                r"([$৳€£]?[\d০-৯]+(?:[.,][\d০-৯]+)*\s*(?:°[CFcf]?|°|x|×|%|(?:mAh|GB|TB|MB|fps|ms|ns|Hz|kHz|GHz|Wh|nm|MP|W|V|K|M|B|s|গুণ|কোটি|লাখ|হাজার)\b)?)",
-                metric_text,
-            )
-            if m.group(1).strip()
-        ]
-        unit_metric = next(
-            (cand for cand in metric_matches if re.search(r"[^\d০-৯.,\s]", cand)),
-            "",
-        )
-        nonzero_metric = next(
-            (cand for cand in metric_matches if re.sub(r"[0০.,\s]", "", cand)),
-            "",
-        )
-        metric_val = unit_metric or nonzero_metric or ("২.৪x" if language == "bn" else "2.4x")
-        if len(metric_val) > 10:
-            metric_val = metric_val[:10]
+        if c_right.lower().strip(" .!?।") == c_left.lower().strip(" .!?।"):
+            c_right = _clean_stage_text(subtext if subtext != c_left else clean_badge, 52, language)
 
         sub_parts = [ln.strip() for ln in re.split(r"[\n•;|]+|,\s+", subtext) if ln.strip()]
         code_lines = sub_parts[:4] if len(sub_parts) >= 2 else [
@@ -1058,15 +1161,28 @@ def direct_explainer_clone_scenes(
             for k in ("phone", "snapdragon", "chip", "battery", "display", "camera", "ram", "oled", "honor", "iphone", "galaxy", "pixel", "gadget")
         )
         terminal_title = "hardware_specs.log" if is_hw_topic else "system_trace.log"
+        resolved_mode = str(persisted.get("stage_mode") or mode)
+        kicker_lbl = _localize_mode_kicker(resolved_mode, visual_pack, language)  # type: ignore[arg-type]
+        comp_l_lbl = "চ্যালেঞ্জ / আগে" if language == "bn" else "BEFORE / LIMIT"
+        comp_r_lbl = "সুবিধা / আপডেট" if language == "bn" else "NOW / ADVANTAGE"
+        if visual_pack == "keynote_editorial" and language == "bn":
+            comp_l_lbl, comp_r_lbl = "সীমাবদ্ধতা", "মূল শক্তি"
+        elif visual_pack == "breaking_incident" and language == "bn":
+            comp_l_lbl, comp_r_lbl = "সংকট", "সমাধান"
 
         stage_payload = {
+            "visual_pack": visual_pack,
+            "kicker_label": kicker_lbl,
+            "compare_left_label": comp_l_lbl,
+            "compare_right_label": comp_r_lbl,
+            "hide_header_pill": idx == 0,
             "topic_badge": clean_badge,
             "character_style": resolved_char,
             "terminal_title": str(persisted.get("terminal_title") or terminal_title),
             "milestones": milestones_out,
             "theme_key": theme_key,
             "theme": theme,
-            "stage_mode": persisted.get("stage_mode") or mode,
+            "stage_mode": resolved_mode,
             "emblem": persisted.get("emblem") or emblem,
             "emblem_svg": render_explainer_emblem_svg(str(persisted.get("emblem") or emblem), theme["accent"]),
             "progress_pct": int(persisted.get("progress_pct", pct)),
@@ -1079,11 +1195,11 @@ def direct_explainer_clone_scenes(
             "pills": persisted.get("pills") or pills,
             "compare_left": str(persisted.get("compare_left") or c_left),
             "compare_right": str(persisted.get("compare_right") or c_right),
-            "metric_value": metric_val,
+            "metric_value": metric_val or (format_locale_digits(order_no, language) + "x"),
             "code_lines": code_lines[:5],
             "circle_labels": [format_locale_digits(i + 1, language) for i in range(max(3, min(4, len(pills))))],
-            "cta_share": "শেয়ার" if language == "bn" else "Share",
-            "cta_follow": "+ ফলো" if language == "bn" else "+ Follow",
+            "cta_share": "শেয়ার করুন" if language == "bn" else "Share",
+            "cta_follow": "+ ফলো করুন" if language == "bn" else "+ Follow",
             "scene_index": order_no,
             "total_scenes": n,
             "mouth_frames": [],
@@ -1138,9 +1254,15 @@ def build_explainer_cue_timeline(
     for i, t_sec in enumerate(trigger_times):
         frac = min(1.0, (i + 1) / max(1, n_t)) if i > 0 else 0.14
         p_val, p_lbl = _pct_at(frac)
-        if mode == "hook_question":
+        if mode in {"hook_question", "cinema_fullbleed"}:
             poses = ["walk_enter", "point_up", "explain_gesture", "think_question", "present_right"]
             fx_list = ["hero_enter", "q_orb_pop", "pill_1_pop", "spotlight_surge", "holo_morph" if allow_morph else "spotlight_surge"]
+        elif mode == "spec_bento":
+            poses = ["present_right", "point_up", "explain_gesture", "focus_lean", "celebrate"]
+            fx_list = ["hero_enter", "pill_1_pop", "check_1", "check_2", "spotlight_surge"]
+        elif mode in {"story_timeline", "numbered_circles"}:
+            poses = ["walk_enter", "point_up", "explain_gesture", "present_right", "celebrate"]
+            fx_list = ["beam_draw", "node_1_2_glow", "node_3_4_glow", "pill_drop", "all_nodes_pulse"]
         elif mode == "character_compare":
             poses = ["walk_enter", "present_right", "point_compare", "focus_lean", "celebrate" if pct_end >= 90 else "explain_gesture"]
             fx_list = ["hero_enter", "rival_slide", "vs_beam_ignite", "holo_morph" if allow_morph else "emblem_peek", "spotlight_surge"]

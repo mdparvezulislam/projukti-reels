@@ -244,7 +244,17 @@ def render_scene_visuals(
                         wants_real_backdrop = (
                             int(scene.get("use_broll") or 0) == 1
                             or order_no == 1
-                            or stage_mode in {"hook_question", "emblem_reveal", "follow_cta", "step_checklist"}
+                            or stage_mode
+                            in {
+                                "hook_question",
+                                "cinema_fullbleed",
+                                "emblem_reveal",
+                                "spec_bento",
+                                "story_timeline",
+                                "step_checklist",
+                                "character_compare",
+                                "follow_cta",
+                            }
                         )
                         if wants_real_backdrop:
                             pack = fetch_scene_broll_pack(

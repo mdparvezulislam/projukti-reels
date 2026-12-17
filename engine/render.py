@@ -680,6 +680,18 @@ def render_script_video(
             )
 
     final_dur = probe_duration_sec(final_mp4)
+    # Automatically reclaim heavy intermediate clips/raw tracks while keeping final MP4, thumb & scene media intact
+    for tmp_dir_name in ("clips", "caption_frames"):
+        shutil.rmtree(work_dir / tmp_dir_name, ignore_errors=True)
+    for tmp_file_name in (
+        "video_raw.mp4",
+        "voice_full.wav",
+        "audio_master.wav",
+        "voice_concat.txt",
+        "captions.txt",
+        "captions_concat.txt",
+    ):
+        (work_dir / tmp_file_name).unlink(missing_ok=True)
     render_id = sqlite_store.execute(
         """
         INSERT INTO renders (

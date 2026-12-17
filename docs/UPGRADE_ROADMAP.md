@@ -28,7 +28,14 @@ This document summarizes all **Voice Cloning**, **Dynamic Explainer Clone Visual
 | **40–80s Complete-Detail Reels** (`core/config.py`, `core/models.py`, `agent/script_gen.py`, `agent/qc_agent.py`) | Sets `MAX_REEL_SECONDS=78`, up to `10` scenes (`~45–75s`, `125–185` spoken words) covering hook, announcement, features/specs, numbers/pricing, honest pros/cons contrast, practical impact, and a comment-inviting debate CTA; QC validates cleanly up to `82s`. |
 | **One-Click & Scheduled Auto-Production** (`scripts/run_pipeline.py`, `api/main.py`, `api/worker.py`, `dashboard/src/app/queue/page.tsx`) | Adds `auto_produce_latest_reel()`, `--auto` CLI flag, `POST /api/pipeline/auto-produce`, `auto_scrape` freshness inside Queue `Auto Reel`, and optional `AUTO_PRODUCE_INTERVAL_HOURS` scheduler. |
 
-### D. Dashboard & CLI
+### D. Phase 10: Story Cohesion Engine, Topic-Dynamic Art Direction & Crisp Voice Polish
+| Component | Details |
+|---|---|
+| **Narrative Story Arcs & Language Parity** (`agent/script_gen.py`) | `_select_story_arc()` tailors every script dynamically across `flagship_hardware`, `incident_drama`, `science_breakthrough`, `ai_dev_release`, and `human_story_guide` with causal scene-to-scene bridges, strict 100% Bangla card titles/pills when `language="bn"`, and unit/brand hygiene. |
+| **5 Visual-Pack Worlds & Dynamic Compositions** (`agent/scene_director.py`, `engine/templates/explainer_stage.html`, `engine/visuals.py`, `engine/stock.py`) | `_select_visual_pack()` adapts surface framing, palette cycles, localized kickers, and composition rhythm per topic (`keynote_editorial`, `breaking_incident`, `science_magazine`, `dev_blueprint`, `cinema_story`) plus 3 non-boxed layouts (`cinema_fullbleed`, `spec_bento`, `story_timeline`), code/PHP stock screenshot filtering, and full-bleed motion photography coverage. |
+| **Anti-Stretch Crisp Voice + Auto Cache Pruning** (`engine/tts.py`, `agent/voice_stylist.py`, `engine/render.py`) | Removes `<sigh>` & `...` vowel drawl, enforces same-voice duplicate-take retry, caps dead pauses (`>0.22s`) via FFmpeg `silenceremove`, gently normalizes slow single takes (`atempo <= 1.12`), and auto-prunes heavy intermediate render `clips/` & `video_raw.mp4` caches after every MP4 export. |
+
+### E. Dashboard & CLI
 - Queue Custom Video + Automated Viral News Generation + Settings (`DEFAULT_VISUAL_STYLE` / `DEFAULT_TTS_PROVIDER` / `DEFAULT_GEMINI_VOICE` / `MAX_REEL_SECONDS` / `AUTO_PRODUCE_INTERVAL_HOURS`), plus `--auto` / `--style` flags in `scripts/run_pipeline.py`.
 
 ---

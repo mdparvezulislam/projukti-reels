@@ -604,7 +604,7 @@ def test_scene_emotion_persistence_and_profiles(
 
     for mood in ("neutral", "excited", "warm", "sad", "angry", "loud", "suspense"):
         assert mood in EMOTION_PROFILES
-    assert _humanize_gemini_text("খুব কষ্টের দিন ছিল", language="bn", emotion="sad").startswith("<sigh>")
+    assert _humanize_gemini_text("খুব কষ্টের দিন ছিল...", language="bn", emotion="sad") == "খুব কষ্টের দিন ছিল,"
 
     with TestClient(app) as client:
         res = client.post(
@@ -1209,8 +1209,46 @@ def test_viral_gadget_ranker_enrichment_and_40_80s_pipeline(
         assert "কিন্তু এখানে একটা টুইস্ট" not in joined_pills
         assert sc_plan["stage_title"] not in sc_plan["pills"]
 
+    # Verify Phase 10 Story Arc + Visual-Pack topic diversity + zero fake 2.4x metric + anti-stretch TTS normalization
+    from agent.scene_director import _select_visual_pack
+    from agent.script_gen import _select_story_arc
     from engine.tts import _humanize_gemini_text
 
+    hw_arc, _ = _select_story_arc("Honor Magic9 Pro Max review", "120Hz OLED 5000mAh smartphone camera", "tech")
+    inc_arc, _ = _select_story_arc("Google Suspended GCP Startup", "Project blocked and outage across Firestore", "tech")
+    sci_arc, _ = _select_story_arc("0°C Superconductor Breakthrough", "Scientists discovered physics material", "tech")
+    assert {hw_arc, inc_arc, sci_arc} == {"flagship_hardware", "incident_drama", "science_breakthrough"}
+
+    pack_hw = _select_visual_pack("Honor Magic9 Pro Max Review", "120Hz OLED battery camera", "tech")
+    pack_inc = _select_visual_pack("Google Suspended Entire GCP Startup", "outage server blocked warning", "tech")
+    pack_sci = _select_visual_pack("Room Temp Superconductivity at 0°C", "physics scientist material", "tech")
+    pack_story = _select_visual_pack("চাষী ও সোনার ডিমের গল্প", "অর্থলোভী মানুষের শিক্ষণীয় গল্প", "story")
+    assert len({pack_hw, pack_inc, pack_sci, pack_story}) == 4
+
+    no_stat_scenes = [
+        {
+            "order_no": 1,
+            "narration_text": "গুগল ক্লাউডের হঠাৎ সিদ্ধান্তে ছোট্ট স্টার্টআপ বিপদে পড়ে।",
+            "on_screen_headline": "হঠাৎ প্রজেক্ট সাসপেন্ড!",
+            "on_screen_subtext": "কোনো ওয়ার্নিং ছাড়াই সার্ভার বন্ধ",
+            "visual_prompt": "server datacenter alert dark",
+        },
+        {
+            "order_no": 2,
+            "narration_text": "তাৎক্ষণিকভাবে তারা ব্যাকআপ সার্ভারে ট্রাফিক সরিয়ে নেয়।",
+            "on_screen_headline": "দ্রুত ব্যাকআপ ব্যবস্থা",
+            "on_screen_subtext": "ক্লাউড রিকভারি ও সিস্টেম সুরক্ষা",
+            "visual_prompt": "software engineer working dark desk",
+        },
+    ]
+    inc_plan = direct_explainer_clone_scenes(no_stat_scenes, "Google Suspended GCP Startup", genre="tech", language="bn")
+    assert inc_plan[1]["visual_pack"] == "breaking_incident"
+    assert inc_plan[1]["metric_value"] != "২.৪x"
+    assert "BEFORE VS AFTER" not in inc_plan[1]["kicker_label"]
+
+    tight_spoken = _humanize_gemini_text("আচ্ছা দেখেন... এখন 120Hz ডিসপ্লে ও 0°C পাওয়া যাচ্ছে!", language="bn", emotion="sad")
+    assert "..." not in tight_spoken and "<sigh>" not in tight_spoken
+    assert "120 হার্জ" in tight_spoken and "0 ডিগ্রি সেলসিয়াস" in tight_spoken
     assert _humanize_gemini_text("120Hz OLED ডিসপ্লে", language="bn", emotion="neutral") == "120 হার্জ OLED ডিসপ্লে"
     hw_plan = direct_explainer_clone_scenes(
         [{"order_no": 1, "narration_text": "নতুন ফ্ল্যাগশিপ চিপ", "on_screen_headline": "Snapdragon 8 Elite", "on_screen_subtext": "5.01GHz প্রসেসর", "visual_prompt": "phone chip"}],

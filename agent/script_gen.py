@@ -185,10 +185,54 @@ def _fallback_story_script(
     )
 
 
+def _select_story_arc(title: str, raw_text: str, genre: str) -> tuple[str, str]:
+    """Select a topic-specific narrative story spine instead of one static template."""
+    low = f"{title} {raw_text[:1200]}".lower()
+    if genre == "story":
+        return (
+            "human_story_guide",
+            "Story Arc (Vivid Narrative Flow): Scene 1 sets the intriguing human conflict immediately -> "
+            "Scene 2 introduces the core character situation -> Scene 3 builds real tension from Scene 2 -> "
+            "Scene 4 delivers the turning point / surprise discovery -> Scene 5 resolves the consequence clearly -> "
+            "Final scene shares the practical lesson + one thoughtful question for comments.",
+        )
+    if any(k in low for k in ("suspend", "outage", "ban", "breach", "hack", "leak", "shutdown", "blocked", "warning", "lawsuit", "crash", "deleted", "panic")):
+        return (
+            "incident_drama",
+            "Story Arc (Crisis -> Fallout -> Survival -> Lesson): Scene 1 opens directly on what suddenly broke/stopped and why it matters -> "
+            "Scene 2 explains how the incident started (connecting cleanly to Scene 1) -> Scene 3 shows what systems/users got hit -> "
+            "Scene 4 explains the smartest workaround or twist -> Scene 5 reveals how it ended / current status -> "
+            "Scene 6 gives builders a clear real-world prevention checklist -> Final scene asks viewers a pointed debate question for comments.",
+        )
+    if any(k in low for k in ("smartphone", "iphone", "galaxy", "pixel", "honor", "xiaomi", "oneplus", "laptop", "macbook", "chip", "snapdragon", "camera", "battery", "mah", "oled", "earbuds", "watch", "review", "unboxing")):
+        return (
+            "flagship_hardware",
+            "Story Arc (Product Mystery -> Experience -> Proof -> Catch -> Buyer Verdict): Scene 1 opens with the headline surprise or controversy about this device -> "
+            "Scene 2 explains how design & everyday feel deliver on (or contradict) that claim -> Scene 3 breaks down processor, display & battery numbers cleanly in flow -> "
+            "Scene 4 covers camera, daily features & real-world feel -> Scene 5 reveals honest caveats, downsides or pricing catch -> "
+            "Scene 6 compares who actually benefits vs who should skip -> Final scene gives a clear verdict + asks viewers which option they'd pick in comments.",
+        )
+    if any(k in low for k in ("superconduct", "physics", "quantum", "discovery", "scientist", "researcher", "temperature", "solar", "cancer", "molecule", "fusion", "space", "nasa", "medical", "biology")):
+        return (
+            "science_breakthrough",
+            "Story Arc (Impossible Claim -> Why Old Limits Failed -> Breakthrough Mechanism -> Real Impact -> Catch): Scene 1 states what scientists just achieved that sounded impossible -> "
+            "Scene 2 explains why previous methods always failed -> Scene 3 explains clearly in plain language how this new breakthrough actually works -> "
+            "Scene 4 highlights the verified test metric / threshold and why it matters -> Scene 5 calmly explains remaining manufacturing or scaling hurdles -> "
+            "Scene 6 connects to real everyday future impact (energy, EVs, medical, tech) -> Final scene asks viewers a debate question about when this reaches normal life.",
+        )
+    return (
+        "ai_dev_release",
+        "Story Arc (Shift -> Old Friction -> How It Works -> Real Numbers -> Catch -> Verdict): Scene 1 opens on the specific change this launch brings today -> "
+        "Scene 2 explains the exact real-world friction people struggled with before -> Scene 3 walks through how the new tool/system actually works step-by-step -> "
+        "Scene 4 shares concrete speed/price/accuracy details -> Scene 5 compares practical pros against real limitations or privacy concerns -> "
+        "Scene 6 shows who gets the biggest gain right now -> Final scene invites viewers' honest verdict in comments + follow.",
+    )
+
+
 def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> GeneratedScript:
-    """Topic-specific 7-scene (~50-58s) dynamic breakdown when neither Gemini nor Ollama responded."""
+    """Topic-specific 7-scene (~50-65s) coherent fallback breakdown when AI providers are unavailable."""
     raw_title = re.sub(r"#\S+", "", str(topic.get("title") or "")).strip()
-    title_clean = smart_truncate(raw_title, 76) or ("Tech Breakdown" if language == "en" else "নতুন টেক বিশ্লেষণ")
+    title_clean = smart_truncate(raw_title, 76) or ("Tech Breakdown" if language == "en" else "নতুন টেক আপডেট")
     raw_txt = re.sub(r"\s+", " ", str(topic.get("raw_text") or "")).strip()
     angle_clean = smart_truncate(str(topic.get("recommended_angle") or raw_txt), 140) or title_clean
     raw_sentences = [
@@ -197,103 +241,105 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
         if len(s.strip()) >= 14
     ]
     fact_a = raw_sentences[0] if len(raw_sentences) > 0 else angle_clean
-    fact_b = raw_sentences[1] if len(raw_sentences) > 1 else f"{title_clean} key features"
-    fact_c = raw_sentences[2] if len(raw_sentences) > 2 else "Performance, pricing & user impact"
-    fact_d = raw_sentences[3] if len(raw_sentences) > 3 else "Practical real-world usage pros & limits"
+    fact_b = raw_sentences[1] if len(raw_sentences) > 1 else f"{title_clean} বিস্তারিত"
+    fact_c = raw_sentences[2] if len(raw_sentences) > 2 else "পারফরম্যান্স, খরচ ও বাস্তব ব্যবহার"
+    fact_d = raw_sentences[3] if len(raw_sentences) > 3 else "সুবিধা ও সীমাবদ্ধতা"
     topic_terms = re.findall(r"[A-Za-z][A-Za-z0-9._+-]{2,}", f"{raw_title} {raw_txt}")
-    subj_visual = " ".join(topic_terms[:4]) or "technology computer screen developer"
+    subj_visual = " ".join(topic_terms[:4]) or "modern smartphone hardware studio"
+    arc_key, _ = _select_story_arc(raw_title, raw_txt, "tech")
+    is_code_arc = arc_key == "ai_dev_release"
     studio = get_studio_name()
 
     if language == "bn":
-        short_subj = smart_truncate(raw_title, 42)
+        short_subj = smart_truncate(raw_title, 44)
         return GeneratedScript(
             title=f"{smart_truncate(raw_title, 64)} #Shorts",
             language="bn",
-            hook=f"আচ্ছা ধরুন... {short_subj} পুরো কাজের হিসাবটাই বদলে দিচ্ছে!",
+            hook=f"{short_subj} — পুরো ঘটনা আর আসল প্রভাব কী দাঁড়াচ্ছে?",
             seo_description=f"{raw_title}\n\n#Shorts #TechBangla #AI #Gadgets #ProjuktiReels",
             hashtags=["#Shorts", "#TechBangla", "#AI", "#Gadgets", "#ProjuktiReels"],
             scenes=[
                 SceneDraft(
                     order_no=1,
-                    duration_sec=6.2,
-                    narration_text=f"আচ্ছা দেখেন, এই {short_subj} নিয়ে... এখন টেক দুনিয়ায় বেশ বড় একটা আলোচনা চলছে! আসল ঘটনা কী, চলুন পুরোটা বুঝে নেই।",
+                    duration_sec=6.0,
+                    narration_text=f"{short_subj} নিয়ে এখন টেক দুনিয়ায় সবচেয়ে বেশি আলোচনা হচ্ছে, আর এর পেছনের আসল কারণটা বেশ চমকপ্রদ।",
                     on_screen_headline=short_subj,
-                    on_screen_subtext=title_clean,
+                    on_screen_subtext=fact_a,
                     template_type="hook_title_card",
-                    visual_prompt=f"{subj_visual} moody dark studio close up glowing monitor, shallow depth of field",
-                    use_broll=False,
+                    visual_prompt=f"{subj_visual} sleek close up studio photography dark moody lighting",
+                    use_broll=True,
                     motion="zoom_in_fast",
                     emotion="excited",
                 ),
                 SceneDraft(
                     order_no=2,
-                    duration_sec=7.8,
-                    narration_text="আসল আপডেটটা হলো, এতদিন যেসব কাজ করতে আমাদের আলাদা ঝামেলা বা বড় সেটআপ লাগতো, নতুন এই আপডেটে সেটা সরাসরি সহজ আর হাতের নাগালে চলে এসেছে।",
-                    on_screen_headline="মূল আপডেট কী?",
+                    duration_sec=7.2,
+                    narration_text="মূল ব্যাপার হলো, এতদিন ব্যবহারকারীরা যে সমস্যার মুখে পড়তেন, নতুন এই আপডেট সরাসরি সেই জায়গাতেই বড় পরিবর্তন এনেছে।",
+                    on_screen_headline="আসল পরিবর্তন কী হলো?",
                     on_screen_subtext=fact_a,
                     template_type="news_headline_card",
-                    visual_prompt=f"{subj_visual} workspace editorial photo night bokeh",
+                    visual_prompt=f"{subj_visual} editorial photo lifestyle hands desk",
                     use_broll=True,
                     motion="zoom_in_slow",
                     emotion="warm",
                 ),
                 SceneDraft(
                     order_no=3,
-                    duration_sec=7.6,
-                    narration_text="এখানে ভেতরের আর্কিটেকচার আর মূল ফিচারগুলো এমনভাবে সাজানো হয়েছে... যাতে সাধারণ ব্যবহারকারী থেকে শুরু করে প্রো ইউজার সবাই সহজে কাজ করতে পারেন।",
-                    on_screen_headline="কী কী নতুন ফিচার?",
+                    duration_sec=7.4,
+                    narration_text="সেই ধারাবাহিকতায় ভেতরের মূল প্রযুক্তি আর কার্যপদ্ধতি এমনভাবে সাজানো হয়েছে, যাতে দৈনন্দিন কাজে বাড়তি গতি ও স্থায়িত্ব পাওয়া যায়।",
+                    on_screen_headline="কিভাবে কাজ করে?",
                     on_screen_subtext=fact_b,
-                    template_type="code_diff_card",
-                    visual_prompt="software terminal workflow automation screen dark mode close up",
-                    use_broll=False,
+                    template_type="code_diff_card" if is_code_arc else "news_headline_card",
+                    visual_prompt=f"{subj_visual} hardware architecture macro detail",
+                    use_broll=not is_code_arc,
                     motion="pan_up",
                     emotion="neutral",
                 ),
                 SceneDraft(
                     order_no=4,
-                    duration_sec=7.4,
-                    narration_text="আর সংখ্যা বা পারফরম্যান্সের দিক থেকে দেখলে, আগের সাধারণ ভার্সনের চেয়ে এখানে স্পিড, ইফিসিয়েন্সি আর রেজাল্ট দুইটাই স্পষ্টভাবে এগিয়ে আছে।",
-                    on_screen_headline="স্পিড ও মূল তথ্য",
+                    duration_sec=7.2,
+                    narration_text="এবার বাস্তব পরিসংখ্যান ও পারফরম্যান্স দেখলে বোঝা যায়, আগের তুলনায় ইফিসিয়েন্সি আর রেসপন্স দুটোই পরিষ্কারভাবে বেড়েছে।",
+                    on_screen_headline="গুরুত্বপূর্ণ তথ্য ও সংখ্যা",
                     on_screen_subtext=fact_c,
                     template_type="metric_counter_card",
-                    visual_prompt="futuristic hardware server circuit glow dark lighting macro",
-                    use_broll=False,
+                    visual_prompt="modern hardware microchip processor macro dark light",
+                    use_broll=True,
                     motion="pulse_glow",
                     emotion="excited",
                 ),
                 SceneDraft(
                     order_no=5,
-                    duration_sec=7.8,
-                    narration_text="তবে হ্যাঁ, শুধু ভালো দিক না, প্র্যাক্টিক্যাল কিছু সীমাবদ্ধতাও মাথায় রাখতে হবে... বিশেষ করে আপনার দৈনন্দিন ব্যবহারের সাথে এটা কতটা মানানসই সেটা দেখা জরুরি।",
-                    on_screen_headline="আগের নিয়ম বনাম নতুন আপডেট",
+                    duration_sec=7.4,
+                    narration_text="তবে সব সুবিধার পাশাপাশি কিছু বাস্তব সীমাবদ্ধতা ও খরচ-সংক্রান্ত দিকও আছে, যেগুলো সিদ্ধান্ত নেওয়ার আগে জানা জরুরি।",
+                    on_screen_headline="সুবিধা বনাম সীমাবদ্ধতা",
                     on_screen_subtext=fact_d,
                     template_type="comparison_split_card",
-                    visual_prompt="modern smartphone laptop hardware comparison studio",
+                    visual_prompt=f"{subj_visual} studio comparison clean aesthetic",
                     use_broll=True,
                     motion="slide_left",
                     emotion="suspense",
                 ),
                 SceneDraft(
                     order_no=6,
-                    duration_sec=7.2,
-                    narration_text="সব মিলিয়ে, যারা নিয়মিত নতুন টেকনোলজি আর স্মার্ট গ্যাজেট ট্রাই করতে পছন্দ করেন, তাদের জন্য এই আপডেটটা দারুণ কাজের একটা পরিবর্তন আনতে পারে।",
-                    on_screen_headline="কেন এটি গুরুত্বপূর্ণ?",
+                    duration_sec=6.8,
+                    narration_text="সব মিলিয়ে যারা নিয়মিত নতুন টেক ও গ্যাজেট ব্যবহার করেন, তাদের জন্য এই আপডেটটি সামনে দারুণ কাজের হতে পারে।",
+                    on_screen_headline="কারা সবচেয়ে বেশি উপকৃত?",
                     on_screen_subtext=angle_clean,
                     template_type="news_headline_card",
-                    visual_prompt="bangladeshi creator modern tech setup dark amber light",
+                    visual_prompt="person working modern creative workspace laptop dark",
                     use_broll=True,
                     motion="zoom_in_slow",
                     emotion="warm",
                 ),
                 SceneDraft(
                     order_no=7,
-                    duration_sec=6.4,
-                    narration_text="তো আপনার কী মনে হয়... এই নতুন পরিবর্তনটা কি বাস্তবে সত্যিই বড় ইমপ্যাক্ট ফেলবে? কমেন্টে আপনার মতামত জানাবেন, আর প্রতিদিন এমন ডিটেইল টেক নিউজ পেতে ফলো করে রাখুন!",
+                    duration_sec=6.2,
+                    narration_text="তো আপনার কী মনে হয়, বাস্তবে এই পরিবর্তন কতটা কাজে আসবে? কমেন্টে আপনার মতামত জানান আর এমন বিশ্লেষণ পেতে ফলো করুন!",
                     on_screen_headline="আপনার মতামত কী?",
-                    on_screen_subtext=f"কমেন্টে জানান & ফলো করুন • {studio}",
+                    on_screen_subtext=f"কমেন্টে জানান ও ফলো করুন • {studio}",
                     template_type="cta_outro_card",
-                    visual_prompt="modern dark studio desk setup microphone neon accent",
-                    use_broll=False,
+                    visual_prompt="minimalist dark tech desk studio outro microphone",
+                    use_broll=True,
                     motion="static_clean",
                     emotion="warm",
                 ),
@@ -391,23 +437,38 @@ def _infer_genre(title: str, raw_text: str, requested: str) -> Literal["tech", "
 def _enforce_safety_constraints(
     script: GeneratedScript,
     has_product: bool = False,
+    allow_code_template: bool = True,
 ) -> GeneratedScript:
-    """Enforce B-roll cap, non-ecommerce CTA hygiene, zero duplicate scenes, and <=58s cap."""
+    """Enforce coherent B-roll, non-ecommerce CTA hygiene, crisp Bangla pacing, and MAX_REEL_SECONDS."""
     max_broll = max(2, int(len(script.scenes) * 0.45))
     broll_count = 0
     total_dur = 0.0
     seen_heads: set[str] = set()
-    alt_templates = ["news_headline_card", "comparison_split_card", "code_diff_card", "metric_counter_card"]
+    alt_templates = ["news_headline_card", "comparison_split_card", "metric_counter_card"]
+    if allow_code_template:
+        alt_templates.append("code_diff_card")
     prev_tpl = ""
 
     for idx, scene in enumerate(script.scenes, start=1):
         scene.order_no = idx
+        # Prevent sluggish stretched TTS vowels from repetitive '...' ellipses
+        scene.narration_text = re.sub(r"\.{2,}", ",", scene.narration_text)
+        scene.narration_text = re.sub(r"\s+", " ", scene.narration_text).strip()
+        if script.language == "bn":
+            scene.narration_text = re.sub(r"(?:প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?)", "প্রযুক্তি রিলস", scene.narration_text)
+            scene.narration_text = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "120 হার্জ", scene.narration_text)
+            scene.on_screen_headline = re.sub(r"[\u0400-\u04FF]+", "", scene.on_screen_headline).strip()
+            scene.on_screen_subtext = re.sub(r"[\u0400-\u04FF]+", "", scene.on_screen_subtext).strip()
+
         if not has_product and scene.template_type in {
             "product_showcase_card",
             "viral_hook_banner",
             "viral_hook_pill",
         }:
             scene.template_type = "hook_title_card" if idx == 1 else "news_headline_card"  # type: ignore[assignment]
+
+        if not allow_code_template and scene.template_type == "code_diff_card":
+            scene.template_type = "news_headline_card" if idx % 2 == 0 else "comparison_split_card"  # type: ignore[assignment]
 
         if 1 < idx < len(script.scenes) and scene.template_type == prev_tpl:
             for alt in alt_templates:
@@ -618,54 +679,54 @@ def generate_script_for_topic(
     genre = _infer_genre(str(topic.get("title") or ""), str(topic.get("raw_text") or ""), genre)
     hot_hooks = [r["phrase"] for r in analytics_db.top_hook_candidates(limit=12)]
     studio = get_studio_name()
+    arc_key, arc_guide = _select_story_arc(str(topic.get("title") or ""), str(topic.get("raw_text") or ""), genre)
+    allow_code_tpl = arc_key == "ai_dev_release" or genre == "tutorial"
 
     if lang == "bn":
         lang_instruction = (
-            "Write narration_text like a real, charismatic Bangladeshi tech & gadget YouTuber explaining complete news to friends on mic "
-            "(everyday Dhaka conversational Bangla: 'আচ্ছা দেখেন...', 'সবচেয়ে অবাক করা ব্যাপার হলো...', 'কিন্তু এখানে একটা টুইস্ট আছে...'). "
-            "Cover EVERY critical detail from the news article cleanly: product/model name, concrete specs, numbers/prices, real-world use, pros & caveats. "
-            "CRITICAL FACTUAL PRECISION: Preserve every number, measurement, and unit faithfully (e.g., write '120Hz', '233 গ্রাম', '6.8 ইঞ্চি', '5000mAh', '$999' as digits+units; NEVER distort '233g' into '২৩ গ্রাম' or '120Hz' into 'বারো হাজার্জ্ব'). "
-            f"BRANDING RULE: Mention only '{studio}' or say 'কমেন্টে আপনার মতামত জানান আর ফলো ও সাবস্ক্রাইব করুন' — NEVER invent third-party YouTube channel names. "
-            "Use natural commas and occasional ellipses (...) for authentic human breathing pauses so it sounds 100% real and never like a stiff newsreader. "
-            "Avoid awkward Bangla phonetic jargon — blend familiar English tech/gadget words cleanly alongside natural Bangla explanations."
+            "Write narration_text like a crisp, smart Bangladeshi tech creator speaking clearly into a studio mic "
+            "(everyday natural Dhaka Bengali at brisk pace — smooth sentences connected by commas and periods, NEVER overuse '...' ellipses or slow theatrical drag). "
+            "CONTINUOUS STORYTELLING RULE: Every scene MUST connect directly to the previous scene using natural cause-and-effect bridges "
+            "('এরপরই ঘটে...', 'কিন্তু এর পেছনের কারণটা...', 'বাস্তবে এর মানে কী দাঁড়ায়?'). NEVER sound like disconnected bullet points, and NEVER repeat the same starter phrase across scenes! "
+            "100% BANGLA ON-SCREEN CARDS: Write EVERY `on_screen_headline` (3-6 punchy Bangla words) and `on_screen_subtext` (2-3 crisp Bangla fact fragments separated by ', ') in BANGLA "
+            "(keep short unit/product identifiers like `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP` intact; NEVER write all-English card headlines or subtexts under Bangla narration!). "
+            "FACTUAL CLARITY: Preserve numbers & units cleanly (`120Hz`, `233 গ্রাম`, `5000mAh`, `$449`) and NEVER mention obscure executive/engineer names without explaining who they are. "
+            f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed — NEVER invent third-party channels or misspell 'প্রযুক্তি রিলস'."
         )
     else:
         lang_instruction = (
-            "Write conversational, expressive real-creator spoken English covering the COMPLETE news breakdown cleanly "
-            "(exact specs, pricing, numbers, real impact, pros/cons — never distort numbers) "
-            f"with natural contractions, curious hooks, and a direct viewer comment prompt for '{studio}'."
+            "Write crisp, connected creator narration telling ONE unified story (Scene N picks up smoothly from Scene N-1 with clear cause->effect continuity). "
+            "Preserve exact specs, pricing, numbers, and caveats cleanly with natural commas (avoid excessive '...' ellipses) and end with ONE specific debate question for comments."
         )
 
     raw_text_full = str(topic.get("raw_text") or "")
     raw_len = len(raw_text_full.split())
     target_scenes = scene_count or (7 if raw_len < 120 else 8)
+    tpl_choices = (
+        "hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card"
+        if allow_code_tpl
+        else "hook_title_card, news_headline_card, metric_counter_card, comparison_split_card, cta_outro_card (avoid code_diff_card unless code/CLI is genuinely shown)"
+    )
     prompt = (
-        f"Create a deep, helpful, engaging 45-74 second ({target_scenes}-scene) vertical Reel/Short covering ALL key details of this news/gadget topic.\n"
-        f"Genre: {genre}\n"
+        f"Create a deeply meaningful, tightly connected 45-72 second ({target_scenes}-scene) vertical Reel covering the complete core news & practical takeaway.\n"
+        f"Genre: {genre} | Topic Narrative Arc: {arc_key}\n"
+        f"{arc_guide}\n"
         f"Source: {topic['source']}\n"
         f"Title: {topic['title']}\n"
         f"Full Article Context & Specs:\n{raw_text_full[:3600]}\n"
-        f"Recommended Viral Angle: {topic.get('recommended_angle') or 'Complete practical breakdown'}\n"
+        f"Recommended Angle: {topic.get('recommended_angle') or 'Complete practical breakdown'}\n"
         f"Trending Hook Signals: {', '.join(hot_hooks)}\n\n"
         f"Rules:\n"
         f"1. {lang_instruction}\n"
-        f"2. TARGET LENGTH & DEPTH: Write ~125-185 natural spoken words total across {target_scenes} scenes so spoken audio lands cleanly in the 45-74 second sweet spot (must be >=40s and <=78s; cover almost all important article facts cleanly — NO shallow fluff!).\n"
-        f"3. Story Arc across scenes:\n"
-        f"   - Scene 1 (`hook_title_card`): Urgent/curious 1-2 line hook + key breakthrough claim.\n"
-        f"   - Scene 2 (`news_headline_card`): Exact announcement / what launched / why everyone is talking.\n"
-        f"   - Scene 3 (`code_diff_card` or `news_headline_card`): Core features, technology, or key specs breakdown.\n"
-        f"   - Scene 4 (`metric_counter_card`): Concrete verified numbers (battery/chip/price/benchmarks/limits from article).\n"
-        f"   - Scene 5 (`comparison_split_card`): Old vs New / Honest Pros & Limitations.\n"
-        f"   - Scene 6+ (`news_headline_card`): Who benefits most (creators/buyers/devs) & practical insight.\n"
-        f"   - Final Scene (`cta_outro_card`): Clear verdict + ONE specific debate-worthy question about THIS news inviting viewer comments + follow invite.\n"
-        f"4. Set concise punchy `on_screen_headline` (<=6 words) and concrete comma-separated specs/metrics/facts in `on_screen_subtext` (avoid generic filler!). NEVER write 'Part 1' or '01/08'.\n"
-        f"5. Vary `emotion` naturally across scenes (excited on hook/reveal, warm/neutral on specs, suspense on caveats) so vocal delivery shines.\n"
-        f"6. Set `use_broll=true` on 2-3 visual showcase scenes with crisp 2-4 word English photo queries matching the hardware/device/scene (zero logos/watermarks).\n"
+        f"2. TARGET LENGTH & DEPTH: ~130-185 brisk spoken words total across {target_scenes} scenes (45-72s spoken audio; helpful, easy to follow, zero fluff or random filler clauses).\n"
+        f"3. TEMPLATE MATCHING: Choose `template_type` from {tpl_choices} organically per scene so layouts serve THIS topic (Scene 1=`hook_title_card`, Final Scene=`cta_outro_card` with a topic-specific viewer comment question).\n"
+        f"4. VISUAL COHESION: Set `use_broll=true` on 4-6 scenes with specific 2-4 word concrete English visual/object photo subjects matching what the speaker says right then (zero text/logos/code screenshots).\n"
+        f"5. Vary `emotion` naturally (`excited`, `warm`, `neutral`, `suspense`) — reserve `sad` strictly for genuinely tragic human moments."
     )
     ollama_schema_hint = (
         f"Return strict JSON object with keys: title, language ('bn'|'en'), hook, seo_description, "
         f"hashtags (array of 3-6 tags starting with #), scenes (array of {target_scenes} objects with order_no, duration_sec 4.5..10.5, "
-        "narration_text (~18-28 words each covering real facts), on_screen_headline, on_screen_subtext (real specs/bullets), template_type, visual_prompt, use_broll bool, "
+        "narration_text (~18-26 words each connecting seamlessly), on_screen_headline (3-6 words in target language), on_screen_subtext (2-3 factual highlights in target language separated by comma), template_type, visual_prompt, use_broll bool, "
         "motion in ['zoom_in_slow','zoom_in_fast','pan_up','slide_left','pulse_glow','static_clean'], "
         "emotion in ['neutral','excited','warm','sad','angry','loud','suspense'])."
     )
@@ -689,7 +750,7 @@ def generate_script_for_topic(
     if script is None:
         script = _fallback_script(topic, lang)
 
-    script = _enforce_safety_constraints(script)
+    script = _enforce_safety_constraints(script, has_product=False, allow_code_template=allow_code_tpl)
     return _persist_script(int(topic["id"]), script, genre, used_provider, visual_style=resolved_style)
 
 
@@ -799,10 +860,10 @@ def generate_custom_script(
         f"Requirements:\n"
         f"1. {style_guide}\n"
         f"{preservation_rule}"
-        f"3. Dynamically pacing across {target_scenes} scenes (allowed 4-8 scenes, total duration 35-55s, strictly under 58s).\n"
-        f"4. {template_hint} NEVER use product_showcase_card or say 'Order Now' / 'অর্ডার করুন'.\n"
-        f"5. Scene 1 MUST be hook_title_card (use_broll=false); final scene MUST be cta_outro_card (follow/subscribe/comment CTA).\n"
-        f"6. Set use_broll=true on 2-3 middle scenes so photorealistic visuals blend dynamically across every cut.\n"
+        f"3. Dynamically paced across {target_scenes} scenes (40-72s sweet spot, strictly under {max(40, get_runtime_int('MAX_REEL_SECONDS', settings.max_reel_seconds))}s) with seamless narrative connection from Scene 1 to final scene.\n"
+        f"4. {template_hint} Write on_screen_headline & on_screen_subtext strictly in language={language}. NEVER use product_showcase_card or say 'Order Now' / 'অর্ডার করুন'.\n"
+        f"5. Scene 1 MUST be hook_title_card; final scene MUST be cta_outro_card (topic-specific question/verdict + follow/comment CTA).\n"
+        f"6. Set use_broll=true on 3-5 scenes so real photographic/motion visuals match every story beat dynamically.\n"
         f"7. Pick a fitting emotion per scene (excited, suspense, sad, angry, loud, warm, neutral) matching the story beat.\n"
         f"8. visual_prompt must be vivid realistic English cinematography/photo descriptions with zero logos or watermarks.\n"
     )

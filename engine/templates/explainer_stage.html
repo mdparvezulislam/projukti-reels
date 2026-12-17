@@ -76,6 +76,96 @@
     background: {% if transparent_hud %}transparent{% else %}radial-gradient(ellipse 96% 62% at 50% 34%, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%){% endif %};
   }
 
+  /* Visual-Pack Art Direction Themes — ensures EVERY topic world looks visually distinct */
+  .pack-keynote_editorial .glass-panel {
+    background: rgba(12, 15, 22, 0.78);
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.56);
+  }
+  .pack-keynote_editorial .spark { display: none; }
+  .pack-keynote_editorial .brand-name { letter-spacing: 0.18em; font-size: 22px; }
+
+  .pack-breaking_incident .glass-panel {
+    background: rgba(20, 9, 13, 0.84);
+    border-radius: 10px;
+    border: 1.5px solid rgba(244, 63, 94, 0.42);
+    border-left: 8px solid var(--accent);
+  }
+  .pack-breaking_incident .kicker-pill {
+    border-radius: 6px;
+    background: rgba(225, 29, 72, 0.28);
+    border-color: rgba(251, 113, 133, 0.82);
+    color: #FFE4E6;
+  }
+
+  .pack-science_magazine .glass-panel {
+    background: rgba(6, 18, 22, 0.66);
+    border-radius: 26px;
+    border: 1px solid rgba(52, 211, 153, 0.34);
+  }
+  .pack-science_magazine .god-ray { opacity: 0.55; }
+
+  .pack-cinema_story .glass-panel {
+    background: rgba(18, 12, 8, 0.76);
+    border-radius: 30px;
+    border: 1px solid rgba(251, 191, 36, 0.34);
+  }
+  .pack-cinema_story .cinema-broll { filter: saturate(1.12) contrast(1.08) sepia(0.12) brightness(0.76); }
+
+  /* Full-Bleed Cinema Hero & Editorial Lower-Third (ZERO boxed card frame) */
+  .cinema-fullbleed-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 22px;
+    padding-bottom: 44px;
+  }
+  .fullbleed-eyebrow {
+    display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
+    padding: 9px 20px; border-radius: 999px;
+    background: rgba(6, 10, 18, 0.88); border: 1.5px solid var(--accent-border);
+    font-size: 22px; font-weight: 800; color: var(--accent);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  }
+  .fullbleed-title {
+    font-size: 72px; line-height: 1.15; font-weight: 800; color: #FFFFFF;
+    text-shadow: 0 6px 32px rgba(0, 0, 0, 0.96);
+  }
+  .fullbleed-sub {
+    font-size: 32px; line-height: 1.42; font-weight: 600; color: #E2E8F0;
+    border-left: 5px solid var(--accent); padding: 6px 0 6px 22px;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.92);
+  }
+  .fullbleed-tags { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+  .fullbleed-tag {
+    padding: 12px 22px; border-radius: 14px;
+    background: rgba(7, 11, 20, 0.84); border: 1px solid rgba(255, 255, 255, 0.20);
+    font-size: 25px; font-weight: 700; color: #F8FAFC;
+    backdrop-filter: blur(10px);
+  }
+
+  /* Asymmetric Hardware & Fact Bento Deck */
+  .spec-bento-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 20px;
+    padding-bottom: 42px;
+  }
+  .bento-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+  }
+  .bento-tile {
+    padding: 26px 26px; border-radius: 22px;
+    background: rgba(8, 13, 24, 0.84); border: 1.5px solid rgba(255, 255, 255, 0.14);
+    border-top: 4px solid var(--accent);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
+    display: flex; flex-direction: column; gap: 10px;
+    backdrop-filter: blur(16px);
+  }
+  .bento-tile.is-wide { grid-column: 1 / -1; }
+  .bento-idx {
+    font-family: 'ProjuktiMono', monospace; font-size: 20px; font-weight: 800; color: var(--accent);
+  }
+  .bento-txt { font-size: 29px; font-weight: 700; line-height: 1.35; color: #F8FAFC; }
+
   /* Full-bleed multi-shot motion photography layer */
   @keyframes bgShotA {
     0%   { opacity: 0.92; transform: scale(1.00) translate3d(0px, 0px, 0); }
@@ -112,9 +202,11 @@
     z-index: 2;
     pointer-events: none;
     background: {% if transparent_hud %}
-      linear-gradient(180deg, rgba(5, 7, 11, 0.80) 0%, rgba(5, 7, 11, 0.14) 24%, rgba(5, 7, 11, 0.22) 72%, rgba(5, 7, 11, 0.86) 100%)
+      linear-gradient(180deg, rgba(5, 7, 11, 0.78) 0%, rgba(5, 7, 11, 0.12) 26%, rgba(5, 7, 11, 0.24) 70%, rgba(5, 7, 11, 0.88) 100%)
+    {% elif stage.stage_mode in ['cinema_fullbleed', 'spec_bento'] %}
+      linear-gradient(180deg, rgba(5, 7, 11, 0.82) 0%, rgba(5, 7, 11, 0.22) 28%, rgba(5, 7, 11, 0.34) 56%, rgba(5, 7, 11, 0.90) 86%, rgba(5, 7, 11, 0.95) 100%)
     {% else %}
-      linear-gradient(180deg, rgba(5, 7, 11, 0.90) 0%, rgba(5, 7, 11, 0.62) 23%, rgba(5, 7, 11, 0.36) 50%, rgba(5, 7, 11, 0.66) 76%, rgba(5, 7, 11, 0.92) 100%)
+      linear-gradient(180deg, rgba(5, 7, 11, 0.88) 0%, rgba(5, 7, 11, 0.52) 25%, rgba(5, 7, 11, 0.32) 50%, rgba(5, 7, 11, 0.58) 76%, rgba(5, 7, 11, 0.90) 100%)
     {% endif %};
   }
 
@@ -638,7 +730,7 @@
 {% endmacro %}
 </head>
 <body>
-<div class="stage-canvas">
+<div class="stage-canvas pack-{{ stage.visual_pack or 'dev_blueprint' }} mode-{{ stage.stage_mode }}">
   {% if not transparent_hud %}
     {% if broll_image_uris and broll_image_uris|length > 1 %}
       <img class="cinema-broll shot-a" src="{{ broll_image_uris[0] }}" alt="" />
@@ -669,21 +761,68 @@
 
   <header class="brand-header">
     <span class="brand-name">{{ studio_name }}</span>
-    <span class="scene-chip"><span class="live-dot"></span>{{ stage.topic_badge }}</span>
+    {% if not stage.hide_header_pill %}
+      <span class="scene-chip"><span class="live-dot"></span>{{ stage.topic_badge }}</span>
+    {% endif %}
   </header>
 
   <main class="lower-stage">
     <div id="stage-camera-rig" class="stage-camera-rig">
-    {% if stage.stage_mode == 'hook_question' %}
+    {% if stage.stage_mode == 'cinema_fullbleed' %}
+      <div class="cinema-fullbleed-wrap">
+        <div class="fullbleed-eyebrow cue-item" data-cue="0"><span class="live-dot"></span>{{ stage.kicker_label }}</div>
+        <h1 class="fullbleed-title cue-item" data-cue="0">{{ stage.stage_title }}</h1>
+        <div class="accent-underline cue-item" data-cue="1"></div>
+        {% if stage.stage_subtext and stage.stage_subtext|lower != stage.stage_title|lower %}
+          <div class="fullbleed-sub cue-item" data-cue="1">{{ stage.stage_subtext }}</div>
+        {% elif stage.pills %}
+          <div class="fullbleed-tags primary-right-layer" id="primary-right-layer">
+            {% for p in stage.pills[:2] %}
+              <div class="fullbleed-tag cue-item" data-cue="{{ loop.index }}">{{ p }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+    {% elif stage.stage_mode == 'spec_bento' %}
+      <div class="spec-bento-wrap">
+        <div class="cue-item" data-cue="0"><span class="kicker-pill"><span class="live-dot"></span>{{ stage.kicker_label }}</span></div>
+        <div class="stage-heading cue-item" data-cue="0" style="font-size:52px;">{{ stage.stage_title }}</div>
+        <div class="bento-grid">
+          {% for p in stage.pills[:3] %}
+            <div class="bento-tile cue-item {{ 'is-wide' if loop.first and stage.pills[:3]|length == 3 else '' }}" data-cue="{{ loop.index0 }}">
+              <span class="bento-idx">0{{ loop.index }}</span>
+              <span class="bento-txt">{{ p }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+    {% elif stage.stage_mode == 'story_timeline' %}
+      <div class="circles-wrap story-timeline-wrap">
+        <div class="cue-item" data-cue="0"><span class="kicker-pill"><span class="live-dot"></span>{{ stage.kicker_label }}</span></div>
+        <div class="stage-heading cue-item" data-cue="0" style="font-size:50px;">{{ stage.stage_title }}</div>
+        <div class="circles-bar-stage">
+          <div id="circles-beam" class="circles-beam"></div>
+          {% for p in stage.pills[:3] %}
+            <div class="c-node cue-item" data-cue="{{ loop.index0 }}" data-node="{{ loop.index }}">
+              <div class="c-num">{{ stage.circle_labels[loop.index0] if loop.index0 < (stage.circle_labels|length) else loop.index }}</div>
+              <div class="glass-panel c-pill">{{ p }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+    {% elif stage.stage_mode == 'hook_question' %}
       <div class="cinema-hook-wrap">
         <div class="cue-item" data-cue="0"><span class="kicker-pill"><span class="live-dot"></span>{{ stage.topic_badge }}</span></div>
         <h1 class="hook-hero-title cue-item" data-cue="0">{{ stage.stage_title }}</h1>
         <div class="accent-underline cue-item" data-cue="1"></div>
-        {% if stage.stage_subtext %}
+        {% if stage.stage_subtext and stage.stage_subtext|lower != stage.stage_title|lower %}
           <div class="glass-panel hook-insight-card cue-item" data-cue="1">{{ stage.stage_subtext }}</div>
         {% endif %}
         <div class="hook-chips-row primary-right-layer" id="primary-right-layer">
-          {% for p in stage.pills[:3] %}
+          {% for p in stage.pills[:2] %}
             <div class="gold-pill cue-item" data-cue="{{ [loop.index, 2]|min }}" style="font-size:25px;padding:14px 22px;border-radius:999px;">{{ p }}</div>
           {% endfor %}
         </div>
@@ -708,7 +847,7 @@
             <img src="{{ broll_image_uri }}" alt="" />
           {% endif %}
           <div class="media-window-hud">
-            <span class="kicker-pill"><span class="live-dot"></span>LIVE VISUAL</span>
+            <span class="kicker-pill"><span class="live-dot"></span>{{ stage.kicker_label }}</span>
           </div>
           <div class="media-corner-emblem">{{ stage.emblem_svg | safe }}</div>
         </div>
@@ -716,8 +855,8 @@
           <div class="stage-heading" style="font-size:46px;">{{ stage.stage_title }}</div>
           {% if stage.pills %}
             <div class="brief-pills">
-              {% for p in stage.pills[:3] %}
-                <div class="gold-pill cue-item" data-cue="{{ loop.index }}" style="font-size:28px;">{{ p }}</div>
+              {% for p in stage.pills[:2] %}
+                <div class="gold-pill cue-item" data-cue="{{ loop.index }}" style="font-size:27px;">{{ p }}</div>
               {% endfor %}
             </div>
           {% endif %}
@@ -726,12 +865,12 @@
 
     {% elif stage.stage_mode == 'code_terminal' %}
       <div class="terminal-stage-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">LIVE PIPELINE / SYSTEM</span></div>
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
         <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
         <div class="ide-window cue-item" data-cue="0">
           <div class="ide-topbar">
             <div class="ide-dots"><span style="background:#EF4444;"></span><span style="background:#F59E0B;"></span><span style="background:#22C55E;"></span></div>
-            <span style="font-family:'ProjuktiMono',monospace;font-size:22px;color:#94A3B8;">{{ stage.terminal_title | default('system_monitor.log') }}</span>
+            <span style="font-family:'ProjuktiMono',monospace;font-size:22px;color:#94A3B8;">{{ stage.terminal_title | default('system_trace.log') }}</span>
           </div>
           <div class="ide-body">
             {% for ln in stage.code_lines[:4] %}
@@ -746,7 +885,7 @@
 
     {% elif stage.stage_mode == 'metric_surge' %}
       <div id="metric-stage" class="metric-stage-wrap is-active">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">PERFORMANCE DATA</span></div>
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
         <div class="glass-panel metric-hero-box cue-item" data-cue="0">
           <div class="metric-top-row">
             <div class="gauge-ring">
@@ -757,33 +896,39 @@
               <span class="gauge-num">{{ stage.metric_value }}</span>
             </div>
             <div style="flex:1;display:flex;flex-direction:column;gap:14px;">
-              <div class="stage-heading" style="font-size:48px;">{{ stage.stage_title }}</div>
-              <div style="font-size:28px;color:#CBD5E1;line-height:1.35;">{{ stage.pills[0] if stage.pills else stage.stage_subtext }}</div>
+              <div class="stage-heading" style="font-size:46px;">{{ stage.stage_title }}</div>
+              {% if stage.stage_subtext and stage.stage_subtext|lower != stage.stage_title|lower %}
+                <div style="font-size:27px;color:#CBD5E1;line-height:1.35;">{{ stage.stage_subtext }}</div>
+              {% endif %}
             </div>
           </div>
-          <div class="bar-race">
-            <div class="cue-item" data-cue="1">
-              <div style="display:flex;justify-content:space-between;font-size:25px;color:#F8FAFC;font-weight:700;margin-bottom:8px;">
-                <span>{{ stage.pills[0] if stage.pills else 'Next-Gen' }}</span><span style="color:var(--accent);">{{ stage.metric_value }}</span>
+          {% if stage.pills %}
+            <div class="bar-race">
+              <div class="cue-item" data-cue="1">
+                <div style="display:flex;justify-content:space-between;font-size:25px;color:#F8FAFC;font-weight:700;margin-bottom:8px;">
+                  <span>{{ stage.pills[0] }}</span><span style="color:var(--accent);">{{ stage.metric_value }}</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill fast"></div></div>
               </div>
-              <div class="bar-track"><div class="bar-fill fast"></div></div>
+              {% if stage.pills|length > 1 and stage.pills[1] != stage.pills[0] %}
+                <div class="cue-item" data-cue="2">
+                  <div style="display:flex;justify-content:space-between;font-size:24px;color:#94A3B8;font-weight:600;margin-bottom:8px;">
+                    <span>{{ stage.pills[1] }}</span><span>{{ stage.compare_left_label }}</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill slow"></div></div>
+                </div>
+              {% endif %}
             </div>
-            <div class="cue-item" data-cue="2">
-              <div style="display:flex;justify-content:space-between;font-size:24px;color:#94A3B8;font-weight:600;margin-bottom:8px;">
-                <span>{{ stage.pills[1] if stage.pills|length > 1 else 'Legacy Method' }}</span><span>1.0x</span>
-              </div>
-              <div class="bar-track"><div class="bar-fill slow"></div></div>
-            </div>
-          </div>
+          {% endif %}
         </div>
       </div>
 
     {% elif stage.stage_mode == 'character_compare' %}
       <div class="compare-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">BEFORE vs AFTER</span></div>
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
         <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
         <div class="compare-panel is-old cue-item" data-cue="0">
-          <div style="font-family:'ProjuktiMono',monospace;font-size:22px;font-weight:800;color:#FDA4AF;letter-spacing:0.08em;">BEFORE</div>
+          <div style="font-size:22px;font-weight:800;color:#FDA4AF;letter-spacing:0.04em;">{{ stage.compare_left_label }}</div>
           <div style="font-size:34px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
         </div>
         <div class="compare-vs-row">
@@ -793,7 +938,7 @@
           <div id="compare-vs" class="compare-vs">VS</div>
         </div>
         <div id="primary-right-layer" class="compare-panel is-new primary-right-layer cue-item" data-cue="1">
-          <div style="font-family:'ProjuktiMono',monospace;font-size:22px;font-weight:800;color:#4ADE80;letter-spacing:0.08em;">NOW</div>
+          <div style="font-size:22px;font-weight:800;color:#4ADE80;letter-spacing:0.04em;">{{ stage.compare_right_label }}</div>
           <div style="font-size:36px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
         </div>
         <div id="holo-morph-panel" class="holo-morph-panel">
@@ -804,7 +949,7 @@
 
     {% elif stage.stage_mode == 'step_checklist' %}
       <div class="checklist-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">KEY TAKEAWAYS</span></div>
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
         <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
         {% for p in stage.pills[:4] %}
           <div class="check-row cue-item" data-cue="{{ loop.index0 }}" data-check-idx="{{ loop.index }}">
@@ -816,7 +961,7 @@
 
     {% elif stage.stage_mode == 'numbered_circles' %}
       <div class="circles-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">WORKFLOW FLOW</span></div>
+        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
         <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
         <div class="circles-bar-stage">
           <div id="circles-beam" class="circles-beam"></div>
@@ -849,7 +994,7 @@
     {% else %}
       <div class="cta-wrap">
         <div class="glass-panel cta-panel cue-item" data-cue="0">
-          <span class="kicker-pill" style="align-self:flex-start;"><span class="live-dot"></span>{{ studio_name }}</span>
+          <span class="kicker-pill" style="align-self:flex-start;"><span class="live-dot"></span>{{ stage.kicker_label }}</span>
           <div class="stage-heading" style="font-size:58px;">{{ stage.stage_title }}</div>
           {% if stage.pills %}
             <div style="display:flex;flex-direction:column;gap:14px;">
