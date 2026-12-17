@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     default_hashtags: str = "#Reels #Bangladesh #Viral #Offer"
 
     # Scraping & Feed Discovery (overridable via SQLite settings)
-    youtube_scrape_query: str = "tech news ai shorts"
+    youtube_scrape_query: str = "latest ai tech gadgets review update shorts"
     rss_feeds_json: str = ""
 
     # Defaults
@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     default_voice_en: str = "en-US-GuyNeural"
     default_gemini_voice: str = "voice_s96wfse3hn7k"
     default_visual_style: Literal["explainer_clone", "cinematic_cards"] = "explainer_clone"
-    max_reel_seconds: int = 58
+    max_reel_seconds: int = 78
     phash_max_distance: int = 6
 
     # Server & CORS

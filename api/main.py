@@ -256,6 +256,18 @@ def trigger_generate_script(req: GeneratePipelineRequest) -> dict[str, Any]:
     return {"status": "queued", "job_id": job_id}
 
 
+@app.post("/api/pipeline/auto-produce")
+def trigger_auto_produce_viral(req: GeneratePipelineRequest | None = None) -> dict[str, Any]:
+    """Queue end-to-end Scrape -> Gadget/News Rank -> Enrich -> 40-80s Reel Render -> QC."""
+    opts = req or GeneratePipelineRequest()
+    payload = opts.model_dump()
+    payload["topic_id"] = None
+    payload["auto_render"] = True
+    payload["auto_scrape"] = True
+    job_id = sqlite_store.create_job("auto_produce_viral", payload)
+    return {"status": "queued", "job_id": job_id}
+
+
 @app.post("/api/scripts/expand-brief")
 def api_expand_brief(req: ExpandBriefRequest) -> dict[str, str]:
     return expand_custom_brief(title=req.title, genre=req.genre, language=req.language)

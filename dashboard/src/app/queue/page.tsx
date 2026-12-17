@@ -378,10 +378,13 @@ export default function QueuePage() {
           tts_provider: customTts,
           voice: customVoice || undefined,
           auto_render: true,
+          auto_scrape: topicId ? false : true,
         }),
       });
       setNotice(
-        `Queued ${language.toUpperCase()} script + render pipeline (Job #${res.job_id ?? "—"}).`
+        topicId
+          ? `Queued ${language.toUpperCase()} 40-80s reel pipeline (Job #${res.job_id ?? "—"}).`
+          : `Auto-fetching latest viral tech & gadget news -> queued ${language.toUpperCase()} reel (Job #${res.job_id ?? "—"}).`
       );
       await loadAll();
     } catch (err) {
@@ -1376,19 +1379,21 @@ export default function QueuePage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="custom-scenes">Scene Count (Dynamic 4–8)</Label>
+                <Label htmlFor="custom-scenes">Scene Count (Dynamic 4–10 / 40–80s)</Label>
                 <select
                   id="custom-scenes"
                   value={customScenes}
                   onChange={(e) => setCustomScenes(Number(e.target.value))}
                   className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
                 >
-                  <option value={0}>Auto (AI Dynamic 5–8 Scenes)</option>
+                  <option value={0}>Auto (AI Dynamic 6–8 Scenes • 40–80s)</option>
                   <option value={4}>4 Scenes (Fast)</option>
                   <option value={5}>5 Scenes (Punchy)</option>
                   <option value={6}>6 Scenes (Balanced)</option>
-                  <option value={7}>7 Scenes (Detailed)</option>
-                  <option value={8}>8 Scenes (Full Story)</option>
+                  <option value={7}>7 Scenes (Full News 45–60s)</option>
+                  <option value={8}>8 Scenes (Deep Dive 55–72s)</option>
+                  <option value={9}>9 Scenes (Extended 65–78s)</option>
+                  <option value={10}>10 Scenes (Max Detail 70–80s)</option>
                 </select>
               </div>
 

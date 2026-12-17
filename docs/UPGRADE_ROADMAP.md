@@ -20,7 +20,16 @@ This document summarizes all **Voice Cloning**, **Dynamic Explainer Clone Visual
 | **Full-Frame Cinema Stage** (`engine/templates/explainer_stage.html`) | Removes `.tracker-card` (`শুরু/মূল নিয়ম/...`) completely in favor of a subtle `6px` top edge hairline, clean brand/topic chip (`y=34`), unobstructed karaoke band (`y=112..402`), and a spacious full-height `1260px` motion stage (`y=430..1690`) blending full-bleed Ken Burns dual-shot photography (`shot-a -> shot-b`), live typing IDE terminals, animated radial metric rings & bar races, split VS wipes, and selective expressive actor spotlights. |
 | **Fast Multi-Shot Stock & Editorial Cuts** (`engine/stock.py`, `engine/visuals.py`, `engine/render.py`) | Fast Wikimedia Commons 1200px thumb search + capped Openverse fallback (`4.5s` timeout) supplies distinct real photography per scene, while `render.py` cycles editorial FFmpeg `xfade` transitions (`smoothleft`, `dissolve`, `fadefast`, `smoothright`, `smoothup`). |
 | **Top Karaoke Captions** (`engine/captions.py`) | `style_mode="explainer_top"` renders 3–6 word clause-split Bangla phrases with crisp spoken white (`#F8FAFC`), active luminous gold (`#F6C851`), upcoming muted translucent pearl, and RMS energy pause-aware alignment (`_align_words_energy_aware`). |
-| **Dashboard & CLI** | Queue Custom Video + Topic Generation + Settings (`DEFAULT_VISUAL_STYLE` / `DEFAULT_TTS_PROVIDER` / `DEFAULT_GEMINI_VOICE`), plus `--style` flag in `scripts/run_pipeline.py`. |
+### C. Phase 9: Automated Viral Gadget/Tech News Discovery & `40–80s` Full-Detail Automation
+| Component | Details |
+|---|---|
+| **8 Verified Feeds + Full-Body Extraction** (`agent/scraper.py`) | Expands `DEFAULT_RSS_FEEDS` to `gsmarena`, `9to5mac`, `androidauthority`, `theverge`, `techcrunch`, `arstechnica`, `engadget`, and `hackernews`, capturing RSS `content:encoded` plus `fetch_full_article_context()` / `enrich_topic_with_article()` (`1,500–4,500` chars of verified specs, prices & benchmarks). |
+| **Gadget & Comment-Magnet Ranker** (`agent/ranker.py`) | Boosts consumer gadgets, smartphones, chip/battery breakthroughs, AI releases, and security alerts while downranking cryptic single-word or B2B noise. |
+| **40–80s Complete-Detail Reels** (`core/config.py`, `core/models.py`, `agent/script_gen.py`, `agent/qc_agent.py`) | Sets `MAX_REEL_SECONDS=78`, up to `10` scenes (`~45–75s`, `125–185` spoken words) covering hook, announcement, features/specs, numbers/pricing, honest pros/cons contrast, practical impact, and a comment-inviting debate CTA; QC validates cleanly up to `82s`. |
+| **One-Click & Scheduled Auto-Production** (`scripts/run_pipeline.py`, `api/main.py`, `api/worker.py`, `dashboard/src/app/queue/page.tsx`) | Adds `auto_produce_latest_reel()`, `--auto` CLI flag, `POST /api/pipeline/auto-produce`, `auto_scrape` freshness inside Queue `Auto Reel`, and optional `AUTO_PRODUCE_INTERVAL_HOURS` scheduler. |
+
+### D. Dashboard & CLI
+- Queue Custom Video + Automated Viral News Generation + Settings (`DEFAULT_VISUAL_STYLE` / `DEFAULT_TTS_PROVIDER` / `DEFAULT_GEMINI_VOICE` / `MAX_REEL_SECONDS` / `AUTO_PRODUCE_INTERVAL_HOURS`), plus `--auto` / `--style` flags in `scripts/run_pipeline.py`.
 
 ---
 

@@ -38,6 +38,7 @@ from engine.visuals import render_scene_visuals
 _ALL_JOB_TYPES: tuple[str, ...] = (
     "scrape_and_rank",
     "generate_script",
+    "auto_produce_viral",
     "generate_custom",
     "render_script",
     "auto_perfect_script",
@@ -161,6 +162,36 @@ class PipelineWorker:
                 sqlite_store.set_setting(slot_key, utcnow_iso(), is_secret=False)
                 sqlite_store.create_job("autopilot_run", {"rule_id": rule_id, "slot": slot})
 
+        interval_hours_raw = get_runtime_setting("AUTO_PRODUCE_INTERVAL_HOURS", "0").strip()
+        try:
+            interval_hours = float(interval_hours_raw)
+        except ValueError:
+            interval_hours = 0.0
+        if interval_hours > 0:
+            last_auto = sqlite_store.get_setting("LAST_AUTO_PRODUCE_TS", "")
+            due_auto = True
+            if last_auto:
+                try:
+                    elapsed_h = (datetime.now(UTC) - datetime.fromisoformat(last_auto)).total_seconds() / 3600.0
+                    due_auto = elapsed_h >= interval_hours
+                except Exception:
+                    due_auto = True
+            has_pending_auto = bool(
+                sqlite_store.query_one(
+                    "SELECT id FROM jobs WHERE job_type = 'auto_produce_viral' AND status IN ('queued', 'running')"
+                )
+            )
+            if due_auto and not has_pending_auto:
+                sqlite_store.set_setting("LAST_AUTO_PRODUCE_TS", datetime.now(UTC).isoformat(), is_secret=False)
+                sqlite_store.create_job(
+                    "auto_produce_viral",
+                    {
+                        "language": get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language) or "bn",
+                        "genre": "tech",
+                        "auto_render": True,
+                    },
+                )
+
     async def _loop(self) -> None:
         """Serial track: heavy jobs (renders, TTS, visuals, ingests) run one-at-a-time."""
         while not self._stop_event.is_set():
@@ -275,8 +306,27 @@ class PipelineWorker:
                 r_res = rank_pending_topics(limit=int(payload.get("limit", 15)))
                 sqlite_store.set_job_progress(job_id, 96, f"Ranked {len(r_res)} topics", f"Ranked {len(r_res)} topics")
 
-            elif jtype == "generate_script":
-                sqlite_store.set_job_progress(job_id, 8, "Selecting topic & generating AI storyboard")
+            elif jtype in {"generate_script", "auto_produce_viral"}:
+                wants_scrape = jtype == "auto_produce_viral" or (
+                    payload.get("topic_id") is None
+                    and (
+                        payload.get("auto_scrape") is True
+                        or int(
+                            (
+                                sqlite_store.query_one(
+                                    "SELECT COUNT(*) AS c FROM topics WHERE status IN ('ranked', 'new') AND (viral_score - copyright_risk) >= 60"
+                                )
+                                or {"c": 0}
+                            )["c"]
+                        )
+                        < 2
+                    )
+                )
+                if wants_scrape:
+                    sqlite_store.set_job_progress(job_id, 4, "Fetching latest viral gadget & tech news")
+                    run_all_scrapers(include_youtube=(jtype == "auto_produce_viral"))
+                    rank_pending_topics(limit=15)
+                sqlite_store.set_job_progress(job_id, 8, "Enriching full news specs & generating 40-80s storyboard")
                 res = generate_script_for_topic(
                     topic_id=payload.get("topic_id"),
                     language=payload.get("language", "bn"),
@@ -286,11 +336,11 @@ class PipelineWorker:
                 )
                 sqlite_store.set_job_progress(
                     job_id,
-                    15 if payload.get("auto_render") else 98,
+                    15 if payload.get("auto_render", True) else 98,
                     f"Script #{res['script_id']} ready ({res.get('scene_count', '?')} scenes)",
                     f"Generated script #{res['script_id']} via {res['provider']}",
                 )
-                if payload.get("auto_render"):
+                if payload.get("auto_render", True):
                     self._execute_render_stage(
                         job_id, int(res["script_id"]), payload, voice_start=16
                     )

@@ -256,10 +256,14 @@
   }
 
   .cue-item {
-    opacity: 0; transform: translateY(24px) scale(0.95);
-    transition: opacity 0.46s ease, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, background 0.35s ease;
+    opacity: 0;
+    transform: perspective(1200px) rotateX(6deg) translateY(24px) scale(0.95);
+    transition: opacity 0.46s ease, transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, background 0.35s ease;
   }
-  .cue-item.is-shown { opacity: 1; transform: translateY(0) scale(1); }
+  .cue-item.is-shown {
+    opacity: 1;
+    transform: perspective(1200px) rotateX(0deg) translateY(0) scale(1);
+  }
 
   .glass-panel {
     background: rgba(9, 14, 24, 0.78);
@@ -287,7 +291,8 @@
   }
   .gold-pill {
     background: rgba(10, 15, 25, 0.86); border: 1.5px solid var(--accent-border);
-    border-radius: 18px; padding: 18px 26px; font-size: 31px; font-weight: 700; color: #F8FAFC;
+    border-radius: 18px; padding: 15px 22px; font-size: 27px; font-weight: 700;
+    line-height: 1.32; color: #F8FAFC; word-break: break-word;
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
     backdrop-filter: blur(12px);
   }
@@ -307,7 +312,7 @@
     border-left: 6px solid var(--accent);
     font-size: 34px; line-height: 1.44; font-weight: 600; color: #E2E8F0;
   }
-  .hook-chips-row { display: flex; flex-direction: column; gap: 16px; }
+  .hook-chips-row { display: flex; flex-wrap: wrap; gap: 14px; }
   .wave-row { display: flex; align-items: flex-end; gap: 9px; height: 42px; margin-top: 6px; }
   .w-bar {
     width: 8px; height: 38px; border-radius: 999px; background: var(--accent);
@@ -391,8 +396,8 @@
     display: flex; align-items: center; justify-content: center;
   }
   .gauge-num {
-    font-size: 66px; font-weight: 800; color: var(--accent);
-    text-shadow: 0 0 28px var(--accent-soft);
+    font-size: 54px; font-weight: 800; color: var(--accent);
+    text-shadow: 0 0 28px var(--accent-soft); text-align: center;
   }
   .bar-race { display: flex; flex-direction: column; gap: 22px; }
   .bar-track {
@@ -671,8 +676,8 @@
           <div class="glass-panel hook-insight-card cue-item" data-cue="1">{{ stage.stage_subtext }}</div>
         {% endif %}
         <div class="hook-chips-row primary-right-layer" id="primary-right-layer">
-          {% for p in stage.pills[:2] %}
-            <div class="gold-pill cue-item" data-cue="{{ loop.index }}">{{ p }}</div>
+          {% for p in stage.pills[:3] %}
+            <div class="gold-pill cue-item" data-cue="{{ [loop.index, 2]|min }}" style="font-size:25px;padding:14px 22px;border-radius:999px;">{{ p }}</div>
           {% endfor %}
         </div>
         <div class="wave-row">
@@ -730,9 +735,6 @@
             {% endfor %}
           </div>
         </div>
-        {% if stage.pills %}
-          <div class="gold-pill cue-item" data-cue="2" style="font-size:28px;">{{ stage.pills[0] }}</div>
-        {% endif %}
       </div>
 
     {% elif stage.stage_mode == 'metric_surge' %}
@@ -954,7 +956,7 @@
     if (startTs === null) startTs = now;
     const elapsedSec = (now - startTs) / 1000.0;
     applyStageAtTime(elapsedSec);
-    if (elapsedSec < 24.0) requestAnimationFrame(tick);
+    if (elapsedSec < 32.0) requestAnimationFrame(tick);
   }
 
   document.fonts.ready.then(() => {

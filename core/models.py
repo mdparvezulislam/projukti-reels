@@ -63,7 +63,7 @@ class SceneDraft(BaseModel):
         min_length=2, max_length=90, description="Short punchy display headline for template card."
     )
     on_screen_subtext: str = Field(
-        default="", max_length=180, description="Supporting metric, code snippet, or bullet."
+        default="", max_length=240, description="Supporting metric, code snippet, specs, or bullet details."
     )
     template_type: TemplateType = Field(description="Visual template layout for this scene.")
     visual_prompt: str = Field(
@@ -90,7 +90,7 @@ class GeneratedScript(BaseModel):
         min_length=10, max_length=1000, description="Short description with #Shorts and hashtags."
     )
     hashtags: list[str] = Field(min_length=3, max_length=8)
-    scenes: list[SceneDraft] = Field(min_length=2, max_length=8)
+    scenes: list[SceneDraft] = Field(min_length=2, max_length=10)
 
 
 class TopicScore(BaseModel):
@@ -129,11 +129,12 @@ class GeneratePipelineRequest(BaseModel):
     topic_id: int | None = None
     language: Literal["bn", "en"] = "bn"
     genre: Literal["tech", "story", "news", "tutorial"] = "tech"
-    scene_count: int | None = Field(default=None, ge=4, le=8)
+    scene_count: int | None = Field(default=None, ge=4, le=10)
     visual_style: VisualStyle | None = None
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None
     auto_render: bool = True
+    auto_scrape: bool | None = None
 
 
 class CustomScriptRequest(BaseModel):
@@ -143,7 +144,7 @@ class CustomScriptRequest(BaseModel):
     details: str = Field(default="", max_length=12000)
     genre: Literal["tech", "story", "news", "tutorial"] = "story"
     language: Literal["bn", "en"] = "bn"
-    scene_count: int | None = Field(default=None, ge=4, le=8)
+    scene_count: int | None = Field(default=None, ge=4, le=10)
     visual_style: VisualStyle | None = None
     input_mode: Literal["brief", "full_script"] = "brief"
     ai_engine: Literal["auto", "ollama", "gemini"] = "auto"

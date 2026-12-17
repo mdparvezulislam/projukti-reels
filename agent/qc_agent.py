@@ -162,8 +162,8 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
         tech_issues.append("Video resolution is not 1080x1920.")
     if not a_stream:
         tech_issues.append("Audio stream missing.")
-    if dur <= 1.0 or dur > 60.0:
-        tech_issues.append(f"Duration {dur:.1f}s outside Shorts 1-60s safe range.")
+    if dur <= 1.0 or dur > 82.0:
+        tech_issues.append(f"Duration {dur:.1f}s outside 1-82s Reels safe range.")
 
     # 2. Sample frames & pHash duplicate guard
     frames_dir = mp4_path.parent / "qc_frames"

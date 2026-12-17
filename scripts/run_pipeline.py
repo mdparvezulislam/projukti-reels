@@ -69,8 +69,40 @@ def produce_full_reel(
     }
 
 
+def auto_produce_latest_reel(
+    language: Literal["bn", "en"] = "bn",
+    tts_provider: Literal["auto", "edge", "gemini"] | None = None,
+    voice: str | None = None,
+    visual_style: Literal["explainer_clone", "cinematic_cards"] | None = None,
+    scrape_fresh: bool = True,
+    include_youtube: bool = True,
+    auto_fix_retries: int = 1,
+) -> dict[str, Any]:
+    """One-shot automation: scrape fresh viral feeds -> rank gadgets/AI news -> enrich -> 40-80s reel."""
+    scrape_res: dict[str, Any] = {}
+    ranked_count = 0
+    if scrape_fresh:
+        scrape_res = run_all_scrapers(include_youtube=include_youtube)
+        ranked = rank_pending_topics(limit=20)
+        ranked_count = len(ranked)
+    produced = produce_full_reel(
+        topic_id=None,
+        language=language,
+        tts_provider=tts_provider,
+        voice=voice,
+        visual_style=visual_style,
+        auto_fix_retries=auto_fix_retries,
+    )
+    return {
+        "scrape": scrape_res,
+        "ranked_count": ranked_count,
+        "produce": produced,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Projukti Reels Pipeline CLI")
+    parser.add_argument("--auto", action="store_true", help="Full auto: scrape, rank, enrich, and produce 40-80s reel")
     parser.add_argument("--scrape", action="store_true", help="Run RSS/GitHub/YT scrapers")
     parser.add_argument("--rank", action="store_true", help="Rank pending topics")
     parser.add_argument("--produce", action="store_true", help="Produce full reel end-to-end")
@@ -84,6 +116,14 @@ def main() -> None:
     args = parser.parse_args()
 
     out: dict[str, Any] = {}
+    if args.auto:
+        out["auto_produce"] = auto_produce_latest_reel(
+            language=args.language,
+            visual_style=args.style,
+        )
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return
+
     if args.scrape:
         out["scrape"] = run_all_scrapers(include_youtube=True)
     if args.demo_seed:

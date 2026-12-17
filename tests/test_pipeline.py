@@ -42,7 +42,7 @@ def test_script_safety_enforces_70_30_and_duration_cap() -> None:
     scenes = [
         SceneDraft(
             order_no=i,
-            duration_sec=14.0,
+            duration_sec=16.0,
             narration_text="Testing long scene duration and broll ratio limits.",
             on_screen_headline=f"Scene {i}",
             template_type="news_headline_card",
@@ -64,7 +64,7 @@ def test_script_safety_enforces_70_30_and_duration_cap() -> None:
     total_dur = sum(s.duration_sec for s in enforced.scenes)
     assert enforced.scenes[0].use_broll is False
     assert broll_count <= 2
-    assert total_dur <= 58.5
+    assert 60.0 <= total_dur <= 78.5
     assert "#Shorts" in enforced.seo_description
 
 
@@ -1111,6 +1111,70 @@ def test_explainer_clone_director_captions_and_template(
     assert router_probe.is_tts_rate_limited() is False
     router_probe._tts_model_cooldowns["gemini-3.8-flash-lite-tts"] = 9e18
     assert router_probe.is_tts_rate_limited() is True
+
+
+def test_viral_gadget_ranker_enrichment_and_40_80s_pipeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent.ranker import _heuristic_score
+    from agent.scraper import DEFAULT_RSS_FEEDS, enrich_topic_with_article
+
+    assert len(DEFAULT_RSS_FEEDS) >= 8
+    feed_names = {name for name, _ in DEFAULT_RSS_FEEDS}
+    assert {"gsmarena", "9to5mac", "androidauthority", "theverge", "techcrunch"} <= feed_names
+
+    gadget_score, _, _ = _heuristic_score(
+        {
+            "source": "gsmarena",
+            "title": "OnePlus Turbo 7 official with 10,000mAh battery and Snapdragon price specs",
+            "raw_text": "Flagship phone battery launch review specs",
+        },
+        {"ai", "battery", "snapdragon"},
+    )
+    boring_score, _, _ = _heuristic_score(
+        {"source": "hackernews", "title": "Skydive", "raw_text": "Quarterly enterprise board member"},
+        {"ai", "battery", "snapdragon"},
+    )
+    assert gadget_score > boring_score + 20.0
+
+    test_store = SQLiteStore(tmp_path / "enrich.db")
+    monkeypatch.setattr("agent.scraper.sqlite_store", test_store)
+    monkeypatch.setattr("agent.scraper.analytics_db", DuckDBAnalytics(tmp_path / "enrich.duckdb"))
+
+    class _FakeResp:
+        status_code = 200
+        headers = {"content-type": "text/html; charset=utf-8"}
+        text = (
+            "<html><head><meta name='description' content='Flagship phone specs summary with 10000mAh cell.'></head>"
+            "<body><nav>Menu</nav><article>"
+            "<p>OnePlus unveiled the Turbo 7 featuring a massive 10,000mAh silicon-carbon battery and 100W fast charging.</p>"
+            "<p>Pricing starts around $449 with Snapdragon 8 series performance, 144Hz OLED display, and dual 50MP cameras.</p>"
+            "</article></body></html>"
+        )
+
+    class _FakeClient:
+        def __init__(self, *a, **kw):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url: str):
+            return _FakeResp()
+
+    monkeypatch.setattr("agent.scraper.httpx.Client", _FakeClient)
+    tid = test_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) VALUES (?, ?, ?, ?, 'new', ?)",
+        ("gsmarena", "OnePlus Turbo 7", "https://example.com/oneplus-7", "Short teaser", utcnow_iso()),
+    )
+    enriched = enrich_topic_with_article(tid, min_chars=700)
+    assert enriched["enriched"] is True
+    assert "10,000mAh silicon-carbon battery" in enriched["raw_text"]
+    assert "$449" in enriched["raw_text"]
+    assert "Menu" not in enriched["raw_text"]
 
 
 

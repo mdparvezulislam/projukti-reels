@@ -548,17 +548,17 @@ class ExplainerSceneStage(BaseModel):
     progress_pct: int = Field(ge=0, le=100)
     completed_steps: int = Field(ge=0, le=5)
     active_step: int = Field(ge=1, le=5)
-    stage_title: str = Field(default="", max_length=65)
-    pills: list[str] = Field(default_factory=list, max_length=4)
-    compare_left: str = Field(default="", max_length=32)
-    compare_right: str = Field(default="", max_length=32)
+    stage_title: str = Field(default="", max_length=90)
+    pills: list[str] = Field(default_factory=list, max_length=5)
+    compare_left: str = Field(default="", max_length=65)
+    compare_right: str = Field(default="", max_length=65)
 
 
 class ExplainerPlan(BaseModel):
-    topic_badge: str = Field(max_length=34, description="Short topic label shown top-left of central progress tracker.")
+    topic_badge: str = Field(max_length=38, description="Short topic label displayed in header badge.")
     character_style: Literal["tech_creator", "modern_explainer", "traditional_scholar"] = "modern_explainer"
     milestones: list[ExplainerMilestone] = Field(min_length=4, max_length=5)
-    scenes: list[ExplainerSceneStage] = Field(min_length=2, max_length=8)
+    scenes: list[ExplainerSceneStage] = Field(min_length=2, max_length=10)
 
 
 def _infer_character_style(title: str, genre: str) -> str:
@@ -953,10 +953,10 @@ def direct_explainer_clone_scenes(
         headline = str(sc.get("on_screen_headline") or "").strip()
         subtext = str(sc.get("on_screen_subtext") or "").strip()
         raw_stage_title = headline or (ai_s.stage_title.strip() if ai_s else "") or subtext
-        stage_title = _clean_stage_text(raw_stage_title, 48, language)
+        stage_title = _clean_stage_text(raw_stage_title, 68, language)
 
         pills: list[str] = [
-            _clean_stage_text(p, 38, language) for p in (ai_s.pills if ai_s else []) if p and p.strip()
+            _clean_stage_text(p, 56, language) for p in (ai_s.pills if ai_s else []) if p and p.strip()
         ]
         pills = [p for p in pills if len(p) >= 2][:4]
         if language == "bn":
@@ -967,25 +967,26 @@ def direct_explainer_clone_scenes(
                 bn_first = [p for p in raw_parts if re.search(r"[\u0980-\u09FF]", p)]
                 if len(bn_first) >= 2:
                     raw_parts = bn_first
-            pills = [_clean_stage_text(p, 34, language) for p in raw_parts[:3]] or [_clean_stage_text(headline, 28, language) or clean_badge]
+            pills = [_clean_stage_text(p, 54, language) for p in raw_parts[:3]] or [_clean_stage_text(headline, 44, language) or clean_badge]
 
-        c_left = _clean_stage_text(ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else (pills[0] if pills else headline), 30, language)
-        c_right = _clean_stage_text(ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else (pills[1] if len(pills) > 1 else subtext), 30, language)
+        c_left = _clean_stage_text(ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else (pills[0] if pills else headline), 52, language)
+        c_right = _clean_stage_text(ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else (pills[1] if len(pills) > 1 else subtext), 52, language)
 
-        # Extract concrete metric readout for metric_surge mode and terminal lines for code_terminal
-        m_num = re.search(r"([\d০-৯]+(?:\.[\d০-৯]+)?\s*(?:x|×|%|গুণ|ms|fps|s)?)", f"{headline} {subtext} {sc.get('narration_text', '')}", re.IGNORECASE)
+        # Extract concrete metric readout for metric_surge mode and factual spec lines for code_terminal
+        m_num = re.search(
+            r"(\$?[\d০-৯]+(?:[.,][\d০-৯]+)*\s*(?:x|×|%|mAh|GB|TB|fps|ms|s|Hz|W|গুণ)?)",
+            f"{headline} {subtext} {sc.get('narration_text', '')}",
+            re.IGNORECASE,
+        )
         metric_val = m_num.group(1).strip() if (m_num and m_num.group(1).strip()) else ("২.৪x" if language == "bn" else "2.4x")
-        if len(metric_val) > 8:
-            metric_val = metric_val[:8]
+        if len(metric_val) > 10:
+            metric_val = metric_val[:10]
 
-        code_lines = [ln.strip() for ln in subtext.splitlines() if ln.strip()]
-        if len(code_lines) < 2:
-            code_lines = [
-                "$ studio --pipeline auto",
-                f"target: {_clean_stage_text(stage_title, 28, language)}",
-                f"status: {pills[0] if pills else 'ready'}",
-                f"output: {pills[1] if len(pills) > 1 else '1080x1920 verified'}",
-            ]
+        sub_parts = [ln.strip() for ln in re.split(r"[\n•;|]+|,\s+", subtext) if ln.strip()]
+        code_lines = sub_parts[:4] if len(sub_parts) >= 2 else [
+            _clean_stage_text(stage_title, 42, language),
+            *[_clean_stage_text(p, 46, language) for p in pills[:3]],
+        ]
 
         persisted_raw = str(sc.get("stage_data_json") or "").strip()
         persisted: dict[str, Any] = {}
@@ -1012,7 +1013,7 @@ def direct_explainer_clone_scenes(
             "completed_steps": int(persisted.get("completed_steps", completed)),
             "active_step": int(persisted.get("active_step", active_step)),
             "stage_title": str(persisted.get("stage_title") or stage_title),
-            "stage_subtext": _clean_stage_text(subtext, 95, language),
+            "stage_subtext": _clean_stage_text(subtext, 150, language),
             "pills": persisted.get("pills") or pills,
             "compare_left": str(persisted.get("compare_left") or c_left),
             "compare_right": str(persisted.get("compare_right") or c_right),

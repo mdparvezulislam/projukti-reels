@@ -37,7 +37,8 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("ENABLE_GEMINI_IMAGE", "Enable Gemini Nano Banana Images", "ai", options=("false", "true")),
     SettingFieldSpec("ENABLE_GEMINI_OMNI", "Enable Gemini Omni Video Hook", "ai", options=("false", "true")),
     SettingFieldSpec("ENABLE_LYRIA_BGM", "Enable Lyria Custom BGM", "ai", options=("false", "true")),
-    SettingFieldSpec("MAX_REEL_SECONDS", "Max Reel Duration (Seconds)", "ai", placeholder="58"),
+    SettingFieldSpec("MAX_REEL_SECONDS", "Max Reel Duration (Seconds)", "ai", placeholder="78"),
+    SettingFieldSpec("AUTO_PRODUCE_INTERVAL_HOURS", "Auto-Produce News Interval Hours (0=Manual)", "ai", placeholder="0"),
     SettingFieldSpec("PHASH_MAX_DISTANCE", "pHash Duplicate Guard Threshold", "ai", placeholder="6"),
     # Voice & Language
     SettingFieldSpec("DEFAULT_LANGUAGE", "Default Language", "voice", options=("bn", "en")),
@@ -74,7 +75,7 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("GEMINI_VIDEO_MODEL", "Video Clip Generation Model", "models", placeholder="gemini-omni-1.2-flash"),
     SettingFieldSpec("GEMINI_MUSIC_MODEL", "BGM Generation Model", "models", placeholder="lyria-3.5"),
     # Sources & Network
-    SettingFieldSpec("YOUTUBE_SCRAPE_QUERY", "YouTube Subtitle Mining Query", "sources", placeholder="tech news ai shorts"),
+    SettingFieldSpec("YOUTUBE_SCRAPE_QUERY", "YouTube Subtitle Mining Query", "sources", placeholder="latest ai tech gadgets review update shorts"),
     SettingFieldSpec(
         "RSS_FEEDS_JSON",
         "Custom RSS Feeds JSON ([[\"name\",\"url\"],...])",

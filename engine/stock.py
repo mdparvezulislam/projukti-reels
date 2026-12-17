@@ -208,9 +208,20 @@ def _fetch_open_stock_pack(
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
     collected: list[dict[str, Any]] = []
     seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
-    query_variants = [q for q in (search_q, " ".join(search_q.split()[:2])) if q.strip()]
-    if "computer technology" not in query_variants:
-        query_variants.append("computer technology")
+    bad_titles = (
+        "icon", "logo", "diagram", "chart", "flag", ".svg",
+        "fakulti", "faculty", "building", "campus", "universit", "school",
+        "street", "road", "parking", "sign", "facade", "plaza", "station",
+        "museum", "hospital", "map", "poster", "flyer", "wall",
+    )
+    query_variants = [
+        f"{search_q.split()[0]} Unsplash" if search_q.split() else "",
+        search_q,
+        " ".join(search_q.split()[:2]),
+        "coding Unsplash",
+        "computer technology",
+    ]
+    query_variants = [q for i, q in enumerate(query_variants) if q.strip() and q not in query_variants[:i]]
 
     with httpx.Client(timeout=4.5, headers=headers, follow_redirects=True) as client:
         # 1. Fast Wikimedia Commons bitmap search (~0.6s search + 1200px pre-scaled thumb download)
@@ -239,7 +250,7 @@ def _fetch_open_stock_pack(
                     if len(collected) >= max_images:
                         break
                     title_low = str(page.get("title") or "").lower()
-                    if any(bad in title_low for bad in ("icon", "logo", "diagram", "chart", "flag", ".svg")):
+                    if any(bad in title_low for bad in bad_titles):
                         continue
                     info = (page.get("imageinfo") or [{}])[0]
                     mime = str(info.get("mime") or "").lower()

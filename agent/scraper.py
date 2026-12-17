@@ -19,8 +19,13 @@ from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
 
 DEFAULT_RSS_FEEDS: list[tuple[str, str]] = [
+    ("gsmarena", "https://www.gsmarena.com/rss-news-reviews.php3"),
+    ("9to5mac", "https://9to5mac.com/feed/"),
+    ("androidauthority", "https://www.androidauthority.com/feed/"),
     ("theverge", "https://www.theverge.com/rss/index.xml"),
     ("techcrunch", "https://techcrunch.com/feed/"),
+    ("arstechnica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
+    ("engadget", "https://www.engadget.com/rss.xml"),
     ("hackernews", "https://hnrss.org/frontpage?count=20"),
 ]
 
@@ -45,11 +50,14 @@ def _get_rss_feeds() -> list[tuple[str, str]]:
     return DEFAULT_RSS_FEEDS
 
 HOOK_POWER_WORDS = {
-    "ai", "agent", "gemini", "claude", "openai", "apple", "m1", "mac", "free",
-    "open-source", "opensource", "fast", "secret", "warning", "stop", "new",
-    "release", "python", "local", "gpu", "llm", "benchmark", "hack", "trick",
-    "coding", "developer", "future", "model", "video", "automation", "faster",
-    "why", "how", "never", "best", "top", "2026", "breakthrough", "update",
+    "ai", "agent", "gemini", "claude", "openai", "chatgpt", "apple", "m1", "mac", "macbook",
+    "iphone", "ipad", "ios", "android", "samsung", "galaxy", "pixel", "oneplus", "xiaomi",
+    "gadget", "smartphone", "laptop", "chip", "snapdragon", "battery", "mah", "camera",
+    "free", "open-source", "opensource", "fast", "secret", "warning", "stop", "new",
+    "release", "launch", "official", "price", "specs", "review", "flagship", "ultra",
+    "python", "local", "gpu", "rtx", "llm", "benchmark", "hack", "trick", "security",
+    "breach", "coding", "developer", "future", "model", "video", "automation", "faster",
+    "why", "how", "never", "best", "top", "2026", "breakthrough", "update", "beta", "app",
 }
 
 STOPWORDS = {
@@ -65,6 +73,92 @@ def _strip_html(raw: str) -> str:
         return ""
     soup = BeautifulSoup(raw, "html.parser")
     return re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+
+
+def fetch_full_article_context(url: str, timeout: float = 8.0) -> str:
+    """Fetch clean main-body facts, specs & paragraphs from a tech news/gadget article URL."""
+    clean_url = (url or "").strip()
+    if not clean_url.startswith(("http://", "https://")):
+        return ""
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        )
+    }
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=True, headers=headers) as client:
+            resp = client.get(clean_url)
+            if resp.status_code >= 400 or "html" not in str(resp.headers.get("content-type", "text/html")).lower():
+                return ""
+            html_body = resp.text
+    except Exception:
+        return ""
+
+    soup = BeautifulSoup(html_body, "html.parser")
+    meta_desc = ""
+    for attr_name, attr_val in (("name", "description"), ("property", "og:description")):
+        tag = soup.find("meta", attrs={attr_name: attr_val})
+        if tag and tag.get("content"):
+            meta_desc = str(tag["content"]).strip()
+            break
+
+    for noise in soup(["script", "style", "nav", "header", "footer", "aside", "form", "noscript"]):
+        noise.decompose()
+
+    container = soup.find("article") or soup.find("main") or soup.body
+    if not container:
+        return meta_desc[:1200]
+
+    noise_phrases = (
+        "cookie policy",
+        "privacy policy",
+        "all rights reserved",
+        "sign up for",
+        "subscribe to our newsletter",
+        "advertisement",
+    )
+    chunks: list[str] = []
+    seen_txt: set[str] = set()
+    if meta_desc and len(meta_desc) >= 24:
+        chunks.append(meta_desc)
+        seen_txt.add(meta_desc.lower())
+
+    for node in container.find_all(["p", "li"]):
+        txt = re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
+        if len(txt) < 28 or txt.lower() in seen_txt:
+            continue
+        low = txt.lower()
+        if any(np in low for np in noise_phrases):
+            continue
+        seen_txt.add(low)
+        chunks.append(txt)
+        if sum(len(c) for c in chunks) >= 4500:
+            break
+
+    return "\n".join(chunks)[:4500].strip()
+
+
+def enrich_topic_with_article(topic_id: int, min_chars: int = 700) -> dict[str, Any]:
+    """Enrich an ingested topic row with full article facts so 40-80s scripts cite real details."""
+    topic = sqlite_store.query_one("SELECT * FROM topics WHERE id = ?", (topic_id,))
+    if not topic:
+        raise ValueError(f"Topic {topic_id} not found")
+    existing = str(topic.get("raw_text") or "").strip()
+    url = str(topic.get("url") or "").strip()
+    if len(existing) >= min_chars or not url.startswith(("http://", "https://")):
+        return {**topic, "enriched": False}
+
+    article_txt = fetch_full_article_context(url)
+    if not article_txt or len(article_txt) <= len(existing) + 120:
+        return {**topic, "enriched": False}
+
+    merged = f"{existing}\n\n{article_txt}".strip()[:4500] if existing else article_txt[:4500]
+    sqlite_store.execute("UPDATE topics SET raw_text = ? WHERE id = ?", (merged, topic_id))
+    words = extract_word_candidates(f"{topic.get('title', '')} {merged}", topic_id=topic_id)
+    if words:
+        analytics_db.insert_word_candidates(words)
+    return {**topic, "raw_text": merged, "enriched": True}
 
 
 def extract_word_candidates(
@@ -108,7 +202,12 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
             for entry in parsed.entries[:limit_per_feed]:
                 title = (entry.get("title") or "").strip()
                 link = (entry.get("link") or "").strip()
-                summary = _strip_html(entry.get("summary") or entry.get("description") or "")
+                raw_summary = entry.get("summary") or entry.get("description") or ""
+                if entry.get("content") and isinstance(entry.get("content"), list):
+                    encoded_val = str(entry["content"][0].get("value") or "")
+                    if len(encoded_val) > len(raw_summary):
+                        raw_summary = encoded_val
+                summary = _strip_html(raw_summary)
                 if not title or not link:
                     continue
 
@@ -121,7 +220,7 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
                     INSERT INTO topics (source, title, url, raw_text, status, created_at)
                     VALUES (?, ?, ?, ?, 'new', ?)
                     """,
-                    (source, title[:280], link, summary[:2500], utcnow_iso()),
+                    (source, title[:280], link, summary[:3500], utcnow_iso()),
                 )
                 inserted += 1
                 word_rows.extend(extract_word_candidates(f"{title} {summary}", topic_id=topic_id))
