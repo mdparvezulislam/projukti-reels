@@ -210,6 +210,7 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
                 prompt=(
                     "Inspect these 3 vertical reel frames and narration transcript.\n"
                     "Evaluate readability, safe-zone placement, and copyright safety.\n"
+                    "Note: Our own small centered top studio header 'Projukti Reels' and top captions above the progress card are intentional studio elements—do NOT set watermark_detected=true for 'Projukti Reels'.\n"
                     f"Transcript:\n{transcript}"
                 ),
                 image_paths=frames,

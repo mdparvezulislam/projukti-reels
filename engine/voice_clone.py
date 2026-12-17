@@ -24,7 +24,7 @@ def is_seed_vc_ready(target_wav: Path | None = None) -> bool:
 
 
 def _apply_broadcast_presence_eq(wav_path: Path) -> None:
-    """Apply reference-calibrated vocal EQ & crispness (~1.8 kHz presence, clean sub rolloff)."""
+    """Apply reference-calibrated vocal EQ & crispness (~210 Hz chest warmth, 1.6 kHz articulation, gentle 5.2 kHz de-ess)."""
     if not wav_path.exists():
         return
     tmp = wav_path.with_suffix(".pre_eq.wav")
@@ -35,7 +35,7 @@ def _apply_broadcast_presence_eq(wav_path: Path) -> None:
             "-i",
             str(wav_path),
             "-af",
-            "highpass=f=85,equalizer=f=1850:t=q:w=1.4:g=2.4,equalizer=f=220:t=q:w=1.2:g=1.0,acompressor=threshold=-17dB:ratio=2.3:attack=12:release=140,aresample=44100",
+            "volume=-2.5dB,highpass=f=75,equalizer=f=210:t=q:w=1.1:g=1.8,equalizer=f=1600:t=q:w=1.4:g=1.2,equalizer=f=5200:t=q:w=1.2:g=-1.5,acompressor=threshold=-16dB:ratio=2.4:attack=10:release=130,alimiter=limit=0.95,aresample=44100",
             "-c:a",
             "pcm_s16le",
             str(tmp),
@@ -52,16 +52,16 @@ def _apply_broadcast_presence_eq(wav_path: Path) -> None:
 def clone_scenes_with_seed_vc(
     items: list[dict[str, str]],
     target_wav: Path | None = None,
-    diffusion_steps: int = 16,
+    diffusion_steps: int = 18,
     cfg_rate: float = 0.72,
-    timeout_sec: int = 240,
+    timeout_sec: int = 300,
 ) -> bool:
     """Batch-convert source speech files into the reference speaker's voice once per model load.
 
     Each item maps ``{"source_wav": "...", "out_wav": "..."}``.
     Returns True if all items converted cleanly.
     """
-    ref = target_wav or (settings.assets_dir / "voices" / "ref_clone_clean.wav")
+    ref = (target_wav or (settings.assets_dir / "voices" / "ref_clone_clean.wav")).resolve()
     if not items or not is_seed_vc_ready(ref):
         return False
 
@@ -70,8 +70,8 @@ def clone_scenes_with_seed_vc(
     temp_sources: list[Path] = []
     try:
         for idx, it in enumerate(items):
-            src = Path(it["source_wav"])
-            dst = Path(it["out_wav"])
+            src = Path(it["source_wav"]).resolve()
+            dst = Path(it["out_wav"]).resolve()
             if not src.exists():
                 continue
             if src.suffix.lower() != ".wav":
@@ -119,6 +119,7 @@ def clone_scenes_with_seed_vc(
                 indent=2,
             )
 
+        eff_timeout = max(timeout_sec, 120 + len(prepared) * 90)
         try:
             with heavy_stage_lock:
                 res = subprocess.run(
@@ -132,7 +133,7 @@ def clone_scenes_with_seed_vc(
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=timeout_sec,
+                    timeout=eff_timeout,
                 )
         finally:
             job_path.unlink(missing_ok=True)

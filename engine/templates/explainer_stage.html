@@ -364,31 +364,43 @@
     margin: -15px auto 0;
   }
 
-  .rig-body { transform-origin: 145px 440px; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); animation: chestBreathe 3.2s ease-in-out infinite; }
-  .rig-head { transform-origin: 145px 155px; animation: headTalkNod 2.0s ease-in-out infinite; transition: transform 0.4s ease; }
+  .rig-body-pose { transform-origin: 145px 440px; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+  .rig-body { transform-origin: 145px 440px; animation: chestBreathe 3.2s ease-in-out infinite; }
+  .rig-head-pose { transform-origin: 145px 155px; transition: transform 0.4s ease; }
+  .rig-head { transform-origin: 145px 155px; animation: headTalkNod 2.0s ease-in-out infinite; }
   .rig-eye  { transform-origin: center; transform-box: fill-box; animation: blinkLoop 3.1s ease-in-out infinite; }
   .rig-brow { transition: transform 0.35s ease; transform-box: fill-box; transform-origin: center; }
-  .rig-arm-l { transform-origin: 98px 188px; animation: talkGestureL 1.8s ease-in-out infinite; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  .rig-arm-r { transform-origin: 192px 190px; animation: talkGestureR 1.45s ease-in-out infinite; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .rig-arm-l-pose { transform-origin: 98px 188px; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .rig-arm-l { transform-origin: 98px 188px; animation: talkGestureL 1.8s ease-in-out infinite; }
+  .rig-arm-r-pose { transform-origin: 192px 190px; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .rig-arm-r { transform-origin: 192px 190px; animation: talkGestureR 1.45s ease-in-out infinite; }
   .rig-forearm-r { transform-origin: 214px 238px; transition: transform 0.4s ease; }
   .rig-mouth { transform-origin: center; transform-box: fill-box; transition: rx 0.08s linear, ry 0.08s linear; }
 
   .pose-walk_enter { transform: translateX(-26px) scale(0.98); animation: walkBob 0.55s ease-in-out 2; }
-  .pose-point_up .rig-arm-r { transform: rotate(-108deg) translate(-8px, -18px); }
-  .pose-point_up .rig-head  { transform: rotate(-5deg); }
-  .pose-point_up .rig-brow  { transform: translateY(-4px); }
-  .pose-think_question .rig-head { transform: rotate(-7deg); }
-  .pose-think_question .rig-brow { transform: translateY(-5px) rotate(-6deg); }
-  .pose-present_right .rig-arm-r { transform: rotate(-58deg) translate(4px, -6px); }
-  .pose-present_right .rig-forearm-r { transform: rotate(-16deg); }
-  .pose-point_compare .rig-arm-r { transform: rotate(-66deg); }
-  .pose-point_compare .rig-arm-l { transform: rotate(32deg); }
-  .pose-focus_lean .rig-body { transform: skewX(-5deg) rotate(9deg) translateY(8px); }
-  .pose-focus_lean .rig-head { transform: rotate(6deg); }
-  .pose-focus_lean .rig-brow { transform: translateY(2px); }
-  .pose-celebrate .rig-arm-l { transform: rotate(122deg) translate(10px, -10px); }
-  .pose-celebrate .rig-arm-r { transform: rotate(-124deg) translate(-10px, -10px); }
-  .pose-celebrate .rig-body  { transform: translateY(-8px) scale(1.03); }
+  .pose-point_up .rig-arm-r-pose { transform: rotate(-112deg) translate(-6px, -14px); }
+  .pose-point_up .rig-arm-l-pose { transform: rotate(16deg); }
+  .pose-point_up .rig-head-pose  { transform: rotate(-5deg); }
+  .pose-point_up .rig-brow       { transform: translateY(-4px); }
+  .pose-think_question .rig-head-pose  { transform: rotate(-7deg); }
+  .pose-think_question .rig-arm-r-pose { transform: rotate(-88deg); }
+  .pose-think_question .rig-forearm-r  { transform: rotate(-64deg); }
+  .pose-think_question .rig-brow       { transform: translateY(-5px) rotate(-6deg); }
+  .pose-explain_gesture .rig-arm-r-pose { transform: rotate(-54deg) translate(2px, -4px); }
+  .pose-explain_gesture .rig-forearm-r  { transform: rotate(-28deg); }
+  .pose-explain_gesture .rig-arm-l-pose { transform: rotate(24deg); }
+  .pose-present_right .rig-arm-r-pose { transform: rotate(-68deg) translate(4px, -6px); }
+  .pose-present_right .rig-forearm-r  { transform: rotate(-18deg); }
+  .pose-present_right .rig-arm-l-pose { transform: rotate(14deg); }
+  .pose-point_compare .rig-arm-r-pose { transform: rotate(-72deg); }
+  .pose-point_compare .rig-arm-l-pose { transform: rotate(38deg); }
+  .pose-focus_lean .rig-body-pose { transform: skewX(-4deg) rotate(7deg) translateY(6px); }
+  .pose-focus_lean .rig-arm-r-pose { transform: rotate(-58deg); }
+  .pose-focus_lean .rig-head-pose { transform: rotate(5deg); }
+  .pose-focus_lean .rig-brow      { transform: translateY(2px); }
+  .pose-celebrate .rig-arm-l-pose { transform: rotate(126deg) translate(8px, -10px); }
+  .pose-celebrate .rig-arm-r-pose { transform: rotate(-128deg) translate(-8px, -10px); }
+  .pose-celebrate .rig-body-pose  { transform: translateY(-8px) scale(1.03); }
 
   /* Intra-Scene Morph Overlay (cross-fades right-side panel into Holographic Emblem mid-scene!) */
   .primary-right-layer {
@@ -571,11 +583,14 @@
       <path d="M96 426 H140 C144 440 140 450 126 450 H96 C88 450 86 436 96 426 Z" fill="{{ c_dk }}" stroke="{{ c_hi }}" stroke-width="2"/>
       <path d="M150 426 H196 C206 436 204 450 194 450 H164 C150 450 146 440 150 426 Z" fill="{{ c_dk }}" stroke="{{ c_hi }}" stroke-width="2"/>
 
+      <g class="rig-body-pose">
       <g class="rig-body">
         <!-- Left articulated arm -->
+        <g class="rig-arm-l-pose">
         <g class="rig-arm-l">
           <path d="M98 188 Q62 238 78 292" fill="none" stroke="{{ c_mid }}" stroke-width="24" stroke-linecap="round"/>
           <circle cx="78" cy="296" r="14" fill="{{ c_hi }}"/>
+        </g>
         </g>
 
         <!-- Sculpted Torso with lapels & studio chest emblem -->
@@ -584,6 +599,7 @@
         <circle cx="168" cy="222" r="5" fill="{{ c_hi }}" opacity="0.85"/>
 
         <!-- Right 2-segment articulated arm -->
+        <g class="rig-arm-r-pose">
         <g class="rig-arm-r">
           <path d="M192 190 L214 238" fill="none" stroke="{{ c_mid }}" stroke-width="24" stroke-linecap="round"/>
           <g class="rig-forearm-r">
@@ -591,9 +607,11 @@
             <circle cx="214" cy="297" r="14" fill="{{ c_hi }}"/>
           </g>
         </g>
+        </g>
 
         <!-- Neck & Expressive Face Rig 2.0 (Brows + Eyes + Audio Lip-Sync Mouth) -->
         <rect x="131" y="144" width="28" height="28" rx="10" fill="{{ c_mid }}"/>
+        <g class="rig-head-pose">
         <g class="rig-head">
           <circle cx="145" cy="96" r="56" fill="url(#head_{{ uid }})" stroke="rgba(255,255,255,0.28)" stroke-width="2.5"/>
           <!-- Brows -->
@@ -615,6 +633,8 @@
             <path d="M104 58 Q145 34 186 58" fill="none" stroke="{{ c_dk }}" stroke-width="8" stroke-linecap="round" opacity="0.45"/>
           {% endif %}
         </g>
+        </g>
+      </g>
       </g>
     </g>
   </svg>

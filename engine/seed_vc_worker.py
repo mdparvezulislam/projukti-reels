@@ -13,10 +13,23 @@ from typing import Any
 
 def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
     warnings.simplefilter("ignore")
-    os.chdir(seed_vc_dir)
-    os.environ.setdefault("HF_HUB_CACHE", str(seed_vc_dir / "checkpoints" / "hf_cache"))
+    payload: dict[str, Any] = json.loads(job_json_path.resolve().read_text(encoding="utf-8"))
+    target_path = Path(payload["target_wav"]).resolve()
+    items: list[dict[str, str]] = [
+        {
+            "source_wav": str(Path(it["source_wav"]).resolve()),
+            "out_wav": str(Path(it["out_wav"]).resolve()),
+        }
+        for it in payload["items"]
+    ]
+    diffusion_steps = int(payload.get("diffusion_steps", 20))
+    cfg_rate = float(payload.get("inference_cfg_rate", 0.72))
+    length_adjust = float(payload.get("length_adjust", 1.0))
+
+    os.chdir(seed_vc_dir.resolve())
+    os.environ.setdefault("HF_HUB_CACHE", str(seed_vc_dir.resolve() / "checkpoints" / "hf_cache"))
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
-    sys.path.insert(0, str(seed_vc_dir))
+    sys.path.insert(0, str(seed_vc_dir.resolve()))
 
     import librosa
     import numpy as np
@@ -29,13 +42,6 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
     from modules.audio import mel_spectrogram
     from modules.campplus.DTDNN import CAMPPlus
     from modules.commons import build_model, load_checkpoint, recursive_munch
-
-    payload: dict[str, Any] = json.loads(job_json_path.read_text(encoding="utf-8"))
-    target_path = Path(payload["target_wav"])
-    items: list[dict[str, str]] = payload["items"]
-    diffusion_steps = int(payload.get("diffusion_steps", 20))
-    cfg_rate = float(payload.get("inference_cfg_rate", 0.72))
-    length_adjust = float(payload.get("length_adjust", 1.0))
 
     if torch.cuda.is_available():
         device = torch.device("cuda")
@@ -136,7 +142,8 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
     to_mel = lambda x: mel_spectrogram(x, **mel_args)  # noqa: E731
 
     ref_np, _ = librosa.load(str(target_path), sr=sr)
-    ref_t = torch.tensor(ref_np[: sr * 24]).unsqueeze(0).float().to(device)
+    # 18s reference inside a 36s context window lets up to 18s scenes synthesize in a single pass
+    ref_t = torch.tensor(ref_np[: sr * 18]).unsqueeze(0).float().to(device)
     ref_16k = torchaudio.functional.resample(ref_t, sr, 16000)
     with torch.no_grad():
         s_ori = semantic_fn(ref_16k)
@@ -146,10 +153,10 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
         fbank2 = fbank2 - fbank2.mean(dim=0, keepdim=True)
         style2 = campplus(fbank2.unsqueeze(0))
         if use_44k_f0 and f0_fn is not None:
-            f0_ori = torch.from_numpy(f0_fn(ref_16k[0], thred=0.03)).to(device)[None]
+            f0_ori = torch.from_numpy(f0_fn(ref_16k[0], thred=0.03)).float().to(device)[None]
             voiced_log_f0_ori = torch.log(f0_ori[f0_ori > 1] + 1e-5)
-            median_log_f0_ori = torch.median(voiced_log_f0_ori)
-            std_log_f0_ori = torch.std(voiced_log_f0_ori)
+            median_log_f0_ori = torch.median(voiced_log_f0_ori) if voiced_log_f0_ori.numel() > 0 else None
+            std_log_f0_ori = torch.std(voiced_log_f0_ori) if voiced_log_f0_ori.numel() > 2 else None
         else:
             f0_ori = None
             median_log_f0_ori = None
@@ -157,7 +164,7 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
         prompt_cond, _, _, _, _ = model.length_regulator(s_ori, ylens=target2_len, n_quantizers=3, f0=f0_ori)
 
     hop_len = int(spec_p["hop_length"])
-    max_ctx = sr // hop_len * 30
+    max_ctx = sr // hop_len * 36
     overlap_frames = 16
     overlap_wave = overlap_frames * hop_len
     max_src_win = max_ctx - mel2.size(2)
@@ -184,15 +191,19 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
             mel = to_mel(src_t.float())
             t_lens = torch.LongTensor([int(mel.size(2) * length_adjust)]).to(device)
             if use_44k_f0 and f0_fn is not None and median_log_f0_ori is not None:
-                f0_alt = torch.from_numpy(f0_fn(src_16k[0], thred=0.03)).to(device)[None]
-                log_f0_alt = torch.log(f0_alt + 1e-5)
-                voiced_alt = log_f0_alt[f0_alt > 1]
-                med_alt = torch.median(voiced_alt)
-                std_alt = torch.clamp(torch.std(voiced_alt), min=0.05)
-                dyn_scale = float(torch.clamp(std_log_f0_ori / std_alt, min=0.95, max=1.35)) if std_log_f0_ori is not None else 1.0
-                shifted_log = log_f0_alt.clone()
-                shifted_log[f0_alt > 1] = ((log_f0_alt[f0_alt > 1] - med_alt) * dyn_scale) + median_log_f0_ori
-                shifted_f0 = torch.exp(shifted_log)
+                f0_alt = torch.from_numpy(f0_fn(src_16k[0], thred=0.03)).float().to(device)[None]
+                voiced_mask = f0_alt > 1
+                if int(voiced_mask.sum().item()) > 2:
+                    log_f0_alt = torch.log(f0_alt + 1e-5)
+                    voiced_alt = log_f0_alt[voiced_mask]
+                    med_alt = torch.median(voiced_alt)
+                    std_alt = torch.clamp(torch.std(voiced_alt), min=0.05)
+                    dyn_scale = float(torch.clamp(std_log_f0_ori / std_alt, min=0.95, max=1.35)) if std_log_f0_ori is not None else 1.0
+                    shifted_log = log_f0_alt.clone()
+                    shifted_log[voiced_mask] = ((voiced_alt - med_alt) * dyn_scale) + median_log_f0_ori
+                    shifted_f0 = torch.exp(shifted_log)
+                else:
+                    shifted_f0 = f0_alt
             else:
                 shifted_f0 = None
 
@@ -215,7 +226,7 @@ def _run_batch(job_json_path: Path, seed_vc_dir: Path) -> None:
                     inference_cfg_rate=cfg_rate,
                 )
                 vc_tgt = vc_tgt[:, :, mel2.size(-1) :]
-                vc_w = vocoder(vc_tgt.float()).squeeze()[None, :]
+                vc_w = vocoder(vc_tgt.float()).squeeze().reshape(1, -1)
                 if proc == 0:
                     if is_last:
                         chunks.append(vc_w[0].cpu().numpy())
