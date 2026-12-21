@@ -1304,5 +1304,32 @@ def test_blueprint_workbench_director_and_template(monkeypatch):
     assert "ESP32 PIN" in html
 
 
+def test_setup_daily_5_automation_endpoint(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+    from core.db import sqlite_store
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_auto5.db")
+    sqlite_store.init_schema()
+    sqlite_store.execute(
+        """
+        INSERT INTO destinations (name, dest_type, external_id, access_token, niche, language, daily_limit, default_cta, enabled, created_at)
+        VALUES ('My FB Page', 'facebook_page', '12345', 'tok', 'tech', 'bn', 5, '', 1, '2026-01-01T00:00:00Z'),
+               ('My YT Channel', 'youtube_channel', 'UC123', '', 'tech', 'bn', 5, '', 1, '2026-01-01T00:00:00Z')
+        """
+    )
+
+    client = TestClient(app)
+    resp = client.post("/api/automation/setup-daily-5", json={"daily_target": 5})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["ok"] is True
+    assert data["daily_target"] == 5
+    assert len(data["destination_ids"]) == 2
+    assert data["rule"]["slots_csv"] == "09:30,13:00,16:30,19:30,22:00"
+
+
+
 
 

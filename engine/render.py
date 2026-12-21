@@ -279,7 +279,7 @@ def render_script_video(
             scene_durations.append(dur)
             if idx > 0:
                 transition_offsets_ms.append(int(round(total_duration * 1000)))
-            if is_explainer and scene.get("stage_data_json"):
+            if (is_explainer or is_blueprint) and scene.get("stage_data_json"):
                 try:
                     st = json.loads(str(scene["stage_data_json"]))
                     for cue in st.get("sub_cues") or []:
@@ -354,7 +354,7 @@ def render_script_video(
                 )
             elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
                 is_webm = visual_src.suffix.lower() == ".webm"
-                if is_explainer and is_webm and not is_source_clip:
+                if (is_explainer or is_blueprint) and is_webm and not is_source_clip:
                     # Rock-steady 1:1 explainer HUD frame recorded for exact cue-synced duration
                     _run_ffmpeg(
                         [
@@ -429,7 +429,7 @@ def render_script_video(
 
             # Smoothly dissolve 0.14s Title Cover Poster -> Scene 1 Hero Hook (skipped in explainer_clone so Frame 0 matches top-caption HUD)
             poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
-            if order_no == 1 and not is_explainer and poster_png.exists():
+            if order_no == 1 and not (is_explainer or is_blueprint) and poster_png.exists():
                 poster_clip = clips_dir / "poster_intro.mp4"
                 clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
                 _run_ffmpeg(

@@ -151,6 +151,11 @@ def render_scene_visuals(
                     stage_payload=blueprint_plan[ono],
                     word_events=w_ev,
                 )
+                compact = {k: v for k, v in blueprint_plan[ono].items() if k != "emblem_svg"}
+                sqlite_store.execute(
+                    "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
+                    (json.dumps(compact, ensure_ascii=False), int(s_row["id"])),
+                )
     elif is_explainer_clone:
         explainer_plan = direct_explainer_clone_scenes(
             all_scenes,

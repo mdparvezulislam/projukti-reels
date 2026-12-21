@@ -159,11 +159,15 @@ class AIRouter:
         model: str | None = None,
         system_instruction: str | None = None,
     ) -> T:
-        """Call Gemini Interactions API with strict Pydantic JSON schema."""
+        """Call Gemini Interactions API with strict Pydantic JSON schema + resilient 503/429 fallback."""
         client = self._gemini_v1()
-        model_name = model or get_model("script")
-        kwargs: dict[str, Any] = {
-            "model": model_name,
+        primary = model or get_model("script")
+        candidates: list[str] = [primary]
+        for fb in (*get_model_chain("script"), "gemini-2.5-flash"):
+            if fb and fb not in candidates:
+                candidates.append(fb)
+
+        base_kwargs: dict[str, Any] = {
             "input": prompt,
             "response_format": {
                 "type": "text",
@@ -173,12 +177,31 @@ class AIRouter:
             "store": False,
         }
         if system_instruction:
-            kwargs["system_instruction"] = system_instruction
+            base_kwargs["system_instruction"] = system_instruction
 
-        interaction = client.interactions.create(**kwargs)
-        if not interaction.output_text:
-            raise RuntimeError(f"Empty structured response from {model_name}")
-        return schema_cls.model_validate_json(interaction.output_text)
+        last_exc: Exception | None = None
+        for model_name in candidates:
+            kwargs = {**base_kwargs, "model": model_name}
+            for attempt in range(2):
+                try:
+                    interaction = client.interactions.create(**kwargs)
+                    if not interaction.output_text:
+                        raise RuntimeError(f"Empty structured response from {model_name}")
+                    return schema_cls.model_validate_json(interaction.output_text)
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc).lower()
+                    transient = any(
+                        tok in msg for tok in ("503", "502", "500", "429", "unavailable", "high demand", "timeout")
+                    )
+                    if transient and attempt == 0:
+                        time.sleep(0.8)
+                        continue
+                    if not any(tok in msg for tok in ("503", "502", "500", "429", "404", "unavailable", "high demand", "not found")):
+                        raise
+                    break
+        assert last_exc is not None
+        raise last_exc
 
     def gemini_multimodal_structured(
         self,

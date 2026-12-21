@@ -252,17 +252,19 @@ def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> Ge
 
     if language == "bn":
         short_subj = smart_truncate(raw_title, 44)
+        spoken_words = re.sub(r"[….]+\s*$", "", short_subj).strip().split()
+        spoken_subj = " ".join(spoken_words) if spoken_words else title_clean
         return GeneratedScript(
             title=f"{smart_truncate(raw_title, 64)} #Shorts",
             language="bn",
-            hook=f"{short_subj} — পুরো ঘটনা আর আসল প্রভাব কী দাঁড়াচ্ছে?",
+            hook=f"{spoken_subj} — পুরো ঘটনা আর আসল প্রভাব কী দাঁড়াচ্ছে?",
             seo_description=f"{raw_title}\n\n#Shorts #TechBangla #AI #Gadgets #ProjuktiReels",
             hashtags=["#Shorts", "#TechBangla", "#AI", "#Gadgets", "#ProjuktiReels"],
             scenes=[
                 SceneDraft(
                     order_no=1,
                     duration_sec=6.0,
-                    narration_text=f"{short_subj} নিয়ে এখন টেক দুনিয়ায় সবচেয়ে বেশি আলোচনা হচ্ছে, আর এর পেছনের আসল কারণটা বেশ চমকপ্রদ।",
+                    narration_text=f"{spoken_subj} নিয়ে এখন টেক দুনিয়ায় সবচেয়ে বেশি আলোচনা হচ্ছে, আর এর পেছনের আসল কারণটা বেশ চমকপ্রদ।",
                     on_screen_headline=short_subj,
                     on_screen_subtext=fact_a,
                     template_type="hook_title_card",
@@ -455,7 +457,12 @@ def _enforce_safety_constraints(
         scene.narration_text = re.sub(r"\.{2,}", ",", scene.narration_text)
         scene.narration_text = re.sub(r"\s+", " ", scene.narration_text).strip()
         if script.language == "bn":
-            scene.narration_text = re.sub(r"(?:প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?)", "প্রযুক্তি রিলস", scene.narration_text)
+            scene.narration_text = re.sub(
+                r"(?:প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?|জিরো\s*স্টুডিও|Zero\s*Studio)",
+                "প্রযুক্তি রিলস",
+                scene.narration_text,
+                flags=re.IGNORECASE,
+            )
             scene.narration_text = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "120 হার্জ", scene.narration_text)
             scene.narration_text = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.narration_text).strip()
             scene.on_screen_headline = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.on_screen_headline).strip()
@@ -684,16 +691,25 @@ def generate_script_for_topic(
     allow_code_tpl = arc_key == "ai_dev_release" or genre == "tutorial"
 
     if lang == "bn":
-        lang_instruction = (
-            "Write narration_text like a crisp, smart Bangladeshi tech creator speaking clearly into a studio mic "
-            "(everyday natural Dhaka Bengali at brisk pace — smooth sentences connected by commas and periods, NEVER overuse '...' ellipses or slow theatrical drag). "
-            "CONTINUOUS STORYTELLING RULE: Every scene MUST connect directly to the previous scene using natural cause-and-effect bridges "
-            "('এরপরই ঘটে...', 'কিন্তু এর পেছনের কারণটা...', 'বাস্তবে এর মানে কী দাঁড়ায়?'). NEVER sound like disconnected bullet points, and NEVER repeat the same starter phrase across scenes! "
-            "100% BANGLA ON-SCREEN CARDS: Write EVERY `on_screen_headline` (3-6 punchy Bangla words) and `on_screen_subtext` (2-3 crisp Bangla fact fragments separated by ', ') in BANGLA "
-            "(keep short unit/product identifiers like `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP` intact; NEVER write all-English card headlines or subtexts under Bangla narration!). "
-            "FACTUAL CLARITY: Preserve numbers & units cleanly (`120Hz`, `233 গ্রাম`, `5000mAh`, `$449`) and NEVER mention obscure executive/engineer names without explaining who they are. "
-            f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed — NEVER invent third-party channels or misspell 'প্রযুক্তি রিলস'."
-        )
+        if resolved_style == "blueprint_workbench":
+            lang_instruction = (
+                "Write narration_text in fast-paced, energetic Bangladeshi tech-maker Banglish (Zero Studio style): "
+                "casual Dhaka Bengali paired naturally with exact English tech specs/components (e.g., ESP32, API, GPU, Latency, MOSFET, 120Hz, 40 mA). "
+                "Connect every scene causally (Hook -> Setup -> Bottleneck 'কিন্তু...' -> Fix/Mechanism -> Result -> CTA) at brisk rhythm without '...' drag. "
+                "Set on_screen_headline to crisp 2-4 word uppercase tech HUD tags ('ESP32 PIN', '40 mA MAX', 'API GATEWAY') and on_screen_subtext to contrasting spec metrics ('40 mA MAX vs ~1 A'). "
+                f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
+            )
+        else:
+            lang_instruction = (
+                "Write narration_text like a crisp, smart Bangladeshi tech creator speaking clearly into a studio mic "
+                "(everyday natural Dhaka Bengali at brisk pace — smooth sentences connected by commas and periods, NEVER overuse '...' ellipses or slow theatrical drag). "
+                "CONTINUOUS STORYTELLING RULE: Every scene MUST connect directly to the previous scene using natural cause-and-effect bridges "
+                "('এরপরই ঘটে...', 'কিন্তু এর পেছনের কারণটা...', 'বাস্তবে এর মানে কী দাঁড়ায়?'). NEVER sound like disconnected bullet points, and NEVER repeat the same starter phrase across scenes! "
+                "100% BANGLA ON-SCREEN CARDS: Write EVERY `on_screen_headline` (3-6 punchy Bangla words) and `on_screen_subtext` (2-3 crisp Bangla fact fragments separated by ', ') in BANGLA "
+                "(keep short unit/product identifiers like `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP` intact; NEVER write all-English card headlines or subtexts under Bangla narration!). "
+                "FACTUAL CLARITY: Preserve numbers & units cleanly (`120Hz`, `233 গ্রাম`, `5000mAh`, `$449`) and NEVER mention obscure executive/engineer names without explaining who they are. "
+                f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed — NEVER invent third-party channels or misspell 'প্রযুক্তি রিলস'."
+            )
     else:
         lang_instruction = (
             "Write crisp, connected creator narration telling ONE unified story (Scene N picks up smoothly from Scene N-1 with clear cause->effect continuity). "
@@ -813,13 +829,15 @@ def generate_custom_script(
         (title[:280], topic_url, details[:12000], f"Custom {genre} reel", utcnow_iso()),
     )
 
+    studio_brand = get_studio_name()
     if resolved_style == "blueprint_workbench" and not is_full_script:
         style_guide = (
-            "Write in a fast-paced, high-energy, casual Bangladeshi tech-maker explainer tone (Zero Studio style): "
-            "natural Dhaka Bangla mixed with crisp English technical terms (e.g., ESP32, API, GPU, Latency, MOSFET, Sensor), "
-            "structured as a tight causal 'how-it-works' breakdown (Hook -> Setup -> Bottleneck 'কিন্তু...' -> Fix/Mechanism -> Result -> CTA)."
+            f"Write in a fast-paced, high-energy, casual Bangladeshi tech-maker explainer tone (tech workbench visual breakdown style): "
+            f"natural Dhaka Bangla mixed with crisp English technical terms written cleanly (e.g., ESP32, MPU6050, API, GPU, Latency, MOSFET, PID, Sensor — NEVER awkwardly phonetically spelled in Bangla), "
+            f"structured as a tight causal 'how-it-works' breakdown (Hook -> Setup -> Bottleneck 'কিন্তু...' -> Fix/Mechanism -> Result -> CTA). "
+            f"NEVER mention 'Zero Studio' or any third-party channel name; in the final CTA sign off ONLY with '{studio_brand}'."
             if language == "bn"
-            else "Deliver a fast-paced, high-energy hands-on tech explainer (Zero Studio style) structured as a tight causal breakdown: Hook -> Setup -> Bottleneck -> Fix/Mechanism -> Result -> CTA."
+            else f"Deliver a fast-paced, high-energy hands-on tech explainer (workbench breakdown style) structured as a tight causal breakdown: Hook -> Setup -> Bottleneck -> Fix/Mechanism -> Result -> CTA. Never mention 'Zero Studio'; sign off ONLY as '{studio_brand}'."
         )
         template_hint = (
             "Use punchy uppercase technical HUD labels in on_screen_headline (e.g. 'ESP32 PIN', '40 mA MAX', 'MPU6050', 'PHONE = REMOTE') "
@@ -904,7 +922,10 @@ def generate_custom_script(
                     model=get_model("script"),
                 )
                 used_provider = get_model("script")
-            except Exception:
+            except Exception as exc:
+                import logging
+
+                logging.getLogger(__name__).warning("Custom script Gemini generation failed, falling back: %s", exc)
                 script = None
         if script is None and ai_engine == "auto":
             script = _ollama_custom_script(prompt, ollama_schema_hint)

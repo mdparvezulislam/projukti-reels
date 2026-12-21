@@ -1198,6 +1198,235 @@ def delete_destination(dest_id: int) -> dict[str, Any]:
     return {"deleted": True, "destination_id": dest_id}
 
 
+@app.get("/api/auth/youtube/start")
+def youtube_oauth_start(request: Request) -> dict[str, Any]:
+    """Generate a Google OAuth 2.0 URL for 1-click YouTube Shorts connection on localhost."""
+    secrets_path = get_runtime_setting(
+        "YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path
+    ).strip()
+    if not secrets_path or not Path(secrets_path).exists():
+        raise HTTPException(
+            status_code=400,
+            detail="Set YOUTUBE_CLIENT_SECRETS_PATH (client_secret.json) in Settings first.",
+        )
+    from google_auth_oauthlib.flow import Flow
+
+    callback_url = str(request.url_for("youtube_oauth_callback"))
+    flow = Flow.from_client_secrets_file(
+        secrets_path,
+        scopes=[
+            "https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly",
+        ],
+        redirect_uri=callback_url,
+    )
+    auth_url, state = flow.authorization_url(
+        access_type="offline",
+        include_granted_scopes="true",
+        prompt="consent",
+    )
+    sqlite_store.set_setting("YT_OAUTH_STATE", state, is_secret=True)
+    return {"auth_url": auth_url, "redirect_uri": callback_url}
+
+
+@app.get("/api/auth/youtube/callback")
+def youtube_oauth_callback(request: Request, code: str = "", state: str = "") -> RedirectResponse:
+    """Handle Google OAuth callback, save refresh_token, and auto-register YouTube destination."""
+    secrets_path = get_runtime_setting(
+        "YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path
+    ).strip()
+    if not secrets_path or not Path(secrets_path).exists():
+        raise HTTPException(status_code=400, detail="Missing YOUTUBE_CLIENT_SECRETS_PATH.")
+    if not code:
+        raise HTTPException(status_code=400, detail="Missing authorization code from Google.")
+
+    import httpx
+    from google_auth_oauthlib.flow import Flow
+
+    callback_url = str(request.url_for("youtube_oauth_callback"))
+    flow = Flow.from_client_secrets_file(
+        secrets_path,
+        scopes=[
+            "https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly",
+        ],
+        state=state or None,
+        redirect_uri=callback_url,
+    )
+    flow.fetch_token(code=code)
+    creds = flow.credentials
+    if creds.refresh_token:
+        sqlite_store.set_setting("YOUTUBE_REFRESH_TOKEN", creds.refresh_token, is_secret=True)
+
+    channel_id = "mine"
+    channel_name = "YouTube Channel"
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            ch = client.get(
+                "https://www.googleapis.com/youtube/v3/channels",
+                params={"part": "snippet", "mine": "true"},
+                headers={"Authorization": f"Bearer {creds.token}"},
+            )
+            if ch.status_code == 200:
+                items = ch.json().get("items") or []
+                if items:
+                    channel_id = str(items[0].get("id") or "mine")
+                    channel_name = str(items[0].get("snippet", {}).get("title") or "YouTube Channel")
+    except Exception:
+        pass
+
+    existing = sqlite_store.query_one(
+        "SELECT id FROM destinations WHERE dest_type = 'youtube_channel' AND external_id = ?",
+        (channel_id,),
+    )
+    if existing:
+        sqlite_store.execute(
+            "UPDATE destinations SET name = ?, enabled = 1 WHERE id = ?",
+            (channel_name, int(existing["id"])),
+        )
+    else:
+        sqlite_store.execute(
+            """
+            INSERT INTO destinations (
+                name, dest_type, external_id, access_token, niche, language,
+                daily_limit, default_cta, enabled, created_at
+            ) VALUES (?, 'youtube_channel', ?, '', 'tech', 'bn', 5, '', 1, ?)
+            """,
+            (channel_name, channel_id, utcnow_iso()),
+        )
+    return RedirectResponse(url="http://127.0.0.1:3000/commerce?tab=destinations&yt_connected=1")
+
+
+@app.post("/api/auth/facebook/exchange-token")
+def facebook_exchange_token(payload: dict[str, Any]) -> dict[str, Any]:
+    """Exchange a short-lived Meta User Token (or System User Token) for never-expiring Page Tokens."""
+    import httpx
+
+    app_id = str(payload.get("app_id") or "").strip()
+    app_secret = str(payload.get("app_secret") or "").strip()
+    short_token = str(payload.get("short_token") or "").strip()
+    version = get_runtime_setting("META_GRAPH_VERSION", settings.meta_graph_version) or "v27.0"
+    if not short_token:
+        raise HTTPException(status_code=400, detail="Provide a Meta User or System User Access Token.")
+
+    user_token = short_token
+    with httpx.Client(timeout=18.0) as client:
+        if app_id and app_secret:
+            ex = client.get(
+                f"https://graph.facebook.com/{version}/oauth/access_token",
+                params={
+                    "grant_type": "fb_exchange_token",
+                    "client_id": app_id,
+                    "client_secret": app_secret,
+                    "fb_exchange_token": short_token,
+                },
+            )
+            if ex.status_code >= 400:
+                raise HTTPException(status_code=400, detail=f"Token exchange failed: {ex.text[:240]}")
+            user_token = str(ex.json().get("access_token") or short_token)
+
+        pages_resp = client.get(
+            f"https://graph.facebook.com/{version}/me/accounts",
+            params={"fields": "id,name,access_token", "access_token": user_token},
+        )
+        if pages_resp.status_code >= 400:
+            raise HTTPException(status_code=400, detail=f"Could not fetch Facebook Pages: {pages_resp.text[:240]}")
+        pages = pages_resp.json().get("data") or []
+
+    if not pages:
+        raise HTTPException(
+            status_code=400,
+            detail="No Facebook Pages returned. Ensure pages_show_list & pages_manage_posts permissions are granted.",
+        )
+
+    saved: list[dict[str, Any]] = []
+    for idx, pg in enumerate(pages):
+        pid = str(pg.get("id") or "").strip()
+        pname = str(pg.get("name") or f"Page {pid}").strip()
+        ptoken = str(pg.get("access_token") or user_token).strip()
+        if not pid or not ptoken:
+            continue
+        if idx == 0:
+            sqlite_store.set_setting("META_PAGE_ID", pid, is_secret=False)
+            sqlite_store.set_setting("META_PAGE_ACCESS_TOKEN", ptoken, is_secret=True)
+        existing = sqlite_store.query_one(
+            "SELECT id FROM destinations WHERE dest_type = 'facebook_page' AND external_id = ?",
+            (pid,),
+        )
+        if existing:
+            sqlite_store.execute(
+                "UPDATE destinations SET name = ?, access_token = ?, enabled = 1 WHERE id = ?",
+                (pname, ptoken, int(existing["id"])),
+            )
+            did = int(existing["id"])
+        else:
+            did = sqlite_store.execute(
+                """
+                INSERT INTO destinations (
+                    name, dest_type, external_id, access_token, niche, language,
+                    daily_limit, default_cta, enabled, created_at
+                ) VALUES (?, 'facebook_page', ?, ?, 'tech', 'bn', 5, '', 1, ?)
+                """,
+                (pname, pid, ptoken, utcnow_iso()),
+            )
+        saved.append({"id": did, "name": pname, "page_id": pid})
+
+    return {"ok": True, "pages_connected": len(saved), "pages": saved}
+
+
+@app.post("/api/automation/setup-daily-5")
+def setup_daily_5_automation(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One-click preset: auto-generate up to 5 Reels/day and auto-post across enabled FB & YT destinations."""
+    body = payload or {}
+    daily_target = max(1, min(10, int(body.get("daily_target", 5))))
+    interval_hours = round(22.5 / daily_target, 1)
+    slots_csv = str(body.get("slots_csv") or "09:30,13:00,16:30,19:30,22:00").strip()
+
+    sqlite_store.set_setting("AUTO_PRODUCE_DAILY_TARGET", str(daily_target), is_secret=False)
+    sqlite_store.set_setting("AUTO_PRODUCE_INTERVAL_HOURS", str(interval_hours), is_secret=False)
+    sqlite_store.set_setting("SCHEDULE_HOURS", slots_csv, is_secret=False)
+
+    dests = sqlite_store.query_all(
+        "SELECT id FROM destinations WHERE enabled = 1 AND dest_type IN ('facebook_page', 'youtube_channel') ORDER BY id ASC"
+    )
+    dest_ids = [int(d["id"]) for d in dests]
+    rule_name = f"Daily {daily_target}x Auto-Post (FB + YT)"
+    existing = sqlite_store.query_one(
+        "SELECT id FROM autopilot_rules WHERE name LIKE 'Daily % Auto-Post%' ORDER BY id DESC LIMIT 1"
+    )
+    if existing:
+        rid = int(existing["id"])
+        sqlite_store.execute(
+            """
+            UPDATE autopilot_rules
+            SET name = ?, destination_ids_json = ?, slots_csv = ?, jitter_minutes = 15,
+                cooldown_days = 3, language = 'any', auto_first_comment = 1, enabled = 1
+            WHERE id = ?
+            """,
+            (rule_name, json.dumps(dest_ids), slots_csv, rid),
+        )
+    else:
+        rid = sqlite_store.execute(
+            """
+            INSERT INTO autopilot_rules (
+                name, destination_ids_json, slots_csv, jitter_minutes, cooldown_days,
+                language, auto_first_comment, enabled, created_at
+            ) VALUES (?, ?, ?, 15, 3, 'any', 1, 1, ?)
+            """,
+            (rule_name, json.dumps(dest_ids), slots_csv, utcnow_iso()),
+        )
+
+    rule_row = sqlite_store.query_one("SELECT * FROM autopilot_rules WHERE id = ?", (rid,))
+    return {
+        "ok": True,
+        "daily_target": daily_target,
+        "interval_hours": interval_hours,
+        "slots_csv": slots_csv,
+        "destination_ids": dest_ids,
+        "rule": _hydrate_rule(rule_row or {}),
+    }
+
+
 def _hydrate_rule(row: dict[str, Any]) -> dict[str, Any]:
     row["destination_ids"] = json.loads(row.get("destination_ids_json") or "[]")
     row["enabled"] = bool(int(row.get("enabled") or 0))

@@ -67,6 +67,11 @@ export default function CommercePage() {
   const [rLang, setRLang] = useState<"any" | "bn" | "en">("any");
   const [rFirstComment, setRFirstComment] = useState(true);
 
+  // 1-Click Social Connect state
+  const [fbAppId, setFbAppId] = useState("");
+  const [fbAppSecret, setFbAppSecret] = useState("");
+  const [fbShortToken, setFbShortToken] = useState("");
+
   const loadAll = useCallback(async () => {
     try {
       const [p, d, r] = await Promise.all([
@@ -346,6 +351,73 @@ export default function CommercePage() {
     }
   }
 
+  async function handleConnectYouTube() {
+    setBusy("yt-oauth");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ auth_url: string }>("/api/auth/youtube/start");
+      window.location.href = res.auth_url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "YouTube OAuth failed");
+      setBusy(null);
+    }
+  }
+
+  async function handleExchangeFacebook(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("fb-exchange");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ pages_connected: number; pages: { name: string }[] }>(
+        "/api/auth/facebook/exchange-token",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            app_id: fbAppId.trim(),
+            app_secret: fbAppSecret.trim(),
+            short_token: fbShortToken.trim(),
+          }),
+        }
+      );
+      setFbShortToken("");
+      setNotice(
+        `Connected ${res.pages_connected} Facebook Page(s) with never-expiring tokens: ${res.pages.map((p) => p.name).join(", ")}`
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Facebook token exchange failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleSetupDaily5() {
+    setBusy("setup-daily-5");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{
+        daily_target: number;
+        interval_hours: number;
+        slots_csv: string;
+        destination_ids: number[];
+      }>("/api/automation/setup-daily-5", {
+        method: "POST",
+        body: JSON.stringify({ daily_target: 5 }),
+      });
+      setNotice(
+        `Daily ${res.daily_target}x Auto-Generate (every ${res.interval_hours}h) & Auto-Post (${res.slots_csv}) enabled for ${res.destination_ids.length} destination(s).`
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Daily 5x setup failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleSetupShop() {
     setBusy("set-shop");
     setNotice("");
@@ -594,6 +666,69 @@ export default function CommercePage() {
             <strong>Meta Graph API v27.0 Note:</strong> Direct auto-publishing works for <strong>Facebook Pages</strong> (up to 30 Reels/day per Page) + auto First-Comment links. Meta permanently removed the Groups API in 2024, so <strong>Facebook Groups</strong> added here automatically receive unique anti-spam spun captions in the <strong>Group Share Kit Queue</strong> on the Publish page.
           </div>
 
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-3 rounded-md border border-[#1E293B] bg-[#101624] p-5">
+              <div className="text-base font-semibold text-[#F8FAFC]">
+                YouTube Shorts — 1-Click Localhost OAuth
+              </div>
+              <p className="text-xs text-[#94A3B8]">
+                Connects your Google Channel using <code className="text-[#CBD5E1]">client_secret.json</code> (configured in Settings) and saves a persistent Refresh Token + Channel destination automatically.
+              </p>
+              <Button
+                type="button"
+                onClick={handleConnectYouTube}
+                disabled={busy === "yt-oauth"}
+                className="min-h-[44px] bg-[#06B6D4] text-[#090D16] font-semibold hover:bg-[#22D3EE]"
+              >
+                {busy === "yt-oauth" ? "Opening Google OAuth..." : "Connect YouTube (1-Click OAuth)"}
+              </Button>
+            </div>
+
+            <form
+              onSubmit={handleExchangeFacebook}
+              className="space-y-3 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            >
+              <div className="text-base font-semibold text-[#F8FAFC]">
+                Facebook Pages — Never-Expiring Token Exchange
+              </div>
+              <p className="text-xs text-[#94A3B8]">
+                Paste your Meta App ID, App Secret &amp; short-lived User Token (or leave App ID/Secret blank for a Business System User Token) to auto-connect all your Pages.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Input
+                  placeholder="Meta App ID (optional for System User)"
+                  value={fbAppId}
+                  onChange={(e) => setFbAppId(e.target.value)}
+                  className="h-10 bg-[#090D16] border-[#1E293B] text-xs"
+                />
+                <Input
+                  type="password"
+                  placeholder="Meta App Secret"
+                  value={fbAppSecret}
+                  onChange={(e) => setFbAppSecret(e.target.value)}
+                  className="h-10 bg-[#090D16] border-[#1E293B] text-xs"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  type="password"
+                  required
+                  placeholder="Paste User Token / System User Token..."
+                  value={fbShortToken}
+                  onChange={(e) => setFbShortToken(e.target.value)}
+                  className="h-10 bg-[#090D16] border-[#1E293B] text-xs"
+                />
+                <Button
+                  type="submit"
+                  disabled={busy === "fb-exchange"}
+                  className="min-h-[40px] shrink-0 bg-[#06B6D4] text-[#090D16] font-semibold hover:bg-[#22D3EE]"
+                >
+                  {busy === "fb-exchange" ? "Connecting..." : "Connect Pages"}
+                </Button>
+              </div>
+            </form>
+          </div>
+
           <form
             onSubmit={handleCreateDestination}
             className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
@@ -794,6 +929,25 @@ export default function CommercePage() {
         </TabsContent>
 
         <TabsContent value="autopilot" className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 p-5">
+            <div className="space-y-1">
+              <div className="text-base font-semibold text-[#F8FAFC]">
+                Daily 5x Auto-Generate + Auto-Post (Facebook &amp; YouTube)
+              </div>
+              <p className="text-xs text-[#CBD5E1]">
+                Automatically generates up to 5 Reels/day (every 4.5h) and posts across all enabled Facebook Pages &amp; YouTube Channels at 09:30, 13:00, 16:30, 19:30, and 22:00 (with 15m jitter).
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={handleSetupDaily5}
+              disabled={busy === "setup-daily-5"}
+              className="min-h-[44px] bg-[#06B6D4] text-[#090D16] font-semibold hover:bg-[#22D3EE]"
+            >
+              {busy === "setup-daily-5" ? "Activating..." : "Enable Daily 5x Automation"}
+            </Button>
+          </div>
+
           <form
             onSubmit={handleCreateRule}
             className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"

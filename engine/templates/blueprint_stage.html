@@ -150,7 +150,7 @@
     max-width: 620px;
   }
   .hud-title {
-    font-family: 'ProjuktiMono', monospace;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
     font-size: 34px;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -160,7 +160,7 @@
     text-overflow: ellipsis;
   }
   .hud-subtitle {
-    font-family: 'ProjuktiMono', monospace;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
     font-size: 19px;
     font-weight: 600;
     letter-spacing: 0.14em;
@@ -240,18 +240,29 @@
     margin-top: 56px;
   }
   .metric-box-lbl {
-    font-family: 'ProjuktiMono', monospace;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
     font-size: 18px;
     color: #94A3B8;
     letter-spacing: 0.12em;
     margin-bottom: 6px;
   }
   .metric-box-val {
-    font-family: 'ProjuktiMono', monospace;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
     font-size: 46px;
     font-weight: 800;
     color: #FF5722;
     letter-spacing: 0.04em;
+  }
+  .metric-box, .gauge-card, .iso-board {
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+  }
+  .is-cue-metrics .metric-box {
+    border-color: #FF5722;
+    transform: translateY(-6px) scale(1.03);
+    box-shadow: 0 20px 42px rgba(255, 87, 34, 0.28);
+  }
+  .is-cue-pulse .iso-board {
+    box-shadow: -18px 28px 0px #0B0F14, 0 0 54px rgba(255, 87, 34, 0.42);
   }
 
   /* Arc Speed/Load Gauge */
@@ -322,11 +333,17 @@
     height: 112px;
   }
   .iso-chip-tag {
-    font-family: 'ProjuktiMono', monospace;
-    font-size: 22px;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
+    font-size: 20px;
     font-weight: 700;
     color: #F8FAFC;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
+    padding: 0 18px;
+    text-align: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Animated Dashed Signal Trace */
@@ -388,13 +405,13 @@
     box-shadow: -8px 12px 0 #090C10;
   }
   .stack-layer-title {
-    font-family: 'ProjuktiMono', monospace;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
     font-size: 28px;
     font-weight: 700;
     color: #F8FAFC;
   }
   .stack-layer-val {
-    font-family: 'ProjuktiMono', monospace;
+    font-family: 'ProjuktiMono', 'ProjuktiBengali', monospace;
     font-size: 22px;
     color: #FF5722;
     font-weight: 700;
@@ -447,7 +464,7 @@
 
   <!-- Top-Right Studio Brand Mark -->
   <div class="brand-mark">
-    <div class="brand-icon">Z</div>
+    <div class="brand-icon">{{ (studio_name or 'P')[:1]|upper }}</div>
     <div class="brand-label">{{ studio_name }}</div>
   </div>
 
@@ -462,8 +479,19 @@
 
   <!-- Animated Orange Leader Line -->
   <svg class="leader-svg" viewBox="0 0 1080 1920">
+    {% if stage.stage_mode == 'metric_readout' %}
+    <path class="leader-path" d="M 420 260 L 485 450 L 540 642" />
+    <circle class="leader-dot" cx="540" cy="642" r="10" />
+    {% elif stage.stage_mode == 'architecture_stack' %}
+    <path class="leader-path" d="M 420 260 L 485 520 L 535 838" />
+    <circle class="leader-dot" cx="535" cy="838" r="10" />
+    {% elif stage.stage_mode == 'code_oscilloscope' %}
+    <path class="leader-path" d="M 420 260 L 495 540 L 535 848" />
+    <circle class="leader-dot" cx="535" cy="848" r="10" />
+    {% else %}
     <path class="leader-path" d="M 420 260 L 495 540 L 535 880" />
     <circle class="leader-dot" cx="535" cy="880" r="10" />
+    {% endif %}
   </svg>
 
   <!-- Camera Rig -->
@@ -486,7 +514,7 @@
             <path d="M 24 104 A 86 86 0 0 1 196 104" fill="none" stroke="#334155" stroke-width="14" stroke-linecap="round"/>
             <path d="M 24 104 A 86 86 0 0 1 196 104" fill="none" stroke="#FF5722" stroke-width="14" stroke-linecap="round"
                   stroke-dasharray="{{ (stage.gauge_pct * 2.7)|round(1) }} 300"/>
-            <line x1="110" y1="104" x2="175" y2="54" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+            <line x1="110" y1="104" x2="110" y2="30" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" transform="rotate({{ (-90 + (stage.gauge_pct * 1.8))|round(1) }} 110 104)"/>
             <circle cx="110" cy="104" r="8" fill="#FF5722"/>
           </svg>
         </div>
@@ -512,7 +540,7 @@
           <path d="M 110 350 A 280 200 0 0 0 650 350" fill="none" stroke="#FF5722" stroke-width="12" stroke-linecap="round"/>
           <polygon points="650,320 676,368 622,366" fill="#FF5722"/>
           <!-- Isometric nodes -->
-          <rect x="275" y="185" width="210" height="190" rx="18" fill="#181E27" stroke="#090C10" stroke-width="6"/>
+          <rect x="260" y="185" width="240" height="190" rx="18" fill="#181E27" stroke="#090C10" stroke-width="6"/>
           <circle cx="170" cy="145" r="56" fill="#181E27" stroke="#FF5722" stroke-width="8"/>
           <circle cx="590" cy="145" r="56" fill="#181E27" stroke="#FF5722" stroke-width="8"/>
           <circle cx="170" cy="415" r="56" fill="#181E27" stroke="#FF5722" stroke-width="8"/>
@@ -530,7 +558,16 @@
           <g class="spin-cw" style="transform-origin:590px 415px;">
             <path d="M 550 415 A 40 40 0 1 1 625 435" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
           </g>
-          <text x="380" y="290" text-anchor="middle" fill="#F8FAFC" font-family="ProjuktiMono, monospace" font-size="26" font-weight="700">BALANCED</text>
+          {% set title_words = stage.hud_title.split() %}
+          {% if (stage.hud_title|length > 11) and (title_words|length >= 2) %}
+          {% set mid = (title_words|length + 1) // 2 %}
+          <text x="380" y="274" text-anchor="middle" fill="#F8FAFC" font-family="ProjuktiMono, ProjuktiBengali, monospace" font-size="20" font-weight="700">
+            <tspan x="380" dy="0">{{ (title_words[:mid]|join(' '))[:16] }}</tspan>
+            <tspan x="380" dy="28">{{ (title_words[mid:]|join(' '))[:16] }}</tspan>
+          </text>
+          {% else %}
+          <text x="380" y="288" text-anchor="middle" fill="#F8FAFC" font-family="ProjuktiMono, ProjuktiBengali, monospace" font-size="21" font-weight="700">{{ stage.hud_title[:16] }}</text>
+          {% endif %}
         </svg>
       {% elif stage.stage_mode == 'architecture_stack' %}
         <div class="stack-wrap">
@@ -580,6 +617,8 @@
       const px = active.camera_pan_x || 0;
       const py = active.camera_pan_y || 0;
       rig.style.transform = `translate3d(${px}px, ${py}px, 0) scale(${sc})`;
+      rig.classList.toggle('is-cue-metrics', Boolean(active.metrics_active));
+      rig.classList.toggle('is-cue-pulse', Boolean(active.pulse_active));
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);

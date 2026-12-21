@@ -342,6 +342,7 @@ def _humanize_gemini_text(
     cleaned = cleaned.replace("•", ", ").replace("—", ", ").replace(" - ", ", ").replace(" & ", " আর " if language == "bn" else " and ")
     cleaned = re.sub(r",\s*,+", ", ", cleaned)
     if language == "bn":
+        cleaned = re.sub(r"\$\s*([\d০-৯]+(?:\.[\d০-৯]+)?)", r"\1 ডলার", cleaned)
         cleaned = re.sub(r"([\d০-৯]+)\.([\d০-৯]+)\s*[xX×]", r"\1 দশমিক \2 গুণ", cleaned)
         cleaned = re.sub(r"([\d০-৯]+)\s*[xX×](?![a-zA-Z])", r"\1 গুণ", cleaned)
         cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*%", r"\1 পার্সেন্ট", cleaned)
