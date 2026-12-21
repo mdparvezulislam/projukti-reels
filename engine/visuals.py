@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import json
 import shutil
 import tempfile
@@ -208,9 +209,78 @@ def render_scene_visuals(
     rendered: list[dict[str, Any]] = []
     used_broll_urls: set[str] = recent_used_asset_urls(150)
 
+    # Pre-fetch real stock/AI photography concurrently across scenes before opening Chromium
+    broll_specs: list[tuple[int, dict[str, Any], int, bool]] = []
+    for scene in scenes:
+        ono = int(scene["order_no"])
+        src_c = str(scene.get("source_clip_path") or "").strip()
+        if src_c and Path(src_c).exists():
+            continue
+        if is_blueprint_workbench and ono in blueprint_plan:
+            continue
+        if is_explainer_clone and ono in explainer_plan:
+            smode = str(explainer_plan[ono].get("stage_mode") or "")
+            wants_bg = (
+                int(scene.get("use_broll") or 0) == 1
+                or ono == 1
+                or smode
+                in {
+                    "hook_question",
+                    "cinema_fullbleed",
+                    "emblem_reveal",
+                    "spec_bento",
+                    "story_timeline",
+                    "step_checklist",
+                    "character_compare",
+                    "follow_cta",
+                }
+            )
+            if wants_bg:
+                omni_ok = (
+                    effective_realism_tier == "full_omni_ai"
+                    and (ono == 1 or int(scene.get("use_broll") or 0) == 1 or ono == climax_order)
+                ) or (effective_realism_tier == "hybrid_cinema_hook" and ono in {1, climax_order})
+                broll_specs.append((ono, scene, 2, omni_ok))
+        elif (
+            int(scene.get("use_broll") or 0) == 1
+            or ono == 1
+            or (
+                effective_realism_tier in {"hybrid_cinema_hook", "full_omni_ai"}
+                and scene.get("template_type") != "cta_outro_card"
+            )
+        ):
+            omni_ok = (
+                effective_realism_tier == "full_omni_ai"
+                and (ono == 1 or int(scene.get("use_broll") or 0) == 1 or ono == climax_order)
+            ) or (effective_realism_tier == "hybrid_cinema_hook" and ono in {1, climax_order})
+            broll_specs.append((ono, scene, 2 if ono == 1 else 3, omni_ok))
+
+    prefetched_packs: dict[int, list[dict[str, Any]]] = {}
+    if broll_specs:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(broll_specs))) as pool:
+            futs = {
+                pool.submit(
+                    fetch_scene_broll_pack,
+                    sc,
+                    count=cnt,
+                    palette=art_plan[ono]["palette"] if art_plan.get(ono) else None,
+                    exclude_urls=set(used_broll_urls),
+                    allow_omni=omni_flag,
+                    realism_tier=effective_realism_tier,
+                ): ono
+                for ono, sc, cnt, omni_flag in broll_specs
+            }
+            for fut in concurrent.futures.as_completed(futs):
+                ono = futs[fut]
+                try:
+                    prefetched_packs[ono] = fut.result()
+                except Exception:
+                    prefetched_packs[ono] = []
+
     with heavy_stage_lock:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
+            hud_page = None
             try:
                 for idx_s, scene in enumerate(scenes, start=1):
                     order_no = int(scene["order_no"])
@@ -302,14 +372,16 @@ def render_scene_visuals(
                             }
                         )
                         if wants_real_backdrop:
-                            pack = fetch_scene_broll_pack(
-                                scene,
-                                count=2,
-                                palette=art["palette"] if art else None,
-                                exclude_urls=used_broll_urls,
-                                allow_omni=allow_omni_scene,
-                                realism_tier=effective_realism_tier,
-                            )
+                            pack = prefetched_packs.get(order_no)
+                            if pack is None:
+                                pack = fetch_scene_broll_pack(
+                                    scene,
+                                    count=2,
+                                    palette=art["palette"] if art else None,
+                                    exclude_urls=used_broll_urls,
+                                    allow_omni=allow_omni_scene,
+                                    realism_tier=effective_realism_tier,
+                                )
                             for b in pack:
                                 if b["kind"] == "video" and not broll_video_path:
                                     broll_video_path = b["path"]
@@ -344,14 +416,16 @@ def render_scene_visuals(
                             effective_realism_tier == "hybrid_cinema_hook"
                             and order_no in {1, climax_order}
                         )
-                        pack = fetch_scene_broll_pack(
-                            scene,
-                            count=2 if order_no == 1 else 3,
-                            palette=art["palette"] if art else None,
-                            exclude_urls=used_broll_urls,
-                            allow_omni=allow_omni_scene,
-                            realism_tier=effective_realism_tier,
-                        )
+                        pack = prefetched_packs.get(order_no)
+                        if pack is None:
+                            pack = fetch_scene_broll_pack(
+                                scene,
+                                count=2 if order_no == 1 else 3,
+                                palette=art["palette"] if art else None,
+                                exclude_urls=used_broll_urls,
+                                allow_omni=allow_omni_scene,
+                                realism_tier=effective_realism_tier,
+                            )
                         for b in pack:
                             if b["kind"] == "video" and not broll_video_path:
                                 broll_video_path = b["path"]
@@ -404,14 +478,14 @@ def render_scene_visuals(
                     html_path.write_text(html, encoding="utf-8")
 
                     if transparent_hud:
-                        page = browser.new_page(
-                            viewport={"width": 1080, "height": 1920}, device_scale_factor=1
-                        )
-                        page.goto(f"file://{html_path}", wait_until="load")
-                        page.evaluate("() => document.fonts.ready")
-                        page.wait_for_timeout(650)
-                        page.screenshot(path=str(png_path), full_page=False, omit_background=True)
-                        page.close()
+                        if hud_page is None:
+                            hud_page = browser.new_page(
+                                viewport={"width": 1080, "height": 1920}, device_scale_factor=1
+                            )
+                        hud_page.goto(f"file://{html_path}", wait_until="load")
+                        hud_page.evaluate("() => document.fonts.ready")
+                        hud_page.wait_for_timeout(450)
+                        hud_page.screenshot(path=str(png_path), full_page=False, omit_background=True)
                         final_visual = broll_video_path
                     else:
                         with tempfile.TemporaryDirectory() as rec_dir:
@@ -425,15 +499,15 @@ def render_scene_visuals(
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
                             if is_explainer_clone or is_blueprint_workbench:
-                                total_rec_ms = max(3500, int(round((float(scene.get("duration_sec") or 5.0) + 0.75) * 1000)))
-                                snap_ms = min(1950, total_rec_ms // 2)
+                                total_rec_ms = max(3200, int(round((float(scene.get("duration_sec") or 5.0) + 0.25) * 1000)))
+                                snap_ms = min(1850, total_rec_ms // 2)
                                 page.wait_for_timeout(snap_ms)
                                 page.screenshot(path=str(png_path), full_page=False)
-                                page.wait_for_timeout(max(600, total_rec_ms - snap_ms))
+                                page.wait_for_timeout(max(500, total_rec_ms - snap_ms))
                             else:
-                                page.wait_for_timeout(750)
+                                page.wait_for_timeout(650)
                                 page.screenshot(path=str(png_path), full_page=False)
-                                page.wait_for_timeout(7200)
+                                page.wait_for_timeout(6600)
                             rec_video = page.video
                             ctx.close()
                             if rec_video:

@@ -179,6 +179,7 @@ export interface HealthInfo {
     voice_realism_tier?:
       | "banglabox_local"
       | "gemini_studio_v2"
+      | "fast_edge"
       | "fish_audio_s3"
       | "cartesia_sonic"
       | "hybrid_elevenlabs_hook"

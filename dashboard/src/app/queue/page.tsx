@@ -178,6 +178,7 @@ export default function QueuePage() {
   const [customVoiceTier, setCustomVoiceTier] = useState<
     | "banglabox_local"
     | "gemini_studio_v2"
+    | "fast_edge"
     | "fish_audio_s3"
     | "cartesia_sonic"
     | "hybrid_elevenlabs_hook"
@@ -1533,23 +1534,26 @@ export default function QueuePage() {
                     setCustomVoiceTier(
                       v === "banglabox_local"
                         ? "banglabox_local"
-                        : v === "fish_audio_s3"
-                          ? "fish_audio_s3"
-                          : v === "cartesia_sonic"
-                            ? "cartesia_sonic"
-                            : v === "hybrid_elevenlabs_hook"
-                              ? "hybrid_elevenlabs_hook"
-                              : v === "full_elevenlabs_v3"
-                                ? "full_elevenlabs_v3"
-                                : v === "sarvam_bulbul"
-                                  ? "sarvam_bulbul"
-                                  : "gemini_studio_v2"
+                        : v === "fast_edge"
+                          ? "fast_edge"
+                          : v === "fish_audio_s3"
+                            ? "fish_audio_s3"
+                            : v === "cartesia_sonic"
+                              ? "cartesia_sonic"
+                              : v === "hybrid_elevenlabs_hook"
+                                ? "hybrid_elevenlabs_hook"
+                                : v === "full_elevenlabs_v3"
+                                  ? "full_elevenlabs_v3"
+                                  : v === "sarvam_bulbul"
+                                    ? "sarvam_bulbul"
+                                    : "gemini_studio_v2"
                     );
                   }}
                   className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
-                  <option value="banglabox_local">BanglaBox Local Clone (Desi Human $0)</option>
-                  <option value="gemini_studio_v2">Gemini Studio v2 (1-Call Batch)</option>
+                  <option value="banglabox_local">BanglaBox Local Clone (Human Desi $0 ~2.5m)</option>
+                  <option value="gemini_studio_v2">Gemini Studio v2 (1-Call Batch ~6s / Auto Fallback)</option>
+                  <option value="fast_edge">Fast Neural (Edge-TTS + SM7B Polish ~5s)</option>
                   <option value="fish_audio_s3">Fish Audio S3-Pro (Desi Clone)</option>
                   <option value="cartesia_sonic">Cartesia Sonic (40ms Natural)</option>
                   <option value="hybrid_elevenlabs_hook">Hybrid ElevenLabs Hook + Gemini</option>

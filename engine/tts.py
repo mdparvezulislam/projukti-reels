@@ -1094,7 +1094,7 @@ def synthesize_scene_audio(
     has_fish = bool(get_runtime_setting("FISH_API_KEY", settings.fish_api_key).strip())
     has_cartesia = bool(get_runtime_setting("CARTESIA_API_KEY", settings.cartesia_api_key).strip())
 
-    if locked_provider in {"edge", "edge_fallback"}:
+    if locked_provider in {"edge", "edge_fallback"} or realism_tier == "fast_edge":
         provider = "edge"
 
     from engine.local_bangla_cloner import is_banglabox_available
@@ -1468,7 +1468,23 @@ def synthesize_script_audio(
                 }
             )
         try:
-            out_wavs = synthesize_banglabox_batch(batch_spec, work_dir=scene_dir, voice_override=voice_override)
+            def _bb_progress(done_n: int, tot_n: int, lbl: str) -> None:
+                if progress_cb:
+                    progress_cb(min(total_scenes, completed_count + done_n), total_scenes, lbl)
+
+            try:
+                out_wavs = synthesize_banglabox_batch(
+                    batch_spec,
+                    work_dir=scene_dir,
+                    voice_override=voice_override,
+                    progress_cb=_bb_progress,
+                )
+            except TypeError:
+                out_wavs = synthesize_banglabox_batch(
+                    batch_spec,
+                    work_dir=scene_dir,
+                    voice_override=voice_override,
+                )
             for sc, sp_wav in zip(batch_candidates, out_wavs, strict=True):
                 _apply_condenser_mic_polish(sp_wav, trim_long_gaps=False)
                 raw_dur = probe_duration_sec(sp_wav)

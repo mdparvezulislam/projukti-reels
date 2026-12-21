@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import shutil
 import subprocess
@@ -265,265 +266,274 @@ def render_script_video(
         )
         ass_path_str = str(ass_path)
 
-    scene_clips: list[Path] = []
+    scene_specs: list[tuple[int, dict[str, Any], float, float, int]] = []
     scene_durations: list[float] = []
-    voice_clips: list[Path] = []
     transition_offsets_ms: list[int] = []
     micro_cue_events: list[tuple[str, int]] = []
     total_duration = 0.0
 
-    with heavy_stage_lock:
-        for idx, scene in enumerate(scenes):
-            order_no = int(scene["order_no"])
-            dur = float(scene["duration_sec"])
-            scene_durations.append(dur)
-            if idx > 0:
-                transition_offsets_ms.append(int(round(total_duration * 1000)))
-            if (is_explainer or is_blueprint) and scene.get("stage_data_json"):
-                try:
-                    st = json.loads(str(scene["stage_data_json"]))
-                    for cue in st.get("sub_cues") or []:
-                        sfx_k = str(cue.get("sfx") or "")
-                        if sfx_k in {"pop", "tick", "chime", "woosh"} and float(cue.get("t", 0)) > 0.2:
-                            micro_cue_events.append((sfx_k, int(round((total_duration + float(cue["t"])) * 1000))))
-                except Exception:
-                    pass
-            total_duration += dur
+    for idx, scene in enumerate(scenes):
+        dur = float(scene["duration_sec"])
+        scene_durations.append(dur)
+        if idx > 0:
+            transition_offsets_ms.append(int(round(total_duration * 1000)))
+        if (is_explainer or is_blueprint) and scene.get("stage_data_json"):
+            try:
+                st = json.loads(str(scene["stage_data_json"]))
+                for cue in st.get("sub_cues") or []:
+                    sfx_k = str(cue.get("sfx") or "")
+                    if sfx_k in {"pop", "tick", "chime", "woosh"} and float(cue.get("t", 0)) > 0.2:
+                        micro_cue_events.append((sfx_k, int(round((total_duration + float(cue["t"])) * 1000))))
+            except Exception:
+                pass
+        total_duration += dur
+        clip_dur = dur + (xfade_sec if idx < len(scenes) - 1 else 0.0)
+        frames = max(30, int(round(clip_dur * 30)))
+        scene_specs.append((idx, scene, dur, clip_dur, frames))
 
-            # Pad every non-final clip by xfade_sec so xfade overlap matches exact audio length
-            clip_dur = dur + (xfade_sec if idx < len(scenes) - 1 else 0.0)
-            frames = max(30, int(round(clip_dur * 30)))
+    def _encode_scene_pair(spec: tuple[int, dict[str, Any], float, float, int]) -> tuple[int, Path, Path]:
+        idx, scene, dur, clip_dur, frames = spec
+        order_no = int(scene["order_no"])
+        visual_src = Path(scene["visual_path"]) if scene.get("visual_path") else None
+        hud_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"scene_{order_no:02d}.png"
+        if not visual_src or not visual_src.exists():
+            visual_src = hud_png
+        if not visual_src.exists():
+            raise FileNotFoundError(f"Visual missing for scene {order_no}: {visual_src}")
 
-            visual_src = Path(scene["visual_path"]) if scene.get("visual_path") else None
-            hud_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"scene_{order_no:02d}.png"
-            if not visual_src or not visual_src.exists():
-                visual_src = hud_png
-            if not visual_src.exists():
-                raise FileNotFoundError(f"Visual missing for scene {order_no}: {visual_src}")
+        clip_mp4 = clips_dir / f"scene_{order_no:02d}.mp4"
+        is_source_clip = bool(scene.get("source_clip_path"))
+        safe_dur = max(1.0, clip_dur)
+        if idx % 2 == 0:
+            ae_motion = (
+                f"scale=w='1080+72*min(1\\,t/{safe_dur:.2f})':h='1920+128*min(1\\,t/{safe_dur:.2f})'"
+                f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
+            )
+        else:
+            ae_motion = (
+                f"scale=w='1080+72*(1-min(1\\,t/{safe_dur:.2f}))':h='1920+128*(1-min(1\\,t/{safe_dur:.2f}))'"
+                f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
+            )
 
-            clip_mp4 = clips_dir / f"scene_{order_no:02d}.mp4"
-            is_source_clip = bool(scene.get("source_clip_path"))
-            safe_dur = max(1.0, clip_dur)
-            if idx % 2 == 0:
-                ae_motion = (
-                    f"scale=w='1080+72*min(1\\,t/{safe_dur:.2f})':h='1920+128*min(1\\,t/{safe_dur:.2f})'"
-                    f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
-                )
-            else:
-                ae_motion = (
-                    f"scale=w='1080+72*(1-min(1\\,t/{safe_dur:.2f}))':h='1920+128*(1-min(1\\,t/{safe_dur:.2f}))'"
-                    f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
-                )
-
-            if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
-                # Composite transparent kinetic HUD over moving cinema footage (Omni / HD Stock)
-                bg_chain = (
+        if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
+            bg_chain = (
+                f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+                f"{ae_motion},fps=30"
+                if is_source_clip
+                else (
                     f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                    f"{ae_motion},fps=30"
-                    if is_source_clip
-                    else (
-                        f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                        f"{ae_motion},fps=30,eq=brightness=-0.05:contrast=1.06:saturation=1.02"
-                    )
+                    f"{ae_motion},fps=30,eq=brightness=-0.05:contrast=1.06:saturation=1.02"
                 )
-                if clean_cinema and order_no == 1:
-                    fade_out_st = max(1.2, min(2.6, clip_dur - 0.5))
-                    hud_chain = (
-                        f"[1:v]format=rgba,"
-                        f"fade=t=in:st=0.05:d=0.25:alpha=1,"
-                        f"fade=t=out:st={fade_out_st:.2f}:d=0.35:alpha=1[hud]"
-                    )
-                else:
-                    hud_chain = "[1:v]format=rgba[hud]"
+            )
+            if clean_cinema and order_no == 1:
+                fade_out_st = max(1.2, min(2.6, clip_dur - 0.5))
+                hud_chain = (
+                    f"[1:v]format=rgba,"
+                    f"fade=t=in:st=0.05:d=0.25:alpha=1,"
+                    f"fade=t=out:st={fade_out_st:.2f}:d=0.35:alpha=1[hud]"
+                )
+            else:
+                hud_chain = "[1:v]format=rgba[hud]"
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y",
+                    "-stream_loop", "-1", "-i", str(visual_src),
+                    "-loop", "1", "-i", str(hud_png),
+                    "-t", f"{clip_dur:.3f}",
+                    "-filter_complex",
+                    (
+                        f"[0:v]{bg_chain}[bg];"
+                        f"{hud_chain};"
+                        f"[bg][hud]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                    ),
+                    "-map", "[vout]", "-an",
+                    "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                    str(clip_mp4),
+                ]
+            )
+        elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
+            is_webm = visual_src.suffix.lower() == ".webm"
+            if (is_explainer or is_blueprint) and is_webm and not is_source_clip:
                 _run_ffmpeg(
                     [
-                        "ffmpeg", "-y",
-                        "-stream_loop", "-1", "-i", str(visual_src),
-                        "-loop", "1", "-i", str(hud_png),
+                        "ffmpeg", "-y", "-stream_loop", "-1",
+                        "-ss", "0.14", "-i", str(visual_src),
                         "-t", f"{clip_dur:.3f}",
-                        "-filter_complex",
-                        (
-                            f"[0:v]{bg_chain}[bg];"
-                            f"{hud_chain};"
-                            f"[bg][hud]overlay=0:0:shortest=1,format=yuv420p[vout]"
-                        ),
-                        "-map", "[vout]", "-an",
-                        "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                        "-vf", "scale=1080:1920,setsar=1,fps=30,format=yuv420p",
+                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
                         str(clip_mp4),
                     ]
                 )
-            elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
-                is_webm = visual_src.suffix.lower() == ".webm"
-                if (is_explainer or is_blueprint) and is_webm and not is_source_clip:
-                    # Rock-steady 1:1 explainer HUD frame recorded for exact cue-synced duration
-                    _run_ffmpeg(
-                        [
-                            "ffmpeg", "-y", "-stream_loop", "-1",
-                            "-ss", "0.14", "-i", str(visual_src),
-                            "-t", f"{clip_dur:.3f}",
-                            "-vf", "scale=1080:1920,setsar=1,fps=30,format=yuv420p",
-                            "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
-                            str(clip_mp4),
-                        ]
-                    )
-                elif (order_no == 1 and clip_dur >= 5.2) or clip_dur >= 7.2:
-                    # Purposeful 2-beat cinema edit: First 3s Hook Punch -> smooth angle shift (no rapid jitter)
-                    first_dur = 3.0 if order_no == 1 else clip_dur * 0.50
-                    sub_durs = [first_dur, max(1.8, clip_dur - first_dur)]
-                    sub_clips: list[Path] = []
-                    for s_i, s_dur in enumerate(sub_durs):
-                        sub_pad = s_dur + (XFADE_SEC if s_i == 0 else 0.0)
-                        sub_mp4 = clips_dir / f"scene_{order_no:02d}_sub{s_i+1}.mp4"
-                        seek_sec = (1.25 if s_i == 0 else 4.60) if is_webm else (s_i * 1.6) % 3.2
-                        if s_i == 0:
-                            cam = (
-                                f"scale=w='1080+76*min(1\\,t/{max(0.8, sub_pad):.2f})':"
-                                f"h='1920+136*min(1\\,t/{max(0.8, sub_pad):.2f})':eval=frame,"
-                                f"crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
-                            )
-                        else:
-                            cam = (
-                                f"scale=w='1080+90*(1-min(1\\,t/{max(0.8, sub_pad):.2f}))':"
-                                f"h='1920+160*(1-min(1\\,t/{max(0.8, sub_pad):.2f}))':eval=frame,"
-                                f"crop=1080:1920:(iw-1080)/3:(ih-1920)/2,eq=contrast=1.04:saturation=1.08,vignette=PI/6.5"
-                            )
-                        _run_ffmpeg(
-                            [
-                                "ffmpeg", "-y", "-stream_loop", "-1",
-                                "-ss", f"{seek_sec:.2f}", "-i", str(visual_src),
-                                "-t", f"{sub_pad:.3f}",
-                                "-vf", f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,{cam},fps=30,format=yuv420p",
-                                "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
-                                str(sub_mp4),
-                            ]
+            elif (order_no == 1 and clip_dur >= 5.2) or clip_dur >= 7.2:
+                first_dur = 3.0 if order_no == 1 else clip_dur * 0.50
+                sub_durs = [first_dur, max(1.8, clip_dur - first_dur)]
+                sub_clips: list[Path] = []
+                for s_i, s_dur in enumerate(sub_durs):
+                    sub_pad = s_dur + (XFADE_SEC if s_i == 0 else 0.0)
+                    sub_mp4 = clips_dir / f"scene_{order_no:02d}_sub{s_i+1}.mp4"
+                    seek_sec = (1.25 if s_i == 0 else 4.60) if is_webm else (s_i * 1.6) % 3.2
+                    if s_i == 0:
+                        cam = (
+                            f"scale=w='1080+76*min(1\\,t/{max(0.8, sub_pad):.2f})':"
+                            f"h='1920+136*min(1\\,t/{max(0.8, sub_pad):.2f})':eval=frame,"
+                            f"crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
                         )
-                        sub_clips.append(sub_mp4)
-                    _concat_with_xfade(sub_clips, sub_durs, clip_mp4, bitrate=preset["clip"])
-                else:
-                    vf_body = (
-                        f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                        f"{ae_motion},fps=30,format=yuv420p"
-                    )
-                    seek_single = 1.25 if is_webm else 0.0
+                    else:
+                        cam = (
+                            f"scale=w='1080+90*(1-min(1\\,t/{max(0.8, sub_pad):.2f}))':"
+                            f"h='1920+160*(1-min(1\\,t/{max(0.8, sub_pad):.2f}))':eval=frame,"
+                            f"crop=1080:1920:(iw-1080)/3:(ih-1920)/2,eq=contrast=1.04:saturation=1.08,vignette=PI/6.5"
+                        )
                     _run_ffmpeg(
                         [
                             "ffmpeg", "-y", "-stream_loop", "-1",
-                            "-ss", f"{seek_single:.2f}", "-i", str(visual_src),
-                            "-t", f"{clip_dur:.3f}",
-                            "-vf", vf_body,
+                            "-ss", f"{seek_sec:.2f}", "-i", str(visual_src),
+                            "-t", f"{sub_pad:.3f}",
+                            "-vf", f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,{cam},fps=30,format=yuv420p",
                             "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
-                            str(clip_mp4),
+                            str(sub_mp4),
                         ]
                     )
+                    sub_clips.append(sub_mp4)
+                _concat_with_xfade(sub_clips, sub_durs, clip_mp4, bitrate=preset["clip"])
             else:
-                vf = _zoompan_filter(str(scene.get("motion") or "zoom_in_slow"), frames)
+                vf_body = (
+                    f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+                    f"{ae_motion},fps=30,format=yuv420p"
+                )
+                seek_single = 1.25 if is_webm else 0.0
                 _run_ffmpeg(
                     [
-                        "ffmpeg", "-y", "-loop", "1", "-i", str(visual_src),
+                        "ffmpeg", "-y", "-stream_loop", "-1",
+                        "-ss", f"{seek_single:.2f}", "-i", str(visual_src),
                         "-t", f"{clip_dur:.3f}",
-                        "-vf", vf,
+                        "-vf", vf_body,
                         "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
                         str(clip_mp4),
                     ]
                 )
+        else:
+            vf = _zoompan_filter(str(scene.get("motion") or "zoom_in_slow"), frames)
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-loop", "1", "-i", str(visual_src),
+                    "-t", f"{clip_dur:.3f}",
+                    "-vf", vf,
+                    "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                    str(clip_mp4),
+                ]
+            )
 
-            # Smoothly dissolve 0.14s Title Cover Poster -> Scene 1 Hero Hook (skipped in explainer_clone so Frame 0 matches top-caption HUD)
-            poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
-            if order_no == 1 and not (is_explainer or is_blueprint) and poster_png.exists():
-                poster_clip = clips_dir / "poster_intro.mp4"
-                clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-loop", "1", "-i", str(poster_png),
-                        "-t", "0.420",
-                        "-vf", (
-                            "scale=w='1080+36*min(1\\,t/0.42)':h='1920+64*min(1\\,t/0.42)':eval=frame,"
-                            "crop=1080:1920:(iw-1080)/2:(ih-1920)/2,fps=30,format=yuv420p"
-                        ),
-                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
-                        str(poster_clip),
-                    ]
-                )
-                body_trimmed = clips_dir / "scene_01_body_trim.mp4"
-                body_dur = max(0.8, clip_dur - 0.14)
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-i", str(clip_mp4),
-                        "-t", f"{body_dur:.3f}",
-                        "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
-                        str(body_trimmed),
-                    ]
-                )
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-i", str(poster_clip), "-i", str(body_trimmed),
-                        "-filter_complex", "[0:v][1:v]xfade=transition=dissolve:duration=0.28:offset=0.14,fps=30,format=yuv420p[vout]",
-                        "-map", "[vout]", "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
-                        str(clip_with_poster),
-                    ]
-                )
-                shutil.move(str(clip_with_poster), str(clip_mp4))
-            scene_clips.append(clip_mp4)
+        poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
+        if order_no == 1 and not (is_explainer or is_blueprint) and poster_png.exists():
+            poster_clip = clips_dir / "poster_intro.mp4"
+            clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-loop", "1", "-i", str(poster_png),
+                    "-t", "0.420",
+                    "-vf", (
+                        "scale=w='1080+36*min(1\\,t/0.42)':h='1920+64*min(1\\,t/0.42)':eval=frame,"
+                        "crop=1080:1920:(iw-1080)/2:(ih-1920)/2,fps=30,format=yuv420p"
+                    ),
+                    "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                    str(poster_clip),
+                ]
+            )
+            body_trimmed = clips_dir / "scene_01_body_trim.mp4"
+            body_dur = max(0.8, clip_dur - 0.14)
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-i", str(clip_mp4),
+                    "-t", f"{body_dur:.3f}",
+                    "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                    str(body_trimmed),
+                ]
+            )
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-i", str(poster_clip), "-i", str(body_trimmed),
+                    "-filter_complex", "[0:v][1:v]xfade=transition=dissolve:duration=0.28:offset=0.14,fps=30,format=yuv420p[vout]",
+                    "-map", "[vout]", "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                    str(clip_with_poster),
+                ]
+            )
+            shutil.move(str(clip_with_poster), str(clip_mp4))
 
-            audio_src = Path(scene["audio_path"]) if scene.get("audio_path") else None
-            source_clip = Path(scene["source_clip_path"]) if scene.get("source_clip_path") else None
-            source_wav = source_clip.with_suffix(".wav") if source_clip else None
-            audio_mix_mode = str(scene.get("audio_mix_mode") or "tts_only")
-            voice_wav = clips_dir / f"voice_{order_no:02d}.wav"
+        audio_src = Path(scene["audio_path"]) if scene.get("audio_path") else None
+        source_clip = Path(scene["source_clip_path"]) if scene.get("source_clip_path") else None
+        source_wav = source_clip.with_suffix(".wav") if source_clip else None
+        audio_mix_mode = str(scene.get("audio_mix_mode") or "tts_only")
+        voice_wav = clips_dir / f"voice_{order_no:02d}.wav"
 
-            has_tts = bool(audio_src and audio_src.exists())
-            has_src_wav = bool(source_wav and source_wav.exists())
+        has_tts = bool(audio_src and audio_src.exists())
+        has_src_wav = bool(source_wav and source_wav.exists())
 
-            if audio_mix_mode == "source_original" and has_src_wav:
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-i", str(source_wav),
-                        "-af", f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100",
-                        "-ac", "2", "-c:a", "pcm_s16le",
-                        str(voice_wav),
-                    ]
-                )
-            elif audio_mix_mode == "voiceover_over_ducked_source" and has_tts and has_src_wav:
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-i", str(audio_src), "-i", str(source_wav),
-                        "-filter_complex",
-                        (
-                            f"[0:a]apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100,asplit=2[t1][t2];"
-                            f"[1:a]apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100,volume=0.35[src];"
-                            f"[src][t2]sidechaincompress=threshold=0.02:ratio=6:attack=35:release=300[sduck];"
-                            f"[t1][sduck]amix=inputs=2:duration=first:normalize=0[outa]"
-                        ),
-                        "-map", "[outa]", "-ac", "2", "-c:a", "pcm_s16le",
-                        str(voice_wav),
-                    ]
-                )
-            elif has_tts:
-                fade_out_st = max(0.05, dur - 0.015)
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-i", str(audio_src),
-                        "-af", (
-                            f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},"
-                            f"afade=t=in:st=0:d=0.012,afade=t=out:st={fade_out_st:.3f}:d=0.015,"
-                            "aresample=44100"
-                        ),
-                        "-ac", "2", "-c:a", "pcm_s16le",
-                        str(voice_wav),
-                    ]
-                )
-            else:
-                _run_ffmpeg(
-                    [
-                        "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-                        "-t", f"{dur:.3f}", "-c:a", "pcm_s16le",
-                        str(voice_wav),
-                    ]
-                )
-            voice_clips.append(voice_wav)
-            if progress_cb:
-                pct = 74 + int(round(((idx + 1) / max(1, len(scenes))) * 12))
-                progress_cb(pct, f"FFmpeg clip {idx + 1}/{len(scenes)}")
+        if audio_mix_mode == "source_original" and has_src_wav:
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-i", str(source_wav),
+                    "-af", f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100",
+                    "-ac", "2", "-c:a", "pcm_s16le",
+                    str(voice_wav),
+                ]
+            )
+        elif audio_mix_mode == "voiceover_over_ducked_source" and has_tts and has_src_wav:
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-i", str(audio_src), "-i", str(source_wav),
+                    "-filter_complex",
+                    (
+                        f"[0:a]apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100,asplit=2[t1][t2];"
+                        f"[1:a]apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100,volume=0.35[src];"
+                        f"[src][t2]sidechaincompress=threshold=0.02:ratio=6:attack=35:release=300[sduck];"
+                        f"[t1][sduck]amix=inputs=2:duration=first:normalize=0[outa]"
+                    ),
+                    "-map", "[outa]", "-ac", "2", "-c:a", "pcm_s16le",
+                    str(voice_wav),
+                ]
+            )
+        elif has_tts:
+            fade_out_st = max(0.05, dur - 0.015)
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-i", str(audio_src),
+                    "-af", (
+                        f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},"
+                        f"afade=t=in:st=0:d=0.012,afade=t=out:st={fade_out_st:.3f}:d=0.015,"
+                        "aresample=44100"
+                    ),
+                    "-ac", "2", "-c:a", "pcm_s16le",
+                    str(voice_wav),
+                ]
+            )
+        else:
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                    "-t", f"{dur:.3f}", "-c:a", "pcm_s16le",
+                    str(voice_wav),
+                ]
+            )
+        return idx, clip_mp4, voice_wav
+
+    scene_clips_map: dict[int, Path] = {}
+    voice_clips_map: dict[int, Path] = {}
+    with heavy_stage_lock:
+        completed_clips = 0
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(3, max(1, len(scene_specs)))) as clip_pool:
+            clip_futs = [clip_pool.submit(_encode_scene_pair, sp) for sp in scene_specs]
+            for fut in concurrent.futures.as_completed(clip_futs):
+                s_idx, c_mp4, v_wav = fut.result()
+                scene_clips_map[s_idx] = c_mp4
+                voice_clips_map[s_idx] = v_wav
+                completed_clips += 1
+                if progress_cb:
+                    pct = 74 + int(round((completed_clips / max(1, len(scenes))) * 12))
+                    progress_cb(pct, f"FFmpeg clip {completed_clips}/{len(scenes)}")
+
+        scene_clips = [scene_clips_map[i] for i in range(len(scenes))]
+        voice_clips = [voice_clips_map[i] for i in range(len(scenes))]
 
         if progress_cb:
             progress_cb(88, "Joining scene transitions & audio")

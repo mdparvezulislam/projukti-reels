@@ -23,6 +23,7 @@ VideoRealismTier = Literal["stock_free", "hybrid_cinema_hook", "full_omni_ai"]
 VoiceRealismTier = Literal[
     "banglabox_local",
     "gemini_studio_v2",
+    "fast_edge",
     "fish_audio_s3",
     "cartesia_sonic",
     "hybrid_elevenlabs_hook",

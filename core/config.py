@@ -87,6 +87,7 @@ class Settings(BaseSettings):
     voice_realism_tier: Literal[
         "banglabox_local",
         "gemini_studio_v2",
+        "fast_edge",
         "hybrid_elevenlabs_hook",
         "full_elevenlabs_v3",
         "fish_audio_s3",
