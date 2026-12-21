@@ -9,6 +9,7 @@ Every configuration value resolves dynamically at call time in priority order:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 from core.config import settings
@@ -42,10 +43,12 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("PHASH_MAX_DISTANCE", "pHash Duplicate Guard Threshold", "ai", placeholder="6"),
     # Voice & Language
     SettingFieldSpec("DEFAULT_LANGUAGE", "Default Language", "voice", options=("bn", "en")),
-    SettingFieldSpec("DEFAULT_TTS_PROVIDER", "Default TTS Provider", "voice", options=("auto", "gemini", "edge")),
+    SettingFieldSpec("DEFAULT_TTS_PROVIDER", "Default TTS Provider", "voice", options=("auto", "gemini", "elevenlabs", "edge")),
     SettingFieldSpec("DEFAULT_GEMINI_VOICE", "Active Voice ID", "voice", placeholder="voice_s96wfse3hn7k"),
+    SettingFieldSpec("ELEVENLABS_API_KEY", "ElevenLabs API Key (Optional Studio Bangla)", "voice", secret=True, placeholder="sk_..."),
+    SettingFieldSpec("ELEVENLABS_VOICE_ID", "ElevenLabs Voice ID", "voice", placeholder="pNInz6obpgDQGcFmaJgB"),
     SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("explainer_clone", "blueprint_workbench", "cinematic_cards")),
-    SettingFieldSpec("DEFAULT_VOICE_BN", "Bangla Edge-TTS Fallback Voice", "voice", placeholder="bn-BD-NabanitaNeural"),
+    SettingFieldSpec("DEFAULT_VOICE_BN", "Bangla Edge-TTS Fallback Voice", "voice", placeholder="bn-BD-PradeepNeural"),
     SettingFieldSpec("DEFAULT_VOICE_EN", "English Edge-TTS Fallback Voice", "voice", placeholder="en-US-GuyNeural"),
     # Brand, Shop & Publishing
     SettingFieldSpec("STUDIO_NAME", "Studio Brand Name", "publish", placeholder="Projukti Reels"),
@@ -125,6 +128,20 @@ def get_runtime_int(key: str, default: int = 0) -> int:
         return default
 
 
+def resolve_youtube_secrets_path() -> str:
+    """Resolve YouTube client_secret.json from settings/env or project root auto-discovery."""
+    raw = get_runtime_setting("YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path).strip()
+    candidates: list[Path] = []
+    if raw:
+        p = Path(raw).expanduser()
+        candidates.append(p if p.is_absolute() else (settings.root_dir / p))
+    candidates.append(settings.root_dir / "client_secret.json")
+    for cand in candidates:
+        if cand.is_file():
+            return str(cand.resolve())
+    return raw
+
+
 def mask_secret(val: str) -> str:
     if not val:
         return ""
@@ -146,7 +163,15 @@ def get_effective_settings(mask_secrets: bool = True, store: Any | None = None) 
         else:
             env_attr = getattr(settings, spec.key.lower(), None)
             raw_val = _stringify_env_val(env_attr)
-            source = "env" if raw_val != "" else "default"
+            if spec.key == "YOUTUBE_CLIENT_SECRETS_PATH" and raw_val == "":
+                auto_cs = settings.root_dir / "client_secret.json"
+                if auto_cs.is_file():
+                    raw_val = str(auto_cs.resolve())
+                    source = "auto"
+                else:
+                    source = "default"
+            else:
+                source = "env" if raw_val != "" else "default"
             updated_at = ""
 
         display_val = mask_secret(raw_val) if (mask_secrets and spec.secret and raw_val) else raw_val

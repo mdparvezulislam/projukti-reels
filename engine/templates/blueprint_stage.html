@@ -623,6 +623,44 @@
     }
     requestAnimationFrame(tick);
   })();
+
+  // Live animated circuit data-packets racing on cutting-mat grid
+  (function() {
+    const host = document.querySelector(".blueprint-canvas");
+    if (!host) return;
+    const cv = document.createElement("canvas");
+    cv.width = 1080;
+    cv.height = 1920;
+    cv.style.cssText = "position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:6;opacity:0.55;";
+    host.appendChild(cv);
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const packets = Array.from({ length: 14 }, (_, i) => ({
+      x: ((i * 140) % 980) + 50,
+      y: 380 + ((i * 130) % 1400),
+      vx: i % 2 === 0 ? 2.4 + (i % 3) * 0.8 : 0,
+      vy: i % 2 === 1 ? 2.2 + (i % 3) * 0.7 : 0,
+      len: 28 + (i % 4) * 14,
+      color: i % 3 === 0 ? "#FF5722" : "#67E8F9",
+    }));
+    function step() {
+      ctx.clearRect(0, 0, 1080, 1920);
+      for (const p of packets) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x > 1100) p.x = -60;
+        if (p.y > 1940) p.y = 360;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - (p.vx ? p.len : 0), p.y - (p.vy ? p.len : 0));
+        ctx.stroke();
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  })();
 </script>
 </body>
 </html>

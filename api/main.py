@@ -87,7 +87,12 @@ from core.models import (
     SynthesizeVoicesRequest,
     VideoLinkIngestRequest,
 )
-from core.runtime import SECRET_KEYS, get_effective_settings, get_runtime_setting
+from core.runtime import (
+    SECRET_KEYS,
+    get_effective_settings,
+    get_runtime_setting,
+    resolve_youtube_secrets_path,
+)
 from core.shop import (
     get_default_cta_keyword,
     get_default_hashtags,
@@ -1187,7 +1192,7 @@ def test_destination_token(dest_id: int) -> dict[str, Any]:
     if row["dest_type"] == "facebook_group":
         return {"ok": True, "note": "Group Share Kit destination ready (uses Page-first compliant share queue)."}
     if row["dest_type"] == "youtube_channel":
-        secrets_path = get_runtime_setting("YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path)
+        secrets_path = resolve_youtube_secrets_path()
         refresh_token = get_runtime_setting("YOUTUBE_REFRESH_TOKEN", settings.youtube_refresh_token)
         if not secrets_path or not refresh_token or not Path(secrets_path).exists():
             raise HTTPException(
@@ -1249,9 +1254,7 @@ def delete_destination(dest_id: int) -> dict[str, Any]:
 @app.get("/api/auth/youtube/start")
 def youtube_oauth_start(request: Request) -> dict[str, Any]:
     """Generate a Google OAuth 2.0 URL for 1-click YouTube Shorts connection on localhost."""
-    secrets_path = get_runtime_setting(
-        "YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path
-    ).strip()
+    secrets_path = resolve_youtube_secrets_path()
     if not secrets_path or not Path(secrets_path).exists():
         raise HTTPException(
             status_code=400,
@@ -1280,9 +1283,7 @@ def youtube_oauth_start(request: Request) -> dict[str, Any]:
 @app.get("/api/auth/youtube/callback")
 def youtube_oauth_callback(request: Request, code: str = "", state: str = "") -> RedirectResponse:
     """Handle Google OAuth callback, save refresh_token, and auto-register YouTube destination."""
-    secrets_path = get_runtime_setting(
-        "YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path
-    ).strip()
+    secrets_path = resolve_youtube_secrets_path()
     if not secrets_path or not Path(secrets_path).exists():
         raise HTTPException(status_code=400, detail="Missing YOUTUBE_CLIENT_SECRETS_PATH.")
     if not code:

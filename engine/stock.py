@@ -24,6 +24,91 @@ FALLBACK_VIDEO_QUERIES = [
 ]
 
 
+def recent_used_asset_urls(limit: int = 150) -> set[str]:
+    """Return recently used HTTP asset URLs across all scripts so no two Reels reuse the same clip."""
+    rows = sqlite_store.query_all(
+        "SELECT source_url FROM assets WHERE source_url LIKE 'http%' ORDER BY id DESC LIMIT ?",
+        (limit,),
+    )
+    return {str(r["source_url"]) for r in rows if r.get("source_url")}
+
+
+def _fetch_wikimedia_video(
+    query: str,
+    out_dir: Path,
+    scene_id: int,
+    exclude_urls: set[str] | None = None,
+) -> dict[str, Any] | None:
+    """Fetch a short copyright-safe CC/PD video clip from Wikimedia Commons and crop to 1080x1920 MP4."""
+    import subprocess
+
+    search_q = _extract_stock_query(query)
+    seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
+    headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
+    try:
+        with httpx.Client(timeout=6.0, headers=headers, follow_redirects=True) as client:
+            resp = client.get(
+                "https://commons.wikimedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": f"{search_q} filetype:video",
+                    "gsrnamespace": 6,
+                    "gsrlimit": 6,
+                    "prop": "imageinfo",
+                    "iiprop": "url|size|mime",
+                    "format": "json",
+                },
+            )
+            if resp.status_code != 200:
+                return None
+            pages = (resp.json().get("query") or {}).get("pages") or {}
+            for page in pages.values():
+                info = (page.get("imageinfo") or [{}])[0]
+                mime = str(info.get("mime") or "").lower()
+                dl_url = str(info.get("url") or "")
+                size_bytes = int(info.get("size") or 0)
+                if not dl_url.startswith("http") or dl_url in seen_urls:
+                    continue
+                if "video" not in mime and not dl_url.lower().endswith((".mp4", ".webm")):
+                    continue
+                if size_bytes > 18_000_000:
+                    continue
+                raw_vid = out_dir / f"wiki_raw_{scene_id}.webm"
+                out_mp4 = out_dir / f"wiki_broll_{scene_id}.mp4"
+                dl = client.get(dl_url)
+                if dl.status_code != 200 or len(dl.content) < 20_000:
+                    continue
+                raw_vid.write_bytes(dl.content)
+                res = subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-t", "8", "-i", str(raw_vid),
+                        "-an", "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
+                        "-c:v", "h264_videotoolbox", "-b:v", "6M",
+                        str(out_mp4),
+                    ],
+                    capture_output=True,
+                )
+                raw_vid.unlink(missing_ok=True)
+                if res.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 20_000:
+                    seen_urls.add(dl_url)
+                    _record_asset(
+                        scene_id=scene_id,
+                        asset_type="video",
+                        path=out_mp4,
+                        license_type="wikimedia_commons_video",
+                        source_url=dl_url,
+                    )
+                    return {
+                        "path": str(out_mp4),
+                        "kind": "video",
+                        "license": "wikimedia_commons_video",
+                    }
+    except Exception:
+        return None
+    return None
+
+
 def _record_asset(
     scene_id: int,
     asset_type: str,
@@ -386,6 +471,14 @@ def fetch_scene_broll_pack(
     if pexels:
         items.append(pexels)
         return items
+
+    if int(scene.get("order_no") or 0) in {1, 2, 4}:
+        wiki_vid = _fetch_wikimedia_video(
+            scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+        )
+        if wiki_vid:
+            items.append(wiki_vid)
+            return items
 
     enable_img = get_runtime_setting(
         "ENABLE_GEMINI_IMAGE", "true" if settings.enable_gemini_image else "false"

@@ -70,16 +70,26 @@ function parseJobContext(job: JobItem): string {
 
 function inferStepIndex(job: JobItem): number {
   const pct = Number(job.progress_pct ?? 0);
-  const lbl = `${job.stage_label || ""} ${job.logs || ""}`.toLowerCase();
+  const stage = (job.stage_label || "").toLowerCase();
   if (job.status === "completed") return 5;
-  if (lbl.includes("qc")) return 4;
-  if (lbl.includes("clip") || lbl.includes("videotoolbox") || lbl.includes("joining") || lbl.includes("encoding") || pct >= 74) {
+  if (pct >= 94 || stage.includes("running gemini qc") || stage.includes("qc ")) return 4;
+  if (
+    pct >= 74 ||
+    stage.includes("assembling") ||
+    stage.includes("ffmpeg clip") ||
+    stage.includes("joining scene") ||
+    stage.includes("encoding videotoolbox")
+  ) {
     return 3;
   }
-  if (lbl.includes("visual") || lbl.includes("poster") || pct >= 42) {
+  if (pct >= 42 || stage.includes("rendering dynamic visuals") || stage.includes("visuals ")) {
     return 2;
   }
-  if (lbl.includes("voice") || lbl.includes("tts") || (pct >= 16 && job.job_type !== "scrape_and_rank")) {
+  if (
+    (pct >= 16 && job.job_type !== "scrape_and_rank") ||
+    stage.includes("synthesizing") ||
+    stage.includes("voice")
+  ) {
     return 1;
   }
   return 0;
@@ -166,7 +176,7 @@ export function LiveJobsBar({
 
     connect();
     fetchJobs();
-    timer = setInterval(fetchJobs, 15000);
+    timer = setInterval(fetchJobs, 3000);
     return () => {
       active = false;
       if (source) source.close();

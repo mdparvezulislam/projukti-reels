@@ -27,7 +27,7 @@ from core.db import sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
 from core.shop import get_default_cta_keyword, get_shop_name, get_studio_name
 from engine.captions import _align_words_energy_aware
-from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack
+from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack, recent_used_asset_urls
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -199,7 +199,7 @@ def render_scene_visuals(
         str(product_ctx["image_uri"]) if product_ctx and product_ctx.get("image_uri") else ""
     )
     rendered: list[dict[str, Any]] = []
-    used_broll_urls: set[str] = set()
+    used_broll_urls: set[str] = recent_used_asset_urls(150)
 
     with heavy_stage_lock:
         with sync_playwright() as p:

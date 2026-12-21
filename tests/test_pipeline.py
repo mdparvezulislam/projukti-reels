@@ -1356,6 +1356,44 @@ def test_dynamic_content_wise_caption_themes(tmp_path, monkeypatch):
     assert _select_caption_theme(s_bp)["active"] == "#FF5722"
 
 
+def test_tts_locks_single_consistent_voice_on_drift(tmp_path, monkeypatch):
+    from core.db import sqlite_store
+    from engine import tts
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_tts_lock.db")
+    monkeypatch.setattr(tts.settings, "out_dir", tmp_path / "out")
+    sqlite_store.init_schema()
+    tid = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) VALUES ('rss', 'Demo', 'https://ex.com', 'txt', 'ranked', '2026-01-01')"
+    )
+    sid = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, visual_style, created_at, updated_at) VALUES (?, 'Demo', 'bn', 'h', '{}', 'd', '[]', 'tech', 'explainer_clone', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    for idx in (1, 2, 3):
+        sqlite_store.execute(
+            "INSERT INTO scenes (script_id, order_no, duration_sec, narration_text, on_screen_headline, on_screen_subtext, template_type, visual_prompt, use_broll, motion) VALUES (?, ?, 4.0, 'টেস্ট ভয়েস সিন', 'H', 'S', 'hook_title_card', 'p', 0, 'zoom_in_slow')",
+            (sid, idx),
+        )
+
+    calls = []
+
+    def fake_synth(script_id, scene, language, tts_provider=None, voice_override=None, locked_provider=None):
+        ord_no = int(scene["order_no"])
+        calls.append((ord_no, tts_provider, locked_provider))
+        if tts_provider == "edge":
+            prov = "edge"
+        else:
+            prov = "gemini" if ord_no == 1 else "edge_fallback"
+        return {"scene_id": int(scene["id"]), "order_no": ord_no, "audio_path": "", "provider_used": prov}
+
+    monkeypatch.setattr(tts, "synthesize_scene_audio", fake_synth)
+    res = tts.synthesize_script_audio(sid, tts_provider="auto")
+    assert all(r["provider_used"] == "edge" for r in res)
+    assert any(c[1] == "edge" for c in calls)
+
+
+
 
 
 

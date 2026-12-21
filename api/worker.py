@@ -333,10 +333,11 @@ class PipelineWorker:
                     )
                 )
                 if wants_scrape:
-                    sqlite_store.set_job_progress(job_id, 4, "Fetching latest viral gadget & tech news")
+                    sqlite_store.set_job_progress(job_id, 3, "Fetching latest viral gadget & tech news")
                     run_all_scrapers(include_youtube=(jtype == "auto_produce_viral"))
+                    sqlite_store.set_job_progress(job_id, 6, "Ranking top viral topics with AI")
                     rank_pending_topics(limit=45)
-                sqlite_store.set_job_progress(job_id, 8, "Enriching full news specs & generating 40-80s storyboard")
+                sqlite_store.set_job_progress(job_id, 10, "Enriching full news specs & generating 40-80s storyboard")
                 res = generate_script_for_topic(
                     topic_id=payload.get("topic_id"),
                     language=payload.get("language", "bn"),

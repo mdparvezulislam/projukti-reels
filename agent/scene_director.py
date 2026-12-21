@@ -1421,6 +1421,9 @@ def direct_blueprint_workbench_scenes(
     out: dict[int, dict[str, Any]] = {}
     n = len(scenes)
     prev_mode = ""
+    import hashlib as _hashlib
+
+    title_offset = _hashlib.md5(title.encode("utf-8"), usedforsecurity=False).digest()[0] % len(BLUEPRINT_MODE_CYCLE)
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
         item = by_order.get(order_no)
@@ -1442,7 +1445,7 @@ def direct_blueprint_workbench_scenes(
             g_pct = int(item.gauge_pct)
             emblem = item.emblem
         else:
-            mode = BLUEPRINT_MODE_CYCLE[idx % len(BLUEPRINT_MODE_CYCLE)]
+            mode = BLUEPRINT_MODE_CYCLE[(idx + title_offset) % len(BLUEPRINT_MODE_CYCLE)]
             if idx == n - 1 and prev_mode != "workbench_overview":
                 mode = "workbench_overview"
             elif mode == prev_mode:

@@ -18,6 +18,7 @@ from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.model_registry import get_model
+from core.runtime import resolve_youtube_secrets_path
 from core.shop import get_default_cta_keyword
 
 
@@ -142,9 +143,7 @@ def _publish_youtube_live(
     tags: list[str],
     thumb_path: Path | None = None,
 ) -> tuple[str, str]:
-    secrets_path = get_runtime_setting(
-        "YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path
-    )
+    secrets_path = resolve_youtube_secrets_path()
     refresh_token = get_runtime_setting("YOUTUBE_REFRESH_TOKEN", settings.youtube_refresh_token)
     if not secrets_path or not refresh_token or not Path(secrets_path).exists():
         raise RuntimeError(

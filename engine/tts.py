@@ -163,7 +163,7 @@ def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> 
             "-i",
             str(wav_path),
             "-af",
-            f"{sil_filter}volume=-0.4dB,highpass=f=75,equalizer=f=160:t=q:w=1.2:g=1.4,equalizer=f=3200:t=q:w=1.4:g=1.6,acompressor=threshold=-18dB:ratio=2.2:attack=12:release=120,alimiter=limit=0.95,aresample=44100",
+            f"{sil_filter}highpass=f=70,equalizer=f=150:t=q:w=1.2:g=0.9,alimiter=limit=0.95,aresample=44100",
             "-c:a",
             "pcm_s16le",
             str(tmp),
@@ -460,11 +460,16 @@ def _synthesize_edge_scene(
 ) -> Path:
     """Synthesize a single scene using Bangla-phonetic Edge-TTS with emotion rate/pitch."""
     out_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
-    default_voice = (
-        get_runtime_setting("DEFAULT_VOICE_BN", settings.default_voice_bn)
-        if language == "bn"
-        else get_runtime_setting("DEFAULT_VOICE_EN", settings.default_voice_en)
-    )
+    profile = _lookup_voice_profile(voice_override)
+    gender = str(profile.get("gender") or "male").lower()
+    if language == "bn":
+        cfg_bn = get_runtime_setting("DEFAULT_VOICE_BN", settings.default_voice_bn)
+        if cfg_bn == "bn-BD-NabanitaNeural" and gender == "male":
+            default_voice = "bn-BD-PradeepNeural"
+        else:
+            default_voice = cfg_bn
+    else:
+        default_voice = get_runtime_setting("DEFAULT_VOICE_EN", settings.default_voice_en)
     voice = voice_override or default_voice
     spoken = transliterate_bn_for_edge_tts(narration) if language == "bn" else narration
     _synthesize_edge_with_retries(
@@ -694,12 +699,51 @@ def _synthesize_fast_fallback(
         )
 
 
+def _synthesize_elevenlabs_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    words_json: Path,
+) -> Path:
+    """Optional ultra-realistic ElevenLabs Multilingual v2 voice synthesis when ELEVENLABS_API_KEY is set."""
+    api_key = get_runtime_setting("ELEVENLABS_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("ELEVENLABS_API_KEY not configured")
+    voice_id = get_runtime_setting("ELEVENLABS_VOICE_ID", "").strip() or "pNInz6obpgDQGcFmaJgB"
+    out_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
+    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+    with httpx.Client(timeout=35.0) as client:
+        resp = client.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+            headers={"xi-api-key": api_key, "Content-Type": "application/json"},
+            json={
+                "text": narration,
+                "model_id": "eleven_multilingual_v2",
+                "voice_settings": {"stability": 0.45, "similarity_boost": 0.78, "style": 0.35},
+            },
+        )
+        resp.raise_for_status()
+        out_mp3.write_bytes(resp.content)
+    res = subprocess.run(
+        ["ffmpeg", "-y", "-i", str(out_mp3), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(out_wav)],
+        capture_output=True,
+    )
+    if res.returncode != 0 or not out_wav.exists():
+        raise RuntimeError("Failed to decode ElevenLabs MP3 to WAV")
+    out_mp3.unlink(missing_ok=True)
+    if words_json.exists():
+        words_json.unlink()
+    _apply_condenser_mic_polish(out_wav, trim_long_gaps=True)
+    return out_wav
+
+
 def synthesize_scene_audio(
     script_id: int,
     scene: dict[str, Any],
     language: Literal["bn", "en"],
-    tts_provider: Literal["auto", "edge", "gemini"] | None = None,
+    tts_provider: Literal["auto", "edge", "gemini", "elevenlabs"] | None = None,
     voice_override: str | None = None,
+    locked_provider: str | None = None,
 ) -> dict[str, Any]:
     """Generate emotion-aware fluent human audio for one scene and update SQLite."""
     provider = tts_provider or get_runtime_setting(
@@ -712,22 +756,39 @@ def synthesize_scene_audio(
 
     words_json = scene_dir / f"scene_{order_no:02d}_words.json"
     narration = str(scene["narration_text"]).strip()
+    has_el = bool(get_runtime_setting("ELEVENLABS_API_KEY", "").strip())
 
-    if provider == "edge":
+    if locked_provider in {"edge", "edge_fallback"}:
+        provider = "edge"
+
+    if provider == "elevenlabs" or (provider == "auto" and has_el and locked_provider in (None, "elevenlabs")):
+        try:
+            audio_path = _synthesize_elevenlabs_scene(scene_dir, order_no, narration, words_json)
+            provider_used = "elevenlabs"
+        except Exception:
+            audio_path = None  # type: ignore[assignment]
+            provider_used = ""
+    else:
+        audio_path = None  # type: ignore[assignment]
+        provider_used = ""
+
+    if audio_path is not None:
+        pass
+    elif provider == "edge":
         try:
             edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
             audio_path = _synthesize_edge_scene(
                 scene_dir, order_no, narration, language, edge_voice, words_json, emotion=emotion
             )
-            provider_used = "edge"
+            provider_used = "edge_fallback" if locked_provider == "edge_fallback" else "edge"
         except Exception:
             audio_path, provider_used = _synthesize_fast_fallback(
                 scene_dir, order_no, narration, language, None, words_json, emotion=emotion
             )
     else:
-        # Always prefer native multilingual Gemini TTS cascade (3.8 Prompted -> 3.1 style-matched -> 4 Live style-matched)
-        audio_path = None  # type: ignore[assignment]
-        if ai_router.has_gemini() and not ai_router.is_tts_rate_limited():
+        # Lock to the probed provider when specified, otherwise cascade cleanly
+        try_g38 = (locked_provider in (None, "gemini")) and ai_router.has_gemini() and not ai_router.is_tts_rate_limited()
+        if try_g38:
             try:
                 audio_path = _synthesize_gemini_scene(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
@@ -736,7 +797,8 @@ def synthesize_scene_audio(
             except Exception:
                 audio_path = None  # type: ignore[assignment]
 
-        if audio_path is None and ai_router.has_gemini() and not ai_router.is_tts31_rate_limited():
+        try_g31 = (locked_provider in (None, "gemini_31")) and audio_path is None and ai_router.has_gemini() and not ai_router.is_tts31_rate_limited()
+        if try_g31:
             try:
                 audio_path = _synthesize_gemini_31_scene(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
@@ -746,7 +808,7 @@ def synthesize_scene_audio(
                 audio_path = None  # type: ignore[assignment]
 
         if audio_path is None:
-            if ai_router.has_gemini():
+            if (locked_provider in (None, "gemini_live")) and ai_router.has_gemini():
                 try:
                     audio_path = _synthesize_gemini_live_scene(
                         scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
@@ -881,19 +943,22 @@ def synthesize_script_audio(
     total_scenes = len(scenes)
     completed_count = len(results_by_order)
     if pending:
-        # Run first scene as probe to avoid duplicate parallel hits if 3.8 quota is active
+        # Probe first scene to lock ONE consistent voice/provider across the entire Reel
         first = pending[0]
-        results_by_order[int(first["order_no"])] = synthesize_scene_audio(
+        first_res = synthesize_scene_audio(
             script_id, first, language, tts_provider, voice_override
         )
+        results_by_order[int(first["order_no"])] = first_res
+        locked_prov = str(first_res.get("provider_used") or "")
         completed_count += 1
         if progress_cb:
             progress_cb(
                 completed_count,
                 total_scenes,
-                f"Voice {completed_count}/{total_scenes} ({results_by_order[int(first['order_no'])].get('provider_used', 'tts')})",
+                f"Voice {completed_count}/{total_scenes} ({locked_prov or 'tts'})",
             )
         rest = pending[1:]
+        drift_detected = False
         if rest:
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                 futs = {
@@ -904,18 +969,29 @@ def synthesize_script_audio(
                         language,
                         tts_provider,
                         voice_override,
+                        locked_prov or None,
                     ): int(s["order_no"])
                     for s in rest
                 }
                 for fut in concurrent.futures.as_completed(futs):
                     ord_no = futs[fut]
-                    results_by_order[ord_no] = fut.result()
+                    r_item = fut.result()
+                    results_by_order[ord_no] = r_item
+                    if locked_prov and r_item.get("provider_used") != locked_prov:
+                        drift_detected = True
                     completed_count += 1
                     if progress_cb:
                         progress_cb(
                             completed_count,
                             total_scenes,
-                            f"Voice {completed_count}/{total_scenes} ({results_by_order[ord_no].get('provider_used', 'tts')})",
+                            f"Voice {completed_count}/{total_scenes} ({r_item.get('provider_used', 'tts')})",
                         )
+        # If Gemini rate-limited mid-video, unify all scenes onto Edge-TTS so voice NEVER changes mid-Reel
+        if drift_detected and tts_provider != "edge":
+            for s in pending:
+                ord_no = int(s["order_no"])
+                results_by_order[ord_no] = synthesize_scene_audio(
+                    script_id, s, language, "edge", voice_override, "edge"
+                )
 
     return [results_by_order[int(s["order_no"])] for s in scenes]
