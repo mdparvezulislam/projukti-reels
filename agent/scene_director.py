@@ -1126,19 +1126,32 @@ def direct_explainer_clone_scenes(
 
         c_left_raw = ai_s.compare_left if (ai_s and ai_s.compare_left.strip()) else ""
         c_right_raw = ai_s.compare_right if (ai_s and ai_s.compare_right.strip()) else ""
-        c_left_fb = next((p for p in pills if p.lower().strip(" .!?।") != stage_title_low), _clean_stage_text(headline, 52, language))
-        c_right_fb = next(
-            (p for p in pills if p != c_left_fb and p.lower().strip(" .!?।") != stage_title_low),
-            _usable_stage_clause(subtext, 52, language) or _clean_stage_text(subtext, 52, language),
+        narr_clauses = [
+            _usable_stage_clause(part.strip(), 50, language)
+            for part in re.split(r"[।,;?!\n]+", str(sc.get("narration_text") or ""))
+            if len(part.strip()) >= 8
+        ]
+        narr_clauses = [c for c in narr_clauses if c and c.lower().strip(" .!?।") != stage_title_low]
+        c_left_fb = (
+            next((p for p in pills if p.lower().strip(" .!?।") != stage_title_low and (language != "bn" or re.search(r"[\u0980-\u09FF]", p))), "")
+            or (narr_clauses[0] if narr_clauses else _clean_stage_text(headline, 52, language))
+        )
+        c_right_fb = (
+            next(
+                (p for p in pills if p != c_left_fb and p.lower().strip(" .!?।") != stage_title_low and (language != "bn" or re.search(r"[\u0980-\u09FF]", p))),
+                "",
+            )
+            or (narr_clauses[1] if len(narr_clauses) > 1 else (narr_clauses[0] if narr_clauses and narr_clauses[0] != c_left_fb else _usable_stage_clause(subtext, 52, language)))
+            or _clean_stage_text(clean_badge, 52, language)
         )
         c_left = _usable_stage_clause(c_left_raw, 52, language)
-        if not c_left or c_left.lower().strip(" .!?।") == stage_title_low or (language == "bn" and not re.search(r"[\u0980-\u09FF\d]", c_left)):
+        if not c_left or c_left.lower().strip(" .!?।") == stage_title_low or (language == "bn" and not re.search(r"[\u0980-\u09FF]", c_left)):
             c_left = c_left_fb
         c_right = _usable_stage_clause(c_right_raw, 52, language)
-        if not c_right or c_right.lower().strip(" .!?।") in {stage_title_low, c_left.lower().strip(" .!?।")} or (language == "bn" and not re.search(r"[\u0980-\u09FF\d]", c_right)):
+        if not c_right or c_right.lower().strip(" .!?।") in {stage_title_low, c_left.lower().strip(" .!?।")} or (language == "bn" and not re.search(r"[\u0980-\u09FF]", c_right)):
             c_right = c_right_fb
         if c_right.lower().strip(" .!?।") == c_left.lower().strip(" .!?।"):
-            c_right = _clean_stage_text(subtext if subtext != c_left else clean_badge, 52, language)
+            c_right = narr_clauses[-1] if narr_clauses and narr_clauses[-1] != c_left else _clean_stage_text(clean_badge, 52, language)
 
         sub_parts = [ln.strip() for ln in re.split(r"[\n•;|]+|,\s+", subtext) if ln.strip()]
         code_lines = sub_parts[:4] if len(sub_parts) >= 2 else [

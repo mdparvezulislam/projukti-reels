@@ -84,6 +84,23 @@ BN_TECH_PHONETICS: dict[str, str] = {
     "Cloud": "ক্লাউড",
     "Render": "রেন্ডার",
     "Mac": "ম্যাক",
+    "UV": "ইউ ভি",
+    "PFAS": "পি এফ এ এস",
+    "PFOA": "পি এফ ও এ",
+    "Catalyst": "ক্যাটালিস্ট",
+    "Forever": "ফরেভার",
+    "Chemicals": "কেমিক্যালস",
+    "Chemical": "কেমিক্যাল",
+    "Scientists": "সাইন্টিস্টরা",
+    "Filter": "ফিল্টার",
+    "Filters": "ফিল্টার",
+    "Water": "ওয়াটার",
+    "Quantum": "কোয়ান্টাম",
+    "Solar": "সোলার",
+    "Battery": "ব্যাটারি",
+    "Research": "রিসার্চ",
+    "Light": "লাইট",
+    "Science": "সায়েন্স",
     "এআই": "এ আই",
     "এপিআই": "এ পি আই",
     "ইউআই": "ইউ আই",
@@ -146,15 +163,24 @@ def _lookup_voice_profile(voice_override: str | None) -> dict[str, Any]:
 
 
 def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> None:
-    """Broadcast vocal curve + tight silence cap (>0.22s stalls) preserving natural human warmth."""
+    """Broadcast Shure SM7B vocal curve (de-ess + warm chest + presence) preserving natural breath tails."""
     if not wav_path.exists():
         return
     tmp = wav_path.with_suffix(".mic.wav")
     sil_filter = (
-        "silenceremove=start_periods=1:start_duration=0:start_threshold=-42dB:"
-        "stop_periods=-1:stop_duration=0.22:stop_threshold=-42dB,"
+        "silenceremove=start_periods=1:start_duration=0:start_threshold=-46dB:"
+        "stop_periods=-1:stop_duration=0.48:stop_threshold=-46dB,"
         if trim_long_gaps
         else ""
+    )
+    mastering = (
+        f"{sil_filter}"
+        "highpass=f=75,"
+        "equalizer=f=145:t=q:w=1.1:g=1.4,"
+        "equalizer=f=3200:t=q:w=1.3:g=1.8,"
+        "equalizer=f=6500:t=q:w=1.6:g=-2.2,"
+        "acompressor=threshold=-20dB:ratio=2.2:attack=12:release=140,"
+        "alimiter=limit=0.95,aresample=44100"
     )
     res = subprocess.run(
         [
@@ -163,7 +189,7 @@ def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> 
             "-i",
             str(wav_path),
             "-af",
-            f"{sil_filter}highpass=f=70,equalizer=f=150:t=q:w=1.2:g=0.9,alimiter=limit=0.95,aresample=44100",
+            mastering,
             "-c:a",
             "pcm_s16le",
             str(tmp),
@@ -178,16 +204,16 @@ def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> 
 
 
 def _tighten_sluggish_speech(audio_path: Path, word_count: int) -> float:
-    """Gently tighten overly slow stretched syllables (~<2.35 wps) using pitch-preserving atempo."""
+    """Only recover severely stretched fallback speech (<1.80 wps) without warping normal Gemini phrasing."""
     dur = probe_duration_sec(audio_path)
-    if word_count < 6 or dur <= 1.5:
+    if word_count < 6 or dur <= 1.8:
         return dur
-    # Target crisp conversational floor (~2.45 words/sec -> max ~0.41s/word)
-    target_max = max(3.6, word_count * 0.42)
-    if dur <= target_max or dur > word_count * 0.72:
+    # Preserve natural Gemini breath cadence; only fix extreme sluggish stalls (<1.80 wps)
+    target_max = max(4.2, word_count * 0.55)
+    if dur <= target_max or dur > word_count * 0.85:
         return dur
-    max_boost = 1.18 if audio_path.suffix.lower() == ".mp3" else 1.12
-    tempo = min(max_boost, max(1.05, round(dur / target_max, 2)))
+    max_boost = 1.12 if audio_path.suffix.lower() == ".mp3" else 1.08
+    tempo = min(max_boost, max(1.03, round(dur / target_max, 2)))
     tmp_out = audio_path.with_suffix(f".fast{audio_path.suffix}")
     codec_args = ["-c:a", "pcm_s16le"] if audio_path.suffix.lower() == ".wav" else ["-c:a", "libmp3lame", "-q:a", "3"]
     res = subprocess.run(
@@ -267,43 +293,43 @@ def probe_duration_sec(media_path: Path) -> float:
 
 EMOTION_PROFILES: dict[str, dict[str, Any]] = {
     "neutral": {
-        "gemini_style": "read exact words verbatim at brisk, steady Dhaka creator pace with clean endings and zero improvised interjections",
+        "gemini_style": "warm, conversational and engaging Dhaka creator storytelling",
         "edge_rate": "-1%",
         "edge_pitch": "-2Hz",
         "ff_af": "highpass=f=75,equalizer=f=2400:t=q:w=1.2:g=1.8,volume=1.04",
     },
     "excited": {
-        "gemini_style": "bright, energetic Dhaka creator tone reading exact text verbatim without gasps or extra ad-lib words",
+        "gemini_style": "bright, curious and genuinely energetic creator delivery",
         "edge_rate": "+7%",
         "edge_pitch": "+3Hz",
         "ff_af": "atempo=1.04,highpass=f=80,equalizer=f=3000:t=q:w=1.4:g=2.4,acompressor=threshold=-18dB:ratio=2.8:attack=10:release=120,volume=1.14",
     },
     "warm": {
-        "gemini_style": "warm, sincere, friendly creator delivery reading verbatim at steady brisk flow without elongated vowels",
+        "gemini_style": "warm, sincere and friendly human storytelling",
         "edge_rate": "-2%",
         "edge_pitch": "-2Hz",
         "ff_af": "highpass=f=75,equalizer=f=2100:t=q:w=1.3:g=1.8,volume=1.04",
     },
     "sad": {
-        "gemini_style": "soft, calm empathetic tone reading exact words verbatim at steady pace without sighs or slow drag",
+        "gemini_style": "gentle, empathetic and calm reflective storytelling",
         "edge_rate": "-7%",
         "edge_pitch": "-4Hz",
         "ff_af": "atempo=0.95,lowpass=f=6800,equalizer=f=180:t=q:w=1.2:g=2.4,volume=0.95",
     },
     "angry": {
-        "gemini_style": "angry, firm, pointed human emphasis reading exact text verbatim at crisp punchy speed",
+        "gemini_style": "angry, firm and urgent human emphasis",
         "edge_rate": "+6%",
         "edge_pitch": "+3Hz",
         "ff_af": "atempo=1.04,highpass=f=90,equalizer=f=2600:t=q:w=1.2:g=3.0,acompressor=threshold=-19dB:ratio=3.2:attack=8:release=100,volume=1.20",
     },
     "loud": {
-        "gemini_style": "bold, confident crisp emphasis reading exact text verbatim without sluggish drawl",
+        "gemini_style": "bold, confident and punchy studio host delivery",
         "edge_rate": "+5%",
         "edge_pitch": "+4Hz",
         "ff_af": "atempo=1.03,highpass=f=90,equalizer=f=2800:t=q:w=1.3:g=3.2,acompressor=threshold=-19dB:ratio=3.4:attack=7:release=95,volume=1.24",
     },
     "suspense": {
-        "gemini_style": "focused, intrigued storytelling tone reading exact words verbatim at steady brisk rhythm",
+        "gemini_style": "intrigued, focused storytelling tone with natural intrigue",
         "edge_rate": "-4%",
         "edge_pitch": "-2Hz",
         "ff_af": "atempo=0.97,equalizer=f=170:t=q:w=1.2:g=2.2,equalizer=f=2800:t=q:w=1.5:g=1.6,volume=1.02",
@@ -330,14 +356,25 @@ def _apply_emotion_dsp(audio_path: Path, emotion: str) -> None:
         tmp_out.unlink(missing_ok=True)
 
 
+_SAFE_VOCAL_TAGS = ("<breath>", "<short pause>", "<medium pause>", "<long pause>", "<sigh>")
+
+
 def _humanize_gemini_text(
     text: str, language: Literal["bn", "en"] = "bn", emotion: str = "neutral"
 ) -> str:
-    """Clean visual markup & normalize symbols so Gemini speaks crisp, unstretched human cadence."""
-    cleaned = re.sub(r"<[^>]{1,24}>", " ", text)
+    """Normalize Benglish units & preserve official Gemini 3.8 inline vocal tags (<breath>, <short pause>)."""
+    # Preserve valid Gemini 3.8 vocal tags while stripping stray markup
+    tokens: dict[str, str] = {}
+    cleaned = text
+    for i, tag in enumerate(_SAFE_VOCAL_TAGS):
+        placeholder = f" __VTAG{i}__ "
+        if tag in cleaned:
+            tokens[placeholder.strip()] = tag
+            cleaned = cleaned.replace(tag, placeholder)
+
+    cleaned = re.sub(r"<[^>]{1,24}>", " ", cleaned)
     cleaned = re.sub(r"#\S+", "", cleaned)
     cleaned = re.sub(r"[\U00010000-\U0010ffff]", "", cleaned)
-    # Replace stretched ellipses & em-dashes with crisp comma breaks (prevents vowel drawls)
     cleaned = re.sub(r"\.{2,}|…+", ", ", cleaned)
     cleaned = cleaned.replace("•", ", ").replace("—", ", ").replace(" - ", ", ").replace(" & ", " আর " if language == "bn" else " and ")
     cleaned = re.sub(r",\s*,+", ", ", cleaned)
@@ -347,10 +384,22 @@ def _humanize_gemini_text(
         cleaned = re.sub(r"([\d০-৯]+)\s*[xX×](?![a-zA-Z])", r"\1 গুণ", cleaned)
         cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*%", r"\1 পার্সেন্ট", cleaned)
         cleaned = re.sub(r"([\d০-৯]+)\s*Hz\b", r"\1 হার্জ", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*GHz\b", r"\1 গিগাহার্জ", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"([\d০-৯]+)\s*mAh\b", r"\1 মিলি-অ্যাম্পিয়ার", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"([\d০-৯]+)\s*nits\b", r"\1 নিটস", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"([\d০-৯]+)\s*MP\b", r"\1 মেগাপিক্সেল", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"([\d০-৯]+)\s*TB\b", r"\1 টেরাবাইট", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"([\d০-৯]+)\s*GB\b", r"\1 জিবি", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\bWi-Fi\b", "ওয়াই-ফাই", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\biOS\b", "আই ও এস", cleaned)
+        cleaned = re.sub(r"\bUSB-C\b", "ইউ এস বি সি", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*°\s*C\b", r"\1 ডিগ্রি সেলসিয়াস", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "১২০ হার্জ", cleaned)
         cleaned = re.sub(r"(?:Projukti\s*Reels|প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?)", "প্রযুক্তি রিলস", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\s*/\s*", " বা ", cleaned)
+
+    for key, tag in tokens.items():
+        cleaned = cleaned.replace(key, tag)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
 
@@ -646,11 +695,13 @@ def _synthesize_gemini_live_scene(
     persona_hint = str(vp.get("style_prompt") or "").strip()
     if language == "bn":
         mood = _LIVE_EMOTION_BN.get(emotion, _LIVE_EMOTION_BN["neutral"])
-        role_bn = "নারী (মিষ্টি ও স্পষ্ট মেয়েলি কণ্ঠ)" if gender == "female" else "পুরুষ (স্পষ্ট ও প্রাণবন্ত পুরুষালি কণ্ঠ)"
-        pace_bn = f" ভয়েস স্টাইল নির্দেশনা: {persona_hint[:180]}" if persona_hint else ""
+        role_bn = "নারী" if gender == "female" else "পুরুষ"
+        role_en = "female" if gender == "female" else "male"
+        pace_en = f" Style: {persona_hint[:140]}." if persona_hint else ""
         sys_inst = (
-            f"তুমি একজন পেশাদার বাংলাদেশি বাংলা {role_bn} টেক ইউটিউব ভয়েস আর্টিস্ট। "
-            f"ব্যবহারকারীর দেওয়া বাংলা বাক্যটি হুবহু একবার {mood} আবেগ, সাবলীল ৪.৫ সিলেবল/সেকেন্ড গতি ও পরিষ্কার ঢাকা বাংলা-ইংরেজি উচ্চারণে বলবে — কোনো অপ্রয়োজনীয় থামা বা কৃত্রিম বিরতি ছাড়াই।{pace_bn}"
+            f"You are a strict Bangla TTS reader ({role_en} / {role_bn} voice). "
+            f"Mood: {mood}. Read ONLY the exact user text verbatim ONCE at natural brisk Dhaka Bangla pace. "
+            f"Do NOT repeat sentences, do NOT add greetings, and NEVER read instructions aloud.{pace_en}"
         )
     else:
         mood = _LIVE_EMOTION_EN.get(emotion, _LIVE_EMOTION_EN["neutral"])
@@ -705,25 +756,37 @@ def _synthesize_elevenlabs_scene(
     narration: str,
     words_json: Path,
 ) -> Path:
-    """Optional ultra-realistic ElevenLabs Multilingual v2 voice synthesis when ELEVENLABS_API_KEY is set."""
+    """Ultra-realistic ElevenLabs v3 (with Multilingual v2 fallback) synthesis when ELEVENLABS_API_KEY is set."""
     api_key = get_runtime_setting("ELEVENLABS_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("ELEVENLABS_API_KEY not configured")
     voice_id = get_runtime_setting("ELEVENLABS_VOICE_ID", "").strip() or "pNInz6obpgDQGcFmaJgB"
+    pref_model = get_runtime_setting("ELEVENLABS_MODEL_ID", settings.elevenlabs_model_id).strip() or "eleven_v3"
+    models_to_try = [pref_model] + (["eleven_multilingual_v2"] if pref_model != "eleven_multilingual_v2" else [])
     out_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
     out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+
+    last_exc: Exception | None = None
     with httpx.Client(timeout=35.0) as client:
-        resp = client.post(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-            headers={"xi-api-key": api_key, "Content-Type": "application/json"},
-            json={
-                "text": narration,
-                "model_id": "eleven_multilingual_v2",
-                "voice_settings": {"stability": 0.45, "similarity_boost": 0.78, "style": 0.35},
-            },
-        )
-        resp.raise_for_status()
-        out_mp3.write_bytes(resp.content)
+        for model_id in models_to_try:
+            try:
+                resp = client.post(
+                    f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+                    headers={"xi-api-key": api_key, "Content-Type": "application/json"},
+                    json={
+                        "text": narration,
+                        "model_id": model_id,
+                        "voice_settings": {"stability": 0.45, "similarity_boost": 0.78, "style": 0.35},
+                    },
+                )
+                resp.raise_for_status()
+                out_mp3.write_bytes(resp.content)
+                break
+            except Exception as exc:
+                last_exc = exc
+        else:
+            raise RuntimeError(f"ElevenLabs failed across models: {last_exc}")
+
     res = subprocess.run(
         ["ffmpeg", "-y", "-i", str(out_mp3), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(out_wav)],
         capture_output=True,
@@ -737,6 +800,137 @@ def _synthesize_elevenlabs_scene(
     return out_wav
 
 
+def _synthesize_sarvam_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    language: Literal["bn", "en"],
+    words_json: Path,
+) -> Path:
+    """South-Asian Benglish Bulbul v3 synthesis via Sarvam AI when SARVAM_API_KEY is configured."""
+    import base64
+
+    api_key = get_runtime_setting("SARVAM_API_KEY", settings.sarvam_api_key).strip()
+    if not api_key:
+        raise RuntimeError("SARVAM_API_KEY not configured")
+    speaker = get_runtime_setting("SARVAM_SPEAKER", settings.sarvam_speaker).strip() or "shubh"
+    raw_wav = scene_dir / f"scene_{order_no:02d}_sarvam.wav"
+    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+
+    with httpx.Client(timeout=30.0) as client:
+        resp = client.post(
+            "https://api.sarvam.ai/text-to-speech",
+            headers={"api-subscription-key": api_key, "Content-Type": "application/json"},
+            json={
+                "text": narration[:2400],
+                "language_code": "bn-IN" if language == "bn" else "en-IN",
+                "model": "bulbul:v3",
+                "speaker": speaker,
+                "pace": 1.0,
+            },
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        audios = data.get("audios") or []
+        if not audios:
+            raise RuntimeError("Sarvam Bulbul returned empty audios list")
+        raw_wav.write_bytes(base64.b64decode(audios[0]))
+
+    res = subprocess.run(
+        ["ffmpeg", "-y", "-i", str(raw_wav), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(out_wav)],
+        capture_output=True,
+    )
+    raw_wav.unlink(missing_ok=True)
+    if res.returncode != 0 or not out_wav.exists():
+        raise RuntimeError("Failed to normalize Sarvam WAV audio")
+    scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
+    if words_json.exists():
+        words_json.unlink()
+    _apply_condenser_mic_polish(out_wav, trim_long_gaps=True)
+    return out_wav
+
+
+def _split_master_wav_by_pauses(
+    master_wav: Path,
+    scenes: list[dict[str, Any]],
+    scene_dir: Path,
+) -> list[Path]:
+    """Split a single continuous batch WAV into per-scene mastered WAVs aligned on natural <long pause> gaps."""
+    total_dur = probe_duration_sec(master_wav)
+    if len(scenes) == 1:
+        out_wav = scene_dir / f"scene_{int(scenes[0]['order_no']):02d}.wav"
+        shutil.copy2(master_wav, out_wav)
+        _apply_condenser_mic_polish(out_wav, trim_long_gaps=True)
+        return [out_wav]
+
+    # Detect silence intervals inside master WAV
+    det = subprocess.run(
+        ["ffmpeg", "-i", str(master_wav), "-af", "silencedetect=noise=-42dB:d=0.35", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+    )
+    starts = [float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", det.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", det.stderr)]
+    sil_mids: list[float] = []
+    for idx, st in enumerate(starts):
+        en = ends[idx] if idx < len(ends) else total_dur
+        if 0.6 <= st < total_dur - 0.6:
+            sil_mids.append(round((st + min(en, total_dur)) / 2.0, 3))
+
+    weights = [max(4.0, float(len(re.sub(r"\s+", "", str(s["narration_text"]))))) for s in scenes]
+    total_w = sum(weights)
+    split_points: list[float] = [0.0]
+    cum_w = 0.0
+    for _sc, w in zip(scenes[:-1], weights[:-1], strict=False):
+        cum_w += w
+        target_t = (cum_w / total_w) * total_dur
+        min_allowed = split_points[-1] + 1.4
+        max_allowed = total_dur - 1.4
+        best_mid = None
+        best_dist = 999.0
+        for mid in sil_mids:
+            if min_allowed <= mid <= max_allowed:
+                d = abs(mid - target_t)
+                if d < best_dist and d <= max(1.6, total_dur / max(2, len(scenes)) * 0.55):
+                    best_dist = d
+                    best_mid = mid
+        chosen = best_mid if best_mid is not None else min(max_allowed, max(min_allowed, target_t))
+        split_points.append(round(chosen, 3))
+    split_points.append(total_dur)
+
+    out_paths: list[Path] = []
+    for i, sc in enumerate(scenes):
+        order_no = int(sc["order_no"])
+        out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+        st_t = split_points[i]
+        seg_dur = max(1.2, round(split_points[i + 1] - st_t, 3))
+        res = subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-ss",
+                f"{st_t:.3f}",
+                "-t",
+                f"{seg_dur:.3f}",
+                "-i",
+                str(master_wav),
+                "-c:a",
+                "pcm_s16le",
+                str(out_wav),
+            ],
+            capture_output=True,
+        )
+        if res.returncode != 0 or not out_wav.exists() or out_wav.stat().st_size < 1000:
+            raise RuntimeError(f"Failed splitting batch WAV at scene {order_no}")
+        _apply_condenser_mic_polish(out_wav, trim_long_gaps=True)
+        scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
+        words_json = scene_dir / f"scene_{order_no:02d}_words.json"
+        if words_json.exists():
+            words_json.unlink()
+        out_paths.append(out_wav)
+    return out_paths
+
+
 def synthesize_scene_audio(
     script_id: int,
     scene: dict[str, Any],
@@ -744,11 +938,17 @@ def synthesize_scene_audio(
     tts_provider: Literal["auto", "edge", "gemini", "elevenlabs"] | None = None,
     voice_override: str | None = None,
     locked_provider: str | None = None,
+    voice_realism_tier: str | None = None,
 ) -> dict[str, Any]:
     """Generate emotion-aware fluent human audio for one scene and update SQLite."""
     provider = tts_provider or get_runtime_setting(
         "DEFAULT_TTS_PROVIDER", settings.default_tts_provider
     )
+    realism_tier = (
+        voice_realism_tier
+        or get_runtime_setting("VOICE_REALISM_TIER", settings.voice_realism_tier)
+        or "gemini_studio_v2"
+    ).strip()
     order_no = int(scene["order_no"])
     emotion = str(scene.get("emotion") or "neutral")
     scene_dir = settings.out_dir / "audio" / f"script_{script_id}"
@@ -757,14 +957,34 @@ def synthesize_scene_audio(
     words_json = scene_dir / f"scene_{order_no:02d}_words.json"
     narration = str(scene["narration_text"]).strip()
     has_el = bool(get_runtime_setting("ELEVENLABS_API_KEY", "").strip())
+    has_sarvam = bool(get_runtime_setting("SARVAM_API_KEY", settings.sarvam_api_key).strip())
 
     if locked_provider in {"edge", "edge_fallback"}:
         provider = "edge"
 
-    if provider == "elevenlabs" or (provider == "auto" and has_el and locked_provider in (None, "elevenlabs")):
+    wants_elevenlabs = (
+        provider == "elevenlabs"
+        or (provider == "auto" and has_el and realism_tier == "full_elevenlabs_v3" and locked_provider in (None, "elevenlabs"))
+        or (provider == "auto" and has_el and realism_tier == "hybrid_elevenlabs_hook" and order_no == 1 and locked_provider in (None, "elevenlabs"))
+    )
+    wants_sarvam = (
+        provider == "auto"
+        and has_sarvam
+        and realism_tier == "sarvam_bulbul"
+        and locked_provider in (None, "sarvam")
+    )
+
+    if wants_elevenlabs:
         try:
             audio_path = _synthesize_elevenlabs_scene(scene_dir, order_no, narration, words_json)
             provider_used = "elevenlabs"
+        except Exception:
+            audio_path = None  # type: ignore[assignment]
+            provider_used = ""
+    elif wants_sarvam:
+        try:
+            audio_path = _synthesize_sarvam_scene(scene_dir, order_no, narration, language, words_json)
+            provider_used = "sarvam"
         except Exception:
             audio_path = None  # type: ignore[assignment]
             provider_used = ""
@@ -828,9 +1048,9 @@ def synthesize_scene_audio(
         _apply_emotion_dsp(audio_path, emotion)
 
     raw_duration = probe_duration_sec(audio_path)
-    # Guard against Gemini TTS duplicate-take or ad-lib hallucinations while keeping the SAME active voice
+    # Guard against Gemini TTS duplicate-take, prompt-echo or hallucination bloat
     word_count = max(4, len(re.findall(r"\S+", narration)))
-    max_expected_dur = max(6.8, word_count * 0.44)
+    max_expected_dur = max(6.8, word_count * 0.48)
     if provider_used == "gemini" and raw_duration > max_expected_dur:
         best_wav = audio_path.with_suffix(".best.wav")
         shutil.copy2(audio_path, best_wav)
@@ -853,7 +1073,8 @@ def synthesize_scene_audio(
         if best_wav.exists():
             os.replace(best_wav, audio_path)
             raw_duration = best_dur
-    elif provider_used in {"gemini_31", "gemini_live"} and raw_duration > max(9.0, word_count * 0.50):
+    elif provider_used in {"gemini_31", "gemini_live"} and raw_duration > max(7.2, word_count * 0.52):
+        # Retry once cleanly; if Live/3.1 still echoes or duplicates audio, fall back to deterministic Edge-TTS
         backup_wav = audio_path.with_suffix(".once.wav")
         shutil.copy2(audio_path, backup_wav)
         retry_ok = False
@@ -862,16 +1083,27 @@ def synthesize_scene_audio(
                 retry_path = _synthesize_gemini_31_scene(
                     scene_dir, order_no, narration, language, voice_override, words_json, emotion="neutral"
                 )
-                if retry_path.exists() and 1.8 <= probe_duration_sec(retry_path) < raw_duration * 0.88:
+                if retry_path.exists() and 1.8 <= probe_duration_sec(retry_path) <= max(7.2, word_count * 0.52):
                     audio_path = retry_path
                     raw_duration = probe_duration_sec(retry_path)
                     retry_ok = True
         except Exception:
             retry_ok = False
-        if not retry_ok and backup_wav.exists():
-            os.replace(backup_wav, audio_path)
+        if not retry_ok:
+            backup_wav.unlink(missing_ok=True)
+            audio_path, provider_used = _synthesize_fast_fallback(
+                scene_dir, order_no, narration, language, voice_override, words_json, emotion=emotion
+            )
+            if emotion != "neutral":
+                _apply_emotion_dsp(audio_path, emotion)
+            raw_duration = probe_duration_sec(audio_path)
         else:
             backup_wav.unlink(missing_ok=True)
+
+    # Apply SM7B mastering on Edge/Google fallback MP3 converted to crisp WAV too
+    if audio_path.suffix.lower() == ".wav":
+        _apply_condenser_mic_polish(audio_path, trim_long_gaps=False)
+        raw_duration = probe_duration_sec(audio_path)
 
     # Gently tighten sluggish syllables (<2.35 wps single takes) with pitch-preserving tempo normalization
     raw_duration = _tighten_sluggish_speech(audio_path, word_count)
@@ -899,8 +1131,9 @@ def synthesize_script_audio(
     voice_override: str | None = None,
     only_missing: bool = False,
     progress_cb: Callable[[int, int, str], None] | None = None,
+    voice_realism_tier: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Synthesize TTS for all (or only missing) scenes fast via 2-way parallel workers."""
+    """Synthesize TTS for all scenes (1-call unified batch Gemini studio session when active, 7x fewer API calls)."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
     if not script:
         raise ValueError(f"Script {script_id} not found")
@@ -908,6 +1141,15 @@ def synthesize_script_audio(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
     )
     language: Literal["bn", "en"] = "en" if script["language"] == "en" else "bn"
+    eff_provider = tts_provider or get_runtime_setting("DEFAULT_TTS_PROVIDER", settings.default_tts_provider)
+    realism_tier = (
+        voice_realism_tier
+        or get_runtime_setting("VOICE_REALISM_TIER", settings.voice_realism_tier)
+        or "gemini_studio_v2"
+    ).strip()
+    continuity_mode = (
+        get_runtime_setting("VOICE_CONTINUITY_MODE", settings.voice_continuity_mode) or "batch_unified"
+    ).strip()
 
     results_by_order: dict[int, dict[str, Any]] = {}
     pending: list[dict[str, Any]] = []
@@ -942,11 +1184,87 @@ def synthesize_script_audio(
 
     total_scenes = len(scenes)
     completed_count = len(results_by_order)
-    if pending:
-        # Probe first scene to lock ONE consistent voice/provider across the entire Reel
-        first = pending[0]
+
+    # In hybrid_elevenlabs_hook with ELEVENLABS_API_KEY, synthesize Scene 1 hook individually, then batch-unify body scenes
+    batch_candidates = list(pending)
+    if (
+        realism_tier == "hybrid_elevenlabs_hook"
+        and get_runtime_setting("ELEVENLABS_API_KEY", "").strip()
+        and pending
+        and int(pending[0]["order_no"]) == 1
+    ):
+        hook_res = synthesize_scene_audio(
+            script_id,
+            pending[0],
+            language,
+            eff_provider,
+            voice_override,
+            voice_realism_tier=realism_tier,
+        )
+        results_by_order[1] = hook_res
+        completed_count += 1
+        if progress_cb:
+            progress_cb(
+                completed_count,
+                total_scenes,
+                f"Voice {completed_count}/{total_scenes} ({hook_res.get('provider_used', 'tts')})",
+            )
+        batch_candidates = pending[1:]
+
+    # 1-Call Batch Unified Gemini 3.8 Studio Narration (7x quota efficiency + zero inter-scene voice shift)
+    used_batch = False
+    if (
+        continuity_mode == "batch_unified"
+        and realism_tier in {"gemini_studio_v2", "hybrid_elevenlabs_hook"}
+        and eff_provider in {"auto", "gemini"}
+        and len(batch_candidates) >= 2
+        and ai_router.has_gemini()
+        and not ai_router.is_tts_rate_limited()
+    ):
+        scene_dir = settings.out_dir / "audio" / f"script_{script_id}"
+        scene_dir.mkdir(parents=True, exist_ok=True)
+        master_wav = scene_dir / "_batch_master.wav"
+        runtime_voice = get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)
+        active_voice = (voice_override or runtime_voice or "voice_s96wfse3hn7k").strip()
+        segs: list[tuple[str, str]] = []
+        for sc in batch_candidates:
+            emo = str(sc.get("emotion") or "neutral")
+            prof = EMOTION_PROFILES.get(emo, EMOTION_PROFILES["neutral"])
+            spoken = _humanize_gemini_text(str(sc["narration_text"]).strip(), language=language, emotion=emo)
+            segs.append((spoken, str(prof["gemini_style"])))
+        try:
+            ai_router.gemini_tts_segments(segs, master_wav, voice=active_voice)
+            split_wavs = _split_master_wav_by_pauses(master_wav, batch_candidates, scene_dir)
+            for sc, sp_wav in zip(batch_candidates, split_wavs, strict=True):
+                raw_dur = probe_duration_sec(sp_wav)
+                sc_dur = round(max(2.2, raw_dur + 0.18), 2)
+                sqlite_store.execute(
+                    "UPDATE scenes SET duration_sec = ?, audio_path = ? WHERE id = ?",
+                    (sc_dur, str(sp_wav), int(sc["id"])),
+                )
+                ord_no = int(sc["order_no"])
+                results_by_order[ord_no] = {
+                    "scene_id": int(sc["id"]),
+                    "order_no": ord_no,
+                    "audio_path": str(sp_wav),
+                    "audio_duration": raw_dur,
+                    "scene_duration": sc_dur,
+                    "provider_used": "gemini_batch",
+                    "words_json": "",
+                }
+                completed_count += 1
+            master_wav.unlink(missing_ok=True)
+            if progress_cb:
+                progress_cb(completed_count, total_scenes, f"Voice {completed_count}/{total_scenes} (gemini_batch)")
+            used_batch = True
+        except Exception:
+            master_wav.unlink(missing_ok=True)
+
+    if not used_batch and batch_candidates:
+        first = batch_candidates[0]
+        extra_tier_kw = {"voice_realism_tier": voice_realism_tier} if voice_realism_tier is not None else {}
         first_res = synthesize_scene_audio(
-            script_id, first, language, tts_provider, voice_override
+            script_id, first, language, tts_provider, voice_override, **extra_tier_kw
         )
         results_by_order[int(first["order_no"])] = first_res
         locked_prov = str(first_res.get("provider_used") or "")
@@ -957,7 +1275,7 @@ def synthesize_script_audio(
                 total_scenes,
                 f"Voice {completed_count}/{total_scenes} ({locked_prov or 'tts'})",
             )
-        rest = pending[1:]
+        rest = batch_candidates[1:]
         drift_detected = False
         if rest:
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -970,6 +1288,7 @@ def synthesize_script_audio(
                         tts_provider,
                         voice_override,
                         locked_prov or None,
+                        **extra_tier_kw,
                     ): int(s["order_no"])
                     for s in rest
                 }
@@ -988,10 +1307,10 @@ def synthesize_script_audio(
                         )
         # If Gemini rate-limited mid-video, unify all scenes onto Edge-TTS so voice NEVER changes mid-Reel
         if drift_detected and tts_provider != "edge":
-            for s in pending:
+            for s in batch_candidates:
                 ord_no = int(s["order_no"])
                 results_by_order[ord_no] = synthesize_scene_audio(
-                    script_id, s, language, "edge", voice_override, "edge"
+                    script_id, s, language, "edge", voice_override, "edge", **extra_tier_kw
                 )
 
     return [results_by_order[int(s["order_no"])] for s in scenes]

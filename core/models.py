@@ -19,6 +19,8 @@ TemplateType = Literal[
 ]
 
 VisualStyle = Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"]
+VideoRealismTier = Literal["stock_free", "hybrid_cinema_hook", "full_omni_ai"]
+VoiceRealismTier = Literal["gemini_studio_v2", "hybrid_elevenlabs_hook", "full_elevenlabs_v3", "sarvam_bulbul"]
 
 ContentCategory = Literal[
     "all",
@@ -151,6 +153,8 @@ class GeneratePipelineRequest(BaseModel):
     genre: Literal["tech", "story", "news", "tutorial"] = "tech"
     scene_count: int | None = Field(default=None, ge=4, le=10)
     visual_style: VisualStyle | None = None
+    video_realism_tier: VideoRealismTier | None = None
+    voice_realism_tier: VoiceRealismTier | None = None
     category: ContentCategory | None = None
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None
@@ -167,6 +171,8 @@ class CustomScriptRequest(BaseModel):
     language: Literal["bn", "en"] = "bn"
     scene_count: int | None = Field(default=None, ge=4, le=10)
     visual_style: VisualStyle | None = None
+    video_realism_tier: VideoRealismTier | None = None
+    voice_realism_tier: VoiceRealismTier | None = None
     input_mode: Literal["brief", "full_script"] = "brief"
     ai_engine: Literal["auto", "ollama", "gemini"] = "auto"
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
@@ -364,6 +370,7 @@ class RenderStartRequest(BaseModel):
     quality: RenderQuality = "high"
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None
+    voice_realism_tier: VoiceRealismTier | None = None
     regenerate_voices: bool = False
     regenerate_visuals: bool = False
     use_mlx_whisper: bool = False
@@ -377,6 +384,7 @@ class BatchRenderRequest(BaseModel):
     quality: RenderQuality = "high"
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None
+    voice_realism_tier: VoiceRealismTier | None = None
     regenerate_voices: bool = False
     regenerate_visuals: bool = False
     use_mlx_whisper: bool = False
@@ -444,3 +452,24 @@ class ReplicateVoiceRequest(BaseModel):
     consent_mime: str = "audio/wav"
     language_code: str = "bn-IN"
     set_active: bool = True
+
+
+class RemixVoiceRequest(BaseModel):
+    """Refine an existing voice with natural-language acoustic adjustments via Gemini Voice Remixing."""
+
+    base_voice_id: str = Field(min_length=2, max_length=120)
+    display_name: str = Field(min_length=2, max_length=64)
+    instructions: str = Field(min_length=8, max_length=450)
+    gender: Literal["male", "female", "neutral"] = "male"
+    language_code: str = Field(default="bn-BD", max_length=12)
+    set_active: bool = True
+
+
+class VoiceAuditionRequest(BaseModel):
+    """Synthesize a crisp audition sample for before/after studio comparison."""
+
+    text: str = Field(min_length=4, max_length=360)
+    voice_id: str | None = None
+    voice_realism_tier: VoiceRealismTier | None = None
+    language: Literal["bn", "en"] = "bn"
+    emotion: EmotionType = "neutral"

@@ -175,6 +175,15 @@ export interface HealthInfo {
     tts_provider: "auto" | "gemini" | "edge";
     active_voice: string;
     visual_style?: "explainer_clone" | "blueprint_workbench" | "cinematic_cards";
+    video_realism_tier?: "stock_free" | "hybrid_cinema_hook" | "full_omni_ai";
+    voice_realism_tier?: "gemini_studio_v2" | "hybrid_elevenlabs_hook" | "full_elevenlabs_v3" | "sarvam_bulbul";
+    voice_continuity_mode?: "batch_unified" | "per_scene";
+    elevenlabs_configured?: boolean;
+    sarvam_configured?: boolean;
+    omni_video_resolution?: "360p" | "720p" | "1080p";
+    enable_gemini_omni?: boolean;
+    pexels_configured?: boolean;
+    pixabay_configured?: boolean;
     content_category?: string;
     publish_mode: "sandbox" | "live";
   };

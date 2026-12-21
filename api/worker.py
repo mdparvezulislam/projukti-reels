@@ -283,6 +283,7 @@ class PipelineWorker:
             progress_cb=lambda done, total, lbl: sqlite_store.set_job_progress(
                 job_id, voice_start + int((done / max(1, total)) * voice_span), lbl
             ),
+            voice_realism_tier=payload.get("voice_realism_tier"),
         )
         sqlite_store.set_job_progress(
             job_id,
@@ -297,13 +298,18 @@ class PipelineWorker:
             not s.get("visual_path") for s in scenes
         )
         if need_visuals:
+            realism_tier = payload.get("video_realism_tier")
             render_scene_visuals(
                 script_id,
                 progress_cb=lambda done, total, lbl: sqlite_store.set_job_progress(
                     job_id, 42 + int((done / max(1, total)) * 30), lbl
                 ),
+                video_realism_tier=realism_tier,
             )
-            sqlite_store.append_job_log(job_id, f"Playwright visuals rendered for script #{script_id}")
+            sqlite_store.append_job_log(
+                job_id,
+                f"Playwright + Real Stock visuals rendered for script #{script_id} (tier={realism_tier or 'default'})",
+            )
         quality = str(payload.get("quality") or "high")
         sqlite_store.set_job_progress(job_id, 74, f"Assembling VideoToolbox ({quality}) clips")
         r_res = render_script_video(

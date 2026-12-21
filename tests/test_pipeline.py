@@ -1584,11 +1584,261 @@ def test_background_publish_job_and_auto_defaults(tmp_path, monkeypatch):
     assert all(p["status"] == "published_sandbox" for p in pubs)
 
 
+def test_hybrid_cinema_omni_and_pixabay_fallback(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+    from core.config import settings
+    from core.db import sqlite_store
+    from core.runtime import SETTINGS_SCHEMA
+    from engine import stock
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_hybrid_omni.db")
+    monkeypatch.setattr(settings, "assets_dir", tmp_path / "assets")
+    monkeypatch.setattr(settings, "pexels_api_key", "")
+    monkeypatch.setattr(settings, "pixabay_api_key", "pix-test-key")
+    sqlite_store.init_schema()
+
+    schema_keys = {s.key for s in SETTINGS_SCHEMA}
+    assert "VIDEO_REALISM_TIER" in schema_keys
+    assert "PIXABAY_API_KEY" in schema_keys
+    assert "OMNI_VIDEO_RESOLUTION" in schema_keys
+
+    client = TestClient(app)
+    h = client.get("/api/health").json()
+    assert h["defaults"]["video_realism_tier"] in {"hybrid_cinema_hook", "stock_free", "full_omni_ai"}
+    assert h["defaults"]["pixabay_configured"] is True
+
+    tid = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) VALUES ('rss', 'AI Hardware', 'https://ex.com/h', 'chip', 'ranked', '2026-01-01')"
+    )
+    sid = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, created_at, updated_at) VALUES (?, 'Hybrid Reel', 'bn', 'h', '{}', 'desc', '[]', 'tech', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    sc_id = sqlite_store.execute(
+        "INSERT INTO scenes (script_id, order_no, narration_text, on_screen_headline, on_screen_subtext, visual_prompt, template_type, motion, use_broll, duration_sec) VALUES (?, 1, 'Hello world', 'Hook', 'Sub', 'Futuristic chip macro shot', 'explainer_stage', 'zoom_in_slow', 1, 5.0)",
+        (sid,),
+    )
+    scene_row = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (sc_id,))
+
+    sqlite_store.set_setting("ENABLE_GEMINI_OMNI", "true", is_secret=False)
+    monkeypatch.setattr(stock.ai_router, "has_gemini", lambda: True)
+
+    omni_calls: list[dict[str, object]] = []
+
+    def fake_omni(prompt, out_mp4, duration_sec=5, aspect_ratio="9:16", resolution="720p", first_frame_path=None):
+        omni_calls.append({"prompt": prompt, "dur": duration_sec, "ar": aspect_ratio, "res": resolution})
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        out_mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42omni")
+        return out_mp4
+
+    monkeypatch.setattr(stock.ai_router, "gemini_generate_video_clip", fake_omni)
+    pack = stock.fetch_scene_broll_pack(scene_row, allow_omni=True, realism_tier="hybrid_cinema_hook")
+    assert len(omni_calls) == 1
+    assert pack[0]["kind"] == "video"
+    assert pack[0]["license"] == "gemini_omni_generated"
+
+    # Now simulate Gemini Omni failure -> seamless Pixabay free HD fallback
+    def failing_omni(*args, **kwargs):
+        raise RuntimeError("Quota exceeded")
+
+    monkeypatch.setattr(stock.ai_router, "gemini_generate_video_clip", failing_omni)
+    sc_id2 = sqlite_store.execute(
+        "INSERT INTO scenes (script_id, order_no, narration_text, on_screen_headline, on_screen_subtext, visual_prompt, template_type, motion, use_broll, duration_sec) VALUES (?, 2, 'Body text', 'Spec', 'Sub', 'Robotics circuit close up', 'explainer_stage', 'zoom_in_slow', 1, 5.0)",
+        (sid,),
+    )
+    scene_row2 = sqlite_store.query_one("SELECT * FROM scenes WHERE id = ?", (sc_id2,))
+
+    class FakeResp:
+        def __init__(self, payload: dict | None = None, content: bytes = b""):
+            self._payload = payload or {}
+            self.content = content
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class FakeHttpxClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, params=None):
+            if "pixabay.com/api/videos" in url:
+                return FakeResp(
+                    {
+                        "hits": [
+                            {
+                                "id": 99123,
+                                "pageURL": "https://pixabay.com/videos/id-99123/",
+                                "videos": {"large": {"url": "https://cdn.pixabay.com/vid_99123.mp4"}},
+                            },
+                            {
+                                "id": 99124,
+                                "pageURL": "https://pixabay.com/videos/id-99124/",
+                                "videos": {"large": {"url": "https://cdn.pixabay.com/vid_99124.mp4"}},
+                            },
+                        ]
+                    }
+                )
+            return FakeResp(content=b"\x00\x00\x00\x18ftypmp42pix")
+
+    monkeypatch.setattr(stock.httpx, "Client", FakeHttpxClient)
+    pack2 = stock.fetch_scene_broll_pack(scene_row2, allow_omni=True, realism_tier="hybrid_cinema_hook")
+    assert pack2[0]["kind"] == "video"
+    assert pack2[0]["license"] == "pixabay_free_license"
+
+    # stock_free skips Omni even if allow_omni=True
+    stock_omni_called = False
+
+    def spy_omni(*args, **kwargs):
+        nonlocal stock_omni_called
+        stock_omni_called = True
+        return None
+
+    monkeypatch.setattr(stock, "_fetch_gemini_omni_clip", spy_omni)
+    pack3 = stock.fetch_scene_broll_pack(scene_row2, allow_omni=True, realism_tier="stock_free")
+    assert stock_omni_called is False
+    assert pack3[0]["kind"] == "video"
 
 
+def test_hybrid_voice_studio_v2_batch_remix_and_tiers(tmp_path, monkeypatch):
+    import base64
+    import subprocess
+    from types import SimpleNamespace
 
+    from fastapi.testclient import TestClient
 
+    from agent import voice_stylist
+    from api.main import app
+    from core.config import settings
+    from core.db import sqlite_store
+    from core.runtime import SETTINGS_SCHEMA
+    from engine import tts
 
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_voice_v2.db")
+    monkeypatch.setattr(settings, "out_dir", tmp_path / "out")
+    sqlite_store.init_schema()
 
+    schema_keys = {s.key for s in SETTINGS_SCHEMA}
+    for k in ("VOICE_REALISM_TIER", "VOICE_CONTINUITY_MODE", "SARVAM_API_KEY", "SARVAM_SPEAKER", "ELEVENLABS_MODEL_ID"):
+        assert k in schema_keys
+
+    # Verify Banglish technical normalization keeps <breath> & <short pause> intact
+    clean_bn = tts._humanize_gemini_text(
+        "<breath> নতুন ফোনে 5000mAh ব্যাটারি আর 120Hz ডিসপ্লে <short pause> এবং iOS সাপোর্ট!",
+        language="bn",
+    )
+    assert "<breath>" in clean_bn
+    assert "<short pause>" in clean_bn
+    assert "মিলি-অ্যাম্পিয়ার" in clean_bn
+    assert "হার্জ" in clean_bn
+    assert "আই ও এস" in clean_bn
+
+    # Create a real 4.8s 44.1kHz WAV with silent breaks via FFmpeg to test genuine split + SM7B EQ mastering
+    master_sample = tmp_path / "sample_master.wav"
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-f", "lavfi", "-i", "sine=frequency=220:duration=1.4",
+            "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=0.55",
+            "-f", "lavfi", "-i", "sine=frequency=330:duration=1.4",
+            "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=0.55",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=1.4",
+            "-filter_complex", "[0:a][1:a][2:a][3:a][4:a]concat=n=5:v=0:a=1[a]",
+            "-map", "[a]", "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le",
+            str(master_sample),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    tid = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) VALUES ('rss', 'Voice Tech', 'https://ex.com/v', 'txt', 'ranked', '2026-01-01')"
+    )
+    sid = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, created_at, updated_at) VALUES (?, 'Voice Batch Reel', 'bn', 'h', '{}', 'desc', '[]', 'tech', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    for idx, txt in enumerate(
+        (
+            "প্রথম অংশে থাকছে 5000mAh ব্যাটারির আসল পরীক্ষা।",
+            "দ্বিতীয় অংশে দেখুন 120Hz ডিসপ্লের স্মুথনেস ও পারফরম্যান্স।",
+            "সবশেষে সাবস্ক্রাইব করে সাথেই থাকুন।",
+        ),
+        start=1,
+    ):
+        sqlite_store.execute(
+            "INSERT INTO scenes (script_id, order_no, narration_text, on_screen_headline, on_screen_subtext, visual_prompt, template_type, motion, emotion, duration_sec) VALUES (?, ?, ?, 'H', 'S', 'chip', 'explainer_stage', 'zoom_in_slow', 'neutral', 5.0)",
+            (sid, idx, txt),
+        )
+
+    batch_calls: list[list[tuple[str, str]]] = []
+
+    def fake_batch_tts(segments, out_wav, voice="voice_s96wfse3hn7k"):
+        batch_calls.append(list(segments))
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        out_wav.write_bytes(master_sample.read_bytes())
+        return out_wav
+
+    monkeypatch.setattr(tts.ai_router, "has_gemini", lambda: True)
+    monkeypatch.setattr(tts.ai_router, "is_tts_rate_limited", lambda: False)
+    monkeypatch.setattr(tts.ai_router, "gemini_tts_segments", fake_batch_tts)
+
+    res_batch = tts.synthesize_script_audio(sid, tts_provider="auto", voice_realism_tier="gemini_studio_v2")
+    assert len(batch_calls) == 1
+    assert len(batch_calls[0]) == 3
+    assert len(res_batch) == 3
+    assert all(r["provider_used"] == "gemini_batch" for r in res_batch)
+    assert all(tts.probe_duration_sec(__import__("pathlib").Path(r["audio_path"])) >= 1.1 for r in res_batch)
+
+    # Verify Voice Remixing & Audition endpoints
+    client = TestClient(app)
+    health_data = client.get("/api/health").json()
+    assert health_data["defaults"]["voice_realism_tier"] == "gemini_studio_v2"
+    assert health_data["defaults"]["voice_continuity_mode"] == "batch_unified"
+
+    sample_b64 = base64.b64encode(master_sample.read_bytes()[:4096]).decode("utf-8")
+
+    class FakeVoicesAPI:
+        def create(self, **kwargs):
+            assert kwargs["voice"]["prompted"]["base_voice"] == "voice_s96wfse3hn7k"
+            return SimpleNamespace(
+                id="voice_remixed_test123",
+                sample_audio=SimpleNamespace(data=sample_b64),
+            )
+
+    monkeypatch.setattr(voice_stylist, "_voices_client", lambda: SimpleNamespace(voices=FakeVoicesAPI()))
+    monkeypatch.setattr(tts.ai_router, "gemini_tts", lambda **kw: (kw["out_wav"].write_bytes(master_sample.read_bytes()) or kw["out_wav"]))
+
+    rmx = client.post(
+        "/api/voices/remix",
+        json={
+            "base_voice_id": "voice_s96wfse3hn7k",
+            "display_name": "Remixed Crisp Studio",
+            "instructions": "Slightly deeper and faster Dhaka conversational tone.",
+            "gender": "male",
+            "language_code": "bn-BD",
+            "set_active": True,
+        },
+    )
+    assert rmx.status_code == 200
+    assert rmx.json()["profile"]["voice_id"] == "voice_remixed_test123"
+
+    aud = client.post(
+        "/api/voices/audition",
+        json={"text": "নতুন ভয়েস কোয়ালিটি টেস্ট!", "language": "bn", "voice_realism_tier": "gemini_studio_v2"},
+    )
+    assert aud.status_code == 200
+    assert aud.json()["provider_used"] == "gemini_3.8"
+    assert aud.json()["duration_sec"] > 2.0
 
 

@@ -251,13 +251,19 @@ def _cinematic_studio_backdrop(
 
 
 def _extract_stock_query(prompt: str) -> str:
-    """Distill concrete 2-3 visual photo nouns from a scene prompt, avoiding code screenshots."""
+    """Distill concrete 2-3 photographic nouns from a scene prompt, avoiding abstract filler."""
     low = prompt.lower()
     if any(k in low for k in ("honor", "magic", "iphone", "galaxy", "pixel", "smartphone", "flagship", "fingerprint", "oled", "display", "battery", "aluminum", "chassis", "weight", "ergonom", "brightness", "nits")):
         return "smartphone hardware studio"
+    if any(k in low for k in ("uv", "ultraviolet", "chemical", "molecule", "pfas", "pfoa", "catalyst", "pollution", "water filter", "forever chemical", "biotech", "chemistry", "scientist", "researcher", "laboratory", "microscope", "dna")):
+        return "chemistry laboratory microscope"
+    if any(k in low for k in ("robot", "humanoid", "robotics", "drone", "actuator")):
+        return "robotics engineering hardware"
+    if any(k in low for k in ("rocket", "nasa", "spacex", "mars", "orbit", "satellite", "telescope", "moon")):
+        return "space telescope satellite"
     if any(k in low for k in ("cloud", "gcp", "azure", "server", "outage", "suspend", "datacenter", "firestore")):
         return "server room data center"
-    if any(k in low for k in ("superconduct", "physics", "quantum", "laboratory", "material", "chip", "processor", "snapdragon")):
+    if any(k in low for k in ("superconduct", "physics", "quantum", "material", "chip", "processor", "snapdragon", "nvidia", "gpu", "cpu")):
         return "microchip circuit board macro"
     if any(k in low for k in ("parking", "garage", "gate", "car", "ev", "vehicle")):
         return "electric car technology"
@@ -268,7 +274,10 @@ def _extract_stock_query(prompt: str) -> str:
         "split", "screen", "comparing", "slow", "fast", "manual", "instant", "processing",
         "process", "review", "advanced", "clean", "minimalist", "glowing", "neon", "setup",
         "modern", "displaying", "light", "bright", "style", "effect", "under", "pressure",
-        "sleek", "aesthetic", "photography", "photo",
+        "sleek", "aesthetic", "photography", "photo", "used", "using", "use", "completely",
+        "efficiently", "break", "down", "making", "make", "made", "real", "actual", "new",
+        "latest", "huge", "editorial", "lifestyle", "hands", "desk", "hardware", "architecture",
+        "detail", "comparison", "scientists", "researchers", "people",
     }
     words = [w for w in re.findall(r"[a-zA-Z]{3,}", low) if w not in stop]
     return " ".join(words[:3]) or "modern electronics hardware"
@@ -303,6 +312,7 @@ def _fetch_open_stock_pack(
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
     collected: list[dict[str, Any]] = []
     seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
+    is_space_query = any(w in search_q.lower() for w in ("space", "telescope", "galaxy", "planet", "orbit", "satellite", "nasa", "rocket"))
     bad_titles = (
         "icon", "logo", "diagram", "chart", "flag", ".svg",
         "fakulti", "faculty", "building", "campus", "universit", "school",
@@ -313,10 +323,12 @@ def _fetch_open_stock_pack(
         "disc", "album", "vinyl", "cover", "label", "stamp", "postcard",
         "certificate", "scan", "conference", "podium", "lecture", "panel",
         "flower", "blossom", "petal", "plant", "garden", "tree", "leaf", "flora", "botan",
-        "rubik", "puzzle", "cube", "doll",
+        "rubik", "puzzle", "cube", "doll", "anime", "manga", "cosplay", "cartoon", "avatar",
         "snowglobe", "christmas", "snowman", "toy", "ornament", "clipart",
         "barcode", "qrcode", "text_", "watermark", "template",
     )
+    if not is_space_query:
+        bad_titles = (*bad_titles, "milky_way", "milky way", "night_sky", "night sky", "nebula", "starfield", "constellation", "galaxy")
     query_variants = [
         search_q,
         f"{search_q.split()[0]} photography" if search_q.split() else "",
@@ -405,7 +417,8 @@ def _fetch_open_stock_pack(
                         "https://api.openverse.org/v1/images/",
                         params={
                             "q": q_try,
-                            "page_size": 8,
+                            "page_size": 10,
+                            "category": "photograph",
                             "license_type": "commercial,modification",
                         },
                     )
@@ -420,7 +433,13 @@ def _fetch_open_stock_pack(
                         ).lower()
                         if req_tokens and not any(tok in meta_txt for tok in req_tokens):
                             continue
-                        if any(bad in meta_txt for bad in ("toddler", "baby", "selfie", "font awesome", "icon")):
+                        bad_ov = (
+                            "toddler", "baby", "selfie", "font awesome", "icon",
+                            "anime", "manga", "cosplay", "doll", "figurine", "cartoon", "illustration", "drawing", "meme",
+                        )
+                        if not is_space_query:
+                            bad_ov = (*bad_ov, "milky way", "night sky", "starfield", "galaxy", "nebula", "astro")
+                        if any(bad in meta_txt for bad in bad_ov):
                             continue
                         img_url = str(item.get("url") or item.get("thumbnail") or "")
                         if not img_url.startswith("http") or img_url in seen_urls:
@@ -453,32 +472,223 @@ def _fetch_open_stock_pack(
     return collected
 
 
+def _normalize_video_to_portrait(
+    raw_mp4: Path, out_mp4: Path, duration_limit: float = 12.0
+) -> Path:
+    """Strip audio and normalize stock/AI video into 1080x1920@30fps yuv420p MP4."""
+    import shutil
+    import subprocess
+
+    if not raw_mp4.exists() or raw_mp4.stat().st_size < 32_768:
+        if raw_mp4 != out_mp4:
+            shutil.copy2(raw_mp4, out_mp4)
+        return out_mp4
+
+    vf = (
+        "scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,setsar=1,fps=30,"
+        "eq=contrast=1.03:saturation=1.06,format=yuv420p"
+    )
+    dur_cap = f"{max(3.0, min(16.0, float(duration_limit))):.2f}"
+    for codec, extra in (
+        ("h264_videotoolbox", ["-b:v", "7M"]),
+        ("libx264", ["-preset", "veryfast", "-crf", "20"]),
+    ):
+        cmd = [
+            "ffmpeg", "-y", "-i", str(raw_mp4),
+            "-t", dur_cap,
+            "-vf", vf,
+            "-an", "-c:v", codec, *extra,
+            str(out_mp4),
+        ]
+        res = subprocess.run(cmd, capture_output=True)
+        if res.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 8192:
+            if raw_mp4 != out_mp4:
+                raw_mp4.unlink(missing_ok=True)
+            return out_mp4
+    if raw_mp4 != out_mp4 and not out_mp4.exists():
+        shutil.copy2(raw_mp4, out_mp4)
+    return out_mp4
+
+
+def _fetch_pixabay_vertical(
+    query: str,
+    out_dir: Path,
+    scene_id: int,
+    exclude_urls: set[str] | None = None,
+) -> dict[str, Any] | None:
+    """Fetch free HD video from Pixabay API when PIXABAY_API_KEY is configured."""
+    api_key = get_runtime_setting("PIXABAY_API_KEY", settings.pixabay_api_key).strip()
+    if not api_key:
+        return None
+
+    seen_urls = set(exclude_urls or set()) | recent_used_asset_urls()
+    queries = [_extract_stock_query(query), *FALLBACK_VIDEO_QUERIES[:2]]
+    try:
+        with httpx.Client(timeout=35.0, follow_redirects=True) as client:
+            for q in queries:
+                if not q:
+                    continue
+                resp = client.get(
+                    "https://pixabay.com/api/videos/",
+                    params={
+                        "key": api_key,
+                        "q": q,
+                        "per_page": 10,
+                        "safesearch": "true",
+                    },
+                )
+                resp.raise_for_status()
+                for hit in resp.json().get("hits", []):
+                    vid_page = str(hit.get("pageURL") or f"pixabay://{hit.get('id')}")
+                    if vid_page in seen_urls:
+                        continue
+                    videos_map = hit.get("videos") or {}
+                    candidate = (
+                        videos_map.get("large")
+                        or videos_map.get("medium")
+                        or videos_map.get("small")
+                    )
+                    if not candidate or not candidate.get("url"):
+                        continue
+                    dl_url = str(candidate["url"])
+                    seen_urls.add(vid_page)
+                    raw_path = out_dir / f"pixabay_{hit['id']}_raw.mp4"
+                    out_path = out_dir / f"pixabay_{hit['id']}.mp4"
+                    if not out_path.exists():
+                        raw_path.write_bytes(client.get(dl_url).content)
+                        _normalize_video_to_portrait(raw_path, out_path, duration_limit=12.0)
+                    _record_asset(
+                        scene_id=scene_id,
+                        asset_type="video",
+                        path=out_path,
+                        license_type="pixabay_free_license",
+                        source_url=vid_page,
+                    )
+                    return {
+                        "path": str(out_path),
+                        "kind": "video",
+                        "license": "pixabay_free_license",
+                        "source": "pixabay",
+                    }
+    except Exception:
+        return None
+    return None
+
+
+def _fetch_gemini_omni_clip(
+    scene: dict[str, Any],
+    out_dir: Path,
+    first_frame_path: Path | None = None,
+) -> dict[str, Any] | None:
+    """Generate a cinema-grade 9:16 video hook/climax clip via Gemini Omni 1.2 Flash with zero crash risk."""
+    enable_omni = get_runtime_setting(
+        "ENABLE_GEMINI_OMNI", "true" if settings.enable_gemini_omni else "false"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    if not enable_omni or not ai_router.has_gemini():
+        return None
+
+    scene_id = int(scene["id"])
+    order_no = int(scene.get("order_no") or 1)
+    res_val = get_runtime_setting("OMNI_VIDEO_RESOLUTION", settings.omni_video_resolution).strip() or "720p"
+    dur_sec = max(4, min(8, int(round(float(scene.get("duration_sec") or 5.0)))))
+    raw_mp4 = out_dir / f"omni_{scene_id}_{order_no:02d}_raw.mp4"
+    out_mp4 = out_dir / f"omni_{scene_id}_{order_no:02d}.mp4"
+
+    if out_mp4.exists() and out_mp4.stat().st_size > 16_384:
+        return {
+            "path": str(out_mp4),
+            "kind": "video",
+            "license": "gemini_omni_generated",
+            "source": "omni",
+        }
+
+    visual_desc = str(scene.get("visual_prompt") or scene.get("on_screen_headline") or "Modern technology laboratory").strip()
+    cinema_prompt = (
+        f"Continuous, unbroken vertical 9:16 cinema camera shot, no scene cuts, shallow depth of field, "
+        f"dramatic studio rim lighting, realistic textures, no text overlays, no watermarks: {visual_desc}"
+    )
+    try:
+        ai_router.gemini_generate_video_clip(
+            prompt=cinema_prompt,
+            out_mp4=raw_mp4,
+            duration_sec=dur_sec,
+            aspect_ratio="9:16",
+            resolution=res_val,
+            first_frame_path=first_frame_path,
+        )
+        _normalize_video_to_portrait(raw_mp4, out_mp4, duration_limit=float(dur_sec + 1))
+        _record_asset(
+            scene_id=scene_id,
+            asset_type="video",
+            path=out_mp4,
+            license_type="gemini_omni_generated",
+            source_url=f"omni://{get_model('video')}",
+        )
+        return {
+            "path": str(out_mp4),
+            "kind": "video",
+            "license": "gemini_omni_generated",
+            "source": "omni",
+        }
+    except Exception:
+        raw_mp4.unlink(missing_ok=True)
+        return None
+
+
 def fetch_scene_broll_pack(
     scene: dict[str, Any],
     count: int = 3,
     palette: dict[str, str] | None = None,
     exclude_urls: set[str] | None = None,
+    allow_omni: bool = False,
+    realism_tier: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Resolve 2-3 distinct visual shots for one scene (Pexels MP4 / Nano Banana / Openverse Pack + AI Studio)."""
+    """Resolve real HD video (Gemini Omni 1.2 Flash -> Pexels -> Pixabay -> Wikimedia) or stock photos."""
     scene_id = int(scene["id"])
     stock_dir = settings.assets_dir / "stock" / f"script_{scene['script_id']}"
     stock_dir.mkdir(parents=True, exist_ok=True)
     items: list[dict[str, Any]] = []
 
+    effective_tier = (
+        realism_tier
+        or get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier)
+        or "hybrid_cinema_hook"
+    ).strip()
+
+    if allow_omni and effective_tier != "stock_free":
+        omni_vid = _fetch_gemini_omni_clip(scene, stock_dir)
+        if omni_vid:
+            items.append(omni_vid)
+            return items
+
     pexels = _fetch_pexels_vertical(
         scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
     )
     if pexels:
+        p_path = Path(pexels["path"])
+        norm_p = p_path.with_name(f"{p_path.stem}_norm.mp4")
+        if p_path.exists() and p_path.stat().st_size >= 32_768 and not norm_p.exists():
+            _normalize_video_to_portrait(p_path, norm_p, duration_limit=12.0)
+            pexels["path"] = str(norm_p)
+        pexels.setdefault("source", "pexels")
         items.append(pexels)
         return items
 
-    if int(scene.get("order_no") or 0) in {1, 2, 4}:
-        wiki_vid = _fetch_wikimedia_video(
-            scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
-        )
-        if wiki_vid:
-            items.append(wiki_vid)
-            return items
+    pixabay = _fetch_pixabay_vertical(
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+    )
+    if pixabay:
+        items.append(pixabay)
+        return items
+
+    wiki_vid = _fetch_wikimedia_video(
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+    )
+    if wiki_vid:
+        wiki_vid.setdefault("source", "wikimedia")
+        items.append(wiki_vid)
+        return items
 
     enable_img = get_runtime_setting(
         "ENABLE_GEMINI_IMAGE", "true" if settings.enable_gemini_image else "false"

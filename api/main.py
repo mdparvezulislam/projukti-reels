@@ -80,6 +80,7 @@ from core.models import (
     MoveSceneRequest,
     ProductCreateRequest,
     PublishTriggerRequest,
+    RemixVoiceRequest,
     RenderStartRequest,
     ReplicateVoiceRequest,
     SceneRewriteRequest,
@@ -88,6 +89,7 @@ from core.models import (
     StorageCleanupRequest,
     SynthesizeVoicesRequest,
     VideoLinkIngestRequest,
+    VoiceAuditionRequest,
 )
 from core.runtime import (
     SECRET_KEYS,
@@ -183,7 +185,19 @@ def health() -> dict[str, Any]:
             "language": get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language),
             "tts_provider": get_runtime_setting("DEFAULT_TTS_PROVIDER", settings.default_tts_provider),
             "active_voice": get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice),
+            "voice_realism_tier": get_runtime_setting("VOICE_REALISM_TIER", settings.voice_realism_tier),
+            "voice_continuity_mode": get_runtime_setting("VOICE_CONTINUITY_MODE", settings.voice_continuity_mode),
+            "elevenlabs_configured": bool(get_runtime_setting("ELEVENLABS_API_KEY", "").strip()),
+            "sarvam_configured": bool(get_runtime_setting("SARVAM_API_KEY", settings.sarvam_api_key).strip()),
             "visual_style": get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style),
+            "video_realism_tier": get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier),
+            "omni_video_resolution": get_runtime_setting("OMNI_VIDEO_RESOLUTION", settings.omni_video_resolution),
+            "enable_gemini_omni": get_runtime_setting(
+                "ENABLE_GEMINI_OMNI", "true" if settings.enable_gemini_omni else "false"
+            ).lower()
+            in {"1", "true", "yes", "on"},
+            "pexels_configured": bool(get_runtime_setting("PEXELS_API_KEY", settings.pexels_api_key).strip()),
+            "pixabay_configured": bool(get_runtime_setting("PIXABAY_API_KEY", settings.pixabay_api_key).strip()),
             "content_category": normalize_category_key(
                 get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
             ),
@@ -2169,6 +2183,40 @@ def create_replicated_voice(req: ReplicateVoiceRequest) -> dict[str, Any]:
             set_active=req.set_active,
         )
         return {"profile": profile}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/voices/remix")
+def create_remixed_voice(req: RemixVoiceRequest) -> dict[str, Any]:
+    from agent.voice_stylist import remix_existing_voice
+
+    try:
+        profile = remix_existing_voice(
+            base_voice_id=req.base_voice_id,
+            display_name=req.display_name,
+            instructions=req.instructions,
+            gender=req.gender,
+            language_code=req.language_code,
+            set_active=req.set_active,
+        )
+        return {"profile": profile}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/voices/audition")
+def audition_voice(req: VoiceAuditionRequest) -> dict[str, Any]:
+    from agent.voice_stylist import audition_voice_sample
+
+    try:
+        return audition_voice_sample(
+            text=req.text,
+            voice_id=req.voice_id,
+            voice_realism_tier=req.voice_realism_tier,
+            language=req.language,
+            emotion=req.emotion,
+        )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

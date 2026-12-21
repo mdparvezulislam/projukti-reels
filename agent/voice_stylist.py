@@ -300,6 +300,132 @@ def design_voice_from_style(
     )
 
 
+def remix_existing_voice(
+    base_voice_id: str,
+    display_name: str,
+    instructions: str,
+    gender: Literal["male", "female", "neutral"] = "male",
+    language_code: str = "bn-BD",
+    set_active: bool = True,
+) -> dict[str, Any]:
+    """Refine an existing prebuilt or custom voice via Gemini 3.8 Voice Remixing (base_voice + edits)."""
+    base = base_voice_id.strip()
+    if not base:
+        raise ValueError("base_voice_id is required for remixing.")
+    client = _voices_client()
+    remixed = client.voices.create(
+        store=True,
+        voice={
+            "model": get_model("tts"),
+            "type": "prompted",
+            "display_name": display_name[:64],
+            "gender": gender,
+            "language_code": language_code,
+            "prompted": {
+                "base_voice": base,
+                "input": instructions.strip()[:450],
+            },
+        },
+    )
+    voice_id = str(remixed.id)
+    voices_dir = settings.out_dir / "voices"
+    voices_dir.mkdir(parents=True, exist_ok=True)
+    preview_path = voices_dir / f"{voice_id}_preview.wav"
+    try:
+        _render_bangla_preview(voice_id, preview_path, language_code=language_code)
+    except Exception:
+        if remixed.sample_audio and remixed.sample_audio.data:
+            preview_path.write_bytes(base64.b64decode(remixed.sample_audio.data))
+
+    return register_existing_voice(
+        voice_id=voice_id,
+        display_name=display_name,
+        style_prompt=f"Remixed from {base}: {instructions.strip()[:360]}",
+        source_url="",
+        language_code=language_code,
+        gender=gender,
+        set_active=set_active,
+    )
+
+
+def audition_voice_sample(
+    text: str,
+    voice_id: str | None = None,
+    voice_realism_tier: str | None = None,
+    language: Literal["bn", "en"] = "bn",
+    emotion: str = "neutral",
+) -> dict[str, Any]:
+    """Synthesize a mastered studio preview line for dashboard A/B voice comparison."""
+    from engine.tts import (
+        _apply_condenser_mic_polish,
+        _humanize_gemini_text,
+        _synthesize_elevenlabs_scene,
+        _synthesize_fast_fallback,
+        _synthesize_gemini_31_scene,
+        _synthesize_gemini_live_scene,
+        _synthesize_sarvam_scene,
+        probe_duration_sec,
+    )
+
+    voices_dir = settings.out_dir / "voices"
+    voices_dir.mkdir(parents=True, exist_ok=True)
+    tier = (
+        voice_realism_tier
+        or get_runtime_setting("VOICE_REALISM_TIER", settings.voice_realism_tier)
+        or "gemini_studio_v2"
+    ).strip()
+    active_voice = (voice_id or get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice)).strip()
+    out_wav = voices_dir / "audition_latest.wav"
+    words_tmp = voices_dir / "audition_words.json"
+
+    provider_used = "gemini"
+    final_path: Path = out_wav
+    spoken = _humanize_gemini_text(text, language=language, emotion=emotion)
+    if tier in {"full_elevenlabs_v3", "hybrid_elevenlabs_hook"} and get_runtime_setting("ELEVENLABS_API_KEY", "").strip():
+        try:
+            final_path = _synthesize_elevenlabs_scene(voices_dir, 99, text, words_tmp)
+            provider_used = "elevenlabs_v3"
+        except Exception:
+            final_path = None  # type: ignore[assignment]
+    elif tier == "sarvam_bulbul" and get_runtime_setting("SARVAM_API_KEY", "").strip():
+        try:
+            final_path = _synthesize_sarvam_scene(voices_dir, 99, text, language, words_tmp)
+            provider_used = "sarvam_bulbul"
+        except Exception:
+            final_path = None  # type: ignore[assignment]
+    else:
+        final_path = None  # type: ignore[assignment]
+
+    if final_path is None:
+        try:
+            ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=active_voice, style="warm and natural storyteller")
+            _apply_condenser_mic_polish(out_wav)
+            final_path = out_wav
+            provider_used = "gemini_3.8"
+        except Exception:
+            try:
+                final_path = _synthesize_gemini_31_scene(voices_dir, 99, text, language, active_voice, words_tmp, emotion=emotion)
+                provider_used = "gemini_3.1"
+            except Exception:
+                try:
+                    final_path = _synthesize_gemini_live_scene(voices_dir, 99, text, language, active_voice, words_tmp, emotion=emotion)
+                    provider_used = "gemini_live"
+                except Exception:
+                    final_path, provider_used = _synthesize_fast_fallback(voices_dir, 99, text, language, active_voice, words_tmp, emotion=emotion)
+
+    target_final = voices_dir / "audition_latest.wav" if final_path.suffix == ".wav" else voices_dir / "audition_latest.mp3"
+    if final_path != target_final and final_path.exists():
+        final_path.replace(target_final)
+        final_path = target_final
+
+    return {
+        "audio_path": str(final_path),
+        "provider_used": provider_used,
+        "duration_sec": probe_duration_sec(final_path),
+        "voice_id": active_voice,
+    }
+
+
 def replicate_own_voice(
     display_name: str,
     source_audio_b64: str,

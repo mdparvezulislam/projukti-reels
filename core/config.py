@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     enable_gemini_image: bool = False
     enable_gemini_omni: bool = False
     enable_lyria_bgm: bool = False
+    video_realism_tier: Literal["stock_free", "hybrid_cinema_hook", "full_omni_ai"] = "hybrid_cinema_hook"
+    omni_video_resolution: Literal["360p", "720p", "1080p"] = "720p"
 
     # Link Ingestion (YouTube / Facebook)
     facebook_cookies_path: str = ""
@@ -51,6 +53,7 @@ class Settings(BaseSettings):
 
     # Stock API
     pexels_api_key: str = ""
+    pixabay_api_key: str = ""
 
     # Publishing
     publish_mode: Literal["sandbox", "live"] = "sandbox"
@@ -81,6 +84,11 @@ class Settings(BaseSettings):
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
     default_gemini_voice: str = "voice_s96wfse3hn7k"
+    voice_realism_tier: Literal["gemini_studio_v2", "hybrid_elevenlabs_hook", "full_elevenlabs_v3", "sarvam_bulbul"] = "gemini_studio_v2"
+    voice_continuity_mode: Literal["batch_unified", "per_scene"] = "batch_unified"
+    elevenlabs_model_id: str = "eleven_v3"
+    sarvam_api_key: str = ""
+    sarvam_speaker: str = "shubh"
     default_visual_style: Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"] = "explainer_clone"
     max_reel_seconds: int = 78
     phash_max_distance: int = 6

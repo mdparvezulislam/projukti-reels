@@ -68,6 +68,12 @@ export default function TrendsPage() {
   const [selectedStyle, setSelectedStyle] = useState<
     "" | "explainer_clone" | "blueprint_workbench" | "cinematic_cards"
   >("");
+  const [selectedRealism, setSelectedRealism] = useState<
+    "" | "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
+  >("");
+  const [selectedVoiceTier, setSelectedVoiceTier] = useState<
+    "" | "gemini_studio_v2" | "hybrid_elevenlabs_hook" | "full_elevenlabs_v3" | "sarvam_bulbul"
+  >("");
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -200,6 +206,8 @@ export default function TrendsPage() {
           genre: "tech",
           category: activeOrFilter,
           visual_style: selectedStyle || undefined,
+          video_realism_tier: selectedRealism || undefined,
+          voice_realism_tier: selectedVoiceTier || undefined,
           auto_render: true,
         }),
       });
@@ -227,6 +235,8 @@ export default function TrendsPage() {
           genre: "tech",
           category: catKey,
           visual_style: selectedStyle || undefined,
+          video_realism_tier: selectedRealism || undefined,
+          voice_realism_tier: selectedVoiceTier || undefined,
           auto_render: true,
         }),
       });
@@ -447,8 +457,8 @@ export default function TrendsPage() {
         </section>
       )}
 
-      {/* Search & Visual Style Bar */}
-      <section className="grid grid-cols-1 gap-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Search, Visual Style & Realism Engine Bar */}
+      <section className="grid grid-cols-1 gap-3 rounded-xl shadow-xs border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="space-y-1.5 lg:col-span-2">
           <Label htmlFor="trend-search" className="text-xs text-muted-foreground">
             Filter Ranked Viral Updates
@@ -467,7 +477,7 @@ export default function TrendsPage() {
 
         <div className="space-y-1.5">
           <Label htmlFor="trend-style" className="text-xs text-muted-foreground">
-            Reel Visual Design Override
+            Reel Visual Design
           </Label>
           <select
             id="trend-style"
@@ -483,6 +493,49 @@ export default function TrendsPage() {
             <option value="explainer_clone">Dynamic Tech Explainer (Sohag360)</option>
             <option value="blueprint_workbench">Blueprint Workbench (Zero Studio Tech VFX)</option>
             <option value="cinematic_cards">Cinematic Dark Cards</option>
+          </select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="trend-realism" className="text-xs text-muted-foreground">
+            Cinema Realism
+          </Label>
+          <select
+            id="trend-realism"
+            value={selectedRealism}
+            onChange={(e) =>
+              setSelectedRealism(
+                e.target.value as "" | "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
+              )
+            }
+            className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="">Studio Default (Hybrid)</option>
+            <option value="hybrid_cinema_hook">Hybrid Cinema Hook (Omni + HD Stock)</option>
+            <option value="stock_free">Free HD Stock Only (Zero Cost)</option>
+            <option value="full_omni_ai">Full Omni AI Cinema</option>
+          </select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="trend-voice" className="text-xs text-muted-foreground">
+            Voice Realism
+          </Label>
+          <select
+            id="trend-voice"
+            value={selectedVoiceTier}
+            onChange={(e) =>
+              setSelectedVoiceTier(
+                e.target.value as "" | "gemini_studio_v2" | "hybrid_elevenlabs_hook" | "full_elevenlabs_v3" | "sarvam_bulbul"
+              )
+            }
+            className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="">Studio Default (Gemini v2)</option>
+            <option value="gemini_studio_v2">Gemini Studio v2 (1-Call Batch)</option>
+            <option value="hybrid_elevenlabs_hook">Hybrid ElevenLabs Hook</option>
+            <option value="full_elevenlabs_v3">Full ElevenLabs v3</option>
+            <option value="sarvam_bulbul">Sarvam Bulbul v3</option>
           </select>
         </div>
       </section>

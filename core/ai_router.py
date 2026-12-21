@@ -163,7 +163,7 @@ class AIRouter:
         client = self._gemini_v1()
         primary = model or get_model("script")
         candidates: list[str] = [primary]
-        for fb in (*get_model_chain("script"), "gemini-2.5-flash"):
+        for fb in get_model_chain("script"):
             if fb and fb not in candidates:
                 candidates.append(fb)
 
@@ -182,20 +182,25 @@ class AIRouter:
         last_exc: Exception | None = None
         for model_name in candidates:
             kwargs = {**base_kwargs, "model": model_name}
-            for attempt in range(2):
+            for attempt in range(3):
                 try:
                     interaction = client.interactions.create(**kwargs)
-                    if not interaction.output_text:
+                    raw_txt = (interaction.output_text or "").strip()
+                    if not raw_txt:
                         raise RuntimeError(f"Empty structured response from {model_name}")
-                    return schema_cls.model_validate_json(interaction.output_text)
+                    if raw_txt.startswith("```"):
+                        raw_txt = raw_txt.strip("` \n")
+                        if raw_txt.lower().startswith("json"):
+                            raw_txt = raw_txt[4:].strip()
+                    return schema_cls.model_validate_json(raw_txt)
                 except Exception as exc:
                     last_exc = exc
                     msg = str(exc).lower()
                     transient = any(
                         tok in msg for tok in ("503", "502", "500", "429", "unavailable", "high demand", "timeout")
                     )
-                    if transient and attempt == 0:
-                        time.sleep(0.8)
+                    if transient and attempt < 2:
+                        time.sleep(0.8 * (attempt + 1))
                         continue
                     if not any(tok in msg for tok in ("503", "502", "500", "429", "404", "unavailable", "high demand", "not found")):
                         raise
@@ -343,6 +348,108 @@ class AIRouter:
         raw_bytes = base64.b64decode(audio_b64)
         if len(raw_bytes) < 1200:
             raise RuntimeError("Gemini TTS returned truncated audio payload.")
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        tmp_wav = out_wav.with_suffix(".wav.tmp")
+        tmp_wav.write_bytes(raw_bytes)
+        os.replace(tmp_wav, out_wav)
+        return out_wav
+
+    def gemini_tts_segments(
+        self,
+        segments: list[tuple[str, str]],
+        out_wav: Path,
+        voice: str = "voice_s96wfse3hn7k",
+    ) -> Path:
+        """Synthesize an entire Reel's narration segments in ONE unified Gemini 3.8 TTS request for vocal continuity & 7x quota efficiency."""
+        if not segments:
+            raise ValueError("segments cannot be empty")
+        if self.is_tts_rate_limited():
+            raise RuntimeError("Gemini TTS daily/rate quota cooldown active; using fast fallback.")
+        key = self.gemini_api_key().strip()
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+
+        content_blocks: list[dict[str, Any]] = []
+        last_idx = len(segments) - 1
+        for i, (seg_text, seg_style) in enumerate(segments):
+            txt = seg_text.strip()
+            if i < last_idx and "<long pause>" not in txt:
+                txt = f"{txt} <long pause>"
+            blk: dict[str, Any] = {"type": "text", "text": txt}
+            if seg_style.strip():
+                blk["annotations"] = [{"type": "speech_metadata", "style": seg_style.strip()}]
+            content_blocks.append(blk)
+
+        candidates = [
+            m for m in get_model_chain("tts") if time.monotonic() >= self._tts_model_cooldowns.get(m, 0.0)
+        ]
+        if not candidates:
+            raise RuntimeError("Gemini TTS daily/rate quota cooldown active; using fast fallback.")
+
+        resp: httpx.Response | None = None
+        last_err = ""
+        for tts_model in candidates:
+            resp = None
+            for attempt in range(2):
+                try:
+                    resp = httpx.post(
+                        "https://generativelanguage.googleapis.com/v1beta/interactions",
+                        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                        json={
+                            "model": tts_model,
+                            "input": [{"type": "user_input", "content": content_blocks}],
+                            "response_format": {"type": "audio"},
+                            "generation_config": {"speech_config": [{"voice": voice}]},
+                            "store": False,
+                        },
+                        timeout=45.0,
+                    )
+                    if resp.status_code < 500 or attempt == 1:
+                        break
+                except (httpx.TimeoutException, httpx.TransportError):
+                    if attempt == 1:
+                        raise
+                time.sleep(0.5)
+            assert resp is not None
+            if resp.status_code == 429:
+                self._tts_model_cooldowns[tts_model] = time.monotonic() + 600.0
+                last_err = f"Gemini TTS rate limit (429) on {tts_model}: {resp.text[:160]}"
+                continue
+            if resp.status_code >= 400:
+                last_err = f"Gemini TTS HTTP {resp.status_code} ({tts_model}): {resp.text[:200]}"
+                if tts_model == candidates[-1]:
+                    raise RuntimeError(last_err)
+                continue
+            break
+        else:
+            if candidates:
+                self._tts_model_cooldowns = dict(self._tts_model_cooldowns)
+                self._tts_cooldown_until = min(self._tts_model_cooldowns.get(m, 0.0) for m in candidates)
+            raise RuntimeError(last_err or "Gemini TTS batch rate limit (429).")
+
+        assert resp is not None
+        if resp.status_code >= 400:
+            raise RuntimeError(last_err or f"Gemini TTS HTTP {resp.status_code}: {resp.text[:200]}")
+
+        payload = resp.json()
+        audio_b64 = ""
+        for step in reversed(payload.get("steps") or []):
+            if step.get("type") == "model_output":
+                for part in reversed(step.get("content") or []):
+                    if part.get("type") == "audio" and part.get("data"):
+                        audio_b64 = str(part["data"])
+                        break
+            if audio_b64:
+                break
+        if not audio_b64:
+            out_audio = payload.get("output_audio") or {}
+            audio_b64 = str(out_audio.get("data") or "")
+        if not audio_b64:
+            raise RuntimeError("Gemini TTS batch returned empty audio payload.")
+
+        raw_bytes = base64.b64decode(audio_b64)
+        if len(raw_bytes) < 2000:
+            raise RuntimeError("Gemini TTS batch returned truncated audio payload.")
         out_wav.parent.mkdir(parents=True, exist_ok=True)
         tmp_wav = out_wav.with_suffix(".wav.tmp")
         tmp_wav.write_bytes(raw_bytes)
@@ -636,37 +743,114 @@ class AIRouter:
         self,
         prompt: str,
         out_mp4: Path,
-        duration_sec: int = 4,
+        duration_sec: int = 5,
         aspect_ratio: str = "9:16",
         resolution: str = "720p",
+        first_frame_path: Path | None = None,
     ) -> Path:
-        """Generate a short 9:16 pattern-interrupt clip via Gemini Omni 1.2 Flash."""
-        client = self._get_client("v1", timeout_ms=300_000)
-        model_name = get_model("video")
-        dur = max(3, min(15, int(duration_sec)))
-        interaction = client.interactions.create(
-            model=model_name,
-            input=prompt,
-            response_format={
-                "type": "video",
-                "aspect_ratio": aspect_ratio,
-                "duration": dur,
-                "resolution": resolution,
-            },
-            store=False,
-        )
-        out_video = getattr(interaction, "output_video", None)
-        if not out_video:
-            raise RuntimeError("Gemini Omni returned empty video output.")
-        out_mp4.parent.mkdir(parents=True, exist_ok=True)
-        if getattr(out_video, "data", None):
-            out_mp4.write_bytes(base64.b64decode(out_video.data))
-            return out_mp4
-        if getattr(out_video, "uri", None):
-            data = client.files.download(file=out_video)
-            out_mp4.write_bytes(data)
-            return out_mp4
-        raise RuntimeError("Gemini Omni returned neither video bytes nor file URI.")
+        """Generate a continuous 9:16 vertical video clip via Gemini Omni 1.2 Flash."""
+        if not self.has_gemini():
+            raise RuntimeError("GEMINI_API_KEY is missing; cannot call Gemini Omni.")
+
+        dur = max(3, min(15, int(round(duration_sec))))
+        res_val = resolution if resolution in {"360p", "720p", "1080p", "4k"} else "720p"
+        raw_prompt = (prompt or "High-tech studio macro cinematography").strip()
+        if "no scene cuts" not in raw_prompt.lower() and "continuous" not in raw_prompt.lower():
+            prompt_text = (
+                "Continuous, unbroken vertical 9:16 cinema camera shot, no scene cuts, "
+                "no text or watermarks, realistic lighting and natural physics: "
+                f"{raw_prompt}"
+            )
+        else:
+            prompt_text = raw_prompt
+
+        last_err: Exception | None = None
+        for api_ver in ("v1beta", "v1"):
+            client = self._get_client(api_ver, timeout_ms=360_000)
+            uploaded_file_name: str | None = None
+            try:
+                input_payload: Any = prompt_text
+                if first_frame_path and first_frame_path.exists():
+                    suffix = first_frame_path.suffix.lower()
+                    mime = "image/png" if suffix == ".png" else "image/jpeg"
+                    up = client.files.upload(file=str(first_frame_path))
+                    uploaded_file_name = getattr(up, "name", None)
+                    for _ in range(12):
+                        state = getattr(up, "state", None)
+                        state_name = getattr(state, "name", str(state or "")).upper()
+                        if "ACTIVE" in state_name or not state_name:
+                            break
+                        if "FAILED" in state_name:
+                            raise RuntimeError("First-frame upload failed in Gemini Files API.")
+                        time.sleep(1.0)
+                        if uploaded_file_name:
+                            up = client.files.get(name=uploaded_file_name)
+                    f_uri = getattr(up, "uri", None)
+                    if f_uri:
+                        input_payload = [
+                            {"type": "image", "uri": f_uri, "mime_type": mime},
+                            {
+                                "type": "text",
+                                "text": f"{prompt_text} Use this image as the starting frame.",
+                            },
+                        ]
+
+                for model_name in get_model_chain("video"):
+                    try:
+                        interaction = client.interactions.create(
+                            model=model_name,
+                            input=input_payload,
+                            response_format={
+                                "type": "video",
+                                "aspect_ratio": aspect_ratio,
+                                "duration": f"{dur}s",
+                                "resolution": res_val,
+                                "delivery": "uri",
+                            },
+                            store=True,
+                        )
+                    except Exception as first_exc:
+                        # Retry inline mode with store=False if delivery=uri is blocked
+                        last_err = first_exc
+                        interaction = client.interactions.create(
+                            model=model_name,
+                            input=input_payload,
+                            response_format={
+                                "type": "video",
+                                "aspect_ratio": aspect_ratio,
+                                "duration": f"{dur}s",
+                                "resolution": res_val,
+                                "delivery": "inline",
+                            },
+                            store=False,
+                        )
+
+                    out_video = getattr(interaction, "output_video", None)
+                    if not out_video:
+                        raise RuntimeError(f"{model_name} returned empty output_video.")
+                    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+                    if getattr(out_video, "data", None):
+                        out_mp4.write_bytes(base64.b64decode(out_video.data))
+                        return out_mp4
+                    vid_uri = getattr(out_video, "uri", None)
+                    if vid_uri:
+                        data = client.files.download(file=vid_uri)
+                        if isinstance(data, bytes) and len(data) > 1024:
+                            out_mp4.write_bytes(data)
+                            return out_mp4
+                        data2 = client.files.download(file=out_video)
+                        out_mp4.write_bytes(data2)
+                        return out_mp4
+                    raise RuntimeError(f"{model_name} returned neither video bytes nor file URI.")
+            except Exception as exc:
+                last_err = exc
+            finally:
+                if uploaded_file_name:
+                    try:
+                        client.files.delete(name=uploaded_file_name)
+                    except Exception:
+                        pass
+        raise RuntimeError(f"Gemini Omni video generation unavailable: {last_err}")
 
     def gemini_generate_music(self, prompt: str, out_audio: Path) -> Path:
         """Generate a royalty-free background music track via Lyria 3.5."""

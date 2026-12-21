@@ -172,6 +172,12 @@ export default function QueuePage() {
   const [customVisualStyle, setCustomVisualStyle] = useState<
     "explainer_clone" | "blueprint_workbench" | "cinematic_cards"
   >("explainer_clone");
+  const [customRealismTier, setCustomRealismTier] = useState<
+    "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
+  >("hybrid_cinema_hook");
+  const [customVoiceTier, setCustomVoiceTier] = useState<
+    "gemini_studio_v2" | "hybrid_elevenlabs_hook" | "full_elevenlabs_v3" | "sarvam_bulbul"
+  >("gemini_studio_v2");
   const [customQuality, setCustomQuality] = useState<"high" | "ultra">("high");
   const [showPromptReadme, setShowPromptReadme] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -237,6 +243,12 @@ export default function QueuePage() {
         if (h.defaults?.visual_style) {
           setCustomVisualStyle(h.defaults.visual_style);
         }
+        if (h.defaults?.video_realism_tier) {
+          setCustomRealismTier(h.defaults.video_realism_tier);
+        }
+        if (h.defaults?.voice_realism_tier) {
+          setCustomVoiceTier(h.defaults.voice_realism_tier);
+        }
       }
       setCustomVoice((prev) => prev || v.active_voice || h.defaults?.active_voice || "");
       setIngests(ing);
@@ -278,6 +290,15 @@ export default function QueuePage() {
             }
             if (h.defaults?.tts_provider) {
               setCustomTts(h.defaults.tts_provider);
+            }
+            if (h.defaults?.visual_style) {
+              setCustomVisualStyle(h.defaults.visual_style);
+            }
+            if (h.defaults?.video_realism_tier) {
+              setCustomRealismTier(h.defaults.video_realism_tier);
+            }
+            if (h.defaults?.voice_realism_tier) {
+              setCustomVoiceTier(h.defaults.voice_realism_tier);
             }
           }
           setCustomVoice((prev) => prev || v.active_voice || h.defaults?.active_voice || "");
@@ -375,6 +396,8 @@ export default function QueuePage() {
           language,
           genre: "tech",
           visual_style: customVisualStyle,
+          video_realism_tier: customRealismTier,
+          voice_realism_tier: customVoiceTier,
           tts_provider: customTts,
           voice: customVoice || undefined,
           auto_render: true,
@@ -443,6 +466,8 @@ export default function QueuePage() {
           input_mode: customInputMode,
           ai_engine: customAiEngine,
           visual_style: customVisualStyle,
+          video_realism_tier: customRealismTier,
+          voice_realism_tier: customVoiceTier,
           quality: customQuality,
           tts_provider: customTts,
           voice: customVoice || undefined,
@@ -1469,7 +1494,56 @@ export default function QueuePage() {
                 </select>
               </div>
 
-              <div className="flex items-end pb-2 sm:col-span-2 lg:col-span-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-realism-tier">Cinema Realism Engine</Label>
+                <select
+                  id="custom-realism-tier"
+                  value={customRealismTier}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setCustomRealismTier(
+                      v === "stock_free"
+                        ? "stock_free"
+                        : v === "full_omni_ai"
+                          ? "full_omni_ai"
+                          : "hybrid_cinema_hook"
+                    );
+                  }}
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="hybrid_cinema_hook">Hybrid Cinema Hook (Omni 1.2 + HD Stock)</option>
+                  <option value="stock_free">Free HD Stock Only (Zero Cost)</option>
+                  <option value="full_omni_ai">Full Omni AI Cinema</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-voice-tier">Voice Realism Engine</Label>
+                <select
+                  id="custom-voice-tier"
+                  value={customVoiceTier}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setCustomVoiceTier(
+                      v === "hybrid_elevenlabs_hook"
+                        ? "hybrid_elevenlabs_hook"
+                        : v === "full_elevenlabs_v3"
+                          ? "full_elevenlabs_v3"
+                          : v === "sarvam_bulbul"
+                            ? "sarvam_bulbul"
+                            : "gemini_studio_v2"
+                    );
+                  }}
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="gemini_studio_v2">Gemini Studio v2 (1-Call Batch)</option>
+                  <option value="hybrid_elevenlabs_hook">Hybrid ElevenLabs Hook + Gemini</option>
+                  <option value="full_elevenlabs_v3">Full ElevenLabs v3 Ultra</option>
+                  <option value="sarvam_bulbul">Sarvam Bulbul v3 (Benglish)</option>
+                </select>
+              </div>
+
+              <div className="flex items-end pb-2 sm:col-span-2 lg:col-span-1">
                 <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-foreground/85 cursor-pointer">
                   <input
                     type="checkbox"

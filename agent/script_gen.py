@@ -233,6 +233,7 @@ def _select_story_arc(title: str, raw_text: str, genre: str) -> tuple[str, str]:
 def _fallback_script(topic: dict[str, Any], language: Literal["bn", "en"]) -> GeneratedScript:
     """Topic-specific 7-scene (~50-65s) coherent fallback breakdown when AI providers are unavailable."""
     raw_title = re.sub(r"#\S+", "", str(topic.get("title") or "")).strip()
+    raw_title = re.sub(r"\s*[-|—–]\s*[A-Za-z0-9.\s]{2,32}$", "", raw_title).strip()
     title_clean = smart_truncate(raw_title, 76) or ("Tech Breakdown" if language == "en" else "নতুন টেক আপডেট")
     raw_txt = re.sub(r"\s+", " ", str(topic.get("raw_text") or "")).strip()
     angle_clean = smart_truncate(str(topic.get("recommended_angle") or raw_txt), 140) or title_clean
@@ -787,7 +788,7 @@ def generate_script_for_topic(
         except Exception:
             script = None
     if script is None:
-        script = _ollama_custom_script(prompt, ollama_schema_hint)
+        script = _ollama_custom_script(prompt, ollama_schema_hint, language=lang)
         if script is not None:
             used_provider = f"ollama/{get_model('ollama')}"
     if script is None:
@@ -797,7 +798,95 @@ def generate_script_for_topic(
     return _persist_script(int(topic["id"]), script, genre, used_provider, visual_style=resolved_style)
 
 
-def _ollama_custom_script(prompt: str, schema_prompt_hint: str) -> GeneratedScript | None:
+def _coerce_llm_script_dict(raw: dict[str, Any], language: Literal["bn", "en"]) -> GeneratedScript | None:
+    """Repair minor schema mismatches in Ollama/LLM JSON so real generated stories never drop to boilerplate."""
+    try:
+        return GeneratedScript.model_validate(raw)
+    except Exception:
+        pass
+    scenes_in = raw.get("scenes")
+    if not isinstance(scenes_in, list) or len(scenes_in) < 2:
+        return None
+    valid_tpl = {
+        "explainer_stage", "hook_title_card", "news_headline_card", "code_diff_card",
+        "metric_counter_card", "comparison_split_card", "cta_outro_card",
+        "viral_hook_banner", "viral_hook_pill", "product_showcase_card", "split_reaction_hook",
+    }
+    valid_motion = {"zoom_in_fast", "zoom_in_slow", "pan_up", "slide_left", "pulse_glow", "static_clean"}
+    valid_emo = {"neutral", "excited", "warm", "sad", "angry", "loud", "suspense"}
+    norm_scenes: list[dict[str, Any]] = []
+    for idx, sc in enumerate(scenes_in[:10], start=1):
+        if not isinstance(sc, dict):
+            continue
+        nar = str(sc.get("narration_text") or sc.get("narration") or "").strip()
+        if len(nar) < 5:
+            continue
+        head = smart_truncate(str(sc.get("on_screen_headline") or nar), 84) or nar[:40]
+        sub = smart_truncate(str(sc.get("on_screen_subtext") or nar), 220)
+        tpl = str(sc.get("template_type") or "news_headline_card")
+        if tpl not in valid_tpl:
+            tpl = "hook_title_card" if idx == 1 else ("cta_outro_card" if idx == len(scenes_in) else "news_headline_card")
+        mot = str(sc.get("motion") or "zoom_in_slow")
+        if mot not in valid_motion:
+            mot = "zoom_in_slow"
+        emo = str(sc.get("emotion") or "neutral")
+        if emo not in valid_emo:
+            emo = "neutral"
+        try:
+            dur = max(2.2, min(18.0, float(sc.get("duration_sec") or 6.0)))
+        except Exception:
+            dur = 6.0
+        vis = str(sc.get("visual_prompt") or "science laboratory technology studio").strip()
+        if len(vis) < 5:
+            vis = "science laboratory technology studio"
+        norm_scenes.append(
+            {
+                "order_no": len(norm_scenes) + 1,
+                "duration_sec": dur,
+                "narration_text": nar,
+                "on_screen_headline": head,
+                "on_screen_subtext": sub,
+                "template_type": tpl,
+                "visual_prompt": vis,
+                "use_broll": bool(sc.get("use_broll", True)),
+                "motion": mot,
+                "emotion": emo,
+            }
+        )
+    if len(norm_scenes) < 2:
+        return None
+    raw_t = smart_truncate(str(raw.get("title") or norm_scenes[0]["on_screen_headline"]), 90) or "Tech Update #Shorts"
+    if len(raw_t) < 5:
+        raw_t = f"{raw_t} #Shorts"
+    raw_hook = smart_truncate(str(raw.get("hook") or norm_scenes[0]["narration_text"]), 175)
+    if len(raw_hook) < 5:
+        raw_hook = norm_scenes[0]["narration_text"][:175]
+    raw_desc = str(raw.get("seo_description") or f"{raw_t}\n\n#Shorts #ProjuktiReels").strip()[:980]
+    if len(raw_desc) < 10:
+        raw_desc = f"{raw_t} #Shorts #ProjuktiReels"
+    tags_raw = raw.get("hashtags") if isinstance(raw.get("hashtags"), list) else []
+    tags = [str(t) if str(t).startswith("#") else f"#{t}" for t in tags_raw if str(t).strip()][:8]
+    for fallback_tag in ("#Shorts", "#TechNews", "#ProjuktiReels", "#Update"):
+        if len(tags) < 3 and fallback_tag not in tags:
+            tags.append(fallback_tag)
+    try:
+        return GeneratedScript.model_validate(
+            {
+                "title": raw_t,
+                "language": language,
+                "hook": raw_hook,
+                "seo_description": raw_desc,
+                "hashtags": tags,
+                "scenes": norm_scenes,
+            }
+        )
+    except Exception:
+        return None
+
+
+def _ollama_custom_script(
+    prompt: str, schema_prompt_hint: str, language: Literal["bn", "en"] = "bn"
+) -> GeneratedScript | None:
     """Use local M1 Ollama (qwen3.5:4b) to structure a full script/story into a valid storyboard."""
     raw = ai_router.ollama_generate_json(
         prompt=f"{prompt}\n\n{schema_prompt_hint}",
@@ -809,10 +898,7 @@ def _ollama_custom_script(prompt: str, schema_prompt_hint: str) -> GeneratedScri
     )
     if not raw or not isinstance(raw, dict):
         return None
-    try:
-        return GeneratedScript.model_validate(raw)
-    except Exception:
-        return None
+    return _coerce_llm_script_dict(raw, language=language)
 
 
 def generate_custom_script(

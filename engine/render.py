@@ -316,14 +316,14 @@ def render_script_video(
                 )
 
             if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
-                # Composite transparent kinetic HUD over moving footage
+                # Composite transparent kinetic HUD over moving cinema footage (Omni / HD Stock)
                 bg_chain = (
                     f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
                     f"{ae_motion},fps=30"
                     if is_source_clip
                     else (
-                        "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                        "fps=30,eq=brightness=-0.04:saturation=0.95"
+                        f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+                        f"{ae_motion},fps=30,eq=brightness=-0.05:contrast=1.06:saturation=1.02"
                     )
                 )
                 if clean_cinema and order_no == 1:
@@ -499,10 +499,15 @@ def render_script_video(
                     ]
                 )
             elif has_tts:
+                fade_out_st = max(0.05, dur - 0.015)
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y", "-i", str(audio_src),
-                        "-af", f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},aresample=44100",
+                        "-af", (
+                            f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},"
+                            f"afade=t=in:st=0:d=0.012,afade=t=out:st={fade_out_st:.3f}:d=0.015,"
+                            "aresample=44100"
+                        ),
                         "-ac", "2", "-c:a", "pcm_s16le",
                         str(voice_wav),
                     ]

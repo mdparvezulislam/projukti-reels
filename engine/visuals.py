@@ -70,6 +70,7 @@ def render_scene_visuals(
     script_id: int,
     scene_id: int | None = None,
     progress_cb: Callable[[int, int, str], None] | None = None,
+    video_realism_tier: str | None = None,
 ) -> list[dict[str, Any]]:
     """Render animated 1080x1920 WebM scenes + PNG previews via Playwright."""
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (script_id,))
@@ -99,6 +100,12 @@ def render_scene_visuals(
     is_blueprint_workbench = visual_style == "blueprint_workbench" and not clean_cinema and (
         TEMPLATES_DIR / "blueprint_stage.html"
     ).exists()
+    effective_realism_tier = (
+        video_realism_tier
+        or get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier)
+        or "hybrid_cinema_hook"
+    ).strip()
+    climax_order = max(2, (total_scenes + 1) // 2) if total_scenes >= 3 else 1
     product_ctx: dict[str, Any] | None = None
     if script.get("product_id"):
         prod = sqlite_store.query_one(
@@ -272,6 +279,13 @@ def render_scene_visuals(
                     elif is_explainer_clone and order_no in explainer_plan:
                         template_name = "explainer_stage.html"
                         stage_mode = str(explainer_plan[order_no].get("stage_mode") or "")
+                        allow_omni_scene = (
+                            effective_realism_tier == "full_omni_ai"
+                            and (order_no == 1 or int(scene.get("use_broll") or 0) == 1 or order_no == climax_order)
+                        ) or (
+                            effective_realism_tier == "hybrid_cinema_hook"
+                            and order_no in {1, climax_order}
+                        )
                         wants_real_backdrop = (
                             int(scene.get("use_broll") or 0) == 1
                             or order_no == 1
@@ -293,6 +307,8 @@ def render_scene_visuals(
                                 count=2,
                                 palette=art["palette"] if art else None,
                                 exclude_urls=used_broll_urls,
+                                allow_omni=allow_omni_scene,
+                                realism_tier=effective_realism_tier,
                             )
                             for b in pack:
                                 if b["kind"] == "video" and not broll_video_path:
@@ -312,13 +328,29 @@ def render_scene_visuals(
                                 uri = _file_to_data_uri(studio_bg)
                                 if uri:
                                     broll_uris.append(uri)
-                    elif int(scene.get("use_broll") or 0) == 1 or order_no == 1:
-                        # First 3s hook (Scene 1) and B-roll scenes always fetch crisp topic imagery
+                    elif (
+                        int(scene.get("use_broll") or 0) == 1
+                        or order_no == 1
+                        or (
+                            effective_realism_tier in {"hybrid_cinema_hook", "full_omni_ai"}
+                            and scene.get("template_type") != "cta_outro_card"
+                        )
+                    ):
+                        # Hook, climax, and cinema-tier body scenes fetch Gemini Omni or Free HD Stock
+                        allow_omni_scene = (
+                            effective_realism_tier == "full_omni_ai"
+                            and (order_no == 1 or int(scene.get("use_broll") or 0) == 1 or order_no == climax_order)
+                        ) or (
+                            effective_realism_tier == "hybrid_cinema_hook"
+                            and order_no in {1, climax_order}
+                        )
                         pack = fetch_scene_broll_pack(
                             scene,
                             count=2 if order_no == 1 else 3,
                             palette=art["palette"] if art else None,
                             exclude_urls=used_broll_urls,
+                            allow_omni=allow_omni_scene,
+                            realism_tier=effective_realism_tier,
                         )
                         for b in pack:
                             if b["kind"] == "video" and not broll_video_path:

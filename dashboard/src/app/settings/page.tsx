@@ -43,7 +43,9 @@ const FALLBACK_FIELD_META: Array<{
   { key: "GEMINI_API_KEY", label: "Gemini API Key", group: "ai", secret: true, placeholder: "AIza..." },
   { key: "OLLAMA_BASE_URL", label: "Ollama Base URL", group: "ai", placeholder: "http://127.0.0.1:11434" },
   { key: "OLLAMA_MODEL", label: "Local Ollama Model (8GB M1)", group: "ai", placeholder: "qwen3.5:4b" },
-  { key: "PEXELS_API_KEY", label: "Pexels API Key (Optional B-Roll)", group: "ai", secret: true },
+  { key: "PEXELS_API_KEY", label: "Pexels API Key (Free HD B-Roll)", group: "ai", secret: true },
+  { key: "PIXABAY_API_KEY", label: "Pixabay API Key (Free HD B-Roll)", group: "ai", secret: true },
+  { key: "VIDEO_REALISM_TIER", label: "Video Realism Engine", group: "ai", placeholder: "hybrid_cinema_hook" },
   { key: "DEFAULT_LANGUAGE", label: "Default Language", group: "voice", placeholder: "bn" },
   { key: "DEFAULT_TTS_PROVIDER", label: "Default TTS Provider", group: "voice", placeholder: "auto" },
   { key: "STUDIO_NAME", label: "Studio Brand Name", group: "publish", placeholder: "Projukti Reels" },
@@ -55,6 +57,9 @@ const FALLBACK_FIELD_META: Array<{
 const FIELD_HELP_LINKS: Record<string, { label: string; href: string }> = {
   GEMINI_API_KEY: { label: "Get Gemini Key", href: "https://aistudio.google.com/apikey" },
   PEXELS_API_KEY: { label: "Get Pexels Key", href: "https://www.pexels.com/api/" },
+  PIXABAY_API_KEY: { label: "Get Pixabay Key", href: "https://pixabay.com/api/docs/" },
+  ELEVENLABS_API_KEY: { label: "Get ElevenLabs Key", href: "https://elevenlabs.io/app/settings/api-keys" },
+  SARVAM_API_KEY: { label: "Get Sarvam AI Key", href: "https://dashboard.sarvam.ai/" },
   META_PAGE_ID: { label: "Meta Graph Explorer", href: "https://developers.facebook.com/tools/explorer/" },
   META_PAGE_ACCESS_TOKEN: { label: "Meta System Users", href: "https://business.facebook.com/settings/system-users" },
   YOUTUBE_CLIENT_SECRETS_PATH: { label: "Google Cloud Credentials", href: "https://console.cloud.google.com/apis/credentials" },
@@ -86,6 +91,19 @@ export default function SettingsPage() {
   const [repName, setRepName] = useState("My Studio Voice");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [consentFile, setConsentFile] = useState<File | null>(null);
+  const [remixBaseId, setRemixBaseId] = useState("voice_s96wfse3hn7k");
+  const [remixName, setRemixName] = useState("BD Studio Pro v2");
+  const [remixNotes, setRemixNotes] = useState(
+    "Keep the natural young Dhaka creator warmth, make delivery brisk and conversational, clean word endings, zero trailing vowel stretch."
+  );
+  const [auditionText, setAuditionText] = useState(
+    "নতুন এআই আপডেটে এখন ১ ক্লিকেই রিল তৈরি করা সম্ভব, তবে আসল চমকটা এখনো বাকি!"
+  );
+  const [auditionResult, setAuditionResult] = useState<{
+    audio_path: string;
+    provider_used: string;
+    duration_sec: number;
+  } | null>(null);
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [storage, setStorage] = useState<StorageStatsResponse | null>(null);
   const [cleaningScope, setCleaningScope] = useState<string | null>(null);
@@ -375,6 +393,64 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleRemixVoice(e: React.FormEvent) {
+    e.preventDefault();
+    setVoiceBusy("remix");
+    setError("");
+    setStatus("");
+    try {
+      const res = await apiFetch<{ profile: VoiceProfileItem }>("/api/voices/remix", {
+        method: "POST",
+        body: JSON.stringify({
+          base_voice_id: remixBaseId,
+          display_name: remixName,
+          instructions: remixNotes,
+          gender: "male",
+          language_code: "bn-BD",
+          set_active: true,
+        }),
+      });
+      await refreshAll();
+      setStatus(
+        `Remixed & activated "${res.profile.display_name}" (${res.profile.voice_id}).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Voice remixing failed");
+    } finally {
+      setVoiceBusy(null);
+    }
+  }
+
+  async function handleAuditionVoice(e: React.FormEvent) {
+    e.preventDefault();
+    if (!auditionText.trim()) return;
+    setVoiceBusy("audition");
+    setError("");
+    setStatus("");
+    try {
+      const res = await apiFetch<{
+        audio_path: string;
+        provider_used: string;
+        duration_sec: number;
+      }>("/api/voices/audition", {
+        method: "POST",
+        body: JSON.stringify({
+          text: auditionText.trim(),
+          voice_id: values.DEFAULT_GEMINI_VOICE || undefined,
+          voice_realism_tier: values.VOICE_REALISM_TIER || undefined,
+          language: "bn",
+          emotion: "neutral",
+        }),
+      });
+      setAuditionResult(res);
+      setStatus(`Audition synthesized (${res.duration_sec}s via ${res.provider_used}).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Voice audition failed");
+    } finally {
+      setVoiceBusy(null);
+    }
+  }
+
   async function handleStorageCleanup(
     scope: "temp_caches" | "old_ingests" | "failed_renders" | "all_safe"
   ) {
@@ -566,6 +642,12 @@ export default function SettingsPage() {
           </Badge>
           <Badge variant="outline" className={dailyAutoOn ? "border-primary/45 text-primary" : "border-[var(--border-strong)] text-muted-foreground"}>
             Auto 5x: {dailyAutoOn ? "Active" : "Off"}
+          </Badge>
+          <Badge variant="outline" className="border-primary/45 text-primary">
+            Video: {values.VIDEO_REALISM_TIER || "hybrid_cinema_hook"}
+          </Badge>
+          <Badge variant="outline" className="border-primary/45 text-primary">
+            Voice: {values.VOICE_REALISM_TIER || "gemini_studio_v2"}
           </Badge>
           <Badge variant="outline" className={publishMode === "live" ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"}>
             Mode: {publishMode.toUpperCase()}
@@ -1021,6 +1103,89 @@ export default function SettingsPage() {
                   <Mic className="mr-1.5 h-3.5 w-3.5" />
                   {voiceBusy === "replicate" ? "Verifying & Cloning…" : "Clone My Verified Voice"}
                 </Button>
+              </form>
+            </div>
+
+            <div className="grid min-w-0 gap-5 border-t border-border pt-5 lg:grid-cols-2">
+              <form onSubmit={handleRemixVoice} className="min-w-0 space-y-3 rounded border border-border bg-background p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  Voice Remix Studio (Tune Speed, Warmth &amp; Tone)
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Keep your favorite voice identity while adjusting delivery pace, vocal depth, or accent cleanly via Gemini 3.8 Voice Remixing.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="rmx-base">Base Voice</Label>
+                    <select
+                      id="rmx-base"
+                      value={remixBaseId}
+                      onChange={(e) => setRemixBaseId(e.target.value)}
+                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-xs text-foreground"
+                    >
+                      {voices.map((v) => (
+                        <option key={v.voice_id} value={v.voice_id}>
+                          {v.display_name}
+                        </option>
+                      ))}
+                      <option value="Puck">Puck (Prebuilt Male)</option>
+                      <option value="Kore">Kore (Prebuilt Female)</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="rmx-name">Remixed Voice Name</Label>
+                    <Input id="rmx-name" required value={remixName} onChange={(e) => setRemixName(e.target.value)} className="bg-card border-border" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="rmx-inst">Acoustic Refinement Notes</Label>
+                  <Textarea
+                    id="rmx-inst"
+                    rows={2}
+                    required
+                    value={remixNotes}
+                    onChange={(e) => setRemixNotes(e.target.value)}
+                    className="bg-card border-border text-xs"
+                  />
+                </div>
+                <Button type="submit" disabled={voiceBusy !== null} className="min-h-[44px] bg-primary text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]">
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                  {voiceBusy === "remix" ? "Remixing Voice…" : "Remix & Activate Voice"}
+                </Button>
+              </form>
+
+              <form onSubmit={handleAuditionVoice} className="min-w-0 space-y-3 rounded border border-border bg-background p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Mic className="h-4 w-4 text-primary" />
+                  Live Studio Voice Audition (SM7B Mastered)
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Test your selected Voice + Voice Realism Engine + Broadcast EQ chain instantly with any Bangla or Banglish line.
+                </p>
+                <div className="space-y-1">
+                  <Label htmlFor="aud-text">Sample Narration Line</Label>
+                  <Textarea
+                    id="aud-text"
+                    rows={2}
+                    required
+                    value={auditionText}
+                    onChange={(e) => setAuditionText(e.target.value)}
+                    className="bg-card border-border text-xs"
+                  />
+                </div>
+                <Button type="submit" variant="outline" disabled={voiceBusy !== null} className="min-h-[44px] border-primary/40 bg-[var(--primary-soft)] text-xs font-semibold text-primary">
+                  <Mic className="mr-1.5 h-3.5 w-3.5" />
+                  {voiceBusy === "audition" ? "Synthesizing Preview…" : "Audition Active Voice Tier"}
+                </Button>
+                {auditionResult && outMediaUrl(auditionResult.audio_path) && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      Engine: {auditionResult.provider_used} • {auditionResult.duration_sec}s
+                    </div>
+                    <audio controls src={`${outMediaUrl(auditionResult.audio_path)}?t=${auditionResult.duration_sec}`} className="h-9 w-full" />
+                  </div>
+                )}
               </form>
             </div>
           </section>
