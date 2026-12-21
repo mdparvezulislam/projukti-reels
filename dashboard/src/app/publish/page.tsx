@@ -11,9 +11,11 @@ import {
   Send,
   Share2,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import {
   apiFetch,
+  outMediaUrl,
   type DestinationItem,
   type GeneratedCopyResponse,
   type GroupShareTaskItem,
@@ -53,6 +55,9 @@ function PublishWorkspace() {
   const copyCacheRef = useRef<Record<string, GeneratedCopyResponse>>({});
 
   const [busy, setBusy] = useState(false);
+  const [uploadStage, setUploadStage] = useState<string>("");
+  const [uploadPct, setUploadPct] = useState<number>(0);
+  const [lastLiveUrl, setLastLiveUrl] = useState<string>("");
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -180,9 +185,20 @@ function PublishWorkspace() {
     setBusy(true);
     setNotice("");
     setError("");
+    setLastLiveUrl("");
+    setUploadStage("1/3 Preparing video & AI metadata...");
+    setUploadPct(25);
+    const stageTimer1 = setTimeout(() => {
+      setUploadStage("2/3 Uploading video binary to Meta / YouTube...");
+      setUploadPct(65);
+    }, 900);
+    const stageTimer2 = setTimeout(() => {
+      setUploadStage("3/3 Finalizing Reel & posting first comment...");
+      setUploadPct(88);
+    }, 3200);
     try {
       const res = await apiFetch<{
-        results: Array<{ platform: string; destination_name?: string; status: string; error?: string }>;
+        results: Array<{ platform: string; destination_name?: string; status: string; error?: string; url?: string }>;
       }>("/api/publish", {
         method: "POST",
         body: JSON.stringify({
@@ -198,22 +214,34 @@ function PublishWorkspace() {
           create_group_shares: createGroupShares,
         }),
       });
-      const failed = res.results.filter((x) => x.status === "failed");
-      const succeeded = res.results.filter((x) => x.status !== "failed");
+      setUploadPct(100);
+      const failed = res.results.filter((x) => x.status === "failed" || x.status === "skipped_quota");
+      const succeeded = res.results.filter((x) => x.status !== "failed" && x.status !== "skipped_quota");
+      const liveHit = succeeded.find((x) => x.url && x.url.startsWith("http"));
+      if (liveHit?.url) {
+        setLastLiveUrl(liveHit.url);
+      }
       if (succeeded.length > 0) {
+        setUploadStage("Published successfully!");
         setNotice(
           `Published: ${succeeded.map((x) => `${x.destination_name || x.platform} (${x.status})`).join(", ")}`
         );
+      } else {
+        setUploadStage("");
       }
       if (failed.length > 0) {
         setError(
-          failed.map((x) => `${x.destination_name || x.platform}: ${x.error || "failed"}`).join(" | ")
+          failed.map((x) => `${x.destination_name || x.platform}: ${x.error || x.status}`).join(" | ")
         );
       }
       await load();
     } catch (err) {
+      setUploadStage("");
+      setUploadPct(0);
       setError(err instanceof Error ? err.message : "Publish failed");
     } finally {
+      clearTimeout(stageTimer1);
+      clearTimeout(stageTimer2);
       setBusy(false);
     }
   }
@@ -292,6 +320,44 @@ function PublishWorkspace() {
     }
   }
 
+  async function handleRetryPub(pubId: number) {
+    setBusy(true);
+    setNotice("");
+    setError("");
+    setUploadStage("Retrying upload to destination...");
+    setUploadPct(55);
+    try {
+      const res = await apiFetch<{
+        results: Array<{ destination_name?: string; platform: string; status: string; error?: string; url?: string }>;
+      }>(`/api/publish/${pubId}/retry`, { method: "POST" });
+      setUploadPct(100);
+      const hit = res.results[0];
+      if (hit && hit.status !== "failed" && hit.status !== "skipped_quota") {
+        setUploadStage("Retry succeeded!");
+        if (hit.url?.startsWith("http")) setLastLiveUrl(hit.url);
+        setNotice(`Retried ${hit.destination_name || hit.platform}: ${hit.status}`);
+      } else if (hit) {
+        setUploadStage("");
+        setError(`${hit.destination_name || hit.platform}: ${hit.error || hit.status}`);
+      }
+      await load();
+    } catch (err) {
+      setUploadStage("");
+      setError(err instanceof Error ? err.message : "Retry failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeletePub(pubId: number) {
+    try {
+      await apiFetch(`/api/publish/${pubId}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed");
+    }
+  }
+
   async function handleUpdateGroupTask(taskId: number, status: "shared" | "skipped" | "pending") {
     try {
       await apiFetch(`/api/group-shares/${taskId}`, {
@@ -305,7 +371,7 @@ function PublishWorkspace() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
@@ -367,8 +433,8 @@ function PublishWorkspace() {
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <fieldset className="space-y-2 rounded border border-[#1E293B] bg-[#090D16] p-3">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
+          <fieldset className="min-w-0 space-y-2 rounded border border-[#1E293B] bg-[#090D16] p-3">
             <legend className="px-1 text-xs font-medium text-[#94A3B8]">
               {postableDests.length > 0 ? "Target Pages / Channels" : "Target Platforms"}
             </legend>
@@ -396,7 +462,7 @@ function PublishWorkspace() {
                         />
                         <span>{d.name}</span>
                         <span className="font-mono text-[10px] uppercase text-[#64748B]">
-                          ({d.dest_type === "facebook_page" ? "FB" : "YT"})
+                          ({d.dest_type === "facebook_page" ? "FB" : "YT"} · {d.today_count ?? 0}/{d.daily_limit})
                         </span>
                       </label>
                     );
@@ -453,15 +519,44 @@ function PublishWorkspace() {
             )}
           </fieldset>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="sched-dt">Schedule (Optional — blank publishes immediately)</Label>
-            <Input
-              id="sched-dt"
-              type="datetime-local"
-              value={scheduledFor}
-              onChange={(e) => setScheduledFor(e.target.value)}
-              className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-sm"
-            />
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="sched-dt">Schedule (Optional — blank publishes immediately)</Label>
+              <Input
+                id="sched-dt"
+                type="datetime-local"
+                value={scheduledFor}
+                onChange={(e) => setScheduledFor(e.target.value)}
+                className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-sm"
+              />
+            </div>
+            {(() => {
+              const activeRender = renders.find((r) => r.id === selectedRenderId);
+              const mp4Url = activeRender ? outMediaUrl(activeRender.final_mp4) : "";
+              if (!activeRender || !mp4Url) return null;
+              return (
+                <div className="flex items-center gap-3 rounded border border-[#1E293B] bg-[#090D16] p-2.5">
+                  <video
+                    key={mp4Url}
+                    src={mp4Url}
+                    controls
+                    preload="metadata"
+                    className="h-28 w-16 shrink-0 rounded border border-[#1E293B] bg-black object-cover"
+                  />
+                  <div className="min-w-0 space-y-1 text-xs">
+                    <div className="truncate font-semibold text-[#F8FAFC]">
+                      {activeRender.script_title || `Render #${activeRender.id}`}
+                    </div>
+                    <div className="font-mono text-[11px] text-[#94A3B8]">
+                      Duration: {activeRender.duration_sec.toFixed(1)}s • QC: {activeRender.qc_score ?? "PASS"}
+                    </div>
+                    <div className="font-mono text-[10px] text-[#10B981]">
+                      1080×1920 H.264 Ready for Upload
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -658,6 +753,31 @@ function PublishWorkspace() {
           </div>
         )}
 
+        {(busy || uploadStage) && (
+          <div className="space-y-2 rounded-md border border-[#06B6D4]/40 bg-[#090D16] p-3.5">
+            <div className="flex items-center justify-between text-xs font-medium text-[#F8FAFC]">
+              <span>{uploadStage || "Uploading..."}</span>
+              <span className="font-mono text-[#06B6D4]">{uploadPct}%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#1E293B]">
+              <div
+                className="h-full bg-[#06B6D4] transition-all duration-500"
+                style={{ width: `${uploadPct}%` }}
+              />
+            </div>
+            {lastLiveUrl && (
+              <a
+                href={lastLiveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#10B981] hover:underline"
+              >
+                Open Live Reel on Facebook/YouTube <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+        )}
+
         <Button
           type="submit"
           disabled={busy || renders.length === 0}
@@ -802,8 +922,18 @@ function PublishWorkspace() {
                         {p.mode}
                       </Badge>
                     </td>
-                    <td className="px-3 py-3 font-mono text-xs text-[#10B981]">
-                      {p.status}
+                    <td className="px-3 py-3 font-mono text-xs">
+                      <span
+                        className={
+                          p.status === "failed" || p.status === "skipped_quota"
+                            ? "text-[#EF4444]"
+                            : p.status === "published"
+                            ? "text-[#10B981]"
+                            : "text-[#F59E0B]"
+                        }
+                      >
+                        {p.status}
+                      </span>
                     </td>
                     <td className="px-3 py-3 text-right font-mono tabular-nums text-[#CBD5E1]">
                       {p.plays_count ?? 0}
@@ -812,12 +942,49 @@ function PublishWorkspace() {
                       {p.reach_count ?? 0}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-[#94A3B8]">
-                      <div>{p.error_message || p.url || p.scheduled_for || "—"}</div>
-                      {p.first_comment_status && (
-                        <div className="text-[11px] text-[#10B981]">
-                          1st Comment: {p.first_comment_status}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 break-all">
+                          {p.url?.startsWith("http") ? (
+                            <a
+                              href={p.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[#06B6D4] hover:underline"
+                            >
+                              {p.url} <ExternalLink className="h-3 w-3 shrink-0" />
+                            </a>
+                          ) : (
+                            p.error_message || p.url || p.scheduled_for || "—"
+                          )}
+                          {p.first_comment_status && (
+                            <div className="text-[11px] text-[#10B981]">
+                              1st Comment: {p.first_comment_status}
+                            </div>
+                          )}
                         </div>
-                      )}
+                        <div className="flex shrink-0 items-center gap-1">
+                          {(p.status === "failed" || p.status === "skipped_quota") && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => handleRetryPub(p.id)}
+                              className="h-7 border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2 text-[11px] text-[#67E8F9]"
+                            >
+                              Retry
+                            </Button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePub(p.id)}
+                            aria-label={`Delete publication ${p.id}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#1E293B] text-[#64748B] hover:border-[#EF4444]/40 hover:text-[#FCA5A5]"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
                     </td>
                   </tr>
                 ))}

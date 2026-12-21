@@ -265,6 +265,7 @@ export interface DestinationItem {
   niche: string;
   language: "bn" | "en";
   daily_limit: number;
+  today_count?: number;
   default_hashtags: string;
   default_cta: string;
   enabled: boolean;

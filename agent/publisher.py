@@ -314,11 +314,12 @@ def _post_facebook_first_comment(
 
 
 def _count_today_posts_for_destination(dest_id: int) -> int:
+    """Count live published posts today (sandbox dry-runs do not consume live daily quota)."""
     today_prefix = datetime.now(UTC).strftime("%Y-%m-%d")
     row = sqlite_store.query_one(
         """
         SELECT COUNT(*) AS c FROM publications
-        WHERE destination_id = ? AND status IN ('published', 'published_sandbox')
+        WHERE destination_id = ? AND status = 'published'
           AND posted_at LIKE ?
         """,
         (dest_id, f"{today_prefix}%"),

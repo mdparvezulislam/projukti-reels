@@ -23,6 +23,7 @@ from fastapi.responses import (
 
 from agent.hook_extractor import analyze_ingest_for_viral_hooks
 from agent.publisher import (
+    _count_today_posts_for_destination,
     mask_token,
     publish_render,
     run_autopilot_rule,
@@ -703,6 +704,26 @@ def api_sync_insights() -> dict[str, Any]:
     return sync_facebook_insights(limit=30)
 
 
+@app.delete("/api/publish/{pub_id}")
+def delete_publication(pub_id: int) -> dict[str, Any]:
+    sqlite_store.execute("DELETE FROM publications WHERE id = ?", (pub_id,))
+    return {"deleted": True, "publication_id": pub_id}
+
+
+@app.post("/api/publish/{pub_id}/retry")
+def retry_publication(pub_id: int) -> dict[str, Any]:
+    row = sqlite_store.query_one("SELECT * FROM publications WHERE id = ?", (pub_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Publication record not found")
+    res = publish_render(
+        render_id=int(row["render_id"]),
+        platforms=[row["platform"]],
+        destination_ids=[int(row["destination_id"])] if row.get("destination_id") else None,
+        mode="live" if row.get("mode") == "live" else "sandbox",
+    )
+    return {"results": res}
+
+
 @app.get("/api/publish/defaults")
 def get_publish_defaults() -> dict[str, Any]:
     """Return user's saved default target destination IDs."""
@@ -1085,6 +1106,8 @@ def _safe_destination_view(row: dict[str, Any]) -> dict[str, Any]:
     out["access_token"] = mask_token(str(row.get("access_token") or ""))
     out["has_token"] = bool(str(row.get("access_token") or "").strip())
     out["enabled"] = bool(int(row.get("enabled") or 0))
+    if row.get("id"):
+        out["today_count"] = _count_today_posts_for_destination(int(row["id"]))
     return out
 
 
@@ -1390,7 +1413,7 @@ def facebook_exchange_token(payload: dict[str, Any]) -> dict[str, Any]:
                 INSERT INTO destinations (
                     name, dest_type, external_id, access_token, niche, language,
                     daily_limit, default_cta, enabled, created_at
-                ) VALUES (?, 'facebook_page', ?, ?, 'tech', 'bn', 5, '', 1, ?)
+                ) VALUES (?, 'facebook_page', ?, ?, 'tech', 'bn', 25, '', 1, ?)
                 """,
                 (pname, pid, ptoken, utcnow_iso()),
             )
