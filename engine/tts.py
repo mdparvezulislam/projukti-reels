@@ -477,22 +477,23 @@ def _synthesize_edge_with_retries(
     ep = pitch_override or str(prof["edge_pitch"])
     attempts = [
         (voice, er, ep),
+        (voice, er, ep),
         (alt_voice, er, ep),
     ]
     last_exc: Exception | None = None
-    for v, r, p in attempts:
+    for idx_att, (v, r, p) in enumerate(attempts):
         try:
             return _run_async(
                 lambda v=v, r=r, p=p: asyncio.wait_for(
                     _synthesize_edge_once(spoken_text, v, r, p, out_audio, out_words_json),
-                    timeout=9.0,
+                    timeout=14.0,
                 )
             )
         except Exception as exc:
             last_exc = exc
             if "1006" in str(exc) or "rate limit" in str(exc).lower():
                 break
-            time.sleep(0.2)
+            time.sleep(0.45 * (idx_att + 1))
     raise RuntimeError(f"Edge-TTS failed: {last_exc}")
 
 
@@ -734,19 +735,27 @@ def _synthesize_fast_fallback(
     words_json: Path,
     emotion: str = "neutral",
 ) -> tuple[Path, str]:
-    """Network/no-key fast cascade: Google Neural HTTP -> Edge-TTS."""
+    """Deterministic studio-grade fallback cascade: Edge Neural (with SM7B mastering & WordBoundary) -> Google HTTP."""
     try:
+        edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
+        edge_mp3 = _synthesize_edge_scene(
+            scene_dir, order_no, narration, language, edge_voice, words_json, emotion=emotion
+        )
+        # Convert to 44.1kHz WAV and polish with SM7B Broadcast EQ while keeping WordBoundary timestamps
+        out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+        dec = subprocess.run(
+            ["ffmpeg", "-y", "-i", str(edge_mp3), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(out_wav)],
+            capture_output=True,
+        )
+        if dec.returncode == 0 and out_wav.exists() and out_wav.stat().st_size > 2000:
+            edge_mp3.unlink(missing_ok=True)
+            _apply_condenser_mic_polish(out_wav, trim_long_gaps=False)
+            return out_wav, "edge_fallback"
+        return edge_mp3, "edge_fallback"
+    except Exception:
         return (
             _synthesize_google_http_scene(scene_dir, order_no, narration, language, words_json),
             "google_tts",
-        )
-    except Exception:
-        edge_voice = voice_override if (voice_override and voice_override.endswith("Neural")) else None
-        return (
-            _synthesize_edge_scene(
-                scene_dir, order_no, narration, language, edge_voice, words_json, emotion=emotion
-            ),
-            "edge_fallback",
         )
 
 

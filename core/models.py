@@ -20,7 +20,15 @@ TemplateType = Literal[
 
 VisualStyle = Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"]
 VideoRealismTier = Literal["stock_free", "hybrid_cinema_hook", "full_omni_ai"]
-VoiceRealismTier = Literal["gemini_studio_v2", "hybrid_elevenlabs_hook", "full_elevenlabs_v3", "sarvam_bulbul"]
+VoiceRealismTier = Literal[
+    "banglabox_local",
+    "gemini_studio_v2",
+    "fish_audio_s3",
+    "cartesia_sonic",
+    "hybrid_elevenlabs_hook",
+    "full_elevenlabs_v3",
+    "sarvam_bulbul",
+]
 
 ContentCategory = Literal[
     "all",

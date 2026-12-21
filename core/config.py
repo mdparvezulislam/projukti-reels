@@ -84,9 +84,23 @@ class Settings(BaseSettings):
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
     default_gemini_voice: str = "voice_s96wfse3hn7k"
-    voice_realism_tier: Literal["gemini_studio_v2", "hybrid_elevenlabs_hook", "full_elevenlabs_v3", "sarvam_bulbul"] = "gemini_studio_v2"
+    voice_realism_tier: Literal[
+        "banglabox_local",
+        "gemini_studio_v2",
+        "hybrid_elevenlabs_hook",
+        "full_elevenlabs_v3",
+        "fish_audio_s3",
+        "cartesia_sonic",
+        "sarvam_bulbul",
+    ] = "gemini_studio_v2"
     voice_continuity_mode: Literal["batch_unified", "per_scene"] = "batch_unified"
     elevenlabs_model_id: str = "eleven_v3"
+    fish_api_key: str = ""
+    fish_reference_id: str = ""
+    cartesia_api_key: str = ""
+    cartesia_voice_id: str = "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4"
+    banglabox_reference_wav: str = ""
+    banglabox_exaggeration: str = "0.55"
     sarvam_api_key: str = ""
     sarvam_speaker: str = "shubh"
     default_visual_style: Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"] = "explainer_clone"
