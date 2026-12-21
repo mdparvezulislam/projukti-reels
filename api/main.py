@@ -1579,19 +1579,33 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
 
     if ai_router.has_gemini():
         lang_txt = "natural Bangladeshi Dhaka Bangla (bn-BD)" if req.language == "bn" else "punchy English"
-        prompt = (
-            f"Generate viral social media posting copy for {req.target_platform} in {lang_txt}.\n"
-            f"Video Title: {title_txt}\n"
-            f"Hook: {hook_txt}\n"
-            f"Spoken Content: {spoken}\n"
-            f"E-Commerce Store Info: {prod_info}\n\n"
-            f"Rules:\n"
-            f"1. Provide 3 scroll-stopping title_options.\n"
-            f"2. page_caption MUST be concise, engaging, end with a Comment Keyword CTA, and contain ZERO external URLs (links hurt FB Reels reach!).\n"
-            f"3. group_caption should feel conversational for Bangladeshi e-commerce Facebook Groups.\n"
-            f"4. first_comment_cta should include the exact order URL ({prod['order_url'] if prod and prod.get('order_url') else shop_url}), offer price, and inbox prompt.\n"
-            f"5. Return 5-8 relevant hashtags including {' '.join(brand_hashtags[:3]) or '#Reels #Bangladesh'}."
-        )
+        if prod:
+            prompt = (
+                f"Generate viral social media posting copy for {req.target_platform} in {lang_txt}.\n"
+                f"Video Title: {title_txt}\n"
+                f"Hook: {hook_txt}\n"
+                f"Spoken Content: {spoken}\n"
+                f"E-Commerce Store Info: {prod_info}\n\n"
+                f"Rules:\n"
+                f"1. Provide 3 scroll-stopping title_options.\n"
+                f"2. page_caption MUST be concise, engaging, end with a Comment Keyword CTA, and contain ZERO external URLs.\n"
+                f"3. group_caption should feel conversational for Bangladeshi e-commerce Facebook Groups.\n"
+                f"4. first_comment_cta should include the exact order URL ({prod.get('order_url') or shop_url}), offer price, and inbox prompt.\n"
+                f"5. Return 5-8 relevant hashtags including {' '.join(brand_hashtags[:3]) or '#Reels #Bangladesh'}."
+            )
+        else:
+            prompt = (
+                f"Generate viral tech/creator social media posting copy for {req.target_platform} in {lang_txt}.\n"
+                f"Video Title: {title_txt}\n"
+                f"Hook: {hook_txt}\n"
+                f"Spoken Content: {spoken}\n\n"
+                f"Rules:\n"
+                f"1. Provide 3 scroll-stopping title_options.\n"
+                f"2. page_caption MUST be concise, engaging, spark curiosity, and contain ZERO external URLs and ZERO 'order/buy/stock' claims.\n"
+                f"3. group_caption should feel like a helpful tech creator sharing an insight in a Facebook community.\n"
+                f"4. first_comment_cta MUST be a dynamic, thought-provoking 1-sentence question about this specific topic to spark viewer comments (NO website links, NO prices, NO 'we sell/stock this' claims).\n"
+                f"5. Return 5-8 relevant tech/creator hashtags including #ProjuktiReels #TechBangla #Reels."
+            )
         try:
             res = ai_router.gemini_structured(
                 prompt=prompt,
@@ -1601,6 +1615,39 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
             return res.model_dump()
         except Exception:
             pass
+
+    if not prod:
+        if req.language == "bn":
+            return GeneratedSocialCopy(
+                title_options=[
+                    f"🔥 {title_txt[:65]}",
+                    f"৯০% মানুষ এটা জানত না! {title_txt[:50]}",
+                    f"⚡ মাত্র ৬০ সেকেন্ডে: {title_txt[:52]}",
+                ],
+                page_caption=(
+                    f"⚡ {hook_txt or title_txt}\n\n"
+                    f"পুরো বিষয়টা সহজভাবে বুঝতে ভিডিওটি শেষ পর্যন্ত দেখুন! পরের পর্বে কোন টপিক চান কমেন্টে জানান 👇"
+                ),
+                group_caption=(
+                    f"টেক ও নতুন প্রজেক্ট নিয়ে যারা আগ্রহী, তাদের জন্য দারুণ একটি ভিডিও — '{title_txt[:55]}'। দেখে মতামত জানাবেন!"
+                ),
+                first_comment_cta=f"👇 '{title_txt[:45]}' — আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান!",
+                hashtags=["#ProjuktiReels", "#TechBangla", "#Bangladesh", "#Reels", "#AI", "#TechNews"],
+            ).model_dump()
+        return GeneratedSocialCopy(
+            title_options=[
+                f"🔥 {title_txt[:65]}",
+                f"Most people miss this! {title_txt[:50]}",
+                f"⚡ Quick breakdown: {title_txt[:52]}",
+            ],
+            page_caption=(
+                f"⚡ {hook_txt or title_txt}\n\n"
+                f"Watch till the end for the full breakdown — what topic should we cover next?"
+            ),
+            group_caption=f"Sharing a quick tech breakdown on '{title_txt[:55]}' — curious what everyone thinks!",
+            first_comment_cta=f"👇 What part of '{title_txt[:45]}' surprised you most? Let us know below!",
+            hashtags=["#ProjuktiReels", "#TechReels", "#AI", "#Engineering", "#Shorts"],
+        ).model_dump()
 
     kw = prod["cta_keyword"] if prod and prod.get("cta_keyword") else get_default_cta_keyword() or "DAM"
     offer = f"মাত্র {prod['offer_price']} {prod['currency']}" if prod and prod.get("offer_price") else "সেরা অফারে"

@@ -18,7 +18,7 @@ from core.ai_router import ai_router, get_runtime_setting
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.model_registry import get_model
-from core.shop import get_default_cta_keyword, get_shop_url
+from core.shop import get_default_cta_keyword
 
 
 def mask_token(token: str) -> str:
@@ -32,31 +32,57 @@ def mask_token(token: str) -> str:
 
 
 def _build_default_first_comment(script: dict[str, Any]) -> str:
-    """Build an e-commerce first-comment order CTA if the script links to a product."""
+    """Build a dynamic, engaging first comment (discussion question for reels, or product CTA only when explicitly linked)."""
+    lang = "en" if script.get("language") == "en" else "bn"
     pid = script.get("product_id")
     if not pid:
-        return ""
+        title = str(script.get("title") or "").strip()
+        hook = str(script.get("hook") or "").strip()
+        if ai_router.has_gemini() and title:
+            try:
+                from pydantic import BaseModel, Field
+
+                class DynamicFirstComment(BaseModel):
+                    comment: str = Field(min_length=8, max_length=220)
+
+                res = ai_router.gemini_structured(
+                    prompt=(
+                        f"Write ONE short, friendly, engaging first comment (1-2 sentences) in {'Bangla' if lang == 'bn' else 'English'} "
+                        f"for a Facebook/YouTube tech Reel titled '{title}' (hook: '{hook[:120]}'). "
+                        "Ask viewers a thought-provoking question or which part they liked most to spark comments. "
+                        "STRICT RULES: NEVER include any website URL, store link, price, 'order now', or claim that we sell/stock parts."
+                    ),
+                    schema_cls=DynamicFirstComment,
+                    model=get_model("fast"),
+                )
+                cleaned = res.comment.strip()
+                if cleaned and "http" not in cleaned.lower():
+                    return cleaned
+            except Exception:
+                pass
+        if lang == "bn":
+            return f"👇 '{title[:48]}' — আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান!"
+        return f"👇 What do you think about '{title[:48]}'? Drop your thoughts below!"
+
     prod = sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (int(pid),))
     if not prod:
         return ""
-    lang = "en" if script.get("language") == "en" else "bn"
-    order_url = prod.get("order_url") or get_shop_url()
+    order_url = str(prod.get("order_url") or "").strip()
     price_part = (
         f"অফার মূল্য: {prod['offer_price']} {prod['currency']}"
         if prod.get("offer_price") and lang == "bn"
         else (f"Offer Price: {prod['offer_price']} {prod['currency']}" if prod.get("offer_price") else "")
     )
-    link = str(order_url or "").strip()
     link_part = (
-        f"অর্ডার লিংক: {link}"
-        if link and lang == "bn"
-        else (f"Order Link: {link}" if link else "")
+        f"বিস্তারিত: {order_url}"
+        if order_url and lang == "bn"
+        else (f"Details: {order_url}" if order_url else "")
     )
-    kw = prod.get("cta_keyword") or get_default_cta_keyword() or "DAM"
+    kw = prod.get("cta_keyword") or get_default_cta_keyword() or "INFO"
     if lang == "bn":
-        parts = [f"🔥 {prod['name']}", price_part, link_part, f"অথবা কমেন্টে '{kw}' লিখে ইনবক্স করুন!"]
+        parts = [f"🔥 {prod['name']}", price_part, link_part, f"জানতে কমেন্টে '{kw}' লিখুন!"]
     else:
-        parts = [f"🔥 {prod['name']}", price_part, link_part, f"Or comment '{kw}' and we will DM you!"]
+        parts = [f"🔥 {prod['name']}", price_part, link_part, f"Comment '{kw}' for details!"]
     return " | ".join(p for p in parts if p)
 
 

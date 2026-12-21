@@ -592,7 +592,8 @@ def test_pro_editor_silence_trim_upload_storage_cleanup_and_copy(
         assert copy_res.status_code == 200
         copy_body = copy_res.json()
         assert len(copy_body["title_options"]) == 3
-        assert "https://uniquestorebd.top/" in copy_body["first_comment_cta"]
+        assert "https://uniquestorebd.top/" not in copy_body["first_comment_cta"]
+        assert len(copy_body["first_comment_cta"]) >= 10
 
         # 6. Storage stats & cleanup keeping final MP4s intact
         rdir = tmp_path / "out" / "renders" / f"script_{sid}"

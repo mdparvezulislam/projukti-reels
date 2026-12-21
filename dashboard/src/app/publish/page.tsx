@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Calendar,
@@ -40,7 +40,7 @@ function PublishWorkspace() {
   const [selectedDestIds, setSelectedDestIds] = useState<number[]>([]);
   const [ytChecked, setYtChecked] = useState(true);
   const [fbChecked, setFbChecked] = useState(true);
-  const [mode, setMode] = useState<"sandbox" | "live">("sandbox");
+  const [mode, setMode] = useState<"sandbox" | "live">("live");
   const [scheduledFor, setScheduledFor] = useState("");
   const [titleOverride, setTitleOverride] = useState("");
   const [descriptionOverride, setDescriptionOverride] = useState("");
@@ -48,10 +48,9 @@ function PublishWorkspace() {
   const [spinCaptions, setSpinCaptions] = useState(true);
   const [createGroupShares, setCreateGroupShares] = useState(true);
   const [copyLang, setCopyLang] = useState<"bn" | "en">("bn");
-  const [shopName, setShopName] = useState("My Shop");
-  const [shopUrl, setShopUrl] = useState("");
   const [generatedCopy, setGeneratedCopy] = useState<GeneratedCopyResponse | null>(null);
   const [generatingCopy, setGeneratingCopy] = useState(false);
+  const copyCacheRef = useRef<Record<string, GeneratedCopyResponse>>({});
 
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -101,11 +100,13 @@ function PublishWorkspace() {
         const validIds = new Set(d.filter((x) => x.enabled && x.dest_type !== "facebook_group").map((x) => x.id));
         const savedIds = (defs?.destination_ids || []).filter((id) => validIds.has(id));
         setSelectedDestIds(savedIds.length > 0 ? savedIds : Array.from(validIds));
-        if (health?.defaults) {
-          if (health.defaults.publish_mode) setMode(health.defaults.publish_mode);
-          if (health.defaults.language) setCopyLang(health.defaults.language);
-          if (health.defaults.shop_name) setShopName(health.defaults.shop_name);
-          if (health.defaults.shop_url) setShopUrl(health.defaults.shop_url);
+        if (validIds.size > 0) {
+          setMode("live");
+        } else if (health?.defaults?.publish_mode) {
+          setMode(health.defaults.publish_mode);
+        }
+        if (health?.defaults?.language) {
+          setCopyLang(health.defaults.language);
         }
         setError("");
       })
@@ -118,6 +119,46 @@ function PublishWorkspace() {
       active = false;
     };
   }, []);
+
+  const applyCopyToForm = useCallback((res: GeneratedCopyResponse) => {
+    setGeneratedCopy(res);
+    setTitleOverride(res.title_options?.[0] || "");
+    const tags = (res.hashtags || []).join(" ");
+    setDescriptionOverride([res.page_caption, tags].filter(Boolean).join("\n\n"));
+    setFirstComment(res.first_comment_cta || "");
+  }, []);
+
+  useEffect(() => {
+    if (!selectedRenderId) return;
+    const cacheKey = `${selectedRenderId}:${copyLang}`;
+    const cached = copyCacheRef.current[cacheKey];
+    if (cached) {
+      applyCopyToForm(cached);
+      return;
+    }
+    let active = true;
+    setGeneratingCopy(true);
+    apiFetch<GeneratedCopyResponse>("/api/publish/generate-copy", {
+      method: "POST",
+      body: JSON.stringify({
+        render_id: selectedRenderId,
+        target_platform: "facebook_page",
+        language: copyLang,
+      }),
+    })
+      .then((res) => {
+        copyCacheRef.current[cacheKey] = res;
+        if (!active) return;
+        applyCopyToForm(res);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setGeneratingCopy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedRenderId, copyLang, applyCopyToForm]);
 
   const postableDests = destinations.filter((d) => d.dest_type !== "facebook_group");
 
@@ -241,8 +282,9 @@ function PublishWorkspace() {
           language: copyLang,
         }),
       });
-      setGeneratedCopy(res);
-      setNotice("Generated viral titles, link-free Page caption, Group caption & hashtags.");
+      copyCacheRef.current[`${selectedRenderId}:${copyLang}`] = res;
+      applyCopyToForm(res);
+      setNotice("Generated viral titles, link-free Page caption, Group caption & dynamic first comment.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to generate social copy");
     } finally {
@@ -437,11 +479,11 @@ function PublishWorkspace() {
 
           <div className="space-y-1.5">
             <Label htmlFor="first-comment">
-              First-Comment Order Link / CTA Override (Optional — auto-fills from Product)
+              Dynamic First Comment (Auto-generated engagement question / CTA)
             </Label>
             <Input
               id="first-comment"
-              placeholder={shopUrl ? `e.g., ${shopUrl} অথবা ইনবক্স করুন!` : "e.g., https://yourstore.example/ অথবা ইনবক্স করুন!"}
+              placeholder="e.g., আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান 👇"
               value={firstComment}
               onChange={(e) => setFirstComment(e.target.value)}
               className="h-11 bg-[#090D16] border-[#1E293B]"
@@ -450,11 +492,23 @@ function PublishWorkspace() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="desc-override">Post Caption &amp; Hashtags Override (Optional)</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="desc-override">
+              Auto-Ready Caption &amp; Hashtags {generatingCopy ? "(Generating…)" : ""}
+            </Label>
+            <button
+              type="button"
+              disabled={generatingCopy || !selectedRenderId}
+              onClick={handleGenerateCopy}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#06B6D4] hover:text-[#22D3EE] disabled:opacity-50"
+            >
+              <Sparkles className="h-3 w-3" /> Regenerate AI Caption
+            </button>
+          </div>
           <Textarea
             id="desc-override"
             rows={3}
-            placeholder="Use the AI Post Copy Generator below or write custom Facebook Reels / Group caption..."
+            placeholder="Auto-fills viral caption & hashtags when you select a Reel..."
             value={descriptionOverride}
             onChange={(e) => setDescriptionOverride(e.target.value)}
             className="bg-[#090D16] border-[#1E293B]"
@@ -491,7 +545,7 @@ function PublishWorkspace() {
                 AI Viral Title, Caption &amp; Hashtags Generator
               </div>
               <p className="text-xs text-[#94A3B8]">
-                Generates scroll-stopping titles, link-free Facebook Page caption, Group post variation &amp; {shopName} first-comment CTA.
+                Generates scroll-stopping titles, link-free Facebook Page caption, Group post variation &amp; dynamic engagement comment.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -582,7 +636,7 @@ function PublishWorkspace() {
                       `${generatedCopy.page_caption}\n\n${generatedCopy.hashtags.join(" ")}`
                     );
                     setFirstComment(generatedCopy.first_comment_cta);
-                    setNotice(`Applied AI title, caption & ${shopName} first-comment to Publish form.`);
+                    setNotice("Applied AI title, caption & dynamic first-comment to Publish form.");
                   }}
                   className="min-h-[36px] bg-[#10B981] text-xs font-semibold text-[#041016]"
                 >
