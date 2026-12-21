@@ -431,7 +431,7 @@ export default function StudioDetailPage() {
 
   if (!script) {
     return (
-      <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-sm text-[#94A3B8]">
+      <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-sm text-muted-foreground">
         {error || "Loading studio workspace…"}
       </div>
     );
@@ -444,44 +444,44 @@ export default function StudioDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-5">
+      <div className="flex flex-col gap-4 border-b border-border pb-5">
         <div className="space-y-2">
           <Link
             href="/queue"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Queue
           </Link>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+            <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
               {script.title}
             </h1>
-            <Badge variant="outline" className="font-mono text-xs uppercase text-[#06B6D4]">
+            <Badge variant="outline" className="font-mono text-xs uppercase text-primary">
               {script.language}
             </Badge>
             {script.genre && (
-              <Badge variant="outline" className="font-mono text-xs uppercase text-[#FBBF24]">
+              <Badge variant="outline" className="font-mono text-xs uppercase text-[var(--status-warn-text)]">
                 {script.genre}
               </Badge>
             )}
-            <Badge variant="outline" className="font-mono text-xs uppercase text-[#10B981]">
+            <Badge variant="outline" className="font-mono text-xs uppercase text-[var(--status-ok-text)]">
               {script.status}
             </Badge>
           </div>
-          <p className="text-sm text-[#94A3B8]">{script.hook}</p>
+          <p className="text-sm text-muted-foreground">{script.hook}</p>
         </div>
 
         {/* Studio Action & Quality Control Bar */}
-        <div className="flex flex-wrap items-end gap-2.5 rounded-md border border-[#1E293B] bg-[#101624] p-3.5">
+        <div className="flex flex-wrap items-end gap-2.5 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-3.5">
           <div className="space-y-1">
-            <Label htmlFor="studio-quality" className="text-[11px] uppercase text-[#94A3B8]">
+            <Label htmlFor="studio-quality" className="text-[11px] uppercase text-muted-foreground">
               Export Quality
             </Label>
             <select
               id="studio-quality"
               value={quality}
               onChange={(e) => setQuality(e.target.value as "standard" | "high" | "ultra")}
-              className="h-10 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
+              className="h-10 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
             >
               <option value="standard">Standard 1080p (10M)</option>
               <option value="high">Studio High 1080p (12M)</option>
@@ -490,7 +490,7 @@ export default function StudioDetailPage() {
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="studio-voice" className="text-[11px] uppercase text-[#94A3B8]">
+            <Label htmlFor="studio-voice" className="text-[11px] uppercase text-muted-foreground">
               Voice Engine
             </Label>
             <select
@@ -500,7 +500,7 @@ export default function StudioDetailPage() {
                 setTtsProvider(e.target.value as "auto" | "gemini" | "edge");
                 setVoiceDirty(true);
               }}
-              className="h-10 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
+              className="h-10 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
             >
               <option value="auto">Auto (Gemini Studio Native)</option>
               <option value="gemini">Gemini Direct (3.8 / 3.1 / Live)</option>
@@ -509,7 +509,7 @@ export default function StudioDetailPage() {
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="studio-persona" className="text-[11px] uppercase text-[#94A3B8]">
+            <Label htmlFor="studio-persona" className="text-[11px] uppercase text-muted-foreground">
               Voice Persona
             </Label>
             <select
@@ -519,7 +519,7 @@ export default function StudioDetailPage() {
                 setSelectedVoice(e.target.value);
                 setVoiceDirty(true);
               }}
-              className="h-10 max-w-[220px] rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#F8FAFC]"
+              className="h-10 max-w-[220px] rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
             >
               {voices.map((v) => (
                 <option key={v.voice_id} value={v.voice_id}>
@@ -536,8 +536,8 @@ export default function StudioDetailPage() {
             disabled={busy !== null}
             className={`min-h-[40px] text-xs ${
               missingVoiceCount > 0
-                ? "border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A] hover:bg-[#F59E0B]/25"
-                : "border-[#334155] bg-[#161F33]"
+                ? "border-[var(--status-warn)]/40 bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] hover:bg-[var(--status-warn)]/25"
+                : "border-[var(--border-strong)] bg-secondary"
             }`}
           >
             <Mic className="mr-1.5 h-3.5 w-3.5" />
@@ -553,7 +553,7 @@ export default function StudioDetailPage() {
             variant="outline"
             onClick={runAiAutoPerfect}
             disabled={busy !== null || jobActive}
-            className="min-h-[40px] border-[#06B6D4]/45 bg-[#06B6D4]/10 text-xs font-medium text-[#67E8F9] hover:bg-[#06B6D4]/20"
+            className="min-h-[40px] border-primary/45 bg-[var(--primary-soft)] text-xs font-medium text-primary hover:bg-[var(--primary-soft)]"
           >
             <Wand2 className="mr-1.5 h-3.5 w-3.5" /> AI Auto-Perfect &amp; Render
           </Button>
@@ -563,7 +563,7 @@ export default function StudioDetailPage() {
             variant="outline"
             onClick={() => setScriptStatus("approved")}
             disabled={busy !== null}
-            className="min-h-[40px] border-[#10B981]/40 bg-[#090D16] text-xs text-[#10B981] hover:bg-[#10B981]/10"
+            className="min-h-[40px] border-[var(--status-ok)]/40 bg-background text-xs text-[var(--status-ok-text)] hover:bg-[var(--status-ok-bg)]"
           >
             <Check className="mr-1.5 h-3.5 w-3.5" /> Approve
           </Button>
@@ -573,7 +573,7 @@ export default function StudioDetailPage() {
             variant="outline"
             onClick={() => setScriptStatus("rejected")}
             disabled={busy !== null}
-            className="min-h-[40px] border-[#EF4444]/40 bg-[#090D16] text-xs text-[#FCA5A5] hover:bg-[#EF4444]/10"
+            className="min-h-[40px] border-[var(--status-danger)]/40 bg-background text-xs text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)]"
           >
             <X className="mr-1.5 h-3.5 w-3.5" /> Reject
           </Button>
@@ -582,7 +582,7 @@ export default function StudioDetailPage() {
             type="button"
             onClick={() => startFullRender(false)}
             disabled={busy !== null || jobActive}
-            className="ml-auto min-h-[40px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            className="ml-auto min-h-[40px] bg-primary text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
           >
             <Film className="mr-1.5 h-4 w-4" />
             {jobActive ? `Rendering (${renderJob.status})…` : "New Render Full Reel"}
@@ -608,13 +608,13 @@ export default function StudioDetailPage() {
       />
 
       {latestRender && latestVideoUrl && (
-        <div className="flex flex-col items-start justify-between gap-4 rounded-md border border-[#10B981]/35 bg-[#101624] p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-4 rounded-xl shadow-xs-xl shadow-xs border border-[var(--status-ok)]/35 bg-card p-4 sm:flex-row sm:items-center">
           <div className="space-y-1">
-            <div className="font-mono text-xs text-[#10B981]">
+            <div className="font-mono text-xs text-[var(--status-ok-text)]">
               LATEST RENDER #{latestRender.id} • {latestRender.duration_sec.toFixed(1)}s • QC{" "}
               {latestRender.qc_score}
             </div>
-            <div className="text-sm text-[#CBD5E1]">
+            <div className="text-sm text-foreground/85">
               {latestRender.llm_fix_notes || "Rendered and ready for review."}
             </div>
           </div>
@@ -623,13 +623,13 @@ export default function StudioDetailPage() {
               type="button"
               variant="outline"
               onClick={() => setFullscreenUrl(latestVideoUrl)}
-              className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+              className="min-h-[40px] border-[var(--border-strong)] bg-secondary text-xs"
             >
               <Maximize2 className="mr-1.5 h-3.5 w-3.5" /> Fullscreen Preview
             </Button>
             <Link
               href="/renders"
-              className="inline-flex min-h-[40px] items-center rounded-md bg-[#06B6D4] px-3.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              className="inline-flex min-h-[40px] items-center rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               Open Renders &amp; QC →
             </Link>
@@ -640,7 +640,7 @@ export default function StudioDetailPage() {
       {statusMsg && (
         <div
           role="status"
-          className="rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-4 py-2.5 text-sm text-[#67E8F9]"
+          className="rounded-md border border-primary/40 bg-[var(--primary-soft)] px-4 py-2.5 text-sm text-primary"
         >
           {statusMsg}
         </div>
@@ -648,7 +648,7 @@ export default function StudioDetailPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]"
+          className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm text-[var(--status-danger-text)]"
         >
           {error}
         </div>
@@ -667,11 +667,11 @@ export default function StudioDetailPage() {
             <section
               key={scene.id}
               aria-label={`Scene ${scene.order_no}`}
-              className="grid gap-5 rounded-md border border-[#1E293B] bg-[#101624] p-4 lg:grid-cols-[220px_1fr]"
+              className="grid gap-5 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 lg:grid-cols-[220px_1fr]"
             >
               {/* Visual Preview Column */}
               <div className="space-y-2.5">
-                <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-[#1E293B] bg-[#090D16] flex items-center justify-center">
+                <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-border bg-background flex items-center justify-center">
                   {previewPngUrl &&
                   (scene.visual_path.endsWith(".png") || scene.visual_path.endsWith(".webm")) ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -681,7 +681,7 @@ export default function StudioDetailPage() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="px-4 text-center font-mono text-xs text-[#64748B]">
+                    <div className="px-4 text-center font-mono text-xs text-muted-foreground">
                       {scene.template_type}
                       <div className="mt-1 text-[11px]">Click Regenerate Visual</div>
                     </div>
@@ -693,7 +693,7 @@ export default function StudioDetailPage() {
                   size="sm"
                   disabled={busy !== null}
                   onClick={() => regenerateVisuals(scene.id)}
-                  className="mx-auto flex w-full max-w-[220px] min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                  className="mx-auto flex w-full max-w-[220px] min-h-[40px] border-[var(--border-strong)] bg-secondary text-xs"
                 >
                   <ImageIcon className="mr-1.5 h-3.5 w-3.5" /> Regenerate Visual
                 </Button>
@@ -701,17 +701,17 @@ export default function StudioDetailPage() {
 
               {/* Editor Column */}
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E293B] pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-[#06B6D4]">
+                    <span className="font-mono text-xs font-semibold text-primary">
                       SCENE {String(scene.order_no).padStart(2, "0")}
                     </span>
                     <Badge
                       variant="outline"
                       className={`font-mono text-[10px] uppercase ${
                         hasAudio
-                          ? "border-[#10B981]/40 text-[#10B981]"
-                          : "border-[#F59E0B]/40 text-[#FDE68A]"
+                          ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]"
+                          : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"
                       }`}
                     >
                       {hasAudio ? `Voice Ready · ${scene.duration_sec}s` : "Voice Missing"}
@@ -725,7 +725,7 @@ export default function StudioDetailPage() {
                       disabled={busy !== null || idx === 0}
                       onClick={() => moveScene(scene.id, "up")}
                       aria-label={`Move scene ${scene.order_no} up`}
-                      className="h-8 w-8 border-[#334155] bg-[#161F33] p-0"
+                      className="h-8 w-8 border-[var(--border-strong)] bg-secondary p-0"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
                     </Button>
@@ -736,7 +736,7 @@ export default function StudioDetailPage() {
                       disabled={busy !== null || idx === scenes.length - 1}
                       onClick={() => moveScene(scene.id, "down")}
                       aria-label={`Move scene ${scene.order_no} down`}
-                      className="h-8 w-8 border-[#334155] bg-[#161F33] p-0"
+                      className="h-8 w-8 border-[var(--border-strong)] bg-secondary p-0"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </Button>
@@ -748,7 +748,7 @@ export default function StudioDetailPage() {
                         disabled={busy !== null}
                         onClick={() => removeScene(scene.id)}
                         aria-label={`Delete scene ${scene.order_no}`}
-                        className="h-8 w-8 border-[#EF4444]/40 bg-[#EF4444]/10 p-0 text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                        className="h-8 w-8 border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] p-0 text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -757,21 +757,21 @@ export default function StudioDetailPage() {
                 </div>
 
                 {/* Quick AI Change / Rewrite Bar */}
-                <div className="flex flex-col gap-2 rounded border border-[#1E293B] bg-[#090D16] p-2.5 sm:flex-row">
+                <div className="flex flex-col gap-2 rounded border border-border bg-background p-2.5 sm:flex-row">
                   <Input
                     value={aiNotes[scene.id] || ""}
                     onChange={(e) =>
                       setAiNotes((prev) => ({ ...prev, [scene.id]: e.target.value }))
                     }
                     placeholder="Optional instruction to AI change this scene (e.g. make more dramatic or shorter)…"
-                    className="h-9 border-[#1E293B] bg-[#101624] text-xs"
+                    className="h-9 border-border bg-card text-xs"
                   />
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busy !== null}
                     onClick={() => aiUpgradeScene(scene.id)}
-                    className="h-9 shrink-0 border-[#06B6D4]/40 bg-[#06B6D4]/10 px-3 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
+                    className="h-9 shrink-0 border-primary/40 bg-[var(--primary-soft)] px-3 text-xs text-primary hover:bg-[var(--primary-soft)]"
                   >
                     <Sparkles className="mr-1.5 h-3.5 w-3.5" />
                     {busy === `ai-${scene.id}` ? "Upgrading…" : "AI Change Scene"}
@@ -787,7 +787,7 @@ export default function StudioDetailPage() {
                       onChange={(e) =>
                         updateLocalScene(scene.id, { on_screen_headline: e.target.value })
                       }
-                      className="bg-[#090D16] border-[#1E293B]"
+                      className="bg-background border-border"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -798,7 +798,7 @@ export default function StudioDetailPage() {
                       onChange={(e) =>
                         updateLocalScene(scene.id, { on_screen_subtext: e.target.value })
                       }
-                      className="bg-[#090D16] border-[#1E293B]"
+                      className="bg-background border-border"
                     />
                   </div>
                 </div>
@@ -812,7 +812,7 @@ export default function StudioDetailPage() {
                     onChange={(e) =>
                       updateLocalScene(scene.id, { narration_text: e.target.value })
                     }
-                    className="bg-[#090D16] border-[#1E293B]"
+                    className="bg-background border-border"
                   />
                 </div>
 
@@ -825,7 +825,7 @@ export default function StudioDetailPage() {
                       onChange={(e) =>
                         updateLocalScene(scene.id, { template_type: e.target.value })
                       }
-                      className="h-10 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                      className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                     >
                       {TEMPLATES.map((t) => (
                         <option key={t} value={t}>
@@ -841,7 +841,7 @@ export default function StudioDetailPage() {
                       id={`mot-${scene.id}`}
                       value={scene.motion}
                       onChange={(e) => updateLocalScene(scene.id, { motion: e.target.value })}
-                      className="h-10 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                      className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                     >
                       {MOTIONS.map((m) => (
                         <option key={m} value={m}>
@@ -857,7 +857,7 @@ export default function StudioDetailPage() {
                       id={`emo-${scene.id}`}
                       value={scene.emotion || "neutral"}
                       onChange={(e) => updateLocalScene(scene.id, { emotion: e.target.value })}
-                      className="h-10 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                      className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                     >
                       {EMOTIONS.map((em) => (
                         <option key={em.value} value={em.value}>
@@ -879,7 +879,7 @@ export default function StudioDetailPage() {
                       onChange={(e) =>
                         updateLocalScene(scene.id, { duration_sec: Number(e.target.value) })
                       }
-                      className="bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
+                      className="bg-background border-border font-mono tabular-nums"
                     />
                   </div>
                 </div>
@@ -890,19 +890,19 @@ export default function StudioDetailPage() {
                     id={`vis-${scene.id}`}
                     value={scene.visual_prompt}
                     onChange={(e) => updateLocalScene(scene.id, { visual_prompt: e.target.value })}
-                    className="bg-[#090D16] border-[#1E293B]"
+                    className="bg-background border-border"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+                  <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-foreground/85 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(scene.use_broll)}
                       onChange={(e) =>
                         updateLocalScene(scene.id, { use_broll: e.target.checked ? 1 : 0 })
                       }
-                      className="h-4 w-4 accent-[#06B6D4]"
+                      className="h-4 w-4 accent-primary"
                     />
                     Blend Licensed B-Roll (≤30% rule)
                   </label>
@@ -913,7 +913,7 @@ export default function StudioDetailPage() {
                       variant="outline"
                       disabled={busy !== null}
                       onClick={() => testVoice(scene.id)}
-                      className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs"
+                      className="min-h-[40px] border-[var(--border-strong)] bg-secondary text-xs"
                     >
                       <Volume2 className="mr-1.5 h-3.5 w-3.5" />
                       {busy === `voice-${scene.id}` ? "Synthesizing…" : "Test Voice"}
@@ -922,7 +922,7 @@ export default function StudioDetailPage() {
                       type="button"
                       disabled={busy !== null}
                       onClick={() => saveScene(scene)}
-                      className="min-h-[40px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                      className="min-h-[40px] bg-primary text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
                     >
                       Save Scene
                     </Button>
@@ -938,13 +938,13 @@ export default function StudioDetailPage() {
                     className="w-full h-10"
                   />
                 ) : (
-                  <div className="flex items-center justify-between rounded border border-dashed border-[#F59E0B]/40 bg-[#F59E0B]/5 px-3 py-2 text-xs text-[#FDE68A]">
+                  <div className="flex items-center justify-between rounded border border-dashed border-[var(--status-warn)]/40 bg-[var(--status-warn)]/5 px-3 py-2 text-xs text-[var(--status-warn-text)]">
                     <span>Audio not generated yet for Scene {scene.order_no}.</span>
                     <button
                       type="button"
                       disabled={busy !== null}
                       onClick={() => testVoice(scene.id)}
-                      className="font-semibold text-[#06B6D4] underline hover:text-[#67E8F9]"
+                      className="font-semibold text-primary underline hover:text-primary"
                     >
                       Generate Now
                     </button>
@@ -957,31 +957,31 @@ export default function StudioDetailPage() {
       </div>
 
       {/* Add New Scene Footer */}
-      <div className="flex flex-col gap-3 rounded-md border border-dashed border-[#334155] bg-[#101624] p-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl shadow-xs-xl shadow-xs border border-dashed border-[var(--border-strong)] bg-card p-4 sm:flex-row sm:items-center">
         <Input
           value={newSceneHint}
           onChange={(e) => setNewSceneHint(e.target.value)}
           placeholder="Add new scene topic/twist (or leave empty for AI continuation)…"
-          className="bg-[#090D16] border-[#1E293B]"
+          className="bg-background border-border"
         />
         <Button
           type="button"
           variant="outline"
           disabled={busy !== null}
           onClick={addScene}
-          className="min-h-[44px] shrink-0 border-[#06B6D4]/45 bg-[#161F33] text-xs text-[#67E8F9]"
+          className="min-h-[44px] shrink-0 border-primary/45 bg-secondary text-xs text-primary"
         >
           <Plus className="mr-1.5 h-4 w-4" /> Add Scene
         </Button>
       </div>
 
       <Dialog open={fullscreenUrl !== null} onOpenChange={(open) => !open && setFullscreenUrl(null)}>
-        <DialogContent className="max-w-lg border-[#1E293B] bg-[#090D16] p-4 text-[#F8FAFC]">
+        <DialogContent className="max-w-lg border-border bg-background p-4 text-foreground">
           <DialogHeader>
             <DialogTitle className="text-sm">{script.title}</DialogTitle>
           </DialogHeader>
           {fullscreenUrl && (
-            <div className="mx-auto aspect-[9/16] h-[78dvh] max-h-[820px] overflow-hidden rounded border border-[#1E293B] bg-black">
+            <div className="mx-auto aspect-[9/16] h-[78dvh] max-h-[820px] overflow-hidden rounded border border-border bg-black">
               <video
                 controls
                 autoPlay

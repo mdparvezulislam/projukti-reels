@@ -210,6 +210,7 @@ class PublishTriggerRequest(BaseModel):
     first_comment: str | None = None
     spin_captions: bool = True
     create_group_shares: bool = True
+    background: bool = False
 
 
 class ViralMomentCandidate(BaseModel):

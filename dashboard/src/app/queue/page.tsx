@@ -596,12 +596,12 @@ export default function QueuePage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 border-b border-[#1E293B] pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
             Queue
           </h1>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-muted-foreground">
             Auto research, custom stories, video remix &amp; script pipeline
           </p>
         </div>
@@ -611,18 +611,18 @@ export default function QueuePage() {
             type="button"
             variant="outline"
             onClick={() => setActiveTab("link_hook")}
-            className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#E2E8F0] hover:bg-[#161F33]"
+            className="min-h-[40px] border-border bg-card text-xs text-foreground hover:bg-secondary"
           >
-            <Link2 className="mr-1.5 h-3.5 w-3.5 text-[#06B6D4]" />
+            <Link2 className="mr-1.5 h-3.5 w-3.5 text-primary" />
             Video Remix
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => setActiveTab("custom")}
-            className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#E2E8F0] hover:bg-[#161F33]"
+            className="min-h-[40px] border-border bg-card text-xs text-foreground hover:bg-secondary"
           >
-            <Clapperboard className="mr-1.5 h-3.5 w-3.5 text-[#F59E0B]" />
+            <Clapperboard className="mr-1.5 h-3.5 w-3.5 text-[var(--status-warn-text)]" />
             Custom Video
           </Button>
           <Button
@@ -630,7 +630,7 @@ export default function QueuePage() {
             variant="outline"
             onClick={handleScrape}
             disabled={busyAction !== null}
-            className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#F8FAFC] hover:bg-[#161F33]"
+            className="min-h-[40px] border-border bg-card text-xs text-foreground hover:bg-secondary"
           >
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busyAction === "scrape" ? "animate-spin" : ""}`} />
             Scrape
@@ -639,7 +639,7 @@ export default function QueuePage() {
             type="button"
             onClick={() => handleGenerate("bn")}
             disabled={busyAction !== null}
-            className="min-h-[40px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            className="min-h-[40px] bg-primary text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
           >
             <Sparkles className="mr-1.5 h-3.5 w-3.5" />
             Auto Reel (BN)
@@ -649,7 +649,7 @@ export default function QueuePage() {
             variant="secondary"
             onClick={() => handleGenerate("en")}
             disabled={busyAction !== null}
-            className="min-h-[40px] bg-[#161F33] text-xs text-[#F8FAFC] hover:bg-[#1E293B]"
+            className="min-h-[40px] bg-secondary text-xs text-foreground hover:bg-secondary"
           >
             <Play className="mr-2 h-4 w-4" />
             Auto Reel (EN)
@@ -659,39 +659,39 @@ export default function QueuePage() {
 
       {/* Type-first KPI strip */}
       <section aria-label="Pipeline metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
-          <div className="text-xs font-medium text-[#94A3B8]">Topics</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#F8FAFC]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
+          <div className="text-xs font-medium text-muted-foreground">Topics</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {health?.counts?.topics ?? 0}
           </div>
         </div>
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
-          <div className="text-xs font-medium text-[#94A3B8]">Scripts</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#F8FAFC]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
+          <div className="text-xs font-medium text-muted-foreground">Scripts</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {health?.counts?.scripts ?? 0}
           </div>
         </div>
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
-          <div className="text-xs font-medium text-[#94A3B8]">Renders</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#06B6D4]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
+          <div className="text-xs font-medium text-muted-foreground">Renders</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-primary">
             {health?.counts?.renders ?? 0}
           </div>
         </div>
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
-          <div className="text-xs font-medium text-[#94A3B8]">DuckDB Hooks</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#F8FAFC]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
+          <div className="text-xs font-medium text-muted-foreground">DuckDB Hooks</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {health?.analytics?.word_candidates ?? 0}
           </div>
         </div>
       </section>
 
       {notice && (
-        <div role="status" className="rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-4 py-2.5 text-sm text-[#67E8F9]">
+        <div role="status" className="rounded-md border border-primary/40 bg-[var(--primary-soft)] px-4 py-2.5 text-sm text-primary">
           {notice}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+        <div role="alert" className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm text-[var(--status-danger-text)]">
           {error}
         </div>
       )}
@@ -705,7 +705,7 @@ export default function QueuePage() {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
-        <TabsList className="group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-1.5 bg-[#101624] border border-[#1E293B] p-1.5 sm:w-fit">
+        <TabsList className="group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-1.5 bg-card border border-border p-1.5 sm:w-fit">
           <TabsTrigger value="scripts">Scripts ({scripts.length})</TabsTrigger>
           <TabsTrigger value="link_hook">Link → Viral Hook ({ingests.length})</TabsTrigger>
           <TabsTrigger value="custom">Custom Creator</TabsTrigger>
@@ -716,13 +716,13 @@ export default function QueuePage() {
         <TabsContent value="link_hook" className="space-y-5">
           <form
             onSubmit={handleIngestSubmit}
-            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            className="space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5"
           >
             <div>
-              <h2 className="text-base font-semibold text-[#F8FAFC]">
+              <h2 className="text-base font-semibold text-foreground">
                 YouTube / Facebook Video → Viral Hook &amp; Best-Part Remixer
               </h2>
-              <p className="mt-1 text-xs text-[#94A3B8]">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Paste any YouTube or Facebook Video/Reel link. Our local M1 engine + Gemini 4 Hydrogen extracts speech, detects top viral hook moments, and builds 1–3 high-reach 9:16 Facebook Reels.
               </p>
             </div>
@@ -737,7 +737,7 @@ export default function QueuePage() {
                   placeholder="https://www.youtube.com/watch?v=... or https://www.facebook.com/reel/..."
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
 
@@ -747,7 +747,7 @@ export default function QueuePage() {
                   id="ingest-product"
                   value={linkProductId}
                   onChange={(e) => setLinkProductId(e.target.value)}
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="">No Product Attached</option>
                   {products.map((p) => (
@@ -760,12 +760,12 @@ export default function QueuePage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-[#CBD5E1] cursor-pointer">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-foreground/85 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={linkUseWhisper}
                   onChange={(e) => setLinkUseWhisper(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
+                  className="h-4 w-4 accent-primary"
                 />
                 Use M1 GPU Whisper STT (for videos without subtitles)
               </label>
@@ -773,7 +773,7 @@ export default function QueuePage() {
               <Button
                 type="submit"
                 disabled={busyAction !== null}
-                className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
               >
                 <Link2 className="mr-2 h-4 w-4" />
                 {busyAction === "ingest" ? "Queuing…" : "Extract Video & Viral Hooks"}
@@ -784,14 +784,14 @@ export default function QueuePage() {
           {/* Local Video File Upload Form */}
           <form
             onSubmit={handleUploadVideoSubmit}
-            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            className="space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5"
           >
             <div>
-              <h2 className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
-                <Upload className="h-4 w-4 text-[#10B981]" />
+              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <Upload className="h-4 w-4 text-[var(--status-ok-text)]" />
                 Or Upload Local Video File Directly (Stored Locally)
               </h2>
-              <p className="mt-1 text-xs text-[#94A3B8]">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Upload any raw product clip or camera video (.mp4, .mov, .mkv, .webm) to trim silence, reorder the best viral hook first, master the voice, and export 1080×1920.
               </p>
             </div>
@@ -803,7 +803,7 @@ export default function QueuePage() {
                   type="file"
                   accept="video/*"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] pt-2 text-xs"
+                  className="h-11 bg-background border-border pt-2 text-xs"
                 />
               </div>
               <div className="space-y-1.5">
@@ -813,14 +813,14 @@ export default function QueuePage() {
                   placeholder={`e.g., Smart Blender Demo — ${health?.defaults?.shop_name || "My Shop"}`}
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
               <div className="flex items-end">
                 <Button
                   type="submit"
                   disabled={busyAction !== null || !uploadFile}
-                  className="min-h-[44px] w-full bg-[#10B981] font-semibold text-[#041016] hover:bg-[#34D399]"
+                  className="min-h-[44px] w-full bg-[var(--status-ok)] font-semibold text-white hover:opacity-90"
                 >
                   <Upload className="mr-2 h-4 w-4" />
                   {busyAction === "upload-video" ? "Uploading…" : "Upload & Analyze Video"}
@@ -830,7 +830,7 @@ export default function QueuePage() {
           </form>
 
           {/* Remix Generation Settings */}
-          <div className="grid gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <Label htmlFor="remix-mode">Editor Mode</Label>
               <select
@@ -845,7 +845,7 @@ export default function QueuePage() {
                       | "ai_original"
                   )
                 }
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="pro_video_edit">Pro Video Editor (Same Video &amp; Mastered Voice)</option>
                 <option value="hybrid_hook_clip">Hybrid: 3s AI Hook + Best Clip</option>
@@ -860,7 +860,7 @@ export default function QueuePage() {
                 id="remix-fw"
                 value={remixFramework}
                 onChange={(e) => setRemixFramework(e.target.value)}
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="auto">Auto Pick Highest Reach</option>
                 <option value="curiosity_secret">Curiosity / Secret Reveal</option>
@@ -882,7 +882,7 @@ export default function QueuePage() {
                     e.target.value as "auto_fill" | "blur_pad" | "smart_crop" | "split_stack"
                   )
                 }
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="auto_fill">Auto Full-Screen 9:16 (Recommended)</option>
                 <option value="blur_pad">Blur Pad + Top Hook Banner</option>
@@ -901,7 +901,7 @@ export default function QueuePage() {
                     e.target.value as "source_original" | "voiceover_over_ducked_source" | "tts_only"
                   )
                 }
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="source_original">Same Real Voice (Studio Mastered)</option>
                 <option value="voiceover_over_ducked_source">Bangla/EN Voice Over Ducked Clip</option>
@@ -915,7 +915,7 @@ export default function QueuePage() {
                 id="remix-lang"
                 value={remixLang}
                 onChange={(e) => setRemixLang(e.target.value === "en" ? "en" : "bn")}
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="bn">Bangla (bn-BD)</option>
                 <option value="en">English (en-US)</option>
@@ -928,7 +928,7 @@ export default function QueuePage() {
                 id="remix-ab"
                 value={String(remixVariants)}
                 onChange={(e) => setRemixVariants(Number(e.target.value))}
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="1">1 Viral Reel</option>
                 <option value="2">2 Hook Variants (Distinct pHash)</option>
@@ -937,24 +937,24 @@ export default function QueuePage() {
             </div>
 
             <div className="flex items-end pb-1">
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-foreground/85 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={remixOmni}
                   onChange={(e) => setRemixOmni(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
+                  className="h-4 w-4 accent-primary"
                 />
                 Gemini Omni 4s AI Opener
               </label>
             </div>
 
             <div className="flex items-end pb-1">
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-foreground/85 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={remixAutoRender}
                   onChange={(e) => setRemixAutoRender(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
+                  className="h-4 w-4 accent-primary"
                 />
                 Auto-Render 1080×1920 + QC
               </label>
@@ -966,7 +966,7 @@ export default function QueuePage() {
                 id="pace-speed"
                 value={String(paceSpeed)}
                 onChange={(e) => setPaceSpeed(Number(e.target.value))}
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="1">1.00x (Original Pace)</option>
                 <option value="1.04">1.04x (Snappy Viral Pace)</option>
@@ -975,31 +975,31 @@ export default function QueuePage() {
             </div>
 
             <div className="flex items-end pb-1">
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-foreground/85 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={trimSilence}
                   onChange={(e) => setTrimSilence(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
+                  className="h-4 w-4 accent-primary"
                 />
                 Trim Dead Silence (Jump-Cuts)
               </label>
             </div>
 
             <div className="flex items-end pb-1">
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-foreground/85 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={enhanceQuality}
                   onChange={(e) => setEnhanceQuality(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
+                  className="h-4 w-4 accent-primary"
                 />
                 Denoise + Sharpen Video
               </label>
             </div>
 
             <div>
-              <label htmlFor="remix-captions" className="mb-1 block text-xs text-[#94A3B8]">
+              <label htmlFor="remix-captions" className="mb-1 block text-xs text-muted-foreground">
                 Captions Overlay
               </label>
               <select
@@ -1008,7 +1008,7 @@ export default function QueuePage() {
                 onChange={(e) =>
                   setBurnCaptionsMode(e.target.value as "auto" | "on" | "off")
                 }
-                className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
               >
                 <option value="auto">Auto (Skip if Video Has Captions)</option>
                 <option value="off">Off (Clean Cinema Video)</option>
@@ -1017,12 +1017,12 @@ export default function QueuePage() {
             </div>
 
             <div className="flex items-end pb-1">
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-foreground/85 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeCtaOutro}
                   onChange={(e) => setIncludeCtaOutro(e.target.checked)}
-                  className="h-4 w-4 accent-[#06B6D4]"
+                  className="h-4 w-4 accent-primary"
                 />
                 Add 3s Store CTA Outro
               </label>
@@ -1031,7 +1031,7 @@ export default function QueuePage() {
 
           {/* Extracted Ingests List */}
           {ingests.length === 0 ? (
-            <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+            <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               No YouTube or Facebook links ingested yet. Paste a link above to extract its best viral hook moments.
             </div>
           ) : (
@@ -1041,45 +1041,45 @@ export default function QueuePage() {
                 return (
                   <div
                     key={ing.id}
-                    className="space-y-3 rounded-md border border-[#1E293B] bg-[#101624] p-4"
+                    className="space-y-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4"
                   >
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="border-[#334155] font-mono text-[11px] uppercase text-[#06B6D4]">
+                          <Badge variant="outline" className="border-[var(--border-strong)] font-mono text-[11px] uppercase text-primary">
                             {ing.platform}
                           </Badge>
                           <Badge
                             variant="outline"
                             className={`font-mono text-[11px] uppercase ${
                               ing.status === "analyzed"
-                                ? "border-[#10B981]/40 text-[#10B981]"
+                                ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]"
                                 : ing.status === "failed"
-                                ? "border-[#EF4444]/40 text-[#EF4444]"
-                                : "border-[#F59E0B]/40 text-[#F59E0B]"
+                                ? "border-[var(--status-danger)]/40 text-[var(--status-danger-text)]"
+                                : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"
                             }`}
                           >
                             {ing.status}
                           </Badge>
-                          <span className="font-mono text-xs tabular-nums text-[#94A3B8]">
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
                             {ing.duration_sec.toFixed(1)}s
                           </span>
                           {ing.analysis?.has_burned_captions ? (
-                            <Badge variant="outline" className="border-[#F59E0B]/40 font-mono text-[10px] uppercase text-[#F59E0B]">
+                            <Badge variant="outline" className="border-[var(--status-warn)]/40 font-mono text-[10px] uppercase text-[var(--status-warn-text)]">
                               Captions Detected · Auto Skip
                             </Badge>
                           ) : null}
                         </div>
-                        <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                        <h3 className="text-sm font-semibold text-foreground">
                           {ing.title || ing.source_url}
                         </h3>
                         {ing.analysis?.summary && (
-                          <p className="line-clamp-2 text-xs text-[#94A3B8]">
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
                             {ing.analysis.summary}
                           </p>
                         )}
                         {ing.error_message && (
-                          <p className="text-xs text-[#FCA5A5]">{ing.error_message}</p>
+                          <p className="text-xs text-[var(--status-danger-text)]">{ing.error_message}</p>
                         )}
                       </div>
 
@@ -1088,7 +1088,7 @@ export default function QueuePage() {
                           type="button"
                           disabled={busyAction !== null || ing.status !== "analyzed"}
                           onClick={() => handleGenerateFromIngest(ing.id)}
-                          className="min-h-[44px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                          className="min-h-[44px] bg-primary text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
                         >
                           <Scissors className="mr-1.5 h-3.5 w-3.5" />
                           {busyAction === `remix-${ing.id}` ? "Generating…" : "Create Viral Hook Reel"}
@@ -1099,7 +1099,7 @@ export default function QueuePage() {
                           disabled={busyAction !== null}
                           onClick={() => handleDeleteIngest(ing.id)}
                           aria-label={`Delete ingest ${ing.id}`}
-                          className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs text-[#FCA5A5]"
+                          className="min-h-[44px] border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-3 text-xs text-[var(--status-danger-text)]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -1119,22 +1119,22 @@ export default function QueuePage() {
                               }
                               className={`rounded-md border p-3 text-left transition-colors ${
                                 selected
-                                  ? "border-[#06B6D4] bg-[#161F33]"
-                                  : "border-[#1E293B] bg-[#090D16] hover:border-[#334155]"
+                                  ? "border-primary bg-secondary"
+                                  : "border-border bg-background hover:border-[var(--border-strong)]"
                               }`}
                             >
                               <div className="flex items-center justify-between font-mono text-[11px]">
-                                <span className="text-[#06B6D4]">
+                                <span className="text-primary">
                                   {m.start_sec.toFixed(1)}s – {m.end_sec.toFixed(1)}s
                                 </span>
-                                <span className="tabular-nums text-[#10B981]">
+                                <span className="tabular-nums text-[var(--status-ok-text)]">
                                   Score {m.viral_score.toFixed(0)}
                                 </span>
                               </div>
-                              <div className="mt-1 text-xs font-semibold text-[#F8FAFC]">
+                              <div className="mt-1 text-xs font-semibold text-foreground">
                                 {m.hook_type}
                               </div>
-                              <div className="mt-1 line-clamp-2 text-[11px] text-[#94A3B8]">
+                              <div className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
                                 {remixLang === "bn" ? m.suggested_hook_bn || m.why_it_hooks : m.suggested_hook_en || m.why_it_hooks}
                               </div>
                             </button>
@@ -1152,14 +1152,14 @@ export default function QueuePage() {
         <TabsContent value="custom">
           <form
             onSubmit={handleCustomSubmit}
-            className="space-y-5 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            className="space-y-5 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-[#F8FAFC]">
+                <h2 className="text-base font-semibold text-foreground">
                   Custom Story &amp; Full Script Studio
                 </h2>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Enter a short idea or paste a complete multi-scene script — Local Ollama ({health?.ollama?.configured_model || "local"}) &amp; Gemini turn every line into dynamic scenes with expressive human voiceover.
                 </p>
               </div>
@@ -1169,7 +1169,7 @@ export default function QueuePage() {
                   size="sm"
                   variant="outline"
                   onClick={() => setShowPromptReadme((prev) => !prev)}
-                  className="min-h-[36px] border-[#334155] bg-[#090D16] text-xs text-[#67E8F9] hover:bg-[#161F33]"
+                  className="min-h-[36px] border-[var(--border-strong)] bg-background text-xs text-primary hover:bg-secondary"
                 >
                   <BookOpen className="mr-1.5 h-3.5 w-3.5" />
                   {showPromptReadme ? "Hide AI Prompt README" : "External AI Prompt README"}
@@ -1188,10 +1188,10 @@ export default function QueuePage() {
                       setError("Clipboard permission denied.");
                     }
                   }}
-                  className="min-h-[36px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE] hover:bg-[#06B6D4]/20"
+                  className="min-h-[36px] border-primary/40 bg-[var(--primary-soft)] text-xs text-primary hover:bg-[var(--primary-soft)]"
                 >
                   {copiedPrompt ? (
-                    <Check className="mr-1.5 h-3.5 w-3.5 text-[#10B981]" />
+                    <Check className="mr-1.5 h-3.5 w-3.5 text-[var(--status-ok-text)]" />
                   ) : (
                     <Copy className="mr-1.5 h-3.5 w-3.5" />
                   )}
@@ -1201,9 +1201,9 @@ export default function QueuePage() {
             </div>
 
             {showPromptReadme && (
-              <div className="space-y-2.5 rounded-md border border-[#06B6D4]/30 bg-[#090D16] p-4">
+              <div className="space-y-2.5 rounded-md border border-primary/30 bg-background p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-medium text-[#67E8F9]">
+                  <div className="text-xs font-medium text-primary">
                     README — Copy this prompt to ChatGPT / Claude / Gemini to generate a full story or tech script, then paste the output into Full Script Mode below:
                   </div>
                   <Button
@@ -1218,12 +1218,12 @@ export default function QueuePage() {
                       setCustomScenes(6);
                       setNotice("Loaded sample 6-scene full story script — ready to customize or generate!");
                     }}
-                    className="h-7 border-[#334155] bg-[#101624] px-2.5 text-[11px] text-[#CBD5E1]"
+                    className="h-7 border-[var(--border-strong)] bg-card px-2.5 text-[11px] text-foreground/85"
                   >
                     <FileText className="mr-1 h-3 w-3" /> Load Sample Full Script
                   </Button>
                 </div>
-                <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded border border-[#1E293B] bg-[#101624] p-3 font-mono text-[11px] leading-relaxed text-[#CBD5E1]">
+                <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl shadow-xs border border-border bg-card p-3 font-mono text-[11px] leading-relaxed text-foreground/85">
                   {EXTERNAL_AI_README_PROMPT}
                 </pre>
               </div>
@@ -1231,14 +1231,14 @@ export default function QueuePage() {
 
             {/* Input Mode & Quick One-Click Templates */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-md border border-[#1E293B] bg-[#090D16] p-1">
+              <div className="inline-flex rounded-md border border-border bg-background p-1">
                 <button
                   type="button"
                   onClick={() => setCustomInputMode("brief")}
                   className={`rounded px-3 py-1.5 text-xs font-medium transition-colors ${
                     customInputMode === "brief"
-                      ? "bg-[#06B6D4] text-[#041016]"
-                      : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   Short Idea / Brief
@@ -1248,8 +1248,8 @@ export default function QueuePage() {
                   onClick={() => setCustomInputMode("full_script")}
                   className={`rounded px-3 py-1.5 text-xs font-medium transition-colors ${
                     customInputMode === "full_script"
-                      ? "bg-[#06B6D4] text-[#041016]"
-                      : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   Paste Full Script (AI / Manual)
@@ -1268,7 +1268,7 @@ export default function QueuePage() {
                       setCustomScenes(tpl.scenes);
                       setCustomLang("bn");
                     }}
-                    className="min-h-[34px] rounded-md border border-[#334155] bg-[#090D16] px-2.5 text-xs font-medium text-[#CBD5E1] hover:border-[#06B6D4] hover:text-[#F8FAFC]"
+                    className="min-h-[34px] rounded-md border border-[var(--border-strong)] bg-background px-2.5 text-xs font-medium text-foreground/85 hover:border-primary hover:text-foreground"
                   >
                     {tpl.label}
                   </button>
@@ -1286,14 +1286,14 @@ export default function QueuePage() {
                     placeholder="e.g., Raisa and the Fox Story / রাইসা ও চালাক শিয়ালের গল্প"
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
-                    className="h-11 bg-[#090D16] border-[#1E293B]"
+                    className="h-11 bg-background border-border"
                   />
                   <Button
                     type="button"
                     variant="outline"
                     disabled={busyAction !== null}
                     onClick={handleExpandBrief}
-                    className="h-11 shrink-0 border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE] hover:bg-[#06B6D4]/20"
+                    className="h-11 shrink-0 border-primary/40 bg-[var(--primary-soft)] text-xs text-primary hover:bg-[var(--primary-soft)]"
                   >
                     <Wand2 className="mr-1.5 h-3.5 w-3.5" />
                     {busyAction === "expand" ? "Expanding…" : "AI Expand"}
@@ -1310,7 +1310,7 @@ export default function QueuePage() {
                     onChange={(e) =>
                       setCustomGenre(e.target.value as "story" | "tech" | "news" | "tutorial")
                     }
-                    className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                    className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                   >
                     <option value="story">Story / Moral Reel</option>
                     <option value="tech">Tech Explainer</option>
@@ -1325,7 +1325,7 @@ export default function QueuePage() {
                     id="custom-lang"
                     value={customLang}
                     onChange={(e) => setCustomLang(e.target.value === "en" ? "en" : "bn")}
-                    className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                    className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                   >
                     <option value="bn">Bangla (bn-BD)</option>
                     <option value="en">English (en-US)</option>
@@ -1342,7 +1342,7 @@ export default function QueuePage() {
                     : "Story Plot / Video Details (Optional — leave blank to auto-generate from Title)"}
                 </Label>
                 {customDetails.trim() && (
-                  <span className="font-mono text-[11px] text-[#64748B]">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     {customDetails.trim().split(/\s+/).length} words
                   </span>
                 )}
@@ -1357,7 +1357,7 @@ export default function QueuePage() {
                 }
                 value={customDetails}
                 onChange={(e) => setCustomDetails(e.target.value)}
-                className="bg-[#090D16] border-[#1E293B]"
+                className="bg-background border-border"
               />
             </div>
 
@@ -1370,7 +1370,7 @@ export default function QueuePage() {
                   onChange={(e) =>
                     setCustomAiEngine(e.target.value as "auto" | "ollama" | "gemini")
                   }
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="auto">Auto Best (Gemini + Local Ollama)</option>
                   <option value="ollama">Local AI Full Power (Ollama {health?.ollama?.configured_model || "local"})</option>
@@ -1384,7 +1384,7 @@ export default function QueuePage() {
                   id="custom-scenes"
                   value={customScenes}
                   onChange={(e) => setCustomScenes(Number(e.target.value))}
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value={0}>Auto (AI Dynamic 6–8 Scenes • 40–80s)</option>
                   <option value={4}>4 Scenes (Fast)</option>
@@ -1405,7 +1405,7 @@ export default function QueuePage() {
                   onChange={(e) =>
                     setCustomQuality(e.target.value === "ultra" ? "ultra" : "high")
                   }
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="high">High 1080p (12M VideoToolbox)</option>
                   <option value="ultra">Ultra 1080p (15M Master)</option>
@@ -1422,7 +1422,7 @@ export default function QueuePage() {
                   onChange={(e) =>
                     setCustomTts(e.target.value as "auto" | "gemini" | "edge")
                   }
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="auto">Auto (Gemini Studio Native)</option>
                   <option value="gemini">Gemini Studio Direct</option>
@@ -1436,7 +1436,7 @@ export default function QueuePage() {
                   id="custom-voice-persona"
                   value={customVoice}
                   onChange={(e) => setCustomVoice(e.target.value)}
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   {voices.map((v) => (
                     <option key={v.voice_id} value={v.voice_id}>
@@ -1461,7 +1461,7 @@ export default function QueuePage() {
                           : "explainer_clone"
                     );
                   }}
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="explainer_clone">Explainer Clone (Top Karaoke + Progress HUD)</option>
                   <option value="blueprint_workbench">Blueprint Workbench (Zero Studio Tech VFX)</option>
@@ -1470,12 +1470,12 @@ export default function QueuePage() {
               </div>
 
               <div className="flex items-end pb-2 sm:col-span-2 lg:col-span-3">
-                <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-[#CBD5E1] cursor-pointer">
+                <label className="inline-flex min-h-[44px] items-center gap-2 text-sm text-foreground/85 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={customAutoRender}
                     onChange={(e) => setCustomAutoRender(e.target.checked)}
-                    className="h-4 w-4 accent-[#06B6D4]"
+                    className="h-4 w-4 accent-primary"
                   />
                   Auto-Render Full MP4 + QC
                 </label>
@@ -1485,7 +1485,7 @@ export default function QueuePage() {
             <Button
               type="submit"
               disabled={busyAction !== null}
-              className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               <Clapperboard className="mr-2 h-4 w-4" />
               {busyAction === "custom" ? "Submitting…" : "Generate Custom Video"}
@@ -1495,15 +1495,15 @@ export default function QueuePage() {
 
         <TabsContent value="scripts">
           {loading ? (
-            <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+            <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               Loading scripts…
             </div>
           ) : scripts.length === 0 ? (
-            <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+            <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               No scripts generated yet. Scrape topics, use <strong>Custom Video</strong>, or click <strong>Auto Reel (BN)</strong>.
             </div>
           ) : (
-            <div className="divide-y divide-[#1E293B] rounded-md border border-[#1E293B] bg-[#101624]">
+            <div className="divide-y divide-border rounded-xl shadow-xs-xl shadow-xs border border-border bg-card">
               {scripts.map((s) => (
                 <div
                   key={s.id}
@@ -1511,11 +1511,11 @@ export default function QueuePage() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="border-[#334155] font-mono text-[11px] uppercase text-[#06B6D4]">
+                      <Badge variant="outline" className="border-[var(--border-strong)] font-mono text-[11px] uppercase text-primary">
                         {s.language}
                       </Badge>
                       {s.genre && (
-                        <Badge variant="outline" className="border-[#334155] font-mono text-[11px] uppercase text-[#FBBF24]">
+                        <Badge variant="outline" className="border-[var(--border-strong)] font-mono text-[11px] uppercase text-[var(--status-warn-text)]">
                           {s.genre}
                         </Badge>
                       )}
@@ -1523,28 +1523,28 @@ export default function QueuePage() {
                         variant="outline"
                         className={`font-mono text-[11px] uppercase ${
                           s.status === "rendered" || s.status === "approved"
-                            ? "border-[#10B981]/40 text-[#10B981]"
+                            ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]"
                             : s.status === "rejected"
-                            ? "border-[#EF4444]/40 text-[#EF4444]"
-                            : "border-[#F59E0B]/40 text-[#F59E0B]"
+                            ? "border-[var(--status-danger)]/40 text-[var(--status-danger-text)]"
+                            : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"
                         }`}
                       >
                         {s.status}
                       </Badge>
-                      <span className="font-mono text-xs text-[#64748B]">
+                      <span className="font-mono text-xs text-muted-foreground">
                         {s.scene_count} scenes
                       </span>
                     </div>
-                    <h2 className="truncate text-sm font-semibold text-[#F8FAFC]">
+                    <h2 className="truncate text-sm font-semibold text-foreground">
                       {s.title}
                     </h2>
-                    <p className="line-clamp-1 text-xs text-[#94A3B8]">{s.hook}</p>
+                    <p className="line-clamp-1 text-xs text-muted-foreground">{s.hook}</p>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
                     <Link
                       href={`/studio/${s.id}`}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#334155] bg-[#161F33] px-4 text-xs font-semibold text-[#F8FAFC] hover:bg-[#1E293B]"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[var(--border-strong)] bg-secondary px-4 text-xs font-semibold text-foreground hover:bg-secondary"
                     >
                       Open Studio →
                     </Link>
@@ -1554,7 +1554,7 @@ export default function QueuePage() {
                       disabled={busyAction !== null}
                       onClick={() => handleDeleteScript(s.id)}
                       aria-label={`Delete script ${s.id} permanently`}
-                      className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-xs text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                      className="min-h-[44px] border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-3 text-xs text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -1567,7 +1567,7 @@ export default function QueuePage() {
 
         <TabsContent value="topics">
           {topics.length === 0 ? (
-            <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+            <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               No topics scraped yet. Click <strong>Scrape &amp; Rank</strong> above.
             </div>
           ) : (
@@ -1575,11 +1575,11 @@ export default function QueuePage() {
               tabIndex={0}
               role="region"
               aria-label="Scraped tech topics"
-              className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]"
+              className="overflow-x-auto rounded-xl shadow-xs-xl shadow-xs border border-border bg-card"
             >
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#1E293B] text-xs font-medium text-[#94A3B8]">
+                  <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                     <th className="px-4 py-3">Topic</th>
                     <th className="px-3 py-3">Source</th>
                     <th className="px-3 py-3 text-right">Viral</th>
@@ -1587,20 +1587,20 @@ export default function QueuePage() {
                     <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1E293B]">
+                <tbody className="divide-y divide-border">
                   {topics.map((t) => (
-                    <tr key={t.id} className="hover:bg-[#161F33]/50">
+                    <tr key={t.id} className="hover:bg-secondary/50">
                       <td className="max-w-md px-4 py-3">
-                        <div className="font-medium text-[#F8FAFC]">{t.title}</div>
-                        <div className="mt-0.5 line-clamp-1 text-xs text-[#94A3B8]">
+                        <div className="font-medium text-foreground">{t.title}</div>
+                        <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                           {t.recommended_angle || t.url}
                         </div>
                       </td>
-                      <td className="px-3 py-3 font-mono text-xs text-[#94A3B8]">{t.source}</td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums text-[#10B981]">
+                      <td className="px-3 py-3 font-mono text-xs text-muted-foreground">{t.source}</td>
+                      <td className="px-3 py-3 text-right font-mono tabular-nums text-[var(--status-ok-text)]">
                         {t.viral_score.toFixed(0)}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums text-[#F59E0B]">
+                      <td className="px-3 py-3 text-right font-mono tabular-nums text-[var(--status-warn-text)]">
                         {t.copyright_risk.toFixed(0)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -1610,7 +1610,7 @@ export default function QueuePage() {
                           variant="outline"
                           disabled={busyAction !== null}
                           onClick={() => handleGenerate("bn", t.id)}
-                          className="min-h-[36px] border-[#334155] bg-[#161F33] text-xs text-[#F8FAFC]"
+                          className="min-h-[36px] border-[var(--border-strong)] bg-secondary text-xs text-foreground"
                         >
                           Script This
                         </Button>
@@ -1631,14 +1631,14 @@ export default function QueuePage() {
               variant="outline"
               disabled={busyAction !== null || jobs.length === 0}
               onClick={handleClearJobs}
-              className="min-h-[36px] border-[#334155] bg-[#101624] text-xs text-[#CBD5E1]"
+              className="min-h-[36px] border-[var(--border-strong)] bg-card text-xs text-foreground/85"
             >
               Clear All Jobs
             </Button>
           </div>
-          <div className="divide-y divide-[#1E293B] rounded-md border border-[#1E293B] bg-[#101624]">
+          <div className="divide-y divide-border rounded-xl shadow-xs-xl shadow-xs border border-border bg-card">
             {jobs.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#94A3B8]">No background jobs recorded.</div>
+              <div className="p-8 text-center text-sm text-muted-foreground">No background jobs recorded.</div>
             ) : (
               jobs.map((job) => {
                 const pct = Math.max(
@@ -1649,24 +1649,24 @@ export default function QueuePage() {
                   <div key={job.id} className="p-4 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                        <span className="text-[#F8FAFC]">#{job.id}</span>
-                        <span className="text-[#06B6D4]">{job.job_type}</span>
+                        <span className="text-foreground">#{job.id}</span>
+                        <span className="text-primary">{job.job_type}</span>
                         {job.stage_label && (
-                          <span className="text-[#94A3B8]">• {job.stage_label}</span>
+                          <span className="text-muted-foreground">• {job.stage_label}</span>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
                         {(job.status === "running" || job.status === "queued") && (
-                          <span className="font-mono text-xs tabular-nums text-[#06B6D4]">{pct}%</span>
+                          <span className="font-mono text-xs tabular-nums text-primary">{pct}%</span>
                         )}
                         <Badge
                           variant="outline"
                           className={`font-mono text-[11px] uppercase ${
                             job.status === "completed"
-                              ? "border-[#10B981]/40 text-[#10B981]"
+                              ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]"
                               : job.status === "failed"
-                              ? "border-[#EF4444]/40 text-[#EF4444]"
-                              : "border-[#F59E0B]/40 text-[#F59E0B]"
+                              ? "border-[var(--status-danger)]/40 text-[var(--status-danger-text)]"
+                              : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"
                           }`}
                         >
                           {job.status}
@@ -1680,7 +1680,7 @@ export default function QueuePage() {
                               await apiFetch(`/api/jobs/${job.id}/retry`, { method: "POST" });
                               await loadAll();
                             }}
-                            className="h-7 border-[#06B6D4]/40 bg-[#090D16] px-2 text-[11px] text-[#67E8F9]"
+                            className="h-7 border-primary/40 bg-background px-2 text-[11px] text-primary"
                           >
                             Retry
                           </Button>
@@ -1688,15 +1688,15 @@ export default function QueuePage() {
                       </div>
                     </div>
                     {(job.status === "running" || job.status === "queued") && (
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#090D16]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
                         <div
-                          className="h-full rounded-full bg-[#06B6D4] transition-all duration-300"
+                          className="h-full rounded-full bg-primary transition-all duration-300"
                           style={{ width: `${Math.max(4, pct)}%` }}
                         />
                       </div>
                     )}
                     {job.logs && (
-                      <pre className="overflow-x-auto rounded bg-[#090D16] p-2.5 font-mono text-[11px] text-[#94A3B8]">
+                      <pre className="overflow-x-auto rounded bg-background p-2.5 font-mono text-[11px] text-muted-foreground">
                         {job.logs}
                       </pre>
                     )}

@@ -122,12 +122,12 @@ export default function RendersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
             Renders &amp; QC
           </h1>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-muted-foreground">
             1080×1920 VideoToolbox exports • Gemini QC &amp; pHash verified
           </p>
         </div>
@@ -135,19 +135,19 @@ export default function RendersPage() {
           type="button"
           variant="outline"
           onClick={load}
-          className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs"
+          className="min-h-[40px] border-border bg-card text-xs"
         >
           <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh
         </Button>
       </div>
 
       {notice && (
-        <div role="status" className="rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 px-4 py-2.5 text-sm text-[#67E8F9]">
+        <div role="status" className="rounded-md border border-primary/40 bg-[var(--primary-soft)] px-4 py-2.5 text-sm text-primary">
           {notice}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+        <div role="alert" className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm text-[var(--status-danger-text)]">
           {error}
         </div>
       )}
@@ -165,13 +165,13 @@ export default function RendersPage() {
       />
 
       {loading ? (
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Loading renders…
         </div>
       ) : renders.length === 0 ? (
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           No rendered MP4s yet. Trigger a pipeline run from{" "}
-          <Link href="/queue" className="text-[#06B6D4] underline">
+          <Link href="/queue" className="text-primary underline">
             Queue &amp; Topics
           </Link>
           .
@@ -184,34 +184,34 @@ export default function RendersPage() {
             return (
               <article
                 key={r.id}
-                className="min-w-0 flex flex-col gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-3.5"
+                className="min-w-0 flex flex-col gap-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-3.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-[#64748B]">#{r.id}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">#{r.id}</span>
                       <Badge
                         variant="outline"
                         className={`font-mono text-[10px] uppercase ${
                           r.qc_passed
-                            ? "border-[#10B981]/40 text-[#10B981]"
-                            : "border-[#F59E0B]/40 text-[#F59E0B]"
+                            ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]"
+                            : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"
                         }`}
                       >
                         QC {r.qc_score}
                       </Badge>
                     </div>
-                    <h2 className="mt-1 truncate text-sm font-medium text-[#F8FAFC]">
+                    <h2 className="mt-1 truncate text-sm font-medium text-foreground">
                       {r.script_title || `Script #${r.script_id}`}
                     </h2>
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#94A3B8]">
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                     {r.duration_sec.toFixed(1)}s
                   </span>
                 </div>
 
                 {videoUrl && (
-                  <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-[#1E293B] bg-black">
+                  <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded border border-border bg-black">
                     <video
                       controls
                       playsInline
@@ -223,7 +223,7 @@ export default function RendersPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between rounded bg-[#090D16] px-2.5 py-1.5 font-mono text-[10px] text-[#94A3B8]">
+                <div className="flex items-center justify-between rounded bg-background px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground">
                   <span>{r.resolution}</span>
                   <span className="truncate pl-2">{r.llm_fix_notes || "QC Ready"}</span>
                 </div>
@@ -235,7 +235,7 @@ export default function RendersPage() {
                       variant="outline"
                       onClick={() => setFullscreenItem(r)}
                       aria-label={`Fullscreen preview render ${r.id}`}
-                      className="min-h-[38px] border-[#1E293B] bg-[#090D16] px-2.5 text-xs"
+                      className="min-h-[38px] border-border bg-background px-2.5 text-xs"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
                     </Button>
@@ -245,7 +245,7 @@ export default function RendersPage() {
                     variant="outline"
                     disabled={busyId === r.id}
                     onClick={() => runQc(r.id)}
-                    className="min-h-[38px] border-[#1E293B] bg-[#090D16] px-2.5 text-xs"
+                    className="min-h-[38px] border-border bg-background px-2.5 text-xs"
                   >
                     <ShieldCheck className="mr-1 h-3.5 w-3.5" /> QC
                   </Button>
@@ -254,7 +254,7 @@ export default function RendersPage() {
                     variant="outline"
                     disabled={busyId === r.id}
                     onClick={() => upgradeUltraRender(r.id)}
-                    className="min-h-[38px] border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2.5 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
+                    className="min-h-[38px] border-primary/40 bg-[var(--primary-soft)] px-2.5 text-xs text-primary hover:bg-[var(--primary-soft)]"
                   >
                     <Sparkles className="mr-1 h-3.5 w-3.5" /> Ultra
                   </Button>
@@ -263,13 +263,13 @@ export default function RendersPage() {
                     variant="outline"
                     disabled={busyId === r.id}
                     onClick={() => fixRerender(r.id)}
-                    className="min-h-[38px] border-[#1E293B] bg-[#090D16] px-2.5 text-xs"
+                    className="min-h-[38px] border-border bg-background px-2.5 text-xs"
                   >
                     <Wrench className="mr-1 h-3.5 w-3.5" /> Fix
                   </Button>
                   <Link
                     href={`/studio/${r.script_id}`}
-                    className="inline-flex min-h-[38px] items-center rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#E2E8F0] hover:bg-[#161F33]"
+                    className="inline-flex min-h-[38px] items-center rounded-md border border-border bg-background px-2.5 text-xs text-foreground hover:bg-secondary"
                   >
                     Edit
                   </Link>
@@ -278,7 +278,7 @@ export default function RendersPage() {
                       href={posterUrl}
                       download={`cover_${r.script_id}.jpg`}
                       aria-label={`Download cover thumbnail for render ${r.id}`}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#94A3B8] hover:bg-[#161F33] hover:text-[#F8FAFC]"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
                       <Download className="h-3.5 w-3.5" /> Cover
                     </a>
@@ -288,7 +288,7 @@ export default function RendersPage() {
                       href={videoUrl}
                       download={`projukti_reel_${r.script_id}.mp4`}
                       aria-label={`Download MP4 video for render ${r.id}`}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#1E293B] bg-[#090D16] px-2.5 text-xs text-[#94A3B8] hover:bg-[#161F33] hover:text-[#F8FAFC]"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
                       <Download className="h-3.5 w-3.5" /> MP4
                     </a>
@@ -299,14 +299,14 @@ export default function RendersPage() {
                     disabled={busyId === r.id}
                     onClick={() => setConfirmDelete(r)}
                     aria-label={`Delete render ${r.id} permanently`}
-                    className="min-h-[38px] border-[#EF4444]/40 bg-[#EF4444]/10 px-2.5 text-xs text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                    className="min-h-[38px] border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-2.5 text-xs text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                   {r.qc_passed === 1 && (
                     <Link
                       href={`/publish?render_id=${r.id}`}
-                      className="ml-auto inline-flex min-h-[38px] items-center rounded-md bg-[#06B6D4] px-3 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                      className="ml-auto inline-flex min-h-[38px] items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
                     >
                       Publish →
                     </Link>
@@ -320,14 +320,14 @@ export default function RendersPage() {
 
       {/* Fullscreen Theater Video Preview */}
       <Dialog open={fullscreenItem !== null} onOpenChange={(open) => !open && setFullscreenItem(null)}>
-        <DialogContent className="max-w-lg border-[#1E293B] bg-[#090D16] p-4 text-[#F8FAFC]">
+        <DialogContent className="max-w-lg border-border bg-background p-4 text-foreground">
           <DialogHeader>
             <DialogTitle className="text-sm">
               #{fullscreenItem?.id} — {fullscreenItem?.script_title || `Script #${fullscreenItem?.script_id}`}
             </DialogTitle>
           </DialogHeader>
           {fullscreenItem && (
-            <div className="mx-auto aspect-[9/16] h-[78dvh] max-h-[820px] overflow-hidden rounded border border-[#1E293B] bg-black">
+            <div className="mx-auto aspect-[9/16] h-[78dvh] max-h-[820px] overflow-hidden rounded border border-border bg-black">
               <video
                 controls
                 autoPlay
@@ -342,10 +342,10 @@ export default function RendersPage() {
 
       {/* Permanent Delete Confirmation */}
       <Dialog open={confirmDelete !== null} onOpenChange={(open) => !open && setConfirmDelete(null)}>
-        <DialogContent className="border-[#1E293B] bg-[#101624] text-[#F8FAFC]">
+        <DialogContent className="border-border bg-card text-foreground">
           <DialogHeader>
             <DialogTitle>Delete Render #{confirmDelete?.id} Permanently?</DialogTitle>
-            <DialogDescription className="text-[#94A3B8]">
+            <DialogDescription className="text-muted-foreground">
               This will permanently remove the rendered MP4 file, cover thumbnail, and database record from disk. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
@@ -354,7 +354,7 @@ export default function RendersPage() {
               type="button"
               variant="outline"
               onClick={() => setConfirmDelete(null)}
-              className="border-[#334155] bg-[#161F33]"
+              className="border-[var(--border-strong)] bg-secondary"
             >
               Cancel
             </Button>
@@ -362,7 +362,7 @@ export default function RendersPage() {
               type="button"
               disabled={busyId !== null}
               onClick={() => confirmDelete && handlePermanentDelete(confirmDelete)}
-              className="bg-[#EF4444] font-semibold text-white hover:bg-[#DC2626]"
+              className="bg-[var(--status-danger)] font-semibold text-white hover:bg-[var(--status-danger)]"
             >
               Delete Permanently
             </Button>

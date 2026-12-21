@@ -43,12 +43,12 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
             Analytics
           </h1>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-muted-foreground">
             DuckDB hook candidates &amp; Facebook Reels reach telemetry
           </p>
         </div>
@@ -58,7 +58,7 @@ export default function AnalyticsPage() {
           variant="outline"
           disabled={syncing}
           onClick={handleSync}
-          className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#F8FAFC] hover:bg-[#161F33]"
+          className="min-h-[40px] border-border bg-card text-xs text-foreground hover:bg-secondary"
         >
           <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
           Sync Reach
@@ -66,32 +66,32 @@ export default function AnalyticsPage() {
       </div>
 
       {notice && (
-        <div role="status" className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-sm text-[#34D399]">
+        <div role="status" className="rounded-md border border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] px-4 py-2.5 text-sm text-[var(--status-ok-text)]">
           {notice}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+        <div role="alert" className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm text-[var(--status-danger-text)]">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-3 gap-3 sm:max-w-xl">
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
-          <div className="text-xs text-[#94A3B8]">Subtitle Corpus</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#F8FAFC]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
+          <div className="text-xs text-muted-foreground">Subtitle Corpus</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
             {data?.corpus?.subtitles ?? 0}
           </div>
         </div>
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
-          <div className="text-xs text-[#94A3B8]">Word Candidates</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#06B6D4]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
+          <div className="text-xs text-muted-foreground">Word Candidates</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-primary">
             {data?.corpus?.word_candidates ?? 0}
           </div>
         </div>
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] px-4 py-3">
-          <div className="text-xs text-[#94A3B8]">Reach Records</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#10B981]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
+          <div className="text-xs text-muted-foreground">Reach Records</div>
+          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--status-ok-text)]">
             {data?.corpus?.reach_metrics ?? 0}
           </div>
         </div>
@@ -100,32 +100,32 @@ export default function AnalyticsPage() {
       {/* Facebook Reels Reach by Hook Framework */}
       {data?.reach && data.reach.by_hook.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]">
-            <div className="border-b border-[#1E293B] px-4 py-3 text-sm font-semibold text-[#F8FAFC]">
+          <div className="overflow-x-auto rounded-xl shadow-xs-xl shadow-xs border border-border bg-card">
+            <div className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">
               Reach by Hook Framework
             </div>
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#1E293B] text-xs text-[#94A3B8]">
+                <tr className="border-b border-border text-xs text-muted-foreground">
                   <th className="px-4 py-2.5">Framework</th>
                   <th className="px-3 py-2.5 text-right">Posts</th>
                   <th className="px-3 py-2.5 text-right">Plays</th>
                   <th className="px-4 py-2.5 text-right">Avg Reach</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E293B]">
+              <tbody className="divide-y divide-border">
                 {data.reach.by_hook.map((row) => (
                   <tr key={row.hook_framework}>
-                    <td className="px-4 py-2.5 font-mono text-xs text-[#F8FAFC]">
+                    <td className="px-4 py-2.5 font-mono text-xs text-foreground">
                       {row.hook_framework}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                       {row.posts}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#CBD5E1]">
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground/85">
                       {row.total_plays}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#10B981]">
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[var(--status-ok-text)]">
                       {row.avg_reach.toFixed(1)}
                     </td>
                   </tr>
@@ -134,32 +134,32 @@ export default function AnalyticsPage() {
             </table>
           </div>
 
-          <div className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]">
-            <div className="border-b border-[#1E293B] px-4 py-3 text-sm font-semibold text-[#F8FAFC]">
+          <div className="overflow-x-auto rounded-xl shadow-xs-xl shadow-xs border border-border bg-card">
+            <div className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">
               Best Posting Hours (Local Time)
             </div>
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[#1E293B] text-xs text-[#94A3B8]">
+                <tr className="border-b border-border text-xs text-muted-foreground">
                   <th className="px-4 py-2.5">Hour</th>
                   <th className="px-3 py-2.5 text-right">Posts</th>
                   <th className="px-3 py-2.5 text-right">Total Plays</th>
                   <th className="px-4 py-2.5 text-right">Avg Reach</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E293B]">
+              <tbody className="divide-y divide-border">
                 {data.reach.by_hour.map((row) => (
                   <tr key={row.hour}>
-                    <td className="px-4 py-2.5 font-mono text-xs text-[#F8FAFC]">
+                    <td className="px-4 py-2.5 font-mono text-xs text-foreground">
                       {String(row.hour).padStart(2, "0")}:00
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                       {row.posts}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#CBD5E1]">
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground/85">
                       {row.total_plays}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#06B6D4]">
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-primary">
                       {row.avg_reach.toFixed(1)}
                     </td>
                   </tr>
@@ -172,13 +172,13 @@ export default function AnalyticsPage() {
 
       {/* A/B Hook Variant Leaderboard (same ingested source, different hooks) */}
       {data?.reach && (data.reach.by_variant?.length ?? 0) > 0 && (
-        <div className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]">
-          <div className="border-b border-[#1E293B] px-4 py-3 text-sm font-semibold text-[#F8FAFC]">
+        <div className="overflow-x-auto rounded-xl shadow-xs-xl shadow-xs border border-border bg-card">
+          <div className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">
             A/B Hook Variant Performance
           </div>
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-[#1E293B] text-xs text-[#94A3B8]">
+              <tr className="border-b border-border text-xs text-muted-foreground">
                 <th className="px-4 py-2.5">Sources</th>
                 <th className="px-3 py-2.5">Hook</th>
                 <th className="px-3 py-2.5 text-right">Posts</th>
@@ -189,31 +189,31 @@ export default function AnalyticsPage() {
                 <th className="px-4 py-2.5 text-right">Shares</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E293B]">
+            <tbody className="divide-y divide-border">
               {data.reach.by_variant!.map((row, idx) => (
-                <tr key={`${row.ingest_group}-${idx}`} className="hover:bg-[#161F33]/50">
-                  <td className="px-4 py-2.5 font-mono text-xs text-[#94A3B8]">
+                <tr key={`${row.ingest_group}-${idx}`} className="hover:bg-secondary/50">
+                  <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
                     #{row.ingest_group}
                   </td>
-                  <td className="max-w-[300px] px-3 py-2.5 text-xs text-[#F8FAFC]">
+                  <td className="max-w-[300px] px-3 py-2.5 text-xs text-foreground">
                     {row.hook_variant || "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                     {row.posts}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#CBD5E1]">
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground/85">
                     {row.total_plays}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#06B6D4]">
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-primary">
                     {row.avg_reach.toFixed(1)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                     {row.total_likes}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                     {row.total_comments}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#10B981]">
+                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[var(--status-ok-text)]">
                     {row.total_shares}
                   </td>
                 </tr>
@@ -224,7 +224,7 @@ export default function AnalyticsPage() {
       )}
 
       {!data || data.top_hooks.length === 0 ? (
-        <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           No word candidates mined yet. Run <strong>Scrape &amp; Rank</strong> or ingest a <strong>Video Link</strong> from the Queue view.
         </div>
       ) : (
@@ -232,11 +232,11 @@ export default function AnalyticsPage() {
           tabIndex={0}
           role="region"
           aria-label="Top hook candidates"
-          className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]"
+          className="overflow-x-auto rounded-xl shadow-xs-xl shadow-xs border border-border bg-card"
         >
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-[#1E293B] text-xs font-medium text-[#94A3B8]">
+              <tr className="border-b border-border text-xs font-medium text-muted-foreground">
                 <th className="px-4 py-3">Phrase</th>
                 <th className="px-3 py-3 text-right">N-Gram</th>
                 <th className="px-3 py-3 text-right">Frequency</th>
@@ -244,20 +244,20 @@ export default function AnalyticsPage() {
                 <th className="px-4 py-3 text-right">Docs</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E293B]">
+            <tbody className="divide-y divide-border">
               {data.top_hooks.map((row) => (
-                <tr key={`${row.phrase}-${row.ngram_size}`} className="hover:bg-[#161F33]/50">
-                  <td className="px-4 py-2.5 font-medium text-[#F8FAFC]">{row.phrase}</td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                <tr key={`${row.phrase}-${row.ngram_size}`} className="hover:bg-secondary/50">
+                  <td className="px-4 py-2.5 font-medium text-foreground">{row.phrase}</td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                     {row.ngram_size}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#CBD5E1]">
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground/85">
                     {row.total_freq}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#06B6D4]">
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums text-primary">
                     {row.avg_hook_strength.toFixed(1)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#94A3B8]">
+                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                     {row.occurrences}
                   </td>
                 </tr>

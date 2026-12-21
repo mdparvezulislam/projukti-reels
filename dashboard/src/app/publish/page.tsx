@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import {
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   RefreshCw,
@@ -12,6 +14,7 @@ import {
   Share2,
   Sparkles,
   Trash2,
+  Zap,
 } from "lucide-react";
 import {
   apiFetch,
@@ -23,6 +26,7 @@ import {
   type PublicationItem,
   type RenderItem,
 } from "@/lib/api";
+import { LiveJobsBar } from "@/components/live-jobs-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 function PublishWorkspace() {
   const searchParams = useSearchParams();
   const initialRenderId = Number(searchParams.get("render_id") || 0);
+  const ytConnectedBanner = searchParams.get("yt_connected") === "1";
 
   const [renders, setRenders] = useState<RenderItem[]>([]);
   const [pubs, setPubs] = useState<PublicationItem[]>([]);
@@ -40,6 +45,8 @@ function PublishWorkspace() {
 
   const [selectedRenderId, setSelectedRenderId] = useState<number>(initialRenderId);
   const [selectedDestIds, setSelectedDestIds] = useState<number[]>([]);
+  const [autoPublishAfterQc, setAutoPublishAfterQc] = useState(false);
+  const [savingDefaults, setSavingDefaults] = useState(false);
   const [ytChecked, setYtChecked] = useState(true);
   const [fbChecked, setFbChecked] = useState(true);
   const [mode, setMode] = useState<"sandbox" | "live">("live");
@@ -52,14 +59,16 @@ function PublishWorkspace() {
   const [copyLang, setCopyLang] = useState<"bn" | "en">("bn");
   const [generatedCopy, setGeneratedCopy] = useState<GeneratedCopyResponse | null>(null);
   const [generatingCopy, setGeneratingCopy] = useState(false);
+  const [showCopyDrawer, setShowCopyDrawer] = useState(false);
   const copyCacheRef = useRef<Record<string, GeneratedCopyResponse>>({});
 
   const [busy, setBusy] = useState(false);
-  const [uploadStage, setUploadStage] = useState<string>("");
-  const [uploadPct, setUploadPct] = useState<number>(0);
-  const [lastLiveUrl, setLastLiveUrl] = useState<string>("");
   const [syncing, setSyncing] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(
+    ytConnectedBanner
+      ? "YouTube channel connected & auto-selected as a default target for your next Reels."
+      : ""
+  );
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -92,7 +101,9 @@ function PublishWorkspace() {
       apiFetch<DestinationItem[]>("/api/destinations"),
       apiFetch<GroupShareTaskItem[]>("/api/group-shares"),
       apiFetch<HealthInfo>("/api/health").catch(() => null),
-      apiFetch<{ destination_ids: number[] }>("/api/publish/defaults").catch(() => ({ destination_ids: [] })),
+      apiFetch<{ destination_ids: number[]; auto_publish_after_qc?: boolean }>(
+        "/api/publish/defaults"
+      ).catch(() => ({ destination_ids: [], auto_publish_after_qc: false })),
     ])
       .then(([r, p, d, gs, health, defs]) => {
         if (!active) return;
@@ -102,9 +113,12 @@ function PublishWorkspace() {
         setPubs(p);
         setDestinations(d);
         setGroupShares(gs);
-        const validIds = new Set(d.filter((x) => x.enabled && x.dest_type !== "facebook_group").map((x) => x.id));
+        const validIds = new Set(
+          d.filter((x) => x.enabled && x.dest_type !== "facebook_group").map((x) => x.id)
+        );
         const savedIds = (defs?.destination_ids || []).filter((id) => validIds.has(id));
         setSelectedDestIds(savedIds.length > 0 ? savedIds : Array.from(validIds));
+        setAutoPublishAfterQc(Boolean(defs?.auto_publish_after_qc));
         if (validIds.size > 0) {
           setMode("live");
         } else if (health?.defaults?.publish_mode) {
@@ -167,6 +181,53 @@ function PublishWorkspace() {
 
   const postableDests = destinations.filter((d) => d.dest_type !== "facebook_group");
 
+  async function persistDefaults(nextIds: number[], nextAutoPub?: boolean) {
+    setSavingDefaults(true);
+    try {
+      await apiFetch("/api/publish/defaults", {
+        method: "PUT",
+        body: JSON.stringify({
+          destination_ids: nextIds,
+          sync_autopilot: true,
+          ...(nextAutoPub !== undefined ? { auto_publish_after_qc: nextAutoPub } : {}),
+        }),
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save defaults");
+    } finally {
+      setSavingDefaults(false);
+    }
+  }
+
+  function handleToggleDest(destId: number, isChecked: boolean) {
+    const nextIds = isChecked
+      ? Array.from(new Set([...selectedDestIds, destId]))
+      : selectedDestIds.filter((id) => id !== destId);
+    setSelectedDestIds(nextIds);
+    void persistDefaults(nextIds);
+  }
+
+  function handleSelectAllDests() {
+    const allIds = postableDests.map((d) => d.id);
+    setSelectedDestIds(allIds);
+    void persistDefaults(allIds);
+  }
+
+  function handleClearDests() {
+    setSelectedDestIds([]);
+    void persistDefaults([]);
+  }
+
+  function handleToggleAutoPublish(checked: boolean) {
+    setAutoPublishAfterQc(checked);
+    void persistDefaults(selectedDestIds, checked);
+    setNotice(
+      checked
+        ? "Auto-Publish ON: QC-passed reels will automatically upload in background to your saved targets even when this tab is closed."
+        : "Auto-Publish paused. Reels will wait in Queue/Publish until triggered manually or via Daily schedule."
+    );
+  }
+
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
     const platforms: Array<"youtube" | "facebook"> = [];
@@ -178,27 +239,19 @@ function PublishWorkspace() {
       return;
     }
     if (postableDests.length > 0 && selectedDestIds.length === 0 && platforms.length === 0) {
-      setError("Select at least one Page/Channel destination or platform.");
+      setError("Select at least one Page or YouTube Channel.");
       return;
     }
 
     setBusy(true);
     setNotice("");
     setError("");
-    setLastLiveUrl("");
-    setUploadStage("1/3 Preparing video & AI metadata...");
-    setUploadPct(25);
-    const stageTimer1 = setTimeout(() => {
-      setUploadStage("2/3 Uploading video binary to Meta / YouTube...");
-      setUploadPct(65);
-    }, 900);
-    const stageTimer2 = setTimeout(() => {
-      setUploadStage("3/3 Finalizing Reel & posting first comment...");
-      setUploadPct(88);
-    }, 3200);
+    const isScheduled = Boolean(scheduledFor.trim());
     try {
       const res = await apiFetch<{
-        results: Array<{ platform: string; destination_name?: string; status: string; error?: string; url?: string }>;
+        status?: string;
+        job_id?: number;
+        results?: Array<{ platform: string; destination_name?: string; status: string; error?: string }>;
       }>("/api/publish", {
         method: "POST",
         body: JSON.stringify({
@@ -206,62 +259,27 @@ function PublishWorkspace() {
           platforms,
           destination_ids: selectedDestIds.length > 0 ? selectedDestIds : [],
           mode,
-          scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
+          scheduled_for: isScheduled ? new Date(scheduledFor).toISOString() : null,
           title_override: titleOverride.trim() ? titleOverride.trim() : null,
           description_override: descriptionOverride.trim() ? descriptionOverride.trim() : null,
           first_comment: firstComment.trim() ? firstComment.trim() : null,
           spin_captions: spinCaptions,
           create_group_shares: createGroupShares,
+          background: !isScheduled,
         }),
       });
-      setUploadPct(100);
-      const failed = res.results.filter((x) => x.status === "failed" || x.status === "skipped_quota");
-      const succeeded = res.results.filter((x) => x.status !== "failed" && x.status !== "skipped_quota");
-      const liveHit = succeeded.find((x) => x.url && x.url.startsWith("http"));
-      if (liveHit?.url) {
-        setLastLiveUrl(liveHit.url);
-      }
-      if (succeeded.length > 0) {
-        setUploadStage("Published successfully!");
+      if (res.job_id) {
         setNotice(
-          `Published: ${succeeded.map((x) => `${x.destination_name || x.platform} (${x.status})`).join(", ")}`
+          `Upload Job #${res.job_id} queued in background (${mode.toUpperCase()}). Safe to refresh or close browser — upload completes automatically.`
         );
-      } else {
-        setUploadStage("");
-      }
-      if (failed.length > 0) {
-        setError(
-          failed.map((x) => `${x.destination_name || x.platform}: ${x.error || x.status}`).join(" | ")
+      } else if (res.results) {
+        setNotice(
+          `Scheduled ${res.results.length} post(s) cleanly.`
         );
       }
       await load();
     } catch (err) {
-      setUploadStage("");
-      setUploadPct(0);
       setError(err instanceof Error ? err.message : "Publish failed");
-    } finally {
-      clearTimeout(stageTimer1);
-      clearTimeout(stageTimer2);
-      setBusy(false);
-    }
-  }
-
-  async function handleSaveDefaultDests() {
-    if (selectedDestIds.length === 0) {
-      setError("Select at least one Page/Channel before saving defaults.");
-      return;
-    }
-    setBusy(true);
-    setNotice("");
-    setError("");
-    try {
-      await apiFetch("/api/publish/defaults", {
-        method: "PUT",
-        body: JSON.stringify({ destination_ids: selectedDestIds, sync_autopilot: true }),
-      });
-      setNotice(`Saved ${selectedDestIds.length} default target page(s) permanently & synced Daily 5x Auto-Pilot.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save default pages");
     } finally {
       setBusy(false);
     }
@@ -295,7 +313,7 @@ function PublishWorkspace() {
 
   async function handleGenerateCopy() {
     if (!selectedRenderId) {
-      setError("Select a QC-passed render first to generate viral titles & captions.");
+      setError("Select a QC-passed render first.");
       return;
     }
     setGeneratingCopy(true);
@@ -312,7 +330,7 @@ function PublishWorkspace() {
       });
       copyCacheRef.current[`${selectedRenderId}:${copyLang}`] = res;
       applyCopyToForm(res);
-      setNotice("Generated viral titles, link-free Page caption, Group caption & dynamic first comment.");
+      setNotice("Regenerated viral title, caption, hashtags & first comment.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to generate social copy");
     } finally {
@@ -324,25 +342,16 @@ function PublishWorkspace() {
     setBusy(true);
     setNotice("");
     setError("");
-    setUploadStage("Retrying upload to destination...");
-    setUploadPct(55);
     try {
-      const res = await apiFetch<{
-        results: Array<{ destination_name?: string; platform: string; status: string; error?: string; url?: string }>;
-      }>(`/api/publish/${pubId}/retry`, { method: "POST" });
-      setUploadPct(100);
-      const hit = res.results[0];
-      if (hit && hit.status !== "failed" && hit.status !== "skipped_quota") {
-        setUploadStage("Retry succeeded!");
-        if (hit.url?.startsWith("http")) setLastLiveUrl(hit.url);
-        setNotice(`Retried ${hit.destination_name || hit.platform}: ${hit.status}`);
-      } else if (hit) {
-        setUploadStage("");
-        setError(`${hit.destination_name || hit.platform}: ${hit.error || hit.status}`);
-      }
+      const res = await apiFetch<{ status?: string; job_id?: number }>(
+        `/api/publish/${pubId}/retry?background=true`,
+        { method: "POST" }
+      );
+      setNotice(
+        `Retry Upload Job #${res.job_id ?? ""} queued in background. Track real progress above.`
+      );
       await load();
     } catch (err) {
-      setUploadStage("");
       setError(err instanceof Error ? err.message : "Retry failed");
     } finally {
       setBusy(false);
@@ -370,15 +379,26 @@ function PublishWorkspace() {
     }
   }
 
+  const activeRender = renders.find((r) => r.id === selectedRenderId);
+  const mp4Url = activeRender ? outMediaUrl(activeRender.final_mp4) : "";
+
   return (
-    <div className="min-w-0 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
-            Publish
-          </h1>
-          <p className="text-xs text-[#94A3B8]">
-            YouTube Shorts, multi-page Facebook Reels &amp; Group Share Kit
+    <div className="min-w-0 space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
+              Publish &amp; Distribution
+            </h1>
+            <Badge
+              variant="outline"
+              className="border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] font-mono text-[11px] text-[var(--status-ok-text)]"
+            >
+              Server Background Queue • Tab-Close Safe
+            </Badge>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Target selection auto-saves permanently. Uploads stream chunked in the backend even if you refresh or close the browser.
           </p>
         </div>
 
@@ -387,455 +407,502 @@ function PublishWorkspace() {
           variant="outline"
           disabled={syncing}
           onClick={handleSyncInsights}
-          className="min-h-[40px] border-[#1E293B] bg-[#101624] text-xs text-[#F8FAFC] hover:bg-[#161F33]"
+          className="min-h-[44px] border-border bg-card text-xs text-foreground hover:bg-secondary"
         >
           <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-          Sync Insights
+          {syncing ? "Syncing…" : "Sync Insights"}
         </Button>
-      </div>
+      </header>
+
+      {/* Real SSE Background Progress (survives reload & browser close) */}
+      <LiveJobsBar onRefresh={load} onJobFinished={() => void load()} />
+
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-md border border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] px-4 py-2.5 text-sm text-[var(--status-ok-text)]"
+        >
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm text-[var(--status-danger-text)]"
+        >
+          {error}
+        </div>
+      )}
 
       <form
         onSubmit={handlePublish}
-        className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+        className="min-w-0 space-y-5 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-3.5 sm:p-5"
       >
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="render-select">QC-Passed Reel</Label>
-            <select
-              id="render-select"
-              value={selectedRenderId || ""}
-              onChange={(e) => setSelectedRenderId(Number(e.target.value))}
-              className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
-            >
-              {renders.length === 0 ? (
-                <option value="">No QC-passed renders yet</option>
-              ) : (
-                renders.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    #{r.id} — {r.script_title || `Script #${r.script_id}`} ({r.duration_sec.toFixed(1)}s)
-                  </option>
-                ))
-              )}
-            </select>
+        {/* Step 1: Reel, Mode & Auto-Saved Destinations */}
+        <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+          <div className="min-w-0 space-y-4 lg:col-span-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="render-select">1. QC-Passed Reel</Label>
+              <select
+                id="render-select"
+                value={selectedRenderId || ""}
+                onChange={(e) => setSelectedRenderId(Number(e.target.value))}
+                className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+              >
+                {renders.length === 0 ? (
+                  <option value="">No QC-passed renders yet</option>
+                ) : (
+                  renders.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      #{r.id} — {r.script_title || `Script #${r.script_id}`} ({r.duration_sec.toFixed(1)}s)
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="publish-mode">Execution Mode</Label>
+                <select
+                  id="publish-mode"
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value === "live" ? "live" : "sandbox")}
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="sandbox">Safe Sandbox (Dry-Run)</option>
+                  <option value="live">Live Upload (FB + YT)</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="sched-dt">Schedule Time (Optional)</Label>
+                <Input
+                  id="sched-dt"
+                  type="datetime-local"
+                  value={scheduledFor}
+                  onChange={(e) => setScheduledFor(e.target.value)}
+                  className="h-11 bg-background border-border font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            {activeRender && mp4Url && (
+              <div className="flex items-center gap-3 rounded border border-border bg-background p-2.5">
+                <video
+                  key={mp4Url}
+                  src={mp4Url}
+                  controls
+                  preload="metadata"
+                  className="h-24 w-14 shrink-0 rounded border border-border bg-black object-cover"
+                />
+                <div className="min-w-0 space-y-1 text-xs">
+                  <div className="truncate font-semibold text-foreground">
+                    {activeRender.script_title || `Render #${activeRender.id}`}
+                  </div>
+                  <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                    {activeRender.duration_sec.toFixed(1)}s • QC {activeRender.qc_score ?? "PASS"}
+                  </div>
+                  <div className="font-mono text-[10px] text-[var(--status-ok-text)]">
+                    1080×1920 H.264 Ready
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="publish-mode">Execution Mode</Label>
-            <select
-              id="publish-mode"
-              value={mode}
-              onChange={(e) => setMode(e.target.value === "live" ? "live" : "sandbox")}
-              className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
-            >
-              <option value="sandbox">Safe Sandbox (Dry-Run Simulation)</option>
-              <option value="live">Live API Upload (Requires Tokens)</option>
-            </select>
-          </div>
-        </div>
+          <fieldset className="min-w-0 space-y-3 rounded border border-border bg-background p-4 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                2. Target Pages &amp; YouTube (Auto-Saved Default)
+              </legend>
+              <span className="font-mono text-[11px] text-[var(--status-ok-text)]">
+                {savingDefaults ? "Saving…" : `${selectedDestIds.length} active default`}
+              </span>
+            </div>
 
-        <div className="grid min-w-0 gap-4 md:grid-cols-2">
-          <fieldset className="min-w-0 space-y-2 rounded border border-[#1E293B] bg-[#090D16] p-3">
-            <legend className="px-1 text-xs font-medium text-[#94A3B8]">
-              {postableDests.length > 0 ? "Target Pages / Channels" : "Target Platforms"}
-            </legend>
             {postableDests.length > 0 ? (
-              <div className="space-y-3 pt-1">
-                <div className="flex flex-wrap gap-3">
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
                   {postableDests.map((d) => {
                     const checked = selectedDestIds.includes(d.id);
                     return (
                       <label
                         key={d.id}
-                        className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer"
+                        className={`inline-flex min-h-[40px] max-w-full cursor-pointer items-center gap-2 rounded border px-3 text-xs transition-colors ${
+                          checked
+                            ? "border-primary bg-[var(--primary-soft)] text-foreground"
+                            : "border-border bg-card text-muted-foreground hover:border-[var(--border-strong)]"
+                        }`}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={(e) =>
-                            setSelectedDestIds((prev) =>
-                              e.target.checked
-                                ? [...prev, d.id]
-                                : prev.filter((x) => x !== d.id)
-                            )
-                          }
-                          className="h-4 w-4 accent-[#06B6D4]"
+                          onChange={(e) => handleToggleDest(d.id, e.target.checked)}
+                          className="h-4 w-4 shrink-0 accent-primary"
                         />
-                        <span>{d.name}</span>
-                        <span className="font-mono text-[10px] uppercase text-[#64748B]">
-                          ({d.dest_type === "facebook_page" ? "FB" : "YT"} · {d.today_count ?? 0}/{d.daily_limit})
+                        <span className="truncate font-medium">{d.name}</span>
+                        <span className="shrink-0 font-mono text-[10px] uppercase text-muted-foreground tabular-nums">
+                          {d.dest_type === "facebook_page" ? "FB" : "YT"} {d.today_count ?? 0}/{d.daily_limit}
                         </span>
                       </label>
                     );
                   })}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#1E293B] pt-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={handleSaveDefaultDests}
-                    className="h-8 border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
-                  >
-                    Save Selected as Default (+ Sync Auto-Pilot)
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDestIds(postableDests.map((d) => d.id))}
-                    className="text-[11px] text-[#94A3B8] hover:text-[#F8FAFC]"
-                  >
-                    Select All
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDestIds([])}
-                    className="text-[11px] text-[#94A3B8] hover:text-[#F8FAFC]"
-                  >
-                    Clear
-                  </button>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleSelectAllDests}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearDests}
+                      className="text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      Clear
+                    </button>
+                  </div>
+
+                  <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl shadow-xs border border-border bg-card px-3 py-1 text-xs text-foreground/85">
+                    <input
+                      type="checkbox"
+                      checked={autoPublishAfterQc}
+                      onChange={(e) => handleToggleAutoPublish(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--status-ok)]"
+                    />
+                    <Zap className="h-3.5 w-3.5 text-[var(--status-ok-text)]" aria-hidden="true" />
+                    <span>Auto-Publish After Render QC</span>
+                  </label>
                 </div>
               </div>
             ) : (
               <div className="flex flex-wrap gap-5 pt-1">
-                <label className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer">
+                <label className="inline-flex min-h-[40px] items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
                     checked={ytChecked}
                     onChange={(e) => setYtChecked(e.target.checked)}
-                    className="h-4 w-4 accent-[#06B6D4]"
+                    className="h-4 w-4 accent-primary"
                   />
                   YouTube Shorts
                 </label>
-                <label className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer">
+                <label className="inline-flex min-h-[40px] items-center gap-2 text-sm cursor-pointer">
                   <input
                     type="checkbox"
                     checked={fbChecked}
                     onChange={(e) => setFbChecked(e.target.checked)}
-                    className="h-4 w-4 accent-[#06B6D4]"
+                    className="h-4 w-4 accent-primary"
                   />
                   Facebook Page Reels
                 </label>
               </div>
             )}
           </fieldset>
+        </div>
 
-          <div className="space-y-4">
+        {/* Step 2: Clean Copy & Comment Inputs */}
+        <div className="space-y-4 border-t border-border pt-4">
+          <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="sched-dt">Schedule (Optional — blank publishes immediately)</Label>
+              <Label htmlFor="title-override">Post Title</Label>
               <Input
-                id="sched-dt"
-                type="datetime-local"
-                value={scheduledFor}
-                onChange={(e) => setScheduledFor(e.target.value)}
-                className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-sm"
+                id="title-override"
+                placeholder="Auto-filled viral title or custom override..."
+                value={titleOverride}
+                onChange={(e) => setTitleOverride(e.target.value)}
+                className="h-11 bg-background border-border"
               />
             </div>
-            {(() => {
-              const activeRender = renders.find((r) => r.id === selectedRenderId);
-              const mp4Url = activeRender ? outMediaUrl(activeRender.final_mp4) : "";
-              if (!activeRender || !mp4Url) return null;
-              return (
-                <div className="flex items-center gap-3 rounded border border-[#1E293B] bg-[#090D16] p-2.5">
-                  <video
-                    key={mp4Url}
-                    src={mp4Url}
-                    controls
-                    preload="metadata"
-                    className="h-28 w-16 shrink-0 rounded border border-[#1E293B] bg-black object-cover"
-                  />
-                  <div className="min-w-0 space-y-1 text-xs">
-                    <div className="truncate font-semibold text-[#F8FAFC]">
-                      {activeRender.script_title || `Render #${activeRender.id}`}
-                    </div>
-                    <div className="font-mono text-[11px] text-[#94A3B8]">
-                      Duration: {activeRender.duration_sec.toFixed(1)}s • QC: {activeRender.qc_score ?? "PASS"}
-                    </div>
-                    <div className="font-mono text-[10px] text-[#10B981]">
-                      1080×1920 H.264 Ready for Upload
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="title-override">Post Title Override (Optional)</Label>
-            <Input
-              id="title-override"
-              placeholder="Pick or type a viral hook title..."
-              value={titleOverride}
-              onChange={(e) => setTitleOverride(e.target.value)}
-              className="h-11 bg-[#090D16] border-[#1E293B]"
-            />
+            <div className="space-y-1.5">
+              <Label htmlFor="first-comment">First Engagement Comment (Auto-Posted)</Label>
+              <Input
+                id="first-comment"
+                placeholder="Auto-generated question or CTA..."
+                value={firstComment}
+                onChange={(e) => setFirstComment(e.target.value)}
+                className="h-11 bg-background border-border"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="first-comment">
-              Dynamic First Comment (Auto-generated engagement question / CTA)
-            </Label>
-            <Input
-              id="first-comment"
-              placeholder="e.g., আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান 👇"
-              value={firstComment}
-              onChange={(e) => setFirstComment(e.target.value)}
-              className="h-11 bg-[#090D16] border-[#1E293B]"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="desc-override">
-              Auto-Ready Caption &amp; Hashtags {generatingCopy ? "(Generating…)" : ""}
-            </Label>
-            <button
-              type="button"
-              disabled={generatingCopy || !selectedRenderId}
-              onClick={handleGenerateCopy}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#06B6D4] hover:text-[#22D3EE] disabled:opacity-50"
-            >
-              <Sparkles className="h-3 w-3" /> Regenerate AI Caption
-            </button>
-          </div>
-          <Textarea
-            id="desc-override"
-            rows={3}
-            placeholder="Auto-fills viral caption & hashtags when you select a Reel..."
-            value={descriptionOverride}
-            onChange={(e) => setDescriptionOverride(e.target.value)}
-            className="bg-[#090D16] border-[#1E293B]"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-5">
-          <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={spinCaptions}
-              onChange={(e) => setSpinCaptions(e.target.checked)}
-              className="h-4 w-4 accent-[#06B6D4]"
-            />
-            Spin Unique Captions Per Page/Group
-          </label>
-          <label className="inline-flex min-h-[36px] items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={createGroupShares}
-              onChange={(e) => setCreateGroupShares(e.target.checked)}
-              className="h-4 w-4 accent-[#06B6D4]"
-            />
-            Queue Group Share Kit Tasks
-          </label>
-        </div>
-
-        {/* AI Post Copy Generator */}
-        <div className="space-y-3 rounded-md border border-[#1E293B] bg-[#090D16] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
-                <Sparkles className="h-4 w-4 text-[#06B6D4]" />
-                AI Viral Title, Caption &amp; Hashtags Generator
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="desc-override">
+                Caption &amp; Hashtags {generatingCopy ? "(Generating…)" : ""}
+              </Label>
+              <div className="flex items-center gap-3">
+                <select
+                  aria-label="Copy language"
+                  value={copyLang}
+                  onChange={(e) => setCopyLang(e.target.value === "en" ? "en" : "bn")}
+                  className="h-8 rounded border border-border bg-background px-2 text-xs text-foreground"
+                >
+                  <option value="bn">BN</option>
+                  <option value="en">EN</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={generatingCopy || !selectedRenderId}
+                  onClick={handleGenerateCopy}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-[var(--primary-hover)] disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {generatingCopy ? "Generating…" : "Regenerate AI Copy"}
+                </button>
+                {generatedCopy && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCopyDrawer((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Variants {showCopyDrawer ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+                )}
               </div>
-              <p className="text-xs text-[#94A3B8]">
-                Generates scroll-stopping titles, link-free Facebook Page caption, Group post variation &amp; dynamic engagement comment.
-              </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Copy language"
-                value={copyLang}
-                onChange={(e) => setCopyLang(e.target.value === "en" ? "en" : "bn")}
-                className="h-10 rounded-md border border-[#1E293B] bg-[#101624] px-2.5 text-xs text-[#F8FAFC]"
-              >
-                <option value="bn">Bangla (bn-BD)</option>
-                <option value="en">English (en-US)</option>
-              </select>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={generatingCopy || !selectedRenderId}
-                onClick={handleGenerateCopy}
-                className="min-h-[40px] border-[#06B6D4]/50 bg-[#06B6D4]/10 text-xs text-[#22D3EE] hover:bg-[#06B6D4]/20"
-              >
-                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                {generatingCopy ? "Generating…" : "Generate Viral Copy"}
-              </Button>
-            </div>
+            <Textarea
+              id="desc-override"
+              rows={3}
+              placeholder="Auto-fills viral caption & hashtags when you select a Reel..."
+              value={descriptionOverride}
+              onChange={(e) => setDescriptionOverride(e.target.value)}
+              className="bg-background border-border"
+            />
           </div>
 
-          {generatedCopy && (
-            <div className="space-y-3 border-t border-[#1E293B] pt-3 text-xs">
+          {showCopyDrawer && generatedCopy && (
+            <div className="space-y-3 rounded border border-border bg-background p-3 text-xs">
               <div className="flex flex-wrap gap-2">
                 {generatedCopy.title_options.map((t, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => setTitleOverride(t)}
-                    className="rounded border border-[#334155] bg-[#101624] px-2.5 py-1.5 text-left text-[#F8FAFC] hover:border-[#06B6D4]"
+                    className="rounded-xl shadow-xs border border-[var(--border-strong)] bg-card px-2.5 py-1.5 text-left text-foreground hover:border-primary"
                   >
-                    Use Title #{i + 1}: {t}
+                    Title #{i + 1}: {t}
                   </button>
                 ))}
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-1 rounded border border-[#1E293B] bg-[#101624] p-3">
-                  <div className="flex items-center justify-between font-semibold text-[#06B6D4]">
-                    <span>Facebook Page Caption</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          `${generatedCopy.page_caption}\n\n${generatedCopy.hashtags.join(" ")}`,
-                          "Page caption"
-                        )
-                      }
-                      className="text-[11px] underline"
-                    >
-                      Copy
-                    </button>
-                  </div>
-                  <p className="whitespace-pre-line text-[#CBD5E1]">{generatedCopy.page_caption}</p>
-                </div>
-                <div className="space-y-1 rounded border border-[#1E293B] bg-[#101624] p-3">
-                  <div className="flex items-center justify-between font-semibold text-[#10B981]">
-                    <span>Facebook Group Post</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          `${generatedCopy.group_caption}\n\n${generatedCopy.hashtags.join(" ")}`,
-                          "Group caption"
-                        )
-                      }
-                      className="text-[11px] underline"
-                    >
-                      Copy
-                    </button>
-                  </div>
-                  <p className="whitespace-pre-line text-[#CBD5E1]">{generatedCopy.group_caption}</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] text-[#94A3B8]">
-                  {generatedCopy.hashtags.join(" ")}
-                </span>
-                <Button
+              <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                <span className="font-mono text-[11px]">{generatedCopy.hashtags.join(" ")}</span>
+                <button
                   type="button"
-                  size="sm"
-                  onClick={() => {
-                    setTitleOverride(generatedCopy.title_options[0] || "");
-                    setDescriptionOverride(
-                      `${generatedCopy.page_caption}\n\n${generatedCopy.hashtags.join(" ")}`
-                    );
-                    setFirstComment(generatedCopy.first_comment_cta);
-                    setNotice("Applied AI title, caption & dynamic first-comment to Publish form.");
-                  }}
-                  className="min-h-[36px] bg-[#10B981] text-xs font-semibold text-[#041016]"
+                  onClick={() =>
+                    handleCopy(
+                      `${generatedCopy.group_caption}\n\n${generatedCopy.hashtags.join(" ")}`,
+                      "Group caption"
+                    )
+                  }
+                  className="text-xs font-medium text-[var(--status-ok-text)] hover:underline"
                 >
-                  Apply All to Publish Form
-                </Button>
+                  Copy Group Variant
+                </button>
               </div>
             </div>
           )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-5">
+              <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-foreground/85">
+                <input
+                  type="checkbox"
+                  checked={spinCaptions}
+                  onChange={(e) => setSpinCaptions(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                Spin Captions Per Page
+              </label>
+              <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs text-foreground/85">
+                <input
+                  type="checkbox"
+                  checked={createGroupShares}
+                  onChange={(e) => setCreateGroupShares(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                Queue Group Share Kit
+              </label>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={busy || renders.length === 0}
+              className="min-h-[44px] bg-primary px-6 font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
+            >
+              {scheduledFor ? (
+                <>
+                  <Calendar className="mr-2 h-4 w-4" /> Schedule Reel
+                </>
+              ) : (
+                <>
+                  <Send className="mr-2 h-4 w-4" />{" "}
+                  {busy ? "Queuing…" : `Publish Reel (${mode.toUpperCase()})`}
+                </>
+              )}
+            </Button>
+          </div>
         </div>
-
-        {notice && (
-          <div role="status" className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-sm text-[#34D399]">
-            {notice}
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
-            {error}
-          </div>
-        )}
-
-        {(busy || uploadStage) && (
-          <div className="space-y-2 rounded-md border border-[#06B6D4]/40 bg-[#090D16] p-3.5">
-            <div className="flex items-center justify-between text-xs font-medium text-[#F8FAFC]">
-              <span>{uploadStage || "Uploading..."}</span>
-              <span className="font-mono text-[#06B6D4]">{uploadPct}%</span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#1E293B]">
-              <div
-                className="h-full bg-[#06B6D4] transition-all duration-500"
-                style={{ width: `${uploadPct}%` }}
-              />
-            </div>
-            {lastLiveUrl && (
-              <a
-                href={lastLiveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#10B981] hover:underline"
-              >
-                Open Live Reel on Facebook/YouTube <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            )}
-          </div>
-        )}
-
-        <Button
-          type="submit"
-          disabled={busy || renders.length === 0}
-          className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
-        >
-          {scheduledFor ? (
-            <>
-              <Calendar className="mr-2 h-4 w-4" /> Schedule Reel
-            </>
-          ) : (
-            <>
-              <Send className="mr-2 h-4 w-4" /> Publish Reel ({mode.toUpperCase()})
-            </>
-          )}
-        </Button>
       </form>
 
-      {/* Compliant Facebook Group Share Kit Queue */}
+      {/* Publication Ledger */}
+      <section aria-label="Publication history" className="space-y-3">
+        <h2 className="text-[15px] font-semibold text-foreground">
+          Publication Ledger ({pubs.length})
+        </h2>
+        {pubs.length === 0 ? (
+          <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+            No publications recorded yet.
+          </div>
+        ) : (
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Publication history table"
+            className="overflow-x-auto rounded-xl shadow-xs-xl shadow-xs border border-border bg-card"
+          >
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+                  <th className="px-4 py-3">Reel</th>
+                  <th className="px-3 py-3">Destination</th>
+                  <th className="px-3 py-3">Mode</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3 text-right">Plays</th>
+                  <th className="px-3 py-3 text-right">Reach</th>
+                  <th className="px-4 py-3">URL / Result</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {pubs.map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-4 py-3 font-medium text-foreground">
+                      {p.script_title || `Render #${p.render_id}`}
+                    </td>
+                    <td className="px-3 py-3 font-mono text-xs text-foreground/85">
+                      {p.destination_name || p.platform.toUpperCase()}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Badge variant="outline" className="font-mono text-[11px] uppercase">
+                        {p.mode}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-3 font-mono text-xs">
+                      <span
+                        className={
+                          p.status === "failed" || p.status === "skipped_quota"
+                            ? "text-[var(--status-danger-text)]"
+                            : p.status === "published"
+                            ? "text-[var(--status-ok-text)]"
+                            : "text-[var(--status-warn-text)]"
+                        }
+                      >
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums text-foreground/85">
+                      {p.plays_count ?? 0}
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums text-primary">
+                      {p.reach_count ?? 0}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 break-all">
+                          {p.url?.startsWith("http") ? (
+                            <a
+                              href={p.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-primary hover:underline"
+                            >
+                              {p.url} <ExternalLink className="h-3 w-3 shrink-0" />
+                            </a>
+                          ) : (
+                            p.error_message || p.url || p.scheduled_for || "—"
+                          )}
+                          {p.first_comment_status && (
+                            <div className="text-[11px] text-[var(--status-ok-text)]">
+                              1st Comment: {p.first_comment_status}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {(p.status === "failed" || p.status === "skipped_quota") && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => handleRetryPub(p.id)}
+                              className="h-8 border-primary/40 bg-[var(--primary-soft)] px-2.5 text-[11px] text-primary"
+                            >
+                              Retry
+                            </Button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePub(p.id)}
+                            aria-label={`Delete publication ${p.id}`}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded border border-border text-muted-foreground hover:border-[var(--status-danger)]/40 hover:text-[var(--status-danger-text)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Group Share Kit Queue */}
       <section aria-label="Group Share Kit Queue" className="space-y-3">
         <div className="flex items-center gap-2">
-          <Share2 className="h-4 w-4 text-[#06B6D4]" />
-          <h2 className="text-sm font-semibold text-[#F8FAFC]">
+          <Share2 className="h-4 w-4 text-primary" aria-hidden="true" />
+          <h2 className="text-[15px] font-semibold text-foreground">
             Facebook Group Share Kit Queue ({groupShares.filter((g) => g.status === "pending").length} Pending)
           </h2>
         </div>
         {groupShares.length === 0 ? (
-          <div className="rounded-md border border-[#1E293B] bg-[#101624] p-6 text-center text-sm text-[#94A3B8]">
-            No Group Share Kit tasks yet. Add Facebook Groups in <strong>Commerce &amp; Pages</strong> and publish a Reel to generate unique anti-spam captions.
+          <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+            No Group Share Kit tasks yet. Add Facebook Groups in <strong>Commerce</strong> and publish a Reel to generate anti-spam captions.
           </div>
         ) : (
           <div className="space-y-3">
             {groupShares.map((task) => (
               <div
                 key={task.id}
-                className="flex flex-col gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:flex-row sm:items-start sm:justify-between"
+                className="flex flex-col gap-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 sm:flex-row sm:items-start sm:justify-between"
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[#F8FAFC]">{task.group_name}</span>
+                    <span className="font-semibold text-foreground">{task.group_name}</span>
                     <Badge
                       variant="outline"
                       className={`font-mono text-[11px] uppercase ${
                         task.status === "shared"
-                          ? "border-[#10B981]/40 text-[#10B981]"
+                          ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]"
                           : task.status === "skipped"
-                          ? "border-[#64748B]/40 text-[#94A3B8]"
-                          : "border-[#F59E0B]/40 text-[#F59E0B]"
+                          ? "border-border text-muted-foreground"
+                          : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"
                       }`}
                     >
                       {task.status}
                     </Badge>
-                    <span className="text-xs text-[#94A3B8]">{task.script_title}</span>
+                    <span className="text-xs text-muted-foreground">{task.script_title}</span>
                   </div>
-                  <p className="whitespace-pre-line text-xs text-[#CBD5E1]">
-                    {task.spun_caption}
-                  </p>
+                  <p className="whitespace-pre-line text-xs text-foreground/85">{task.spun_caption}</p>
                   {task.hashtags && (
-                    <div className="font-mono text-[11px] text-[#06B6D4]">{task.hashtags}</div>
+                    <div className="font-mono text-[11px] text-primary">{task.hashtags}</div>
                   )}
                 </div>
 
@@ -850,7 +917,7 @@ function PublishWorkspace() {
                         "caption"
                       )
                     }
-                    className="min-h-[40px] border-[#334155] bg-[#161F33] text-xs text-[#F8FAFC]"
+                    className="min-h-[40px] border-[var(--border-strong)] bg-secondary text-xs text-foreground"
                   >
                     <Copy className="mr-1.5 h-3.5 w-3.5" />
                     Copy Text
@@ -860,7 +927,7 @@ function PublishWorkspace() {
                       href={task.group_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-[40px] items-center rounded-md border border-[#334155] bg-[#090D16] px-3 text-xs font-medium text-[#22D3EE] hover:bg-[#161F33]"
+                      className="inline-flex min-h-[40px] items-center rounded-md border border-[var(--border-strong)] bg-background px-3 text-xs font-medium text-primary hover:bg-secondary"
                     >
                       Open Group <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
                     </a>
@@ -870,7 +937,7 @@ function PublishWorkspace() {
                       type="button"
                       size="sm"
                       onClick={() => handleUpdateGroupTask(task.id, "shared")}
-                      className="min-h-[40px] bg-[#10B981] text-xs font-semibold text-[#041016] hover:bg-[#34D399]"
+                      className="min-h-[40px] bg-[var(--status-ok)] text-xs font-semibold text-white hover:opacity-90"
                     >
                       <Check className="mr-1 h-3.5 w-3.5" />
                       Mark Shared
@@ -882,124 +949,13 @@ function PublishWorkspace() {
           </div>
         )}
       </section>
-
-      <section aria-label="Publication history">
-        <h2 className="mb-3 text-sm font-semibold text-[#F8FAFC]">Publication Ledger</h2>
-        {pubs.length === 0 ? (
-          <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
-            No publications recorded yet.
-          </div>
-        ) : (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Publication history table"
-            className="overflow-x-auto rounded-md border border-[#1E293B] bg-[#101624]"
-          >
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#1E293B] text-xs font-medium text-[#94A3B8]">
-                  <th className="px-4 py-3">Reel</th>
-                  <th className="px-3 py-3">Destination</th>
-                  <th className="px-3 py-3">Mode</th>
-                  <th className="px-3 py-3">Status</th>
-                  <th className="px-3 py-3 text-right">Plays</th>
-                  <th className="px-3 py-3 text-right">Reach</th>
-                  <th className="px-4 py-3">URL / First Comment</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1E293B]">
-                {pubs.map((p) => (
-                  <tr key={p.id}>
-                    <td className="px-4 py-3 font-medium text-[#F8FAFC]">
-                      {p.script_title || `Render #${p.render_id}`}
-                    </td>
-                    <td className="px-3 py-3 font-mono text-xs text-[#CBD5E1]">
-                      {p.destination_name || p.platform.toUpperCase()}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge variant="outline" className="font-mono text-[11px] uppercase">
-                        {p.mode}
-                      </Badge>
-                    </td>
-                    <td className="px-3 py-3 font-mono text-xs">
-                      <span
-                        className={
-                          p.status === "failed" || p.status === "skipped_quota"
-                            ? "text-[#EF4444]"
-                            : p.status === "published"
-                            ? "text-[#10B981]"
-                            : "text-[#F59E0B]"
-                        }
-                      >
-                        {p.status}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-[#CBD5E1]">
-                      {p.plays_count ?? 0}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-[#06B6D4]">
-                      {p.reach_count ?? 0}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#94A3B8]">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 break-all">
-                          {p.url?.startsWith("http") ? (
-                            <a
-                              href={p.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#06B6D4] hover:underline"
-                            >
-                              {p.url} <ExternalLink className="h-3 w-3 shrink-0" />
-                            </a>
-                          ) : (
-                            p.error_message || p.url || p.scheduled_for || "—"
-                          )}
-                          {p.first_comment_status && (
-                            <div className="text-[11px] text-[#10B981]">
-                              1st Comment: {p.first_comment_status}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          {(p.status === "failed" || p.status === "skipped_quota") && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => handleRetryPub(p.id)}
-                              className="h-7 border-[#06B6D4]/40 bg-[#06B6D4]/10 px-2 text-[11px] text-[#67E8F9]"
-                            >
-                              Retry
-                            </Button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePub(p.id)}
-                            aria-label={`Delete publication ${p.id}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#1E293B] text-[#64748B] hover:border-[#EF4444]/40 hover:text-[#FCA5A5]"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </div>
   );
 }
 
 export default function PublishPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-[#94A3B8]">Loading publish workspace…</div>}>
+    <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading publish workspace…</div>}>
       <PublishWorkspace />
     </Suspense>
   );

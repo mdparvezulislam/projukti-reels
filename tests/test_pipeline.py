@@ -1515,6 +1515,76 @@ def test_trends_categories_and_auto_sync(tmp_path, monkeypatch):
     assert sqlite_store.query_one("SELECT id FROM jobs WHERE id = ?", (queued[0]["id"],)) is None
 
 
+def test_background_publish_job_and_auto_defaults(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+    from api.worker import PipelineWorker
+    from core.db import sqlite_store
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_bg_pub.db")
+    sqlite_store.init_schema()
+
+    mp4 = tmp_path / "reel.mp4"
+    mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    tid = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) VALUES ('rss', 'Demo', 'https://ex.com/p', 'txt', 'ranked', '2026-01-01')"
+    )
+    sid = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, created_at, updated_at) VALUES (?, 'Demo Reel', 'bn', 'h', '{}', 'desc', '[]', 'tech', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    rid = sqlite_store.execute(
+        "INSERT INTO renders (script_id, final_mp4, duration_sec, resolution, qc_score, qc_passed, status, created_at) VALUES (?, ?, 32.0, '1080x1920', 95.0, 1, 'qc_passed', '2026-01-01')",
+        (sid, str(mp4)),
+    )
+
+    client = TestClient(app)
+    d1 = client.post(
+        "/api/destinations",
+        json={"dest_type": "facebook_page", "name": "Page One", "external_id": "111", "access_token": "tok"},
+    ).json()
+    d2 = client.post(
+        "/api/destinations",
+        json={"dest_type": "youtube_channel", "name": "YT Main", "external_id": "UC_1", "access_token": ""},
+    ).json()
+
+    # Creating new destinations auto-adds them to defaults
+    defs = client.get("/api/publish/defaults").json()
+    assert d1["id"] in defs["destination_ids"]
+    assert d2["id"] in defs["destination_ids"]
+
+    # Toggling defaults + auto_publish_after_qc persists cleanly
+    put_defs = client.put(
+        "/api/publish/defaults",
+        json={"destination_ids": [d2["id"]], "auto_publish_after_qc": True, "sync_autopilot": True},
+    )
+    assert put_defs.status_code == 200
+    assert put_defs.json()["destination_ids"] == [d2["id"]]
+    assert put_defs.json()["auto_publish_after_qc"] is True
+
+    # Background publish queues publish_reel job and worker executes with sandbox upload
+    pub_resp = client.post(
+        "/api/publish",
+        json={"render_id": rid, "destination_ids": [d1["id"], d2["id"]], "mode": "sandbox", "background": True},
+    )
+    assert pub_resp.status_code == 200
+    job_id = pub_resp.json()["job_id"]
+    job_row = sqlite_store.query_one("SELECT * FROM jobs WHERE id = ?", (job_id,))
+    assert job_row is not None
+    assert job_row["job_type"] == "publish_reel"
+
+    w = PipelineWorker()
+    w._execute_job(job_row)
+    done_job = sqlite_store.query_one("SELECT status, progress_pct FROM jobs WHERE id = ?", (job_id,))
+    assert done_job["status"] == "completed"
+    assert done_job["progress_pct"] == 100
+    pubs = client.get("/api/publish").json()
+    assert len(pubs) == 2
+    assert all(p["status"] == "published_sandbox" for p in pubs)
+
+
+
 
 
 

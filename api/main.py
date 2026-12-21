@@ -762,8 +762,39 @@ def list_publications(limit: int = 50) -> list[dict[str, Any]]:
     )
 
 
+def _include_in_default_destinations(dest_id: int) -> None:
+    """Ensure newly connected/created FB Page or YouTube Channel is auto-selected for upcoming reels."""
+    if dest_id <= 0:
+        return
+    raw = sqlite_store.get_setting("DEFAULT_PUBLISH_DEST_IDS", "")
+    try:
+        current = [int(x) for x in json.loads(raw)] if raw else []
+    except Exception:
+        current = []
+    if not raw:
+        rows = sqlite_store.query_all(
+            "SELECT id FROM destinations WHERE enabled = 1 AND dest_type IN ('facebook_page', 'youtube_channel') ORDER BY id ASC"
+        )
+        current = [int(r["id"]) for r in rows]
+    if dest_id not in current:
+        current.append(dest_id)
+    sqlite_store.set_setting("DEFAULT_PUBLISH_DEST_IDS", json.dumps(current), is_secret=False)
+    sqlite_store.execute(
+        "UPDATE autopilot_rules SET destination_ids_json = ? WHERE name LIKE 'Daily % Auto-Post%'",
+        (json.dumps(current),),
+    )
+
+
 @app.post("/api/publish")
 def trigger_publish(req: PublishTriggerRequest) -> dict[str, Any]:
+    if req.background and not req.scheduled_for:
+        render = sqlite_store.query_one("SELECT id, qc_passed FROM renders WHERE id = ?", (req.render_id,))
+        if not render:
+            raise HTTPException(status_code=404, detail=f"Render {req.render_id} not found")
+        if int(render.get("qc_passed") or 0) != 1:
+            raise HTTPException(status_code=400, detail="Render has not passed QC yet. Run QC before publishing.")
+        job_id = sqlite_store.create_job("publish_reel", req.model_dump())
+        return {"status": "queued", "job_id": job_id}
     try:
         res = publish_render(
             render_id=req.render_id,
@@ -796,42 +827,69 @@ def delete_publication(pub_id: int) -> dict[str, Any]:
 
 
 @app.post("/api/publish/{pub_id}/retry")
-def retry_publication(pub_id: int) -> dict[str, Any]:
+def retry_publication(pub_id: int, background: bool = False) -> dict[str, Any]:
     row = sqlite_store.query_one("SELECT * FROM publications WHERE id = ?", (pub_id,))
     if not row:
         raise HTTPException(status_code=404, detail="Publication record not found")
+    mode = "live" if row.get("mode") == "live" else "sandbox"
+    dest_ids = [int(row["destination_id"])] if row.get("destination_id") else None
+    if background:
+        job_id = sqlite_store.create_job(
+            "publish_reel",
+            {
+                "render_id": int(row["render_id"]),
+                "platforms": [row["platform"]],
+                "destination_ids": dest_ids,
+                "mode": mode,
+                "spin_captions": False,
+                "create_group_shares": False,
+            },
+        )
+        return {"status": "queued", "job_id": job_id}
     res = publish_render(
         render_id=int(row["render_id"]),
         platforms=[row["platform"]],
-        destination_ids=[int(row["destination_id"])] if row.get("destination_id") else None,
-        mode="live" if row.get("mode") == "live" else "sandbox",
+        destination_ids=dest_ids,
+        mode=mode,
     )
     return {"results": res}
 
 
 @app.get("/api/publish/defaults")
 def get_publish_defaults() -> dict[str, Any]:
-    """Return user's saved default target destination IDs."""
+    """Return user's saved default target destination IDs and Auto-Publish preference."""
     raw = sqlite_store.get_setting("DEFAULT_PUBLISH_DEST_IDS", "[]")
     try:
         ids = [int(x) for x in json.loads(raw or "[]")]
     except Exception:
         ids = []
-    return {"destination_ids": ids}
+    auto_pub = get_runtime_setting("AUTO_PUBLISH_AFTER_QC", "false").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    return {"destination_ids": ids, "auto_publish_after_qc": auto_pub}
 
 
 @app.put("/api/publish/defaults")
 def set_publish_defaults(payload: dict[str, Any]) -> dict[str, Any]:
-    """Save default target destination IDs permanently (and optionally sync Daily 5x Autopilot)."""
+    """Save default target destination IDs & Auto-Publish toggle permanently."""
     ids = [int(x) for x in (payload.get("destination_ids") or [])]
     sync_autopilot = bool(payload.get("sync_autopilot", True))
     sqlite_store.set_setting("DEFAULT_PUBLISH_DEST_IDS", json.dumps(ids), is_secret=False)
+    if "auto_publish_after_qc" in payload:
+        sqlite_store.set_setting(
+            "AUTO_PUBLISH_AFTER_QC",
+            "true" if bool(payload["auto_publish_after_qc"]) else "false",
+            is_secret=False,
+        )
     if sync_autopilot and ids:
         sqlite_store.execute(
             "UPDATE autopilot_rules SET destination_ids_json = ? WHERE name LIKE 'Daily % Auto-Post%'",
             (json.dumps(ids),),
         )
-    return {"ok": True, "destination_ids": ids, "synced_autopilot": sync_autopilot}
+    auto_pub = get_runtime_setting("AUTO_PUBLISH_AFTER_QC", "false").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    return {"ok": True, "destination_ids": ids, "auto_publish_after_qc": auto_pub, "synced_autopilot": sync_autopilot}
 
 
 @app.get("/api/analytics")
@@ -1227,6 +1285,8 @@ def create_destination(req: DestinationCreateRequest) -> dict[str, Any]:
         ),
     )
     row = sqlite_store.query_one("SELECT * FROM destinations WHERE id = ?", (did,))
+    if req.enabled and req.dest_type in {"facebook_page", "youtube_channel"}:
+        _include_in_default_destinations(did)
     return _safe_destination_view(row or {})
 
 
@@ -1425,12 +1485,13 @@ def youtube_oauth_callback(request: Request, code: str = "", state: str = "") ->
         (channel_id,),
     )
     if existing:
+        yt_dest_id = int(existing["id"])
         sqlite_store.execute(
             "UPDATE destinations SET name = ?, enabled = 1 WHERE id = ?",
-            (channel_name, int(existing["id"])),
+            (channel_name, yt_dest_id),
         )
     else:
-        sqlite_store.execute(
+        yt_dest_id = sqlite_store.execute(
             """
             INSERT INTO destinations (
                 name, dest_type, external_id, access_token, niche, language,
@@ -1439,7 +1500,8 @@ def youtube_oauth_callback(request: Request, code: str = "", state: str = "") ->
             """,
             (channel_name, channel_id, utcnow_iso()),
         )
-    return RedirectResponse(url="http://127.0.0.1:3000/commerce?tab=destinations&yt_connected=1")
+    _include_in_default_destinations(yt_dest_id)
+    return RedirectResponse(url="http://127.0.0.1:3000/publish?yt_connected=1")
 
 
 @app.post("/api/auth/facebook/exchange-token")
@@ -1514,6 +1576,7 @@ def facebook_exchange_token(payload: dict[str, Any]) -> dict[str, Any]:
                 """,
                 (pname, pid, ptoken, utcnow_iso()),
             )
+        _include_in_default_destinations(did)
         saved.append({"id": did, "name": pname, "page_id": pid})
 
     return {"ok": True, "pages_connected": len(saved), "pages": saved}

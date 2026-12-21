@@ -64,6 +64,7 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("DEFAULT_CTA_KEYWORD", "Default Order Comment Keyword", "publish", placeholder="DAM"),
     SettingFieldSpec("DEFAULT_HASHTAGS", "Default Brand Hashtags", "publish", placeholder="#Reels #Bangladesh #Viral"),
     SettingFieldSpec("PUBLISH_MODE", "Publish Mode", "publish", options=("sandbox", "live")),
+    SettingFieldSpec("AUTO_PUBLISH_AFTER_QC", "Auto-Publish Passed Reels to Default Pages & YT", "publish", options=("false", "true")),
     SettingFieldSpec("TIMEZONE", "Studio Timezone", "publish", placeholder="Asia/Dhaka"),
     SettingFieldSpec("AUTO_PRODUCE_INTERVAL_HOURS", "Auto-Produce Interval (Hours, 0=Off)", "publish", placeholder="4.5"),
     SettingFieldSpec("AUTO_PRODUCE_DAILY_TARGET", "Daily Auto-Generate Cap", "publish", placeholder="5"),

@@ -35,10 +35,20 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${plusJakarta.variable} ${notoBengali.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+      className={`${plusJakarta.variable} ${notoBengali.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-dvh bg-[#090D16] text-[#F8FAFC]">
-        <Suspense fallback={<div className="min-h-dvh bg-[#090D16]" />}>
+      <head>
+        <meta name="color-scheme" content="light" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('projukti-theme');if(t==='dark'){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name=\"color-scheme\"]');if(m)m.content='dark';}}catch(e){}",
+          }}
+        />
+      </head>
+      <body className="min-h-dvh bg-background text-foreground">
+        <Suspense fallback={<div className="min-h-dvh bg-background" />}>
           <StudioShell>{children}</StudioShell>
         </Suspense>
       </body>

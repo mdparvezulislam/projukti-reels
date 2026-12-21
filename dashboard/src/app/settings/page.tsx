@@ -421,8 +421,8 @@ export default function SettingsPage() {
     const fields = getGroupFields(group);
     if (fields.length === 0) return null;
     return (
-      <fieldset className="min-w-0 space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5">
-        <legend className="px-2 text-sm font-semibold text-[#F8FAFC]">{title}</legend>
+      <fieldset className="min-w-0 space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5">
+        <legend className="px-2 text-sm font-semibold text-foreground">{title}</legend>
         <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {fields.map((f) => {
             const key = f.key || "";
@@ -442,7 +442,7 @@ export default function SettingsPage() {
                         href={helpLink.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded border border-[#1E293B] bg-[#090D16] px-1.5 py-0.5 text-[10px] font-medium text-[#06B6D4] hover:border-[#06B6D4]/50"
+                        className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-primary hover:border-primary/50"
                       >
                         {helpLink.label}
                         <ExternalLink className="h-2.5 w-2.5" />
@@ -452,10 +452,10 @@ export default function SettingsPage() {
                       <span
                         className={`rounded px-1.5 py-0.5 font-mono text-[10px] uppercase ${
                           f.source === "db"
-                            ? "bg-[#06B6D4]/15 text-[#67E8F9]"
+                            ? "bg-[var(--primary-soft)] text-primary"
                             : f.source === "env"
-                            ? "bg-[#10B981]/15 text-[#6EE7B7]"
-                            : "bg-[#161F33] text-[#64748B]"
+                            ? "bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]"
+                            : "bg-secondary text-muted-foreground"
                         }`}
                       >
                         {f.source}
@@ -468,7 +468,7 @@ export default function SettingsPage() {
                         disabled={saving}
                         title={`Reset ${key} to .env / default`}
                         aria-label={`Reset ${key} to default`}
-                        className="inline-flex h-6 items-center gap-1 rounded border border-[#334155] bg-[#090D16] px-1.5 font-mono text-[10px] text-[#94A3B8] hover:text-[#F8FAFC]"
+                        className="inline-flex h-6 items-center gap-1 rounded border border-[var(--border-strong)] bg-background px-1.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
                       >
                         <RotateCcw className="h-2.5 w-2.5" /> Reset
                       </button>
@@ -482,7 +482,7 @@ export default function SettingsPage() {
                       name={key}
                       value={val}
                       onChange={(e) => setValues((prev) => ({ ...prev, [key]: e.target.value }))}
-                      className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 font-mono text-sm text-[#F8FAFC]"
+                      className="h-11 w-full rounded-md border border-border bg-background px-3 font-mono text-sm text-foreground"
                     >
                       {!opts.includes(val) && val !== "" && <option value={val}>{val}</option>}
                       {opts.map((opt) => (
@@ -500,7 +500,7 @@ export default function SettingsPage() {
                       placeholder={f.placeholder || ""}
                       value={val}
                       onChange={(e) => setValues((prev) => ({ ...prev, [key]: e.target.value }))}
-                      className="bg-[#090D16] border-[#1E293B] font-mono text-xs"
+                      className="bg-background border-border font-mono text-xs"
                     />
                   ) : (
                     <Input
@@ -512,7 +512,7 @@ export default function SettingsPage() {
                       placeholder={f.placeholder || ""}
                       value={val}
                       onChange={(e) => setValues((prev) => ({ ...prev, [key]: e.target.value }))}
-                      className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-sm"
+                      className="h-11 bg-background border-border font-mono text-sm"
                     />
                   )}
                   {f.is_secret && (
@@ -521,7 +521,7 @@ export default function SettingsPage() {
                       aria-label={revealed[key] ? `Hide ${f.label || key}` : `Show ${f.label || key}`}
                       aria-pressed={Boolean(revealed[key])}
                       onClick={() => setRevealed((prev) => ({ ...prev, [key]: !prev[key] }))}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#1E293B] bg-[#090D16] text-[#94A3B8] hover:text-[#F8FAFC]"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground"
                     >
                       {revealed[key] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -544,48 +544,48 @@ export default function SettingsPage() {
   return (
     <div className="min-w-0 space-y-6">
       {/* Studio Header + Live Telemetry Strip */}
-      <div className="flex flex-col gap-4 border-b border-[#1E293B] pb-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
             Studio Settings &amp; Social Connect
           </h1>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-muted-foreground">
             1-Click Facebook &amp; YouTube OAuth, Daily 5x Automation, Gemini Hybrid AI &amp; Voice Studio
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-          <Badge variant="outline" className={hasGemini ? "border-[#10B981]/50 text-[#10B981]" : "border-[#EF4444]/50 text-[#EF4444]"}>
+          <Badge variant="outline" className={hasGemini ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-[var(--status-danger)]/40 text-[var(--status-danger-text)]"}>
             Gemini: {hasGemini ? "Ready" : "Missing"}
           </Badge>
-          <Badge variant="outline" className={hasFb ? "border-[#10B981]/50 text-[#10B981]" : "border-[#334155] text-[#94A3B8]"}>
+          <Badge variant="outline" className={hasFb ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-[var(--border-strong)] text-muted-foreground"}>
             FB Page: {hasFb ? "Connected" : "Not Set"}
           </Badge>
-          <Badge variant="outline" className={hasYt ? "border-[#10B981]/50 text-[#10B981]" : "border-[#334155] text-[#94A3B8]"}>
+          <Badge variant="outline" className={hasYt ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-[var(--border-strong)] text-muted-foreground"}>
             YouTube: {hasYt ? "Connected" : "Not Set"}
           </Badge>
-          <Badge variant="outline" className={dailyAutoOn ? "border-[#06B6D4]/50 text-[#06B6D4]" : "border-[#334155] text-[#94A3B8]"}>
+          <Badge variant="outline" className={dailyAutoOn ? "border-primary/45 text-primary" : "border-[var(--border-strong)] text-muted-foreground"}>
             Auto 5x: {dailyAutoOn ? "Active" : "Off"}
           </Badge>
-          <Badge variant="outline" className={publishMode === "live" ? "border-[#10B981]/50 text-[#10B981]" : "border-[#F59E0B]/50 text-[#F59E0B]"}>
+          <Badge variant="outline" className={publishMode === "live" ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-[var(--status-warn)]/40 text-[var(--status-warn-text)]"}>
             Mode: {publishMode.toUpperCase()}
           </Badge>
         </div>
       </div>
 
       {status && (
-        <div role="status" className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-sm text-[#34D399]">
+        <div role="status" className="rounded-md border border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] px-4 py-2.5 text-sm text-[var(--status-ok-text)]">
           {status}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+        <div role="alert" className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm text-[var(--status-danger-text)]">
           {error}
         </div>
       )}
 
       <Tabs defaultValue="social" className="min-w-0 space-y-5">
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 border border-[#1E293B] bg-[#101624] p-1">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 border border-border bg-card p-1">
           <TabsTrigger value="social" className="min-h-[40px] gap-1.5 px-3 text-xs">
             <Link2 className="h-3.5 w-3.5" /> Social Connect &amp; Daily 5x
           </TabsTrigger>
@@ -603,14 +603,14 @@ export default function SettingsPage() {
         {/* TAB 1: 1-Click Social Connect + Token Links + Daily 5x Automation */}
         <TabsContent value="social" className="space-y-5">
           {/* Daily 5x Hero Banner */}
-          <section className="flex flex-col gap-4 rounded-md border border-[#06B6D4]/40 bg-[#101624] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <section className="flex flex-col gap-4 rounded-xl shadow-xs-xl shadow-xs border border-primary/40 bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
-                <Zap className="h-4 w-4 text-[#06B6D4]" />
+              <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <Zap className="h-4 w-4 text-primary" />
                 1-Click Daily 5x Auto-Generate &amp; Auto-Post
               </div>
-              <p className="text-xs text-[#94A3B8]">
-                Generates up to <span className="font-mono text-[#F8FAFC]">5 Reels/day</span> (every <span className="font-mono text-[#F8FAFC]">4.5h</span>) and auto-posts to all connected Facebook Pages &amp; YouTube Channels at <span className="font-mono text-[#F8FAFC]">09:30, 13:00, 16:30, 19:30, 22:00</span>.
+              <p className="text-xs text-muted-foreground">
+                Generates up to <span className="font-mono text-foreground">5 Reels/day</span> (every <span className="font-mono text-foreground">4.5h</span>) and auto-posts to all connected Facebook Pages &amp; YouTube Channels at <span className="font-mono text-foreground">09:30, 13:00, 16:30, 19:30, 22:00</span>.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -618,7 +618,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={handleSetupDaily5}
                 disabled={socialBusy !== null}
-                className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
               >
                 <Zap className="mr-1.5 h-4 w-4" />
                 {socialBusy === "daily5" ? "Activating..." : "Enable Daily 5x Automation"}
@@ -628,13 +628,13 @@ export default function SettingsPage() {
 
           <div className="grid min-w-0 gap-5 lg:grid-cols-2">
             {/* Facebook Pages 1-Click Connect-All */}
-            <section className="min-w-0 flex flex-col justify-between space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:p-5">
+            <section className="min-w-0 flex flex-col justify-between space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 sm:p-5">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-[#F8FAFC]">
+                  <h2 className="text-base font-semibold text-foreground">
                     Facebook Pages — Connect All in 1 Click
                   </h2>
-                  <Badge variant="outline" className={hasFb ? "border-[#10B981]/50 text-[#10B981]" : "border-[#334155] text-[#94A3B8]"}>
+                  <Badge variant="outline" className={hasFb ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-[var(--border-strong)] text-muted-foreground"}>
                     {hasFb ? "Connected" : "Setup Needed"}
                   </Badge>
                 </div>
@@ -645,7 +645,7 @@ export default function SettingsPage() {
                     href="https://developers.facebook.com/tools/explorer/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#1E293B] bg-[#090D16] px-2.5 text-xs font-medium text-[#06B6D4] hover:border-[#06B6D4]/50"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-primary hover:border-primary/50"
                   >
                     1. Open Graph API Explorer <ExternalLink className="h-3 w-3" />
                   </a>
@@ -653,7 +653,7 @@ export default function SettingsPage() {
                     href="https://developers.facebook.com/apps/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#1E293B] bg-[#090D16] px-2.5 text-xs font-medium text-[#CBD5E1] hover:border-[#334155]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-foreground/85 hover:border-[var(--border-strong)]"
                   >
                     2. Meta App ID &amp; Secret <ExternalLink className="h-3 w-3" />
                   </a>
@@ -661,33 +661,33 @@ export default function SettingsPage() {
                     href="https://business.facebook.com/settings/system-users"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#1E293B] bg-[#090D16] px-2.5 text-xs font-medium text-[#CBD5E1] hover:border-[#334155]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-foreground/85 hover:border-[var(--border-strong)]"
                   >
                     System Users (Permanent) <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
 
                 {/* Click-to-show Guideline */}
-                <div className="rounded border border-[#1E293B] bg-[#090D16]">
+                <div className="rounded border border-border bg-background">
                   <button
                     type="button"
                     onClick={() => setShowFbGuide((v) => !v)}
-                    className="flex min-h-[40px] w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC]"
+                    className="flex min-h-[40px] w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-foreground/85 hover:text-foreground"
                   >
                     <span className="flex items-center gap-1.5">
-                      <BookOpen className="h-3.5 w-3.5 text-[#06B6D4]" />
+                      <BookOpen className="h-3.5 w-3.5 text-primary" />
                       How to get Never-Expiring Facebook Page Token (30s Guide)
                     </span>
-                    <span className="font-mono text-[11px] text-[#06B6D4]">
+                    <span className="font-mono text-[11px] text-primary">
                       {showFbGuide ? "Hide" : "Show Guide"}
                     </span>
                   </button>
                   {showFbGuide && (
-                    <ol className="space-y-1.5 border-t border-[#1E293B] px-3 py-2.5 text-xs text-[#94A3B8] list-decimal list-inside">
-                      <li>Open <strong className="text-[#F8FAFC]">Graph API Explorer</strong> above and select your Meta App.</li>
-                      <li>Under <strong className="text-[#F8FAFC]">Permissions</strong>, add <code className="text-[#67E8F9]">pages_show_list</code>, <code className="text-[#67E8F9]">pages_read_engagement</code>, and <code className="text-[#67E8F9]">pages_manage_posts</code>.</li>
-                      <li>Click <strong className="text-[#F8FAFC]">Generate Access Token</strong> and copy the User Token.</li>
-                      <li>Paste your <strong className="text-[#F8FAFC]">App ID</strong>, <strong className="text-[#F8FAFC]">App Secret</strong> (from Meta App → Settings → Basic), and Token below — we auto-convert it into permanent Page Tokens for <em>all</em> your Pages!</li>
+                    <ol className="space-y-1.5 border-t border-border px-3 py-2.5 text-xs text-muted-foreground list-decimal list-inside">
+                      <li>Open <strong className="text-foreground">Graph API Explorer</strong> above and select your Meta App.</li>
+                      <li>Under <strong className="text-foreground">Permissions</strong>, add <code className="text-primary">pages_show_list</code>, <code className="text-primary">pages_read_engagement</code>, and <code className="text-primary">pages_manage_posts</code>.</li>
+                      <li>Click <strong className="text-foreground">Generate Access Token</strong> and copy the User Token.</li>
+                      <li>Paste your <strong className="text-foreground">App ID</strong>, <strong className="text-foreground">App Secret</strong> (from Meta App → Settings → Basic), and Token below — we auto-convert it into permanent Page Tokens for <em>all</em> your Pages!</li>
                     </ol>
                   )}
                 </div>
@@ -701,7 +701,7 @@ export default function SettingsPage() {
                         value={fbAppId}
                         onChange={(e) => setFbAppId(e.target.value)}
                         placeholder="123456789012345"
-                        className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-xs"
+                        className="h-11 bg-background border-border font-mono text-xs"
                       />
                     </div>
                     <div className="space-y-1">
@@ -712,7 +712,7 @@ export default function SettingsPage() {
                         value={fbAppSecret}
                         onChange={(e) => setFbAppSecret(e.target.value)}
                         placeholder="••••••••••••••••"
-                        className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-xs"
+                        className="h-11 bg-background border-border font-mono text-xs"
                       />
                     </div>
                   </div>
@@ -725,13 +725,13 @@ export default function SettingsPage() {
                       value={fbShortToken}
                       onChange={(e) => setFbShortToken(e.target.value)}
                       placeholder="EAA..."
-                      className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-xs"
+                      className="h-11 bg-background border-border font-mono text-xs"
                     />
                   </div>
                   <Button
                     type="submit"
                     disabled={socialBusy !== null}
-                    className="min-h-[44px] w-full bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                    className="min-h-[44px] w-full bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
                   >
                     {socialBusy === "fb" ? "Exchanging & Connecting Pages..." : "Connect All My Facebook Pages"}
                   </Button>
@@ -740,13 +740,13 @@ export default function SettingsPage() {
             </section>
 
             {/* YouTube Shorts 1-Click OAuth */}
-            <section className="min-w-0 flex flex-col justify-between space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:p-5">
+            <section className="min-w-0 flex flex-col justify-between space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 sm:p-5">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-[#F8FAFC]">
+                  <h2 className="text-base font-semibold text-foreground">
                     YouTube Shorts — 1-Click Localhost OAuth
                   </h2>
-                  <Badge variant="outline" className={hasYt ? "border-[#10B981]/50 text-[#10B981]" : "border-[#334155] text-[#94A3B8]"}>
+                  <Badge variant="outline" className={hasYt ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-[var(--border-strong)] text-muted-foreground"}>
                     {hasYt ? "Connected" : "Setup Needed"}
                   </Badge>
                 </div>
@@ -757,7 +757,7 @@ export default function SettingsPage() {
                     href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#1E293B] bg-[#090D16] px-2.5 text-xs font-medium text-[#06B6D4] hover:border-[#06B6D4]/50"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-primary hover:border-primary/50"
                   >
                     1. Enable YouTube API v3 <ExternalLink className="h-3 w-3" />
                   </a>
@@ -765,7 +765,7 @@ export default function SettingsPage() {
                     href="https://console.cloud.google.com/apis/credentials"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#1E293B] bg-[#090D16] px-2.5 text-xs font-medium text-[#CBD5E1] hover:border-[#334155]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-foreground/85 hover:border-[var(--border-strong)]"
                   >
                     2. Create OAuth Client JSON <ExternalLink className="h-3 w-3" />
                   </a>
@@ -773,51 +773,51 @@ export default function SettingsPage() {
                     href="https://console.cloud.google.com/apis/consent"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-[#1E293B] bg-[#090D16] px-2.5 text-xs font-medium text-[#CBD5E1] hover:border-[#334155]"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-foreground/85 hover:border-[var(--border-strong)]"
                   >
                     OAuth Consent Screen <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
 
                 {/* Click-to-show Guideline */}
-                <div className="rounded border border-[#1E293B] bg-[#090D16]">
+                <div className="rounded border border-border bg-background">
                   <button
                     type="button"
                     onClick={() => setShowYtGuide((v) => !v)}
-                    className="flex min-h-[40px] w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC]"
+                    className="flex min-h-[40px] w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-foreground/85 hover:text-foreground"
                   >
                     <span className="flex items-center gap-1.5">
-                      <BookOpen className="h-3.5 w-3.5 text-[#06B6D4]" />
+                      <BookOpen className="h-3.5 w-3.5 text-primary" />
                       How to connect YouTube from Localhost (30s Guide)
                     </span>
-                    <span className="font-mono text-[11px] text-[#06B6D4]">
+                    <span className="font-mono text-[11px] text-primary">
                       {showYtGuide ? "Hide" : "Show Guide"}
                     </span>
                   </button>
                   {showYtGuide && (
-                    <div className="space-y-2 border-t border-[#1E293B] px-3 py-2.5 text-xs text-[#94A3B8]">
+                    <div className="space-y-2 border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
                       <ol className="list-decimal list-inside space-y-1">
-                        <li>Enable <strong className="text-[#F8FAFC]">YouTube Data API v3</strong> in Google Cloud Console.</li>
-                        <li>Create an <strong className="text-[#F8FAFC]">OAuth 2.0 Client ID</strong> (Web application) and add this exact Authorized Redirect URI:</li>
+                        <li>Enable <strong className="text-foreground">YouTube Data API v3</strong> in Google Cloud Console.</li>
+                        <li>Create an <strong className="text-foreground">OAuth 2.0 Client ID</strong> (Web application) and add this exact Authorized Redirect URI:</li>
                       </ol>
-                      <div className="flex items-center justify-between gap-2 rounded border border-[#1E293B] bg-[#101624] px-2.5 py-1.5 font-mono text-[11px] text-[#67E8F9]">
+                      <div className="flex items-center justify-between gap-2 rounded-xl shadow-xs border border-border bg-card px-2.5 py-1.5 font-mono text-[11px] text-primary">
                         <span className="truncate">{ytCallbackUri}</span>
                         <button
                           type="button"
                           onClick={handleCopyRedirectUri}
-                          className="inline-flex shrink-0 items-center gap-1 rounded border border-[#334155] px-2 py-0.5 text-[10px] text-[#F8FAFC] hover:border-[#06B6D4]"
+                          className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-strong)] px-2 py-0.5 text-[10px] text-foreground hover:border-primary"
                         >
-                          {copiedUri ? <Check className="h-3 w-3 text-[#10B981]" /> : <Copy className="h-3 w-3" />}
+                          {copiedUri ? <Check className="h-3 w-3 text-[var(--status-ok-text)]" /> : <Copy className="h-3 w-3" />}
                           {copiedUri ? "Copied" : "Copy"}
                         </button>
                       </div>
-                      <p>3. Download the JSON file, paste its local path below, and click <strong className="text-[#F8FAFC]">Connect YouTube</strong>.</p>
+                      <p>3. Download the JSON file, paste its local path below, and click <strong className="text-foreground">Connect YouTube</strong>.</p>
                     </div>
                   )}
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="yt-secrets-quick">Local path to <code className="font-mono text-[#67E8F9]">client_secret.json</code></Label>
+                  <Label htmlFor="yt-secrets-quick">Local path to <code className="font-mono text-primary">client_secret.json</code></Label>
                   <Input
                     id="yt-secrets-quick"
                     value={values.YOUTUBE_CLIENT_SECRETS_PATH ?? ""}
@@ -825,7 +825,7 @@ export default function SettingsPage() {
                       setValues((prev) => ({ ...prev, YOUTUBE_CLIENT_SECRETS_PATH: e.target.value }))
                     }
                     placeholder="/Users/parvez/CODE/projukti_reels/client_secret.json"
-                    className="h-11 bg-[#090D16] border-[#1E293B] font-mono text-xs"
+                    className="h-11 bg-background border-border font-mono text-xs"
                   />
                 </div>
               </div>
@@ -834,7 +834,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={handleConnectYouTube}
                 disabled={socialBusy !== null}
-                className="min-h-[44px] w-full bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                className="min-h-[44px] w-full bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
               >
                 <Link2 className="mr-1.5 h-4 w-4" />
                 {socialBusy === "yt" ? "Redirecting to Google..." : "Save Path & Connect YouTube (1-Click OAuth)"}
@@ -851,7 +851,7 @@ export default function SettingsPage() {
             <Button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               <Save className="mr-2 h-4 w-4" />
               {saving ? "Saving…" : "Save Studio Settings"}
@@ -866,19 +866,19 @@ export default function SettingsPage() {
             <Button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               <Save className="mr-2 h-4 w-4" />
               {saving ? "Saving…" : "Save Voice & Style Defaults"}
             </Button>
           </form>
 
-          <section aria-label="Voice Persona Studio" className="min-w-0 space-y-5 rounded-md border border-[#1E293B] bg-[#101624] p-5">
+          <section aria-label="Voice Persona Studio" className="min-w-0 space-y-5 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5">
             <div>
-              <h2 className="text-base font-semibold text-[#F8FAFC]">
+              <h2 className="text-base font-semibold text-foreground">
                 Voice Persona &amp; Style Matcher (Gemini 3.8 TTS)
               </h2>
-              <p className="mt-1 text-xs text-[#94A3B8]">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Extract vocal energy, Dhaka-Bangla cadence &amp; pronunciation pacing from a YouTube/Facebook URL or replicate your own voice with spoken consent.
               </p>
             </div>
@@ -890,21 +890,21 @@ export default function SettingsPage() {
                   <div
                     key={v.voice_id}
                     className={`min-w-0 flex flex-col gap-3 rounded-md border p-3.5 ${
-                      v.is_active ? "border-[#10B981]/50 bg-[#090D16]" : "border-[#1E293B] bg-[#090D16]/70"
+                      v.is_active ? "border-[var(--status-ok)]/40 bg-background" : "border-border bg-background/70"
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-[#F8FAFC]">{v.display_name}</span>
+                          <span className="truncate text-sm font-semibold text-foreground">{v.display_name}</span>
                           <Badge variant="outline" className="font-mono text-[10px] uppercase">{v.profile_type}</Badge>
                           {v.is_active && (
-                            <Badge variant="outline" className="border-[#10B981]/50 font-mono text-[10px] uppercase text-[#10B981]">
+                            <Badge variant="outline" className="border-[var(--status-ok)]/40 font-mono text-[10px] uppercase text-[var(--status-ok-text)]">
                               Active
                             </Badge>
                           )}
                         </div>
-                        <div className="mt-0.5 truncate font-mono text-[11px] text-[#64748B]">
+                        <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
                           {v.voice_id} • {v.language_code}
                         </div>
                       </div>
@@ -916,7 +916,7 @@ export default function SettingsPage() {
                             size="sm"
                             disabled={voiceBusy !== null}
                             onClick={() => activateVoice(v.voice_id)}
-                            className="h-9 bg-[#06B6D4] px-2.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                            className="h-9 bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
                           >
                             <Check className="mr-1 h-3 w-3" /> Use Voice
                           </Button>
@@ -929,7 +929,7 @@ export default function SettingsPage() {
                             disabled={voiceBusy !== null}
                             onClick={() => deleteVoice(v.voice_id)}
                             aria-label={`Delete voice ${v.display_name}`}
-                            className="h-9 w-9 border-[#EF4444]/40 bg-[#EF4444]/10 p-0 text-[#FCA5A5]"
+                            className="h-9 w-9 border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] p-0 text-[var(--status-danger-text)]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -937,23 +937,23 @@ export default function SettingsPage() {
                       </div>
                     </div>
 
-                    {v.style_prompt && <p className="line-clamp-2 text-xs text-[#94A3B8]">{v.style_prompt}</p>}
+                    {v.style_prompt && <p className="line-clamp-2 text-xs text-muted-foreground">{v.style_prompt}</p>}
                     {sampleUrl && <audio controls preload="metadata" src={sampleUrl} className="h-9 w-full" />}
                   </div>
                 );
               })}
             </div>
 
-            <div className="grid min-w-0 gap-5 border-t border-[#1E293B] pt-5 lg:grid-cols-2">
-              <form onSubmit={handleDesignVoice} className="min-w-0 space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
-                  <Sparkles className="h-4 w-4 text-[#06B6D4]" />
+            <div className="grid min-w-0 gap-5 border-t border-border pt-5 lg:grid-cols-2">
+              <form onSubmit={handleDesignVoice} className="min-w-0 space-y-3 rounded border border-border bg-background p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Sparkles className="h-4 w-4 text-primary" />
                   Match Delivery Style from YouTube / Prompt
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="vd-name">Persona Name</Label>
-                    <Input id="vd-name" required value={designName} onChange={(e) => setDesignName(e.target.value)} className="bg-[#101624] border-[#1E293B]" />
+                    <Input id="vd-name" required value={designName} onChange={(e) => setDesignName(e.target.value)} className="bg-card border-border" />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="vd-gender">Vocal Register</Label>
@@ -961,7 +961,7 @@ export default function SettingsPage() {
                       id="vd-gender"
                       value={designGender}
                       onChange={(e) => setDesignGender(e.target.value as "male" | "female")}
-                      className="h-10 w-full rounded-md border border-[#1E293B] bg-[#101624] px-3 text-sm text-[#F8FAFC]"
+                      className="h-10 w-full rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-3 text-sm text-foreground"
                     >
                       <option value="male">Male Creator</option>
                       <option value="female">Female Creator</option>
@@ -975,7 +975,7 @@ export default function SettingsPage() {
                     value={designUrl}
                     onChange={(e) => setDesignUrl(e.target.value)}
                     placeholder="https://www.youtube.com/... or https://www.facebook.com/reel/..."
-                    className="bg-[#101624] border-[#1E293B] font-mono text-xs"
+                    className="bg-card border-border font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-1">
@@ -986,38 +986,38 @@ export default function SettingsPage() {
                     value={designDesc}
                     onChange={(e) => setDesignDesc(e.target.value)}
                     placeholder="Energetic Bangladeshi creator, warm Dhaka tone, dramatic pauses..."
-                    className="bg-[#101624] border-[#1E293B] text-xs"
+                    className="bg-card border-border text-xs"
                   />
                 </div>
-                <Button type="submit" disabled={voiceBusy !== null} className="min-h-[44px] bg-[#06B6D4] text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]">
+                <Button type="submit" disabled={voiceBusy !== null} className="min-h-[44px] bg-primary text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]">
                   <Sparkles className="mr-1.5 h-3.5 w-3.5" />
                   {voiceBusy === "design" ? "Analyzing Style & Designing…" : "Create Matched Voice Persona"}
                 </Button>
               </form>
 
-              <form onSubmit={handleReplicateOwnVoice} className="min-w-0 space-y-3 rounded border border-[#1E293B] bg-[#090D16] p-4">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
-                  <Mic className="h-4 w-4 text-[#10B981]" />
+              <form onSubmit={handleReplicateOwnVoice} className="min-w-0 space-y-3 rounded border border-border bg-background p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Mic className="h-4 w-4 text-[var(--status-ok-text)]" />
                   Clone Your Own Voice (Consent Verified)
                 </div>
-                <p className="text-[11px] text-[#94A3B8]">
+                <p className="text-[11px] text-muted-foreground">
                   Upload a 10–30s clip of your voice + your recorded consent saying: &ldquo;I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.&rdquo;
                 </p>
                 <div className="space-y-1">
                   <Label htmlFor="rep-name">Voice Label</Label>
-                  <Input id="rep-name" required value={repName} onChange={(e) => setRepName(e.target.value)} className="bg-[#101624] border-[#1E293B]" />
+                  <Input id="rep-name" required value={repName} onChange={(e) => setRepName(e.target.value)} className="bg-card border-border" />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="rep-src">1. Your Speech Clip (WAV/MP3)</Label>
-                    <Input id="rep-src" type="file" accept="audio/*" onChange={(e) => setSourceFile(e.target.files?.[0] || null)} className="bg-[#101624] border-[#1E293B] text-xs" />
+                    <Input id="rep-src" type="file" accept="audio/*" onChange={(e) => setSourceFile(e.target.files?.[0] || null)} className="bg-card border-border text-xs" />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="rep-con">2. Consent Recording (WAV/MP3)</Label>
-                    <Input id="rep-con" type="file" accept="audio/*" onChange={(e) => setConsentFile(e.target.files?.[0] || null)} className="bg-[#101624] border-[#1E293B] text-xs" />
+                    <Input id="rep-con" type="file" accept="audio/*" onChange={(e) => setConsentFile(e.target.files?.[0] || null)} className="bg-card border-border text-xs" />
                   </div>
                 </div>
-                <Button type="submit" variant="outline" disabled={voiceBusy !== null} className="min-h-[44px] border-[#10B981]/50 bg-[#10B981]/10 text-xs font-semibold text-[#34D399] hover:bg-[#10B981]/20">
+                <Button type="submit" variant="outline" disabled={voiceBusy !== null} className="min-h-[44px] border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] text-xs font-semibold text-[var(--status-ok-text)] hover:bg-[var(--status-ok-bg)]">
                   <Mic className="mr-1.5 h-3.5 w-3.5" />
                   {voiceBusy === "replicate" ? "Verifying & Cloning…" : "Clone My Verified Voice"}
                 </Button>
@@ -1034,25 +1034,25 @@ export default function SettingsPage() {
             <Button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               <Save className="mr-2 h-4 w-4" />
               {saving ? "Saving…" : "Save Model & Source Overrides"}
             </Button>
           </form>
 
-          <section aria-label="Storage and cache cleanup" className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5">
+          <section aria-label="Storage and cache cleanup" className="space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
-                  <HardDrive className="h-4 w-4 text-[#06B6D4]" />
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <HardDrive className="h-4 w-4 text-primary" />
                   Storage &amp; Memory Cleanup (Mac Mini 8 GB)
                 </h2>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Delete temporary intermediate clips, Playwright caches, failed renders, or downloaded raw videos without touching your final QC-passed MP4 reels.
                 </p>
               </div>
-              <div className="font-mono text-sm font-semibold tabular-nums text-[#06B6D4]">
+              <div className="font-mono text-sm font-semibold tabular-nums text-primary">
                 {storage ? `${storage.total_mb} MB (${storage.total_files} files)` : "Measuring…"}
               </div>
             </div>
@@ -1060,10 +1060,10 @@ export default function SettingsPage() {
             {storage && (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
                 {Object.entries(storage.breakdown).map(([name, info]) => (
-                  <div key={name} className="rounded border border-[#1E293B] bg-[#090D16] px-3 py-2 font-mono">
-                    <div className="text-[11px] uppercase text-[#94A3B8]">{name}</div>
-                    <div className="mt-0.5 text-sm font-semibold tabular-nums text-[#F8FAFC]">{info.mb} MB</div>
-                    <div className="text-[10px] tabular-nums text-[#64748B]">{info.files} files</div>
+                  <div key={name} className="rounded border border-border bg-background px-3 py-2 font-mono">
+                    <div className="text-[11px] uppercase text-muted-foreground">{name}</div>
+                    <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{info.mb} MB</div>
+                    <div className="text-[10px] tabular-nums text-muted-foreground">{info.files} files</div>
                   </div>
                 ))}
               </div>
@@ -1075,7 +1075,7 @@ export default function SettingsPage() {
                 variant="outline"
                 disabled={cleaningScope !== null}
                 onClick={() => handleStorageCleanup("temp_caches")}
-                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE]"
+                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-primary/40 bg-[var(--primary-soft)] text-xs text-primary"
               >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                 {cleaningScope === "temp_caches" ? "Cleaning…" : "Clean Temp Caches (Keep Final MP4s)"}
@@ -1085,7 +1085,7 @@ export default function SettingsPage() {
                 variant="outline"
                 disabled={cleaningScope !== null}
                 onClick={() => handleStorageCleanup("old_ingests")}
-                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#F59E0B]/40 bg-[#F59E0B]/10 text-xs text-[#FBBF24]"
+                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[var(--status-warn)]/40 bg-[var(--status-warn-bg)] text-xs text-[var(--status-warn-text)]"
               >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                 {cleaningScope === "old_ingests" ? "Cleaning…" : "Delete Raw Downloaded / Uploaded Videos"}
@@ -1095,7 +1095,7 @@ export default function SettingsPage() {
                 variant="outline"
                 disabled={cleaningScope !== null}
                 onClick={() => handleStorageCleanup("failed_renders")}
-                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#334155] bg-[#090D16] text-xs text-[#CBD5E1]"
+                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[var(--border-strong)] bg-background text-xs text-foreground/85"
               >
                 Delete Failed Renders
               </Button>
@@ -1104,7 +1104,7 @@ export default function SettingsPage() {
                 variant="outline"
                 disabled={cleaningScope !== null}
                 onClick={() => handleStorageCleanup("all_safe")}
-                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[#EF4444]/40 bg-[#EF4444]/10 text-xs text-[#FCA5A5]"
+                className="h-auto min-h-[44px] max-w-full whitespace-normal py-2 text-left border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] text-xs text-[var(--status-danger-text)]"
               >
                 Clean All Caches &amp; Sources
               </Button>

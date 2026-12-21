@@ -250,24 +250,24 @@ export default function TrendsPage() {
   return (
     <div className="min-w-0 space-y-6">
       {/* Header */}
-      <header className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 md:flex-row md:items-center md:justify-between">
+      <header className="flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+            <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
               Trending &amp; Content Categories
             </h1>
-            <Badge variant="outline" className="border-[#06B6D4]/40 bg-[#06B6D4]/10 font-mono text-[11px] text-[#67E8F9]">
+            <Badge variant="outline" className="border-primary/40 bg-[var(--primary-soft)] font-mono text-[11px] text-primary">
               Auto-Sync: Every {summary?.auto_refresh_hours || "3"}h &amp; Startup
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-[#94A3B8]">
+          <p className="mt-1 text-sm text-muted-foreground">
             Google Daily Trends + categorized news ranked by viral velocity. Choose a priority category for daily automated Reels or launch any story in 1 click.
           </p>
-          <p className="mt-1 font-mono text-xs text-[#64748B]">
-            Last Auto-Sync: <span className="text-[#CBD5E1]">{formatSyncTime(summary?.last_sync_at || "")}</span>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
+            Last Auto-Sync: <span className="text-foreground/85">{formatSyncTime(summary?.last_sync_at || "")}</span>
             {" • "}
             Active Auto Priority:{" "}
-            <span className="text-[#10B981]">
+            <span className="text-[var(--status-ok-text)]">
               {categoryLabelMap[activePriority] || activePriority}
             </span>
           </p>
@@ -279,7 +279,7 @@ export default function TrendsPage() {
             variant="outline"
             onClick={handleSyncNow}
             disabled={busyKey === "sync"}
-            className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:border-[#06B6D4]"
+            className="min-h-[44px] border-[var(--border-strong)] bg-card text-foreground hover:border-primary"
           >
             <RefreshCw className={`mr-1.5 h-4 w-4 ${busyKey === "sync" ? "animate-spin" : ""}`} />
             {busyKey === "sync" ? "Syncing…" : "Sync Google & News"}
@@ -288,7 +288,7 @@ export default function TrendsPage() {
             type="button"
             onClick={() => handleAutoProduce("bn")}
             disabled={busyKey === "auto-bn"}
-            className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+            className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
           >
             <Sparkles className="mr-1.5 h-4 w-4" />
             {busyKey === "auto-bn" ? "Starting…" : "Auto Reel (BN)"}
@@ -298,7 +298,7 @@ export default function TrendsPage() {
             variant="outline"
             onClick={() => handleAutoProduce("en")}
             disabled={busyKey === "auto-en"}
-            className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:border-[#06B6D4]"
+            className="min-h-[44px] border-[var(--border-strong)] bg-card text-foreground hover:border-primary"
           >
             <Play className="mr-1.5 h-4 w-4" />
             Auto Reel (EN)
@@ -315,7 +315,7 @@ export default function TrendsPage() {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-3 text-sm text-[#A7F3D0]"
+          className="rounded-md border border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] px-4 py-3 text-sm text-[var(--status-ok-text)]"
         >
           {notice}
         </div>
@@ -323,7 +323,7 @@ export default function TrendsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-sm text-[#FCA5A5]"
+          className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-text)]"
         >
           {error}
         </div>
@@ -332,11 +332,11 @@ export default function TrendsPage() {
       {/* Category Selection & Auto-Priority Cards */}
       <section aria-labelledby="cat-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="cat-heading" className="text-[15px] font-semibold text-[#F8FAFC]">
+          <h2 id="cat-heading" className="text-[15px] font-semibold text-foreground">
             1. Select Content Category &amp; Auto-Reel Focus
           </h2>
-          <span className="text-xs text-[#94A3B8]">
-            Click card to browse • Click <strong className="text-[#F8FAFC]">Set Auto Priority</strong> to steer all automated daily reels
+          <span className="text-xs text-muted-foreground">
+            Click card to browse • Click <strong className="text-foreground">Set Auto Priority</strong> to steer all automated daily reels
           </span>
         </div>
 
@@ -349,31 +349,31 @@ export default function TrendsPage() {
                 key={cat.key}
                 className={`flex flex-col justify-between rounded-md border p-3.5 transition-colors ${
                   isFiltered
-                    ? "border-[#06B6D4] bg-[#161F33]"
-                    : "border-[#1E293B] bg-[#101624] hover:border-[#334155]"
+                    ? "border-primary bg-secondary"
+                    : "border-border bg-card hover:border-[var(--border-strong)]"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setSelectedFilter(cat.key)}
-                  className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] rounded"
+                  className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#F8FAFC]">
+                    <span className="text-sm font-semibold text-foreground">
                       {cat.label}
                     </span>
-                    <span className="shrink-0 rounded border border-[#1E293B] bg-[#090D16] px-2 py-0.5 font-mono text-xs tabular-nums text-[#CBD5E1]">
+                    <span className="shrink-0 rounded border border-border bg-background px-2 py-0.5 font-mono text-xs tabular-nums text-foreground/85">
                       {cat.total_count}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs font-medium text-[#67E8F9]">{cat.label_bn}</p>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#94A3B8]">
+                  <p className="mt-1 text-xs font-medium text-primary">{cat.label_bn}</p>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                     {cat.description}
                   </p>
                 </button>
 
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1E293B] pt-2.5">
-                  <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                     {cat.ready_count} ready
                   </span>
                   <button
@@ -382,8 +382,8 @@ export default function TrendsPage() {
                     disabled={isPriority || busyKey === `cat-${cat.key}`}
                     className={`inline-flex min-h-[32px] items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors ${
                       isPriority
-                        ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#34D399]"
-                        : "border-[#334155] bg-[#090D16] text-[#CBD5E1] hover:border-[#06B6D4] hover:text-[#67E8F9]"
+                        ? "border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]"
+                        : "border-[var(--border-strong)] bg-background text-foreground/85 hover:border-primary hover:text-primary"
                     }`}
                   >
                     {isPriority ? (
@@ -406,17 +406,17 @@ export default function TrendsPage() {
 
       {/* Google Hot Signals Strip */}
       {summary && summary.google_hot_keywords.length > 0 && (
-        <section aria-label="Google hot trend keywords" className="rounded-md border border-[#1E293B] bg-[#101624] p-4">
+        <section aria-label="Google hot trend keywords" className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
-              <Flame className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Flame className="h-4 w-4 text-[var(--status-warn-text)]" aria-hidden="true" />
               Google Trends &amp; Viral Keyword Signals
             </h2>
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="text-xs text-[#67E8F9] hover:underline"
+                className="text-xs text-primary hover:underline"
               >
                 Clear search filter
               </button>
@@ -432,12 +432,12 @@ export default function TrendsPage() {
                   onClick={() => setSearchQuery(active ? "" : kw.phrase)}
                   className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-xs transition-colors ${
                     active
-                      ? "border-[#06B6D4] bg-[#06B6D4]/15 text-[#67E8F9]"
-                      : "border-[#1E293B] bg-[#090D16] text-[#CBD5E1] hover:border-[#334155]"
+                      ? "border-primary bg-[var(--primary-soft)] text-primary"
+                      : "border-border bg-background text-foreground/85 hover:border-[var(--border-strong)]"
                   }`}
                 >
                   <span>{kw.phrase}</span>
-                  <span className="text-[10px] tabular-nums text-[#F59E0B]">
+                  <span className="text-[10px] tabular-nums text-[var(--status-warn-text)]">
                     {Math.round(kw.avg_hook_strength)}
                   </span>
                 </button>
@@ -448,25 +448,25 @@ export default function TrendsPage() {
       )}
 
       {/* Search & Visual Style Bar */}
-      <section className="grid grid-cols-1 gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5 lg:col-span-2">
-          <Label htmlFor="trend-search" className="text-xs text-[#94A3B8]">
+          <Label htmlFor="trend-search" className="text-xs text-muted-foreground">
             Filter Ranked Viral Updates
           </Label>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               id="trend-search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search iPhone, Gemini, ESP32, Samsung, security..."
-              className="h-11 bg-[#090D16] border-[#1E293B] pl-9 text-sm text-[#F8FAFC]"
+              className="h-11 bg-background border-border pl-9 text-sm text-foreground"
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="trend-style" className="text-xs text-[#94A3B8]">
+          <Label htmlFor="trend-style" className="text-xs text-muted-foreground">
             Reel Visual Design Override
           </Label>
           <select
@@ -477,7 +477,7 @@ export default function TrendsPage() {
                 e.target.value as "" | "explainer_clone" | "blueprint_workbench" | "cinematic_cards"
               )
             }
-            className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4]"
+            className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Studio Default ({summary ? "Auto" : "Auto"})</option>
             <option value="explainer_clone">Dynamic Tech Explainer (Sohag360)</option>
@@ -490,25 +490,25 @@ export default function TrendsPage() {
       {/* Ranked Trending Topics Feed */}
       <section aria-labelledby="feed-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="feed-heading" className="flex items-center gap-2 text-[15px] font-semibold text-[#F8FAFC]">
-            <TrendingUp className="h-4 w-4 text-[#06B6D4]" aria-hidden="true" />
+          <h2 id="feed-heading" className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
+            <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
             Ranked Viral Stories ({summary?.topics.length ?? 0})
           </h2>
-          <Link href="/queue" className="text-xs text-[#67E8F9] hover:underline">
+          <Link href="/queue" className="text-xs text-primary hover:underline">
             View Generated Scripts in Queue →
           </Link>
         </div>
 
         {loading ? (
-          <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+          <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
             Loading live Google Trends &amp; ranked stories…
           </div>
         ) : !summary || summary.topics.length === 0 ? (
-          <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center">
-            <p className="text-sm text-[#F8FAFC]">
+          <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center">
+            <p className="text-sm text-foreground">
               No stories match this filter yet.
             </p>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-muted-foreground">
               Click <strong>Sync Google &amp; News</strong> above to fetch fresh trending topics across all categories.
             </p>
           </div>
@@ -521,50 +521,50 @@ export default function TrendsPage() {
               return (
                 <article
                   key={t.id}
-                  className="flex flex-col justify-between gap-4 rounded-md border border-[#1E293B] bg-[#101624] p-4 transition-colors hover:border-[#334155] lg:flex-row lg:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 transition-colors hover:border-[var(--border-strong)] lg:flex-row lg:items-center"
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <Badge
                         variant="outline"
-                        className="border-[#06B6D4]/40 bg-[#06B6D4]/10 font-mono text-[11px] text-[#67E8F9]"
+                        className="border-primary/40 bg-[var(--primary-soft)] font-mono text-[11px] text-primary"
                       >
                         {formatSourceLabel(t.source)}
                       </Badge>
                       <Badge
                         variant="outline"
-                        className="border-[#334155] bg-[#090D16] text-[11px] text-[#CBD5E1]"
+                        className="border-[var(--border-strong)] bg-background text-[11px] text-foreground/85"
                       >
                         {catLabel}
                       </Badge>
                       <span
                         className={`font-mono text-xs font-semibold tabular-nums ${
                           netScore >= 65
-                            ? "text-[#10B981]"
+                            ? "text-[var(--status-ok-text)]"
                             : netScore >= 40
-                              ? "text-[#F59E0B]"
-                              : "text-[#94A3B8]"
+                              ? "text-[var(--status-warn-text)]"
+                              : "text-muted-foreground"
                         }`}
                       >
                         Viral {Math.round(t.viral_score)} • Risk {Math.round(t.copyright_risk)}
                       </span>
-                      <span className="font-mono text-[11px] uppercase text-[#64748B]">
+                      <span className="font-mono text-[11px] uppercase text-muted-foreground">
                         [{t.status}]
                       </span>
                     </div>
 
-                    <h3 className="text-sm font-semibold leading-snug text-[#F8FAFC] break-words">
+                    <h3 className="text-sm font-semibold leading-snug text-foreground break-words">
                       {t.title}
                     </h3>
 
                     {t.recommended_angle && (
-                      <p className="text-xs text-[#67E8F9]">
+                      <p className="text-xs text-primary">
                         Angle: {t.recommended_angle}
                       </p>
                     )}
 
                     {t.raw_text && (
-                      <p className="line-clamp-2 text-xs leading-relaxed text-[#94A3B8]">
+                      <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                         {t.raw_text}
                       </p>
                     )}
@@ -574,7 +574,7 @@ export default function TrendsPage() {
                         href={t.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#67E8F9]"
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
                       >
                         Read source article <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
@@ -586,7 +586,7 @@ export default function TrendsPage() {
                       type="button"
                       onClick={() => handleCreateTopicReel(t.id, catKey, "bn")}
                       disabled={busyKey === `gen-${t.id}-bn`}
-                      className="min-h-[44px] bg-[#06B6D4] px-3.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                      className="min-h-[44px] bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
                     >
                       <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                       {busyKey === `gen-${t.id}-bn` ? "Queuing…" : "Create Reel (BN)"}
@@ -596,7 +596,7 @@ export default function TrendsPage() {
                       variant="outline"
                       onClick={() => handleCreateTopicReel(t.id, catKey, "en")}
                       disabled={busyKey === `gen-${t.id}-en`}
-                      className="min-h-[44px] border-[#334155] bg-[#090D16] px-3.5 text-xs text-[#F8FAFC] hover:border-[#06B6D4]"
+                      className="min-h-[44px] border-[var(--border-strong)] bg-background px-3.5 text-xs text-foreground hover:border-primary"
                     >
                       <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                       {busyKey === `gen-${t.id}-en` ? "Queuing…" : "Create Reel (EN)"}

@@ -32,6 +32,14 @@ const PIPELINE_STEPS = [
   { key: "qc", label: "5. QC" },
 ] as const;
 
+const PUBLISH_STEPS = [
+  { key: "prep", label: "1. Prepare" },
+  { key: "upload", label: "2. Upload" },
+  { key: "finalize", label: "3. Finalize" },
+  { key: "comment", label: "4. Comment" },
+  { key: "live", label: "5. Live" },
+] as const;
+
 function formatClock(iso?: string): string {
   if (!iso) return "";
   const ts = Date.parse(iso);
@@ -72,6 +80,14 @@ function inferStepIndex(job: JobItem): number {
   const pct = Number(job.progress_pct ?? 0);
   const stage = (job.stage_label || "").toLowerCase();
   if (job.status === "completed") return 5;
+  if (job.job_type === "publish_reel" || job.job_type === "publish_due") {
+    if (pct >= 95 || stage.includes("first comment")) return 3;
+    if (pct >= 72 || stage.includes("finalizing") || stage.includes("cover thumbnail")) return 2;
+    if (pct >= 18 || stage.includes("streaming") || stage.includes("uploading") || stage.includes("initializing")) {
+      return 1;
+    }
+    return 0;
+  }
   if (pct >= 94 || stage.includes("running gemini qc") || stage.includes("qc ")) return 4;
   if (
     pct >= 74 ||
@@ -280,10 +296,10 @@ export function LiveJobsBar({
             size="sm"
             variant="outline"
             onClick={() => setShowRecent(true)}
-            className="h-8 border-[#1E293B] bg-[#101624] text-xs text-[#94A3B8] hover:text-[#F8FAFC]"
+            className="h-8 rounded-full border-border bg-card px-3.5 text-xs text-muted-foreground shadow-xs hover:text-foreground"
           >
-            <Clock className="mr-1.5 h-3.5 w-3.5 text-[#06B6D4]" />
-            Show Recent Pipeline Runs ({finishedCount})
+            <Clock className="mr-1.5 h-3.5 w-3.5 text-primary" />
+            Show Recent Runs ({finishedCount})
           </Button>
         </div>
       )}
@@ -315,12 +331,16 @@ export function LiveJobsBar({
         const endClock = !isRunning && !isQueued ? formatClock(endIso) : "";
         const durationTxt = formatDuration(startIso, endIso, nowMs);
 
-        const isMultiStage = [
-          "generate_script",
-          "generate_custom",
-          "render_script",
-          "auto_perfect_script",
-        ].includes(job.job_type);
+        const isPublishJob = job.job_type === "publish_reel" || job.job_type === "publish_due";
+        const isMultiStage =
+          isPublishJob ||
+          [
+            "generate_script",
+            "generate_custom",
+            "render_script",
+            "auto_perfect_script",
+          ].includes(job.job_type);
+        const stepDefs = isPublishJob ? PUBLISH_STEPS : PIPELINE_STEPS;
         const activeStepIdx = inferStepIndex(job);
 
         const logLines = (job.logs || "")
@@ -333,67 +353,67 @@ export function LiveJobsBar({
         return (
           <div
             key={job.id}
-            className={`rounded-md border px-4 py-3.5 transition-colors ${
+            className={`rounded-xl border px-4 py-3.5 shadow-xs transition-colors ${
               isFailed
-                ? "border-[#EF4444]/40 bg-[#EF4444]/10"
+                ? "border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)]"
                 : isRunning || isQueued
-                ? "border-[#06B6D4]/45 bg-[#101624]"
-                : "border-[#10B981]/40 bg-[#101624]"
+                ? "border-primary/40 bg-card"
+                : "border-[var(--status-ok)]/40 bg-card"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 {isRunning || isQueued ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#06B6D4]" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
                 ) : isFailed ? (
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--status-danger-text)]" />
                 ) : (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--status-ok-text)]" />
                 )}
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-mono text-[#64748B]">Job #{job.id}</span>
-                    <span className="font-semibold text-[#F8FAFC] truncate">{context}</span>
-                    <span className="font-mono text-[10px] text-[#64748B]">
+                    <span className="font-mono text-muted-foreground">Job #{job.id}</span>
+                    <span className="font-semibold text-foreground truncate">{context}</span>
+                    <span className="font-mono text-[10px] text-muted-foreground">
                       ({job.job_type})
                     </span>
                     <Badge
                       variant="outline"
                       className={`font-mono text-[10px] uppercase ${
                         isFailed
-                          ? "border-[#EF4444]/50 text-[#FCA5A5]"
+                          ? "border-[var(--status-danger)]/40 bg-card/80 text-[var(--status-danger-text)]"
                           : isRunning
-                          ? "border-[#06B6D4]/50 text-[#67E8F9]"
+                          ? "border-primary/40 bg-[var(--primary-soft)] text-[var(--primary-soft-text)]"
                           : isQueued
-                          ? "border-[#F59E0B]/50 text-[#FCD34D]"
-                          : "border-[#10B981]/50 text-[#6EE7B7]"
+                          ? "border-[var(--status-warn)]/40 bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]"
+                          : "border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]"
                       }`}
                     >
                       {job.status}
                     </Badge>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-[#E2E8F0]">{stage}</p>
+                  <p className="mt-0.5 truncate text-xs text-foreground/85">{stage}</p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 {startClock && (
-                  <span className="font-mono text-[11px] text-[#94A3B8]">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     Start {startClock}
                   </span>
                 )}
                 {endClock && (
-                  <span className="font-mono text-[11px] text-[#94A3B8]">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     • End {endClock}
                   </span>
                 )}
                 {durationTxt && (
-                  <span className="rounded bg-[#090D16] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#CBD5E1]">
+                  <span className="rounded-md bg-secondary px-2 py-0.5 font-mono text-[11px] tabular-nums text-foreground">
                     {durationTxt}
                   </span>
                 )}
                 {(isRunning || isQueued) && (
-                  <span className="font-mono text-sm font-bold tabular-nums text-[#06B6D4]">
+                  <span className="font-mono text-sm font-bold tabular-nums text-primary">
                     {pct}%
                   </span>
                 )}
@@ -404,7 +424,7 @@ export function LiveJobsBar({
                     variant="outline"
                     disabled={busyJobId === job.id}
                     onClick={() => handleCancel(job.id)}
-                    className="h-7 border-[#334155] bg-[#090D16] px-2 text-[11px] text-[#94A3B8] hover:text-[#FCA5A5]"
+                    className="h-8 border-border bg-card px-2.5 text-[11px] text-muted-foreground hover:text-[var(--status-danger-text)]"
                   >
                     Cancel
                   </Button>
@@ -416,7 +436,7 @@ export function LiveJobsBar({
                     variant="outline"
                     disabled={busyJobId === job.id}
                     onClick={() => handleRetry(job.id)}
-                    className="h-9 border-[#06B6D4]/40 bg-[#090D16] px-2.5 text-[11px] text-[#67E8F9]"
+                    className="h-9 border-primary/40 bg-card px-2.5 text-[11px] text-primary"
                   >
                     <RotateCcw className="mr-1 h-3 w-3" /> Retry
                   </Button>
@@ -428,7 +448,7 @@ export function LiveJobsBar({
                     title="Close job alert"
                     disabled={busyJobId === job.id}
                     onClick={() => void handleDismissJob(job.id)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded border border-[#1E293B] bg-[#090D16] text-[#94A3B8] hover:border-[#EF4444]/50 hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4]"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-[var(--status-danger)]/50 hover:text-[var(--status-danger-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -439,7 +459,7 @@ export function LiveJobsBar({
                     size="sm"
                     variant="outline"
                     onClick={() => setShowRecent((prev) => !prev)}
-                    className="h-7 border-[#1E293B] bg-[#090D16] px-2 text-[11px] text-[#94A3B8]"
+                    className="h-8 border-border bg-card px-2.5 text-[11px] text-muted-foreground"
                   >
                     {showRecent ? "Hide History" : `History (${finishedCount})`}
                   </Button>
@@ -453,10 +473,10 @@ export function LiveJobsBar({
                 aria-valuenow={pct}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#090D16]"
+                className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-secondary"
               >
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#06B6D4] to-[#22D3EE] transition-all duration-300"
+                  className="h-full rounded-full bg-primary transition-all duration-300"
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -464,21 +484,21 @@ export function LiveJobsBar({
 
             {isMultiStage && (isRunning || isQueued || isFailed || isDone) && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {PIPELINE_STEPS.map((st, sIdx) => {
+                {stepDefs.map((st, sIdx) => {
                   const doneStep = isDone || sIdx < activeStepIdx;
                   const activeStep = (isRunning || isQueued) && sIdx === activeStepIdx;
                   const errStep = isFailed && sIdx === activeStepIdx;
                   return (
                     <span
                       key={st.key}
-                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium ${
                         errStep
-                          ? "border border-[#EF4444]/50 bg-[#EF4444]/15 text-[#FCA5A5]"
+                          ? "border border-[var(--status-danger)]/40 bg-card text-[var(--status-danger-text)]"
                           : activeStep
-                          ? "border border-[#06B6D4]/60 bg-[#06B6D4]/20 text-[#67E8F9]"
+                          ? "border border-primary/50 bg-[var(--primary-soft)] text-[var(--primary-soft-text)]"
                           : doneStep
-                          ? "border border-[#10B981]/40 bg-[#10B981]/15 text-[#6EE7B7]"
-                          : "border border-[#1E293B] bg-[#090D16] text-[#64748B]"
+                          ? "border border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]"
+                          : "border border-border bg-secondary text-muted-foreground"
                       }`}
                     >
                       {doneStep ? "✓" : activeStep ? "●" : errStep ? "✕" : "○"} {st.label}
@@ -489,10 +509,10 @@ export function LiveJobsBar({
             )}
 
             {shownLogs.length > 0 && (
-              <div className="mt-2.5 rounded border border-[#1E293B] bg-[#090D16] p-2.5">
-                <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#64748B]">
+              <div className="mt-2.5 rounded-lg border border-border bg-secondary/50 p-2.5">
+                <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
-                    <Terminal className="h-3 w-3 text-[#06B6D4]" /> REALTIME EVENT LOG ({logLines.length})
+                    <Terminal className="h-3 w-3 text-primary" /> REALTIME EVENT LOG ({logLines.length})
                   </span>
                   {logLines.length > 3 && (
                     <button
@@ -500,7 +520,7 @@ export function LiveJobsBar({
                       onClick={() =>
                         setExpandedLogs((prev) => ({ ...prev, [job.id]: !isExpanded }))
                       }
-                      className="inline-flex items-center gap-1 text-[#06B6D4] hover:underline"
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
                       {isExpanded ? (
                         <>
@@ -514,7 +534,7 @@ export function LiveJobsBar({
                     </button>
                   )}
                 </div>
-                <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-[#94A3B8]">
+                <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-foreground/80">
                   {shownLogs.join("\n")}
                 </pre>
               </div>

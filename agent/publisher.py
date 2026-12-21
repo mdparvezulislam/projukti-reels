@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -142,6 +143,7 @@ def _publish_youtube_live(
     description: str,
     tags: list[str],
     thumb_path: Path | None = None,
+    progress_cb: Callable[[int, str], None] | None = None,
 ) -> tuple[str, str]:
     secrets_path = resolve_youtube_secrets_path()
     refresh_token = get_runtime_setting("YOUTUBE_REFRESH_TOKEN", settings.youtube_refresh_token)
@@ -180,14 +182,21 @@ def _publish_youtube_live(
     }
 
     video_bytes = mp4_path.read_bytes()
-    with httpx.Client(timeout=180.0) as client:
+    total_size = len(video_bytes)
+    chunk_size = 4 * 1024 * 1024  # 4 MiB chunks prevent broadband write timeouts
+    http_timeout = httpx.Timeout(connect=25.0, read=120.0, write=120.0, pool=25.0)
+
+    if progress_cb:
+        progress_cb(18, "Initializing YouTube Shorts resumable upload session")
+
+    with httpx.Client(timeout=http_timeout, http2=False) as client:
         init_resp = client.post(
             "https://www.googleapis.com/upload/youtube/v3/videos",
             params={"uploadType": "resumable", "part": "snippet,status"},
             headers={
                 "Authorization": f"Bearer {creds.token}",
                 "Content-Type": "application/json; charset=UTF-8",
-                "X-Upload-Content-Length": str(len(video_bytes)),
+                "X-Upload-Content-Length": str(total_size),
                 "X-Upload-Content-Type": "video/mp4",
             },
             json=metadata,
@@ -195,13 +204,42 @@ def _publish_youtube_live(
         init_resp.raise_for_status()
         upload_url = init_resp.headers["Location"]
 
-        up_resp = client.put(
-            upload_url,
-            headers={"Content-Type": "video/mp4"},
-            content=video_bytes,
-        )
-        up_resp.raise_for_status()
-        vid = up_resp.json()["id"]
+        vid = ""
+        offset = 0
+        while offset < total_size:
+            end = min(total_size, offset + chunk_size)
+            chunk = video_bytes[offset:end]
+            headers = {
+                "Content-Type": "video/mp4",
+                "Content-Length": str(len(chunk)),
+                "Content-Range": f"bytes {offset}-{end - 1}/{total_size}",
+            }
+            resp: httpx.Response | None = None
+            for attempt in range(3):
+                try:
+                    resp = client.put(upload_url, headers=headers, content=chunk)
+                    if resp.status_code in {200, 201, 308} or resp.status_code < 500:
+                        break
+                except (httpx.TimeoutException, httpx.TransportError):
+                    if attempt == 2:
+                        raise
+            assert resp is not None
+            if resp.status_code in {200, 201}:
+                vid = str(resp.json()["id"])
+                break
+            if resp.status_code == 308:
+                offset = end
+                if progress_cb:
+                    pct = 22 + int((offset / max(1, total_size)) * 63)
+                    progress_cb(pct, f"Uploading YouTube Shorts ({int((offset / max(1, total_size)) * 100)}%)")
+                continue
+            resp.raise_for_status()
+
+        if not vid:
+            raise RuntimeError("YouTube resumable upload finished without returning a video ID.")
+
+        if progress_cb:
+            progress_cb(90, "Uploading YouTube Shorts cover thumbnail")
         if thumb_path and thumb_path.exists():
             try:
                 thumb_mime = "image/png" if thumb_path.suffix.lower() == ".png" else "image/jpeg"
@@ -225,6 +263,7 @@ def _publish_facebook_live(
     page_id: str | None = None,
     access_token: str | None = None,
     thumb_path: Path | None = None,
+    progress_cb: Callable[[int, str], None] | None = None,
 ) -> tuple[str, str]:
     eff_page_id = (page_id or get_runtime_setting("META_PAGE_ID", settings.meta_page_id)).strip()
     eff_token = (
@@ -238,8 +277,12 @@ def _publish_facebook_live(
 
     base = f"https://graph.facebook.com/{version}/{eff_page_id}/video_reels"
     video_bytes = mp4_path.read_bytes()
+    http_timeout = httpx.Timeout(connect=25.0, read=120.0, write=120.0, pool=25.0)
 
-    with httpx.Client(timeout=180.0) as client:
+    if progress_cb:
+        progress_cb(20, "Initializing Meta Graph Reels upload session")
+
+    with httpx.Client(timeout=http_timeout, http2=False) as client:
         start_resp = client.post(
             base,
             data={"upload_phase": "start", "access_token": eff_token},
@@ -253,6 +296,10 @@ def _publish_facebook_live(
         start_data = start_resp.json()
         video_id = str(start_data["video_id"])
         upload_url = str(start_data["upload_url"])
+
+        if progress_cb:
+            mb = len(video_bytes) / (1024 * 1024)
+            progress_cb(45, f"Streaming {mb:.1f} MB Reel binary to Facebook")
 
         up_resp = client.post(
             upload_url,
@@ -268,6 +315,8 @@ def _publish_facebook_live(
             raise RuntimeError(f"Facebook Reels binary upload failed ({up_resp.status_code}): {up_resp.text[:240]}")
 
         import time as _time
+        if progress_cb:
+            progress_cb(75, "Finalizing Facebook Reel & publishing live")
         _time.sleep(1.5)
 
         fin_resp = client.post(
@@ -389,8 +438,11 @@ def publish_render(
     first_comment: str | None = None,
     spin_captions: bool = True,
     create_group_shares: bool = True,
+    progress_cb: Callable[[int, str], None] | None = None,
 ) -> list[dict[str, Any]]:
     """Publish or schedule a QC-passed render to YouTube Shorts and/or multiple Facebook Pages."""
+    if progress_cb:
+        progress_cb(10, "Preparing QC-passed MP4 & captions")
     render = sqlite_store.query_one("SELECT * FROM renders WHERE id = ?", (render_id,))
     if not render:
         raise ValueError(f"Render {render_id} not found")
@@ -542,9 +594,18 @@ def publish_render(
             continue
 
         try:
+            total_t = max(1, len(targets))
+            base_pct = int((idx / total_t) * 80) + 10
+            span_pct = max(10, int(80 / total_t))
+
+            def _sub_cb(sub_pct: int, msg: str, _base=base_pct, _span=span_pct, _name=target["name"]):
+                if progress_cb:
+                    mapped = min(94, _base + int((sub_pct / 100.0) * _span))
+                    progress_cb(mapped, f"[{_name}] {msg}")
+
             if platform == "youtube":
                 post_id, post_url = _publish_youtube_live(
-                    mp4_path, title, desc, tags, thumb_path=thumb_path
+                    mp4_path, title, desc, tags, thumb_path=thumb_path, progress_cb=_sub_cb
                 )
                 cmt_id, cmt_status = "", ""
             else:
@@ -558,10 +619,13 @@ def publish_render(
                     page_id=target.get("page_id"),
                     access_token=eff_token,
                     thumb_path=thumb_path,
+                    progress_cb=_sub_cb,
                 )
                 latest_fb_url = latest_fb_url or post_url
                 cmt_id, cmt_status = "", ""
                 if auto_cmt and eff_token:
+                    if progress_cb:
+                        progress_cb(min(96, base_pct + span_pct), f"[{target['name']}] Posting first comment")
                     try:
                         cmt_id = _post_facebook_first_comment(post_id, auto_cmt, eff_token)
                         cmt_status = "posted"

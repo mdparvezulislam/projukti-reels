@@ -47,6 +47,7 @@ _ALL_JOB_TYPES: tuple[str, ...] = (
     "run_qc",
     "fix_rerender",
     "publish_due",
+    "publish_reel",
     "ingest_video_link",
     "ingest_uploaded_video",
     "generate_from_ingest",
@@ -67,6 +68,7 @@ class PipelineWorker:
     # no Playwright/FFmpeg/Whisper/Ollama heavy-load stages.
     LIGHT_JOB_TYPES: tuple[str, ...] = (
         "publish_due",
+        "publish_reel",
         "autopilot_run",
         "run_qc",
         "scrape_and_rank",
@@ -326,6 +328,35 @@ class PipelineWorker:
             f"QC {qc_res['status']} ({qc_res['qc_score']}) • Render #{r_res['render_id']}",
             f"QC finished: {qc_res['status']} ({qc_res['qc_score']})",
         )
+        auto_pub = get_runtime_setting("AUTO_PUBLISH_AFTER_QC", "false").strip().lower() in {
+            "1", "true", "yes", "on"
+        }
+        if auto_pub and qc_res.get("qc_passed") and not os.environ.get("PYTEST_CURRENT_TEST"):
+            raw_defs = sqlite_store.get_setting("DEFAULT_PUBLISH_DEST_IDS", "[]")
+            try:
+                dest_ids = [int(x) for x in json.loads(raw_defs or "[]")]
+            except Exception:
+                dest_ids = []
+            if not dest_ids:
+                dest_rows = sqlite_store.query_all(
+                    "SELECT id FROM destinations WHERE enabled = 1 AND dest_type IN ('facebook_page', 'youtube_channel')"
+                )
+                dest_ids = [int(d["id"]) for d in dest_rows]
+            if dest_ids:
+                pub_job_id = sqlite_store.create_job(
+                    "publish_reel",
+                    {
+                        "render_id": int(r_res["render_id"]),
+                        "destination_ids": dest_ids,
+                        "mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
+                        "spin_captions": True,
+                        "create_group_shares": True,
+                    },
+                )
+                sqlite_store.append_job_log(
+                    job_id,
+                    f"Auto-Publish enabled → queued Publish Job #{pub_job_id} for {len(dest_ids)} destination(s)",
+                )
         return {"render": r_res, "qc": qc_res}
 
     def _execute_job(self, job: dict[str, Any]) -> None:
@@ -497,8 +528,48 @@ class PipelineWorker:
                     platforms=[payload["platform"]],
                     destination_ids=[int(dest_id)] if dest_id else None,
                     mode=mode,
+                    progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
                 )
                 sqlite_store.append_job_log(job_id, f"Scheduled publish complete: {json.dumps(res)}")
+
+            elif jtype == "publish_reel":
+                res = publish_render(
+                    render_id=int(payload["render_id"]),
+                    platforms=payload.get("platforms") or None,
+                    destination_ids=payload.get("destination_ids") or None,
+                    mode=payload.get("mode"),
+                    scheduled_for=payload.get("scheduled_for"),
+                    title_override=payload.get("title_override"),
+                    description_override=payload.get("description_override"),
+                    first_comment=payload.get("first_comment"),
+                    spin_captions=bool(payload.get("spin_captions", True)),
+                    create_group_shares=bool(payload.get("create_group_shares", True)),
+                    progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
+                )
+                ok_items = [x for x in res if x.get("status") not in {"failed", "skipped_quota"}]
+                fail_items = [x for x in res if x.get("status") in {"failed", "skipped_quota"}]
+                for item in ok_items:
+                    sqlite_store.append_job_log(
+                        job_id,
+                        f"Published -> {item.get('destination_name') or item.get('platform')}: {item.get('url') or item.get('status')}",
+                    )
+                for item in fail_items:
+                    sqlite_store.append_job_log(
+                        job_id,
+                        f"ERROR [{item.get('destination_name') or item.get('platform')}]: {item.get('error') or item.get('status')}",
+                    )
+                if not ok_items and fail_items:
+                    err_summary = " | ".join(
+                        f"{x.get('destination_name') or x.get('platform')}: {x.get('error') or x.get('status')}"
+                        for x in fail_items
+                    )
+                    raise RuntimeError(err_summary[:240])
+                top_url = next((str(x.get("url") or "") for x in ok_items if str(x.get("url") or "").startswith("http")), "")
+                sqlite_store.set_job_progress(
+                    job_id,
+                    100,
+                    f"Published to {len(ok_items)} target(s)" + (f" • {top_url}" if top_url else ""),
+                )
 
             elif jtype == "ingest_video_link":
                 ingest = ingest_video_link(

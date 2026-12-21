@@ -440,12 +440,12 @@ export default function CommercePage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
             Commerce
           </h1>
-          <p className="text-xs text-[#94A3B8]">
+          <p className="text-xs text-muted-foreground">
             Products, social destinations &amp; automated daily schedule
           </p>
         </div>
@@ -455,7 +455,7 @@ export default function CommercePage() {
           variant="outline"
           disabled={busy !== null}
           onClick={handleSetupShop}
-          className="min-h-[40px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs font-medium text-[#22D3EE] hover:bg-[#06B6D4]/20"
+          className="min-h-[40px] border-primary/40 bg-[var(--primary-soft)] text-xs font-medium text-primary hover:bg-[var(--primary-soft)]"
         >
           <ShoppingBag className="mr-1.5 h-3.5 w-3.5" />
           Setup Shop Defaults
@@ -463,18 +463,18 @@ export default function CommercePage() {
       </div>
 
       {notice && (
-        <div role="status" className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-sm text-[#34D399]">
+        <div role="status" className="rounded-md border border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] px-4 py-2.5 text-sm text-[var(--status-ok-text)]">
           {notice}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-sm text-[#FCA5A5]">
+        <div role="alert" className="rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm text-[var(--status-danger-text)]">
           {error}
         </div>
       )}
 
       <Tabs defaultValue="products" className="space-y-4">
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 border border-[#1E293B] bg-[#101624] p-1 sm:w-fit">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 border border-border bg-card p-1 sm:w-fit">
           <TabsTrigger value="products">Products ({products.length})</TabsTrigger>
           <TabsTrigger value="destinations">Pages &amp; Groups ({destinations.length})</TabsTrigger>
           <TabsTrigger value="autopilot">Daily Auto-Pilot ({rules.length})</TabsTrigger>
@@ -483,13 +483,13 @@ export default function CommercePage() {
         <TabsContent value="products" className="space-y-5">
           <form
             onSubmit={handleCreateProduct}
-            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            className="space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5"
           >
-            <div className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
-              <ShoppingBag className="h-4 w-4 text-[#06B6D4]" />
+            <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <ShoppingBag className="h-4 w-4 text-primary" />
               Add E-Commerce Product Offer
             </div>
-            <div className="flex flex-col gap-2 rounded border border-[#1E293B] bg-[#090D16] p-3 sm:flex-row sm:items-end">
+            <div className="flex flex-col gap-2 rounded border border-border bg-background p-3 sm:flex-row sm:items-end">
               <div className="flex-1 space-y-1">
                 <Label htmlFor="prod-import-url">Auto-Fill from Store or Product URL (Optional)</Label>
                 <Input
@@ -497,7 +497,7 @@ export default function CommercePage() {
                   placeholder={shopUrlHint ? `${shopUrlHint} or product URL` : "https://yourstore.example/ or product URL"}
                   value={pImportUrl}
                   onChange={(e) => setPImportUrl(e.target.value)}
-                  className="h-10 bg-[#101624] border-[#1E293B]"
+                  className="h-10 bg-card border-border"
                 />
               </div>
               <Button
@@ -505,7 +505,7 @@ export default function CommercePage() {
                 variant="outline"
                 disabled={busy !== null || !pImportUrl.trim()}
                 onClick={handleImportProductUrl}
-                className="h-10 border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE]"
+                className="h-10 border-primary/40 bg-[var(--primary-soft)] text-xs text-primary"
               >
                 {busy === "import-url" ? "Fetching…" : "Fetch Store Info"}
               </Button>
@@ -519,7 +519,7 @@ export default function CommercePage() {
                   placeholder="e.g., Mini Portable Blender Pro"
                   value={pName}
                   onChange={(e) => setPName(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
               <div className="space-y-1.5">
@@ -529,7 +529,7 @@ export default function CommercePage() {
                   placeholder="e.g., Projukti Mart"
                   value={pBrand}
                   onChange={(e) => setPBrand(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
               <div className="space-y-1.5">
@@ -538,7 +538,7 @@ export default function CommercePage() {
                   id="prod-cat"
                   value={pCategory}
                   onChange={(e) => setPCategory(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
             </div>
@@ -551,7 +551,7 @@ export default function CommercePage() {
                   placeholder="1490"
                   value={pRegPrice}
                   onChange={(e) => setPRegPrice(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
+                  className="h-11 bg-background border-border font-mono tabular-nums"
                 />
               </div>
               <div className="space-y-1.5">
@@ -561,7 +561,7 @@ export default function CommercePage() {
                   placeholder="890"
                   value={pOfferPrice}
                   onChange={(e) => setPOfferPrice(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
+                  className="h-11 bg-background border-border font-mono tabular-nums"
                 />
               </div>
               <div className="space-y-1.5">
@@ -571,7 +571,7 @@ export default function CommercePage() {
                   placeholder="DAM"
                   value={pKeyword}
                   onChange={(e) => setPKeyword(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono"
+                  className="h-11 bg-background border-border font-mono"
                 />
               </div>
               <div className="space-y-1.5">
@@ -581,7 +581,7 @@ export default function CommercePage() {
                   type="file"
                   accept="image/*"
                   onChange={(e) => setPFile(e.target.files?.[0] || null)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] pt-2 text-xs"
+                  className="h-11 bg-background border-border pt-2 text-xs"
                 />
               </div>
             </div>
@@ -595,7 +595,7 @@ export default function CommercePage() {
                   placeholder={"USB Type-C Rechargeable\n6 Stainless Blades\nCash on Delivery All Bangladesh"}
                   value={pBenefits}
                   onChange={(e) => setPBenefits(e.target.value)}
-                  className="bg-[#090D16] border-[#1E293B]"
+                  className="bg-background border-border"
                 />
               </div>
               <div className="space-y-1.5">
@@ -605,7 +605,7 @@ export default function CommercePage() {
                   placeholder="https://m.me/yourpage or https://wa.me/8801..."
                   value={pOrderUrl}
                   onChange={(e) => setPOrderUrl(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
             </div>
@@ -613,7 +613,7 @@ export default function CommercePage() {
             <Button
               type="submit"
               disabled={busy !== null}
-              className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               <Plus className="mr-2 h-4 w-4" />
               Save Product Offer
@@ -624,25 +624,25 @@ export default function CommercePage() {
             {products.map((p) => (
               <div
                 key={p.id}
-                className="flex items-start justify-between gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4"
+                className="flex items-start justify-between gap-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[#F8FAFC]">{p.name}</span>
+                    <span className="font-semibold text-foreground">{p.name}</span>
                     {p.offer_price && (
-                      <Badge variant="outline" className="border-[#10B981]/40 font-mono text-[#10B981]">
+                      <Badge variant="outline" className="border-[var(--status-ok)]/40 font-mono text-[var(--status-ok-text)]">
                         {p.offer_price} {p.currency}
                       </Badge>
                     )}
-                    <Badge variant="outline" className="border-[#334155] font-mono text-[11px] text-[#06B6D4]">
+                    <Badge variant="outline" className="border-[var(--border-strong)] font-mono text-[11px] text-primary">
                       CTA: {p.cta_keyword}
                     </Badge>
                   </div>
-                  <div className="text-xs text-[#94A3B8]">
+                  <div className="text-xs text-muted-foreground">
                     {p.benefits?.join(" • ") || p.category}
                   </div>
                   {p.order_url && (
-                    <div className="font-mono text-[11px] text-[#64748B] truncate max-w-sm">
+                    <div className="font-mono text-[11px] text-muted-foreground truncate max-w-sm">
                       {p.order_url}
                     </div>
                   )}
@@ -652,7 +652,7 @@ export default function CommercePage() {
                   variant="outline"
                   onClick={() => handleDeleteProduct(p.id)}
                   aria-label={`Delete product ${p.id}`}
-                  className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-[#FCA5A5]"
+                  className="min-h-[44px] border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-3 text-[var(--status-danger-text)]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -662,23 +662,23 @@ export default function CommercePage() {
         </TabsContent>
 
         <TabsContent value="destinations" className="space-y-5">
-          <div className="rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-3 text-xs text-[#FDE68A]">
+          <div className="rounded-md border border-[var(--status-warn)]/40 bg-[var(--status-warn-bg)] px-4 py-3 text-xs text-[var(--status-warn-text)]">
             <strong>Meta Graph API v27.0 Note:</strong> Direct auto-publishing works for <strong>Facebook Pages</strong> (up to 30 Reels/day per Page) + auto First-Comment links. Meta permanently removed the Groups API in 2024, so <strong>Facebook Groups</strong> added here automatically receive unique anti-spam spun captions in the <strong>Group Share Kit Queue</strong> on the Publish page.
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="space-y-3 rounded-md border border-[#1E293B] bg-[#101624] p-5">
-              <div className="text-base font-semibold text-[#F8FAFC]">
+            <div className="space-y-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5">
+              <div className="text-base font-semibold text-foreground">
                 YouTube Shorts — 1-Click Localhost OAuth
               </div>
-              <p className="text-xs text-[#94A3B8]">
-                Connects your Google Channel using <code className="text-[#CBD5E1]">client_secret.json</code> (configured in Settings) and saves a persistent Refresh Token + Channel destination automatically.
+              <p className="text-xs text-muted-foreground">
+                Connects your Google Channel using <code className="text-foreground/85">client_secret.json</code> (configured in Settings) and saves a persistent Refresh Token + Channel destination automatically.
               </p>
               <Button
                 type="button"
                 onClick={handleConnectYouTube}
                 disabled={busy === "yt-oauth"}
-                className="min-h-[44px] bg-[#06B6D4] text-[#090D16] font-semibold hover:bg-[#22D3EE]"
+                className="min-h-[44px] bg-primary text-primary-foreground font-semibold hover:bg-[var(--primary-hover)]"
               >
                 {busy === "yt-oauth" ? "Opening Google OAuth..." : "Connect YouTube (1-Click OAuth)"}
               </Button>
@@ -686,12 +686,12 @@ export default function CommercePage() {
 
             <form
               onSubmit={handleExchangeFacebook}
-              className="space-y-3 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+              className="space-y-3 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5"
             >
-              <div className="text-base font-semibold text-[#F8FAFC]">
+              <div className="text-base font-semibold text-foreground">
                 Facebook Pages — Never-Expiring Token Exchange
               </div>
-              <p className="text-xs text-[#94A3B8]">
+              <p className="text-xs text-muted-foreground">
                 Paste your Meta App ID, App Secret &amp; short-lived User Token (or leave App ID/Secret blank for a Business System User Token) to auto-connect all your Pages.
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -699,14 +699,14 @@ export default function CommercePage() {
                   placeholder="Meta App ID (optional for System User)"
                   value={fbAppId}
                   onChange={(e) => setFbAppId(e.target.value)}
-                  className="h-10 bg-[#090D16] border-[#1E293B] text-xs"
+                  className="h-10 bg-background border-border text-xs"
                 />
                 <Input
                   type="password"
                   placeholder="Meta App Secret"
                   value={fbAppSecret}
                   onChange={(e) => setFbAppSecret(e.target.value)}
-                  className="h-10 bg-[#090D16] border-[#1E293B] text-xs"
+                  className="h-10 bg-background border-border text-xs"
                 />
               </div>
               <div className="flex gap-2">
@@ -716,12 +716,12 @@ export default function CommercePage() {
                   placeholder="Paste User Token / System User Token..."
                   value={fbShortToken}
                   onChange={(e) => setFbShortToken(e.target.value)}
-                  className="h-10 bg-[#090D16] border-[#1E293B] text-xs"
+                  className="h-10 bg-background border-border text-xs"
                 />
                 <Button
                   type="submit"
                   disabled={busy === "fb-exchange"}
-                  className="min-h-[40px] shrink-0 bg-[#06B6D4] text-[#090D16] font-semibold hover:bg-[#22D3EE]"
+                  className="min-h-[40px] shrink-0 bg-primary text-primary-foreground font-semibold hover:bg-[var(--primary-hover)]"
                 >
                   {busy === "fb-exchange" ? "Connecting..." : "Connect Pages"}
                 </Button>
@@ -731,10 +731,10 @@ export default function CommercePage() {
 
           <form
             onSubmit={handleCreateDestination}
-            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            className="space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5"
           >
-            <div className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
-              <Globe className="h-4 w-4 text-[#06B6D4]" />
+            <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <Globe className="h-4 w-4 text-primary" />
               Add Facebook Page or Group Target
             </div>
 
@@ -749,7 +749,7 @@ export default function CommercePage() {
                       e.target.value as "facebook_page" | "facebook_group" | "youtube_channel"
                     )
                   }
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="facebook_page">Facebook Page (Direct API Reels)</option>
                   <option value="facebook_group">Facebook Group (Share Kit Queue)</option>
@@ -765,7 +765,7 @@ export default function CommercePage() {
                   placeholder="e.g., Gadget BD Store / BD Gadget Deals Group"
                   value={dName}
                   onChange={(e) => setDName(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
 
@@ -776,13 +776,13 @@ export default function CommercePage() {
                     id="dest-niche"
                     value={dNiche}
                     onChange={(e) => setDNiche(e.target.value)}
-                    className="h-11 bg-[#090D16] border-[#1E293B]"
+                    className="h-11 bg-background border-border"
                   />
                   <select
                     aria-label="Destination language"
                     value={dLang}
                     onChange={(e) => setDLang(e.target.value === "en" ? "en" : "bn")}
-                    className="h-11 rounded-md border border-[#1E293B] bg-[#090D16] px-2 text-sm text-[#F8FAFC]"
+                    className="h-11 rounded-md border border-border bg-background px-2 text-sm text-foreground"
                   >
                     <option value="bn">BN</option>
                     <option value="en">EN</option>
@@ -801,7 +801,7 @@ export default function CommercePage() {
                   placeholder={dType === "facebook_page" ? "10459..." : "Optional ID"}
                   value={dExternalId}
                   onChange={(e) => setDExternalId(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono"
+                  className="h-11 bg-background border-border font-mono"
                 />
               </div>
 
@@ -812,7 +812,7 @@ export default function CommercePage() {
                   placeholder="https://www.facebook.com/groups/..."
                   value={dUrl}
                   onChange={(e) => setDUrl(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
 
@@ -825,7 +825,7 @@ export default function CommercePage() {
                   max={30}
                   value={dLimit}
                   onChange={(e) => setDLimit(Number(e.target.value))}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
+                  className="h-11 bg-background border-border font-mono tabular-nums"
                 />
               </div>
             </div>
@@ -839,7 +839,7 @@ export default function CommercePage() {
                   placeholder="EAAG..."
                   value={dToken}
                   onChange={(e) => setDToken(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono"
+                  className="h-11 bg-background border-border font-mono"
                 />
               </div>
             )}
@@ -851,7 +851,7 @@ export default function CommercePage() {
                   id="dest-tags"
                   value={dHashtags}
                   onChange={(e) => setDHashtags(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
               <div className="space-y-1.5">
@@ -861,7 +861,7 @@ export default function CommercePage() {
                   placeholder="Inbox করুন অথবা কমেন্টে DAM লিখুন!"
                   value={dCta}
                   onChange={(e) => setDCta(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
             </div>
@@ -869,16 +869,16 @@ export default function CommercePage() {
             <Button
               type="submit"
               disabled={busy !== null}
-              className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+              className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               <Plus className="mr-2 h-4 w-4" />
               Add Destination
             </Button>
           </form>
 
-          <div className="divide-y divide-[#1E293B] rounded-md border border-[#1E293B] bg-[#101624]">
+          <div className="divide-y divide-border rounded-xl shadow-xs-xl shadow-xs border border-border bg-card">
             {destinations.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#94A3B8]">
+              <div className="p-8 text-center text-sm text-muted-foreground">
                 No destinations configured yet. Add your Facebook Pages and Groups above.
               </div>
             ) : (
@@ -889,15 +889,15 @@ export default function CommercePage() {
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="border-[#334155] font-mono text-[11px] uppercase text-[#06B6D4]">
+                      <Badge variant="outline" className="border-[var(--border-strong)] font-mono text-[11px] uppercase text-primary">
                         {d.dest_type.replace("_", " ")}
                       </Badge>
-                      <span className="font-semibold text-[#F8FAFC]">{d.name}</span>
-                      <span className="font-mono text-xs text-[#94A3B8]">
+                      <span className="font-semibold text-foreground">{d.name}</span>
+                      <span className="font-mono text-xs text-muted-foreground">
                         Cap {d.daily_limit}/day
                       </span>
                     </div>
-                    <div className="font-mono text-xs text-[#64748B]">
+                    <div className="font-mono text-xs text-muted-foreground">
                       {d.external_id || d.url || "No ID/URL"} {d.has_token ? "• Token Saved" : ""}
                     </div>
                   </div>
@@ -907,9 +907,9 @@ export default function CommercePage() {
                       type="button"
                       variant="outline"
                       onClick={() => handleTestDestination(d.id)}
-                      className="min-h-[44px] border-[#334155] bg-[#161F33] text-xs text-[#F8FAFC]"
+                      className="min-h-[44px] border-[var(--border-strong)] bg-secondary text-xs text-foreground"
                     >
-                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-[#10B981]" />
+                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-[var(--status-ok-text)]" />
                       Verify
                     </Button>
                     <Button
@@ -917,7 +917,7 @@ export default function CommercePage() {
                       variant="outline"
                       onClick={() => handleDeleteDestination(d.id)}
                       aria-label={`Delete destination ${d.id}`}
-                      className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-[#FCA5A5]"
+                      className="min-h-[44px] border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-3 text-[var(--status-danger-text)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -929,12 +929,12 @@ export default function CommercePage() {
         </TabsContent>
 
         <TabsContent value="autopilot" className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#06B6D4]/40 bg-[#06B6D4]/10 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-primary/40 bg-[var(--primary-soft)] p-5">
             <div className="space-y-1">
-              <div className="text-base font-semibold text-[#F8FAFC]">
+              <div className="text-base font-semibold text-foreground">
                 Daily 5x Auto-Generate + Auto-Post (Facebook &amp; YouTube)
               </div>
-              <p className="text-xs text-[#CBD5E1]">
+              <p className="text-xs text-foreground/85">
                 Automatically generates up to 5 Reels/day (every 4.5h) and posts across all enabled Facebook Pages &amp; YouTube Channels at 09:30, 13:00, 16:30, 19:30, and 22:00 (with 15m jitter).
               </p>
             </div>
@@ -942,7 +942,7 @@ export default function CommercePage() {
               type="button"
               onClick={handleSetupDaily5}
               disabled={busy === "setup-daily-5"}
-              className="min-h-[44px] bg-[#06B6D4] text-[#090D16] font-semibold hover:bg-[#22D3EE]"
+              className="min-h-[44px] bg-primary text-primary-foreground font-semibold hover:bg-[var(--primary-hover)]"
             >
               {busy === "setup-daily-5" ? "Activating..." : "Enable Daily 5x Automation"}
             </Button>
@@ -950,10 +950,10 @@ export default function CommercePage() {
 
           <form
             onSubmit={handleCreateRule}
-            className="space-y-4 rounded-md border border-[#1E293B] bg-[#101624] p-5"
+            className="space-y-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-5"
           >
-            <div className="flex items-center gap-2 text-base font-semibold text-[#F8FAFC]">
-              <Clock className="h-4 w-4 text-[#06B6D4]" />
+            <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <Clock className="h-4 w-4 text-primary" />
               Daily All-Time Auto-Pilot Schedule
             </div>
 
@@ -965,7 +965,7 @@ export default function CommercePage() {
                   required
                   value={rName}
                   onChange={(e) => setRName(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B]"
+                  className="h-11 bg-background border-border"
                 />
               </div>
               <div className="space-y-1.5">
@@ -975,7 +975,7 @@ export default function CommercePage() {
                   required
                   value={rSlots}
                   onChange={(e) => setRSlots(e.target.value)}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono"
+                  className="h-11 bg-background border-border font-mono"
                 />
               </div>
             </div>
@@ -990,7 +990,7 @@ export default function CommercePage() {
                   max={45}
                   value={rJitter}
                   onChange={(e) => setRJitter(Number(e.target.value))}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
+                  className="h-11 bg-background border-border font-mono tabular-nums"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1002,7 +1002,7 @@ export default function CommercePage() {
                   max={30}
                   value={rCooldown}
                   onChange={(e) => setRCooldown(Number(e.target.value))}
-                  className="h-11 bg-[#090D16] border-[#1E293B] font-mono tabular-nums"
+                  className="h-11 bg-background border-border font-mono tabular-nums"
                 />
               </div>
               <div className="space-y-1.5">
@@ -1011,7 +1011,7 @@ export default function CommercePage() {
                   id="rule-lang"
                   value={rLang}
                   onChange={(e) => setRLang(e.target.value as "any" | "bn" | "en")}
-                  className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
+                  className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="any">Any Language</option>
                   <option value="bn">Bangla Only</option>
@@ -1020,12 +1020,12 @@ export default function CommercePage() {
               </div>
             </div>
 
-            <fieldset className="space-y-2 rounded border border-[#1E293B] bg-[#090D16] p-3">
-              <legend className="px-1 text-xs font-medium text-[#94A3B8]">
+            <fieldset className="space-y-2 rounded border border-border bg-background p-3">
+              <legend className="px-1 text-xs font-medium text-muted-foreground">
                 Target Pages / Channels for Auto-Rotation
               </legend>
               {pageDestinations.length === 0 ? (
-                <p className="text-xs text-[#94A3B8]">
+                <p className="text-xs text-muted-foreground">
                   Add at least one Facebook Page or YouTube Channel in the Pages &amp; Groups tab first.
                 </p>
               ) : (
@@ -1044,7 +1044,7 @@ export default function CommercePage() {
                                 : prev.filter((x) => x !== d.id)
                             )
                           }
-                          className="h-4 w-4 accent-[#06B6D4]"
+                          className="h-4 w-4 accent-primary"
                         />
                         {d.name}
                       </label>
@@ -1054,12 +1054,12 @@ export default function CommercePage() {
               )}
             </fieldset>
 
-            <label className="inline-flex min-h-[36px] items-center gap-2 text-sm text-[#CBD5E1] cursor-pointer">
+            <label className="inline-flex min-h-[36px] items-center gap-2 text-sm text-foreground/85 cursor-pointer">
               <input
                 type="checkbox"
                 checked={rFirstComment}
                 onChange={(e) => setRFirstComment(e.target.checked)}
-                className="h-4 w-4 accent-[#06B6D4]"
+                className="h-4 w-4 accent-primary"
               />
               Auto-Post Product Link &amp; Price in First Comment (keeps captions link-free for higher reach)
             </label>
@@ -1068,7 +1068,7 @@ export default function CommercePage() {
               <Button
                 type="submit"
                 disabled={busy !== null}
-                className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Save Auto-Pilot Rule
@@ -1076,7 +1076,7 @@ export default function CommercePage() {
             </div>
           </form>
 
-          <div className="divide-y divide-[#1E293B] rounded-md border border-[#1E293B] bg-[#101624]">
+          <div className="divide-y divide-border rounded-xl shadow-xs-xl shadow-xs border border-border bg-card">
             {rules.map((r) => (
               <div
                 key={r.id}
@@ -1084,17 +1084,17 @@ export default function CommercePage() {
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[#F8FAFC]">{r.name}</span>
+                    <span className="font-semibold text-foreground">{r.name}</span>
                     <Badge
                       variant="outline"
                       className={`font-mono text-[11px] uppercase ${
-                        r.enabled ? "border-[#10B981]/40 text-[#10B981]" : "border-[#64748B]/40 text-[#94A3B8]"
+                        r.enabled ? "border-[var(--status-ok)]/40 text-[var(--status-ok-text)]" : "border-border text-muted-foreground"
                       }`}
                     >
                       {r.enabled ? "ACTIVE" : "PAUSED"}
                     </Badge>
                   </div>
-                  <div className="font-mono text-xs text-[#94A3B8]">
+                  <div className="font-mono text-xs text-muted-foreground">
                     Slots: {r.slots_csv} (±{r.jitter_minutes}m) • {r.destination_ids.length} Page(s) • Cooldown {r.cooldown_days}d
                   </div>
                 </div>
@@ -1103,7 +1103,7 @@ export default function CommercePage() {
                     type="button"
                     variant="outline"
                     onClick={() => handleRunRuleNow(r.id)}
-                    className="min-h-[44px] border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#22D3EE]"
+                    className="min-h-[44px] border-primary/40 bg-[var(--primary-soft)] text-xs text-primary"
                   >
                     <Play className="mr-1.5 h-3.5 w-3.5" />
                     Run Slot Now
@@ -1112,7 +1112,7 @@ export default function CommercePage() {
                     type="button"
                     variant="outline"
                     onClick={() => handleToggleRule(r.id, !r.enabled)}
-                    className="min-h-[44px] border-[#334155] bg-[#161F33] text-xs text-[#F8FAFC]"
+                    className="min-h-[44px] border-[var(--border-strong)] bg-secondary text-xs text-foreground"
                   >
                     {r.enabled ? "Pause" : "Resume"}
                   </Button>
@@ -1121,7 +1121,7 @@ export default function CommercePage() {
                     variant="outline"
                     onClick={() => handleDeleteRule(r.id)}
                     aria-label={`Delete autopilot rule ${r.id}`}
-                    className="min-h-[44px] border-[#EF4444]/40 bg-[#EF4444]/10 px-3 text-[#FCA5A5]"
+                    className="min-h-[44px] border-[var(--status-danger)]/40 bg-[var(--status-danger-bg)] px-3 text-[var(--status-danger-text)]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
