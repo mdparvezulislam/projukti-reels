@@ -277,6 +277,7 @@ def _publish_facebook_live(
                 "upload_phase": "finish",
                 "video_id": video_id,
                 "video_state": "PUBLISHED",
+                "privacy": json.dumps({"value": "EVERYONE"}),
                 "description": description[:2000],
                 "access_token": eff_token,
             },
