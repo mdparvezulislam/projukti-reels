@@ -776,7 +776,7 @@ def api_ingest_video_link(req: VideoLinkIngestRequest) -> dict[str, Any]:
 async def api_upload_video_ingest(
     file: Annotated[UploadFile, File(...)],
     title: Annotated[str, Form()] = "",
-    use_mlx_whisper: Annotated[bool, Form()] = True,
+    use_mlx_whisper: Annotated[bool, Form()] = False,
     product_id: Annotated[int | None, Form()] = None,
     sync: Annotated[bool, Form()] = False,
 ) -> dict[str, Any]:
@@ -1139,7 +1139,40 @@ def test_destination_token(dest_id: int) -> dict[str, Any]:
     if row["dest_type"] == "facebook_group":
         return {"ok": True, "note": "Group Share Kit destination ready (uses Page-first compliant share queue)."}
     if row["dest_type"] == "youtube_channel":
-        return {"ok": True, "note": "Uses global YouTube OAuth settings."}
+        secrets_path = get_runtime_setting("YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path)
+        refresh_token = get_runtime_setting("YOUTUBE_REFRESH_TOKEN", settings.youtube_refresh_token)
+        if not secrets_path or not refresh_token or not Path(secrets_path).exists():
+            raise HTTPException(
+                status_code=400,
+                detail="YouTube OAuth not connected yet. Click 'Connect YouTube (1-Click OAuth)' first.",
+            )
+        import httpx
+        from google.auth.transport.requests import Request as GoogleAuthRequest
+        from google.oauth2.credentials import Credentials
+
+        try:
+            client_cfg = json.loads(Path(secrets_path).read_text(encoding="utf-8"))
+            sec = client_cfg.get("installed") or client_cfg.get("web") or client_cfg
+            creds = Credentials(
+                token=None,
+                refresh_token=refresh_token,
+                token_uri=sec.get("token_uri", "https://oauth2.googleapis.com/token"),
+                client_id=sec["client_id"],
+                client_secret=sec["client_secret"],
+                scopes=["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"],
+            )
+            creds.refresh(GoogleAuthRequest())
+            with httpx.Client(timeout=12.0) as client:
+                ch = client.get(
+                    "https://www.googleapis.com/youtube/v3/channels",
+                    params={"part": "snippet", "mine": "true"},
+                    headers={"Authorization": f"Bearer {creds.token}"},
+                )
+                ch.raise_for_status()
+                items = ch.json().get("items") or []
+                return {"ok": True, "channel": items[0].get("snippet", {}).get("title") if items else "Connected"}
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"YouTube OAuth check failed: {exc}") from exc
     token = str(row.get("access_token") or "").strip()
     page_id = str(row.get("external_id") or "").strip()
     if not token or not page_id:

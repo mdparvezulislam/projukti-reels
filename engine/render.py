@@ -101,6 +101,10 @@ def _select_bgm_track(visual_style: str = "cinematic_cards") -> Path | None:
     """Pick a background bed: explainer ambient (for explainer_clone) -> Lyria 3.5 -> manifest -> first seeded track."""
     bgm_dir = settings.assets_dir / "bgm"
     manifest = bgm_dir / "manifest.json"
+    if visual_style == "blueprint_workbench":
+        tech_pulse = bgm_dir / "tech_pulse_118.wav"
+        if tech_pulse.exists():
+            return tech_pulse
     if visual_style == "explainer_clone" and manifest.exists():
         try:
             items = json.loads(manifest.read_text(encoding="utf-8"))
@@ -213,7 +217,8 @@ def render_script_video(
         or settings.default_visual_style
     )
     is_explainer = visual_style == "explainer_clone" and not clean_cinema
-    xfade_sec = 0.35 if is_explainer else XFADE_SEC
+    is_blueprint = visual_style == "blueprint_workbench" and not clean_cinema
+    xfade_sec = 0.25 if is_blueprint else (0.35 if is_explainer else XFADE_SEC)
 
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
@@ -543,14 +548,18 @@ def render_script_video(
         )
 
         # Build audio master: voice + sidechain-ducked BGM + subtle transition SFX + loudnorm
-        bgm_track = _select_bgm_track(visual_style=visual_style if is_explainer else "cinematic_cards")
-        sfx_name = "woosh_soft.wav" if is_explainer else "whoosh_transition.wav"
+        bgm_track = _select_bgm_track(
+            visual_style="blueprint_workbench"
+            if is_blueprint
+            else ("explainer_clone" if is_explainer else "cinematic_cards")
+        )
+        sfx_name = "pop_reveal.wav" if is_blueprint else ("woosh_soft.wav" if is_explainer else "whoosh_transition.wav")
         whoosh_sfx = settings.assets_dir / "sfx" / sfx_name
         if not whoosh_sfx.exists():
             whoosh_sfx = settings.assets_dir / "sfx" / "whoosh_transition.wav"
-        bgm_vol = "0.14" if is_explainer else "0.26"
-        sfx_vol = "0.14" if is_explainer else "0.35"
-        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if is_explainer else "loudnorm=I=-14:LRA=11:TP=-1.5"
+        bgm_vol = "0.10" if is_blueprint else ("0.14" if is_explainer else "0.26")
+        sfx_vol = "0.22" if is_blueprint else ("0.14" if is_explainer else "0.35")
+        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_explainer or is_blueprint) else "loudnorm=I=-14:LRA=11:TP=-1.5"
         mixed_audio = work_dir / "audio_master.wav"
 
         audio_cmd = ["ffmpeg", "-y", "-i", str(voice_mix)]
@@ -582,7 +591,7 @@ def render_script_video(
             "chime": (settings.assets_dir / "sfx" / "chime_milestone.wav", "0.15"),
             "woosh": (settings.assets_dir / "sfx" / "woosh_soft.wav", "0.10"),
         }
-        if is_explainer and micro_cue_events:
+        if (is_explainer or is_blueprint) and micro_cue_events:
             for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:12]):
                 sfx_file, s_vol = sfx_bank.get(sfx_k, (None, "0.07"))
                 if sfx_file and sfx_file.exists():
@@ -620,8 +629,8 @@ def render_script_video(
                 use_mlx_whisper=effective_whisper,
                 style_mode="explainer_top" if is_explainer else "classic_bottom",
             )
-            overlay_y = 112 if is_explainer else max(1260, 1920 - margin_v - 210)
-            post_grade = "" if is_explainer else preset["grade"]
+            overlay_y = 112 if is_explainer else (1380 if is_blueprint else max(1260, 1920 - margin_v - 210))
+            post_grade = "" if (is_explainer or is_blueprint) else preset["grade"]
             _run_ffmpeg(
                 [
                     "ffmpeg", "-y",

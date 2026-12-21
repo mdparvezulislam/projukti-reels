@@ -555,47 +555,59 @@ class AIRouter:
                     pass
 
     def gemini_transcribe_audio(self, audio_path: Path, language_hint: str = "bn") -> str:
-        """Transcribe speech via gemini-3.5-transcribe when local mlx-whisper is unavailable."""
-        client = self._get_client("v1", timeout_ms=90_000)
-        model_name = get_model("transcribe")
+        """Transcribe speech via Gemini v1beta transcribe model, falling back to ultra-cheap flash-lite."""
         mime = "audio/wav" if audio_path.suffix.lower() == ".wav" else "audio/mp3"
-        uploaded_name: str | None = None
-        try:
-            size_mb = audio_path.stat().st_size / (1024 * 1024)
-            if size_mb <= 8.0:
-                b64 = base64.b64encode(audio_path.read_bytes()).decode("utf-8")
-                audio_part: dict[str, Any] = {"type": "audio", "mime_type": mime, "data": b64}
-            else:
-                up = self._upload_and_wait(client, audio_path, mime_type=mime)
-                uploaded_name = up.name
-                audio_part = {"type": "audio", "uri": up.uri, "mime_type": mime}
+        raw_bytes = audio_path.read_bytes()
+        size_mb = len(raw_bytes) / (1024 * 1024)
+        prompt_text = (
+            f"Transcribe this audio accurately (language hint: {language_hint}). "
+            "Preserve natural Bangla, Banglish, or English words verbatim."
+        )
 
-            interaction = client.interactions.create(
-                model=model_name,
-                input=[
-                    {
-                        "type": "user_input",
-                        "content": [
-                            audio_part,
-                            {
-                                "type": "text",
-                                "text": (
-                                    f"Transcribe this audio accurately (language hint: {language_hint}). "
-                                    "Preserve natural Bangla, Banglish, or English words verbatim."
-                                ),
-                            },
-                        ],
-                    }
-                ],
-                store=False,
-            )
-            return (interaction.output_text or "").strip()
-        finally:
-            if uploaded_name:
-                try:
-                    client.files.delete(name=uploaded_name)
-                except Exception:
-                    pass
+        candidates: list[tuple[str, str]] = [
+            ("v1beta", get_model("transcribe")),
+            ("v1beta", get_model("fast")),
+        ]
+        last_err: Exception | None = None
+        for api_ver, model_name in candidates:
+            client = self._get_client(api_ver, timeout_ms=90_000)
+            uploaded_name: str | None = None
+            try:
+                if size_mb <= 8.0:
+                    b64 = base64.b64encode(raw_bytes).decode("utf-8")
+                    audio_part: dict[str, Any] = {"type": "audio", "mime_type": mime, "data": b64}
+                else:
+                    up = self._upload_and_wait(client, audio_path, mime_type=mime)
+                    uploaded_name = up.name
+                    audio_part = {"type": "audio", "uri": up.uri, "mime_type": mime}
+
+                interaction = client.interactions.create(
+                    model=model_name,
+                    input=[
+                        {
+                            "type": "user_input",
+                            "content": [
+                                audio_part,
+                                {"type": "text", "text": prompt_text},
+                            ],
+                        }
+                    ],
+                    store=False,
+                )
+                txt = (interaction.output_text or "").strip()
+                if txt:
+                    return txt
+            except Exception as exc:
+                last_err = exc
+            finally:
+                if uploaded_name:
+                    try:
+                        client.files.delete(name=uploaded_name)
+                    except Exception:
+                        pass
+        if last_err:
+            raise last_err
+        return ""
 
     def gemini_generate_video_clip(
         self,

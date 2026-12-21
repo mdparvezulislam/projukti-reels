@@ -168,8 +168,8 @@ def _cinematic_studio_backdrop(
 def _extract_stock_query(prompt: str) -> str:
     """Distill concrete 2-3 visual photo nouns from a scene prompt, avoiding code screenshots."""
     low = prompt.lower()
-    if any(k in low for k in ("honor", "magic", "iphone", "galaxy", "pixel", "smartphone", "flagship", "fingerprint", "oled", "display")):
-        return "smartphone camera close up"
+    if any(k in low for k in ("honor", "magic", "iphone", "galaxy", "pixel", "smartphone", "flagship", "fingerprint", "oled", "display", "battery", "aluminum", "chassis", "weight", "ergonom", "brightness", "nits")):
+        return "smartphone hardware studio"
     if any(k in low for k in ("cloud", "gcp", "azure", "server", "outage", "suspend", "datacenter", "firestore")):
         return "server room data center"
     if any(k in low for k in ("superconduct", "physics", "quantum", "laboratory", "material", "chip", "processor", "snapdragon")):
@@ -227,6 +227,8 @@ def _fetch_open_stock_pack(
         "wordpress", "php", "syntax", "source_code", "jquery", "javascript", "laravel",
         "disc", "album", "vinyl", "cover", "label", "stamp", "postcard",
         "certificate", "scan", "conference", "podium", "lecture", "panel",
+        "flower", "blossom", "petal", "plant", "garden", "tree", "leaf", "flora", "botan",
+        "rubik", "puzzle", "cube", "doll",
         "snowglobe", "christmas", "snowman", "toy", "ornament", "clipart",
         "barcode", "qrcode", "text_", "watermark", "template",
     )

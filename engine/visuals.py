@@ -14,7 +14,9 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from playwright.sync_api import sync_playwright
 
 from agent.scene_director import (
+    build_blueprint_cue_timeline,
     build_explainer_cue_timeline,
+    direct_blueprint_workbench_scenes,
     direct_explainer_clone_scenes,
     direct_script_scenes,
     extract_speech_mouth_frames,
@@ -94,6 +96,9 @@ def render_scene_visuals(
     is_explainer_clone = visual_style == "explainer_clone" and not clean_cinema and (
         TEMPLATES_DIR / "explainer_stage.html"
     ).exists()
+    is_blueprint_workbench = visual_style == "blueprint_workbench" and not clean_cinema and (
+        TEMPLATES_DIR / "blueprint_stage.html"
+    ).exists()
     product_ctx: dict[str, Any] | None = None
     if script.get("product_id"):
         prod = sqlite_store.query_one(
@@ -127,7 +132,26 @@ def render_scene_visuals(
     studio_name = get_studio_name()
     art_plan = direct_script_scenes(all_scenes, str(script.get("title") or ""), genre=genre)
     explainer_plan: dict[int, dict[str, Any]] = {}
-    if is_explainer_clone:
+    blueprint_plan: dict[int, dict[str, Any]] = {}
+    if is_blueprint_workbench:
+        blueprint_plan = direct_blueprint_workbench_scenes(
+            all_scenes,
+            str(script.get("title") or ""),
+            genre=genre,
+            language=str(script.get("language") or "bn"),
+        )
+        for s_row in all_scenes:
+            ono = int(s_row["order_no"])
+            if ono in blueprint_plan:
+                ap = Path(str(s_row["audio_path"])) if s_row.get("audio_path") else None
+                sc_dur = float(s_row.get("duration_sec") or 5.5)
+                w_ev = _align_words_energy_aware(str(s_row.get("narration_text") or ""), ap, sc_dur)
+                blueprint_plan[ono]["sub_cues"] = build_blueprint_cue_timeline(
+                    scene_dur=sc_dur,
+                    stage_payload=blueprint_plan[ono],
+                    word_events=w_ev,
+                )
+    elif is_explainer_clone:
         explainer_plan = direct_explainer_clone_scenes(
             all_scenes,
             str(script.get("title") or ""),
@@ -238,6 +262,8 @@ def render_scene_visuals(
                     if source_clip and Path(source_clip).exists():
                         broll_video_path = source_clip
                         transparent_hud = True
+                    elif is_blueprint_workbench and order_no in blueprint_plan:
+                        template_name = "blueprint_stage.html"
                     elif is_explainer_clone and order_no in explainer_plan:
                         template_name = "explainer_stage.html"
                         stage_mode = str(explainer_plan[order_no].get("stage_mode") or "")
@@ -328,7 +354,11 @@ def render_scene_visuals(
                         product=product_ctx,
                         studio_name=studio_name,
                         art=art,
-                        stage=explainer_plan.get(order_no) if is_explainer_clone else None,
+                        stage=(
+                            blueprint_plan.get(order_no)
+                            if is_blueprint_workbench
+                            else (explainer_plan.get(order_no) if is_explainer_clone else None)
+                        ),
                     )
 
                     html_path = out_dir / f"scene_{order_no:02d}.html"
@@ -357,7 +387,7 @@ def render_scene_visuals(
                             page = ctx.new_page()
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
-                            if is_explainer_clone:
+                            if is_explainer_clone or is_blueprint_workbench:
                                 total_rec_ms = max(3500, int(round((float(scene.get("duration_sec") or 5.0) + 0.75) * 1000)))
                                 snap_ms = min(1950, total_rec_ms // 2)
                                 page.wait_for_timeout(snap_ms)
@@ -403,7 +433,7 @@ def render_scene_visuals(
                         progress_cb(idx_s, len(scenes), f"Visuals {idx_s}/{len(scenes)}")
 
                 # Generate bespoke 1080x1920 high-CTR cover poster for non-explainer reels
-                if scene_id is None and not is_explainer_clone and (TEMPLATES_DIR / "poster_cover.html").exists():
+                if scene_id is None and not is_explainer_clone and not is_blueprint_workbench and (TEMPLATES_DIR / "poster_cover.html").exists():
                     art1 = art_plan.get(1) or next(iter(art_plan.values()))
                     if not poster_bg_uri:
                         fallback_bg = _cinematic_studio_backdrop(

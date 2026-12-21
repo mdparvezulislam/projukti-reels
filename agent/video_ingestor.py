@@ -253,7 +253,7 @@ def _transcribe_local_whisper(audio_wav: Path) -> tuple[str, list[dict[str, Any]
 
 def ingest_video_link(
     url: str,
-    use_mlx_whisper: bool = True,
+    use_mlx_whisper: bool = False,
     ingest_id: int | None = None,
 ) -> dict[str, Any]:
     """Download video metadata/subtitles/media from YouTube or Facebook, transcribe, and probe peaks."""
@@ -435,7 +435,7 @@ def ingest_video_link(
 def ingest_local_video_file(
     video_path: Path,
     title: str = "",
-    use_mlx_whisper: bool = True,
+    use_mlx_whisper: bool = False,
     ingest_id: int | None = None,
 ) -> dict[str, Any]:
     """Ingest a directly uploaded local MP4/MOV/MKV/WEBM file into source_ingests for Pro Editing."""

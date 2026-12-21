@@ -169,9 +169,9 @@ export default function QueuePage() {
   const [customTts, setCustomTts] = useState<"auto" | "gemini" | "edge">("auto");
   const [customInputMode, setCustomInputMode] = useState<"brief" | "full_script">("brief");
   const [customAiEngine, setCustomAiEngine] = useState<"auto" | "ollama" | "gemini">("auto");
-  const [customVisualStyle, setCustomVisualStyle] = useState<"explainer_clone" | "cinematic_cards">(
-    "explainer_clone"
-  );
+  const [customVisualStyle, setCustomVisualStyle] = useState<
+    "explainer_clone" | "blueprint_workbench" | "cinematic_cards"
+  >("explainer_clone");
   const [customQuality, setCustomQuality] = useState<"high" | "ultra">("high");
   const [showPromptReadme, setShowPromptReadme] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -705,7 +705,7 @@ export default function QueuePage() {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-[#101624] border border-[#1E293B] p-1 sm:w-fit">
+        <TabsList className="group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-1.5 bg-[#101624] border border-[#1E293B] p-1.5 sm:w-fit">
           <TabsTrigger value="scripts">Scripts ({scripts.length})</TabsTrigger>
           <TabsTrigger value="link_hook">Link → Viral Hook ({ingests.length})</TabsTrigger>
           <TabsTrigger value="custom">Custom Creator</TabsTrigger>
@@ -1451,14 +1451,20 @@ export default function QueuePage() {
                 <select
                   id="custom-visual-style"
                   value={customVisualStyle}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const v = e.target.value;
                     setCustomVisualStyle(
-                      e.target.value === "cinematic_cards" ? "cinematic_cards" : "explainer_clone"
-                    )
-                  }
+                      v === "cinematic_cards"
+                        ? "cinematic_cards"
+                        : v === "blueprint_workbench"
+                          ? "blueprint_workbench"
+                          : "explainer_clone"
+                    );
+                  }}
                   className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC]"
                 >
                   <option value="explainer_clone">Explainer Clone (Top Karaoke + Progress HUD)</option>
+                  <option value="blueprint_workbench">Blueprint Workbench (Zero Studio Tech VFX)</option>
                   <option value="cinematic_cards">Cinematic Cards (Classic B-Roll)</option>
                 </select>
               </div>

@@ -18,7 +18,7 @@ TemplateType = Literal[
     "split_reaction_hook",
 ]
 
-VisualStyle = Literal["explainer_clone", "cinematic_cards"]
+VisualStyle = Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"]
 
 FramingMode = Literal["auto_fill", "smart_crop", "blur_pad", "split_stack"]
 AudioMixMode = Literal["tts_only", "source_original", "voiceover_over_ducked_source"]
@@ -224,7 +224,7 @@ class VideoLinkIngestRequest(BaseModel):
 
     url: str = Field(min_length=8, max_length=600)
     sync: bool = False
-    use_mlx_whisper: bool = True
+    use_mlx_whisper: bool = False
     product_id: int | None = None
 
 

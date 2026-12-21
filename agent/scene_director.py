@@ -537,8 +537,8 @@ def format_locale_digits(value: int | str, language: str = "bn") -> str:
 
 
 def _clean_stage_text(text: str, max_len: int = 34, language: str = "bn") -> str:
-    """Strip non-Bangla typo scripts (e.g. stray Cyrillic) and truncate cleanly at word boundaries."""
-    cleaned = re.sub(r"[\u0400-\u04FF]+", "", text or "")  # Remove accidental LLM Cyrillic mixups
+    """Strip non-Bangla typo scripts (Cyrillic/Devanagari/Malayalam) and truncate cleanly at word boundaries."""
+    cleaned = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", text or "")
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if len(cleaned) <= max_len:
         return cleaned
@@ -1166,7 +1166,7 @@ def direct_explainer_clone_scenes(
         comp_l_lbl = "চ্যালেঞ্জ / আগে" if language == "bn" else "BEFORE / LIMIT"
         comp_r_lbl = "সুবিধা / আপডেট" if language == "bn" else "NOW / ADVANTAGE"
         if visual_pack == "keynote_editorial" and language == "bn":
-            comp_l_lbl, comp_r_lbl = "সীমাবদ্ধতা", "মূল শক্তি"
+            comp_l_lbl, comp_r_lbl = "মূল বিবেচ্য", "মূল শক্তি"
         elif visual_pack == "breaking_incident" and language == "bn":
             comp_l_lbl, comp_r_lbl = "সংকট", "সমাধান"
 
@@ -1311,5 +1311,227 @@ def build_explainer_cue_timeline(
             }
         )
     return cues
+
+
+# ---------------------------------------------------------------------------
+# Blueprint Workbench Art Director ("blueprint_workbench" — Zero Studio Tech VFX)
+# ---------------------------------------------------------------------------
+
+BlueprintStageMode = Literal[
+    "hardware_exploded",
+    "metric_readout",
+    "flow_rotation",
+    "architecture_stack",
+    "code_oscilloscope",
+    "workbench_overview",
+]
+
+BLUEPRINT_MODE_CYCLE: list[BlueprintStageMode] = [
+    "workbench_overview",
+    "hardware_exploded",
+    "metric_readout",
+    "flow_rotation",
+    "architecture_stack",
+    "code_oscilloscope",
+]
+
+
+class BlueprintSceneItem(BaseModel):
+    """Art direction for one blueprint_workbench scene."""
+
+    order_no: int
+    stage_mode: BlueprintStageMode
+    hud_title: str = Field(max_length=32)
+    hud_subtitle: str = Field(max_length=42)
+    metric_left_label: str = Field(default="", max_length=20)
+    metric_left_val: str = Field(default="", max_length=18)
+    metric_right_label: str = Field(default="", max_length=20)
+    metric_right_val: str = Field(default="", max_length=18)
+    gauge_label: str = Field(default="SYSTEM LOAD", max_length=20)
+    gauge_pct: int = Field(default=68, ge=10, le=100)
+    emblem: EmblemKey = "code_terminal"
+
+
+class BlueprintPlan(BaseModel):
+    """Batch Zero-Studio-style blueprint direction plan."""
+
+    scenes: list[BlueprintSceneItem] = Field(min_length=1)
+
+
+def _extract_blueprint_pair(text: str, headline: str, subtext: str) -> tuple[str, str, str, str]:
+    """Extract two crisp contrasting readout values for metric_readout HUD boxes."""
+    nums = re.findall(r"(?:~?\d+(?:\.\d+)?\s*(?:mA|A|V|W|Hz|kHz|MHz|GHz|ms|s|%|GB|TB|nm|x|X))", f"{headline} {subtext} {text}")
+    if len(nums) >= 2:
+        return ("INPUT / LIMIT", nums[0].strip(), "ACTUAL NEED", nums[1].strip())
+    if len(nums) == 1:
+        return ("BASELINE", "1x", "TARGET", nums[0].strip())
+    return ("DIRECT PIN", "LOW", "DRIVER / FIX", "OPTIMAL")
+
+
+def direct_blueprint_workbench_scenes(
+    scenes: list[dict[str, Any]],
+    title: str,
+    genre: str = "tech",
+    language: str = "bn",
+) -> dict[int, dict[str, Any]]:
+    """Plan per-scene Zero-Studio-style teal cutting-mat + orange chamfered HUD + schematic VFX."""
+    if not scenes:
+        return {}
+
+    summary = [
+        {
+            "order_no": int(s["order_no"]),
+            "headline": str(s.get("on_screen_headline") or "")[:50],
+            "subtext": str(s.get("on_screen_subtext") or "")[:70],
+            "narration": str(s.get("narration_text") or "")[:140],
+        }
+        for s in scenes
+    ]
+    prompt = (
+        "You are directing a Zero-Studio-style technical blueprint explainer Reel (teal cutting-mat grid, "
+        "charcoal chamfered HUD badges with orange step numbers, leader lines, and cel-shaded isometric schematics).\n"
+        f"Title: {title} | Genre: {genre} | Language: {language}\n"
+        "For EVERY scene in order_no, return:\n"
+        "- stage_mode: vary across 'workbench_overview', 'hardware_exploded', 'metric_readout', 'flow_rotation', 'architecture_stack', 'code_oscilloscope' (never repeat two consecutive scenes!).\n"
+        "- hud_title: crisp 2-4 word UPPERCASE tech label (e.g. 'ESP32 PIN', 'MPU6050', 'PHONE = REMOTE', 'API GATEWAY').\n"
+        "- hud_subtitle: crisp 2-4 word UPPERCASE spec/context (e.g. 'GYRO + ACCEL', 'NO SEPARATE REMOTE', '40 mA MAX').\n"
+        "- metric_left_label, metric_left_val, metric_right_label, metric_right_val: short contrasting specs/numbers when relevant.\n"
+        "- gauge_label: short 2-word uppercase dial label (e.g. 'MOTOR SPEED', 'CPU LOAD', 'SIGNAL SYNC').\n"
+        "- gauge_pct: 15..98.\n"
+        "- emblem: one of spark_ai, code_terminal, shield_check, lightbulb_idea, clock_process, rocket_scale, lantern_guidance, compass_path.\n"
+        f"Scenes:\n{json.dumps(summary, ensure_ascii=False)}"
+    )
+
+    plan_obj: BlueprintPlan | None = None
+    if ai_router.has_gemini():
+        try:
+            plan_obj = ai_router.gemini_structured(
+                prompt=prompt,
+                schema_cls=BlueprintPlan,
+                model=get_model("fast"),
+            )
+        except Exception:
+            plan_obj = None
+
+    by_order: dict[int, BlueprintSceneItem] = {}
+    if plan_obj:
+        for item in plan_obj.scenes:
+            by_order[int(item.order_no)] = item
+
+    out: dict[int, dict[str, Any]] = {}
+    n = len(scenes)
+    prev_mode = ""
+    for idx, sc in enumerate(scenes):
+        order_no = int(sc["order_no"])
+        item = by_order.get(order_no)
+        raw_head = str(sc.get("on_screen_headline") or title).strip()
+        raw_sub = str(sc.get("on_screen_subtext") or "").strip()
+        raw_narr = str(sc.get("narration_text") or "").strip()
+
+        if item:
+            mode = item.stage_mode
+            if mode == prev_mode:
+                mode = BLUEPRINT_MODE_CYCLE[(BLUEPRINT_MODE_CYCLE.index(mode) + 1) % len(BLUEPRINT_MODE_CYCLE)]
+            hud_title = item.hud_title.strip().upper() or raw_head[:28].upper()
+            hud_sub = item.hud_subtitle.strip().upper() or raw_sub[:38].upper() or "TECH BREAKDOWN"
+            m_ll = item.metric_left_label.strip().upper()
+            m_lv = item.metric_left_val.strip()
+            m_rl = item.metric_right_label.strip().upper()
+            m_rv = item.metric_right_val.strip()
+            g_lbl = item.gauge_label.strip().upper() or "SYSTEM LOAD"
+            g_pct = int(item.gauge_pct)
+            emblem = item.emblem
+        else:
+            mode = BLUEPRINT_MODE_CYCLE[idx % len(BLUEPRINT_MODE_CYCLE)]
+            if idx == n - 1 and prev_mode != "workbench_overview":
+                mode = "workbench_overview"
+            elif mode == prev_mode:
+                mode = BLUEPRINT_MODE_CYCLE[(BLUEPRINT_MODE_CYCLE.index(mode) + 1) % len(BLUEPRINT_MODE_CYCLE)]
+            hud_title = (raw_head[:28] or f"STEP {order_no:02d}").upper()
+            hud_sub = (raw_sub[:38] or "ARCHITECTURE & FLOW").upper()
+            m_ll, m_lv, m_rl, m_rv = _extract_blueprint_pair(raw_narr, raw_head, raw_sub)
+            g_lbl = "SYSTEM SPEED" if idx % 2 == 0 else "STABILITY"
+            g_pct = min(96, 35 + idx * 12)
+            emblem = _infer_explainer_emblem(f"{raw_head} {raw_narr}", genre)
+
+        if not m_lv or not m_rv:
+            m_ll, m_lv, m_rl, m_rv = _extract_blueprint_pair(raw_narr, raw_head, raw_sub)
+
+        prev_mode = mode
+        stage_payload: dict[str, Any] = {
+            "order_no": order_no,
+            "step_badge": f"{order_no:02d}",
+            "stage_mode": mode,
+            "hud_title": hud_title,
+            "hud_subtitle": hud_sub,
+            "metric_left_label": m_ll,
+            "metric_left_val": m_lv,
+            "metric_right_label": m_rl,
+            "metric_right_val": m_rv,
+            "gauge_label": g_lbl,
+            "gauge_pct": g_pct,
+            "emblem": emblem,
+            "emblem_svg": render_explainer_emblem_svg(str(emblem), "#FF5722"),
+            "progress_pct": int(round((idx + 1) / max(1, n) * 100)),
+            "scene_index": order_no,
+            "total_scenes": n,
+            "narration_preview": raw_narr[:120],
+            "code_lines": [
+                f"// {hud_title}",
+                f"init({hud_sub.lower().replace(' ', '_')[:22]});",
+                f"calibrate(target={g_pct}%);",
+                "status: READY_TO_DEPLOY",
+            ],
+        }
+        stage_payload["sub_cues"] = build_blueprint_cue_timeline(
+            scene_dur=float(sc.get("duration_sec") or 5.5),
+            stage_payload=stage_payload,
+            word_events=None,
+        )
+        out[order_no] = stage_payload
+    return out
+
+
+def build_blueprint_cue_timeline(
+    scene_dur: float,
+    stage_payload: dict[str, Any],
+    word_events: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Build crisp 0.6s-1.2s HUD/leader-line/camera-zoom VFX cues for blueprint_workbench."""
+    dur = max(2.0, float(scene_dur))
+    trigger_times: list[float] = [0.0]
+    if word_events and len(word_events) >= 4:
+        total_w = len(word_events)
+        for frac in (0.18, 0.40, 0.65, 0.85):
+            idx = min(total_w - 1, max(1, int(round(frac * (total_w - 1)))))
+            t_val = float(word_events[idx].get("start", frac * dur))
+            if t_val - trigger_times[-1] >= 0.55 and t_val < dur - 0.3:
+                trigger_times.append(round(t_val, 3))
+    else:
+        step = max(0.65, min(1.2, dur / 4.2))
+        cur = step
+        while cur < dur - 0.35 and len(trigger_times) < 5:
+            trigger_times.append(round(cur, 3))
+            cur += step
+
+    cues: list[dict[str, Any]] = []
+    n_t = len(trigger_times)
+    for i, t_sec in enumerate(trigger_times):
+        cue_sfx = "pop" if i in (1, 2) else ("woosh" if i == 3 else ("chime" if i == n_t - 1 and n_t > 2 else ""))
+        cues.append(
+            {
+                "t": round(t_sec, 3),
+                "phase": i + 1,
+                "leader_active": i >= 1,
+                "metrics_active": i >= 2,
+                "pulse_active": i >= 3,
+                "camera_scale": round(1.0 + (0.045 if i == 1 else 0.08 if i >= 2 else 0.0), 3),
+                "camera_pan_x": -14 if i == 1 else (12 if i == 2 else 0),
+                "camera_pan_y": -10 if i == 2 else 0,
+                "sfx": cue_sfx,
+            }
+        )
+    return cues
+
 
 

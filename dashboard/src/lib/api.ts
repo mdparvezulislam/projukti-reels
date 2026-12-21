@@ -147,7 +147,7 @@ export interface HealthInfo {
     language: "bn" | "en";
     tts_provider: "auto" | "gemini" | "edge";
     active_voice: string;
-    visual_style?: "explainer_clone" | "cinematic_cards";
+    visual_style?: "explainer_clone" | "blueprint_workbench" | "cinematic_cards";
     publish_mode: "sandbox" | "live";
   };
   analytics: {

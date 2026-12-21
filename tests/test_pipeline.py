@@ -1259,4 +1259,50 @@ def test_viral_gadget_ranker_enrichment_and_40_80s_pipeline(
     assert hw_plan[1]["terminal_title"] == "hardware_specs.log"
 
 
+def test_blueprint_workbench_director_and_template(monkeypatch):
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+    from agent.scene_director import direct_blueprint_workbench_scenes
+    from core.ai_router import ai_router
+    from engine.visuals import TEMPLATES_DIR
+
+    monkeypatch.setattr(ai_router, "has_gemini", lambda: False)
+    scenes = [
+        {
+            "order_no": 1,
+            "duration_sec": 5.0,
+            "on_screen_headline": "ESP32 PIN",
+            "on_screen_subtext": "40 mA MAX vs ~1 A",
+            "narration_text": "একটা ESP32 দিয়ে কিভাবে ড্রোন বানানো যায়? কিন্তু ESP32 পিনে 40 mA MAX কারেন্ট দেয় আর মোটরের লাগে ~1 A।",
+        },
+        {
+            "order_no": 2,
+            "duration_sec": 5.0,
+            "on_screen_headline": "MPU6050",
+            "on_screen_subtext": "GYRO + ACCEL",
+            "narration_text": "এজন্য ব্যবহার করব MPU6050 সেন্সর, যা ড্রোনকে বাতাসে ব্যালেন্স করবে।",
+        },
+    ]
+    plan = direct_blueprint_workbench_scenes(scenes, "ESP32 Drone Build", genre="tech", language="bn")
+    assert len(plan) == 2
+    assert plan[1]["step_badge"] == "01"
+    assert plan[2]["step_badge"] == "02"
+    assert plan[1]["stage_mode"] != plan[2]["stage_mode"]
+    assert plan[1]["metric_left_val"] == "40 mA"
+    assert plan[1]["metric_right_val"] == "~1 A"
+    assert len(plan[1]["sub_cues"]) >= 2
+
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=select_autoescape(["html"]))
+    html = env.get_template("blueprint_stage.html").render(
+        language="bn",
+        fonts={"display": "", "bengali": "", "inter": "", "mono": ""},
+        studio_name="Projukti Reels",
+        stage=plan[1],
+    )
+    assert "blueprint-canvas" in html
+    assert "hud-callout" in html
+    assert "ESP32 PIN" in html
+
+
+
 

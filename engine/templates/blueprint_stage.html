@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8" />
+<style>
+  {% if fonts.display %}
+  @font-face {
+    font-family: 'ProjuktiDisplay';
+    src: url('file://{{ fonts.display }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.bengali %}
+  @font-face {
+    font-family: 'ProjuktiBengali';
+    src: url('file://{{ fonts.bengali }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.inter %}
+  @font-face {
+    font-family: 'ProjuktiSans';
+    src: url('file://{{ fonts.inter }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.mono %}
+  @font-face {
+    font-family: 'ProjuktiMono';
+    src: url('file://{{ fonts.mono }}') format('truetype');
+    font-weight: 400 700;
+    font-display: block;
+  }
+  {% endif %}
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #073B4C;
+    color: #F8FAFC;
+    font-family: 'ProjuktiSans', 'ProjuktiBengali', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .blueprint-canvas {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #162631 0%, #162631 15%, #B99E7C 15.2%, #A68A68 18.5%, #0A5268 19%, #073D4F 65%, #052B38 100%);
+  }
+
+  /* Perspective Cutting-Mat Grid */
+  .cutting-mat {
+    position: absolute;
+    inset: 350px -220px -140px -220px;
+    transform: perspective(1100px) rotateX(28deg);
+    transform-origin: 50% 0%;
+    background-image:
+      linear-gradient(to right, rgba(165, 243, 252, 0.24) 2px, transparent 2px),
+      linear-gradient(to bottom, rgba(165, 243, 252, 0.24) 2px, transparent 2px),
+      linear-gradient(to right, rgba(165, 243, 252, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(165, 243, 252, 0.08) 1px, transparent 1px);
+    background-size: 140px 140px, 140px 140px, 35px 35px, 35px 35px;
+    pointer-events: none;
+  }
+
+  /* Subtle Studio Vignette */
+  .vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 52%, transparent 45%, rgba(2, 16, 22, 0.55) 100%);
+    pointer-events: none;
+  }
+
+  /* Top-Right Studio Brand Mark (Zero Studio style) */
+  .brand-mark {
+    position: absolute;
+    top: 52px;
+    right: 48px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 30;
+  }
+  .brand-icon {
+    width: 42px;
+    height: 42px;
+    background: #FF5722;
+    clip-path: polygon(12px 0, 100% 0, 100% 72%, 72% 100%, 0 100%, 0 28%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'ProjuktiMono', monospace;
+    font-weight: 800;
+    font-size: 22px;
+    color: #0D1117;
+  }
+  .brand-label {
+    font-family: 'ProjuktiMono', monospace;
+    font-weight: 800;
+    font-size: 28px;
+    letter-spacing: 0.14em;
+    color: #FF5722;
+    text-transform: uppercase;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Top-Left Chamfered HUD Badge (09 MPU6050 / 13 PHONE = REMOTE) */
+  .hud-callout {
+    position: absolute;
+    top: 155px;
+    left: 52px;
+    display: flex;
+    align-items: stretch;
+    z-index: 25;
+    filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.55));
+    animation: hudSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .hud-step {
+    min-width: 96px;
+    padding: 18px 20px;
+    background: #FF5722;
+    color: #0B0E14;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 38px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px);
+  }
+  .hud-body {
+    background: rgba(18, 22, 28, 0.96);
+    border-top: 2px solid #2C3542;
+    border-right: 2px solid #2C3542;
+    border-bottom: 2px solid #2C3542;
+    padding: 14px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-width: 340px;
+    max-width: 620px;
+  }
+  .hud-title {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #F8FAFC;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hud-subtitle {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: #94A3B8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Animated Leader Line */
+  .leader-svg {
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .leader-path {
+    stroke: #FF5722;
+    stroke-width: 3.5;
+    fill: none;
+    stroke-dasharray: 900;
+    stroke-dashoffset: 900;
+    animation: drawLine 0.7s 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .leader-dot {
+    fill: #FF5722;
+    filter: drop-shadow(0 0 12px rgba(255, 87, 34, 0.9));
+    opacity: 0;
+    animation: popFade 0.3s 0.8s forwards;
+  }
+
+  /* Camera Rig for Center Isometric Stage */
+  .camera-rig {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 15;
+  }
+
+  .stage-center {
+    position: relative;
+    width: 940px;
+    height: 820px;
+    margin-top: 80px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Dual Metric Readout Cards (40 mA MAX vs ~1 A) */
+  .metric-pair {
+    position: absolute;
+    top: -110px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 0 10px;
+    z-index: 22;
+  }
+  .metric-box {
+    background: rgba(18, 22, 28, 0.95);
+    border: 2px solid #2C3542;
+    padding: 16px 26px;
+    clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.5);
+    min-width: 240px;
+  }
+  .metric-box.right {
+    margin-top: 56px;
+  }
+  .metric-box-lbl {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 18px;
+    color: #94A3B8;
+    letter-spacing: 0.12em;
+    margin-bottom: 6px;
+  }
+  .metric-box-val {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 46px;
+    font-weight: 800;
+    color: #FF5722;
+    letter-spacing: 0.04em;
+  }
+
+  /* Arc Speed/Load Gauge */
+  .gauge-card {
+    background: rgba(18, 22, 28, 0.95);
+    border: 2px solid #2C3542;
+    padding: 18px 28px 14px;
+    width: 310px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
+    margin-bottom: 24px;
+  }
+  .gauge-lbl {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 18px;
+    letter-spacing: 0.16em;
+    color: #94A3B8;
+    margin-bottom: 8px;
+  }
+
+  /* Cel-Shaded Isometric PCB / Architecture Card */
+  .iso-board {
+    position: relative;
+    width: 660px;
+    height: 440px;
+    background: #1B212A;
+    border: 5px solid #090C10;
+    border-radius: 22px;
+    transform: rotateX(24deg) rotateZ(-14deg);
+    box-shadow: -18px 28px 0px #0B0F14, 0 36px 70px rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+  }
+  .iso-corner-pad {
+    position: absolute;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: #FF5722;
+    border: 4px solid #090C10;
+    box-shadow: 0 6px 0 #9A2E0E;
+  }
+  .iso-corner-pad.tl { top: -22px; left: -22px; }
+  .iso-corner-pad.tr { top: -22px; right: -22px; }
+  .iso-corner-pad.bl { bottom: -22px; left: -22px; }
+  .iso-corner-pad.br { bottom: -22px; right: -22px; }
+
+  .iso-chip {
+    width: 340px;
+    height: 220px;
+    background: #12161C;
+    border: 4px solid #090C10;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    position: relative;
+    box-shadow: inset 0 0 0 2px rgba(255, 87, 34, 0.35);
+  }
+  .iso-chip svg {
+    width: 112px;
+    height: 112px;
+  }
+  .iso-chip-tag {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: #F8FAFC;
+    letter-spacing: 0.1em;
+  }
+
+  /* Animated Dashed Signal Trace */
+  .signal-trace {
+    stroke: #FF5722;
+    stroke-width: 5;
+    stroke-dasharray: 14 10;
+    fill: none;
+    animation: dashFlow 1.2s linear infinite;
+  }
+
+  /* Rotating Vector Arrows */
+  .spin-cw { transform-origin: center; animation: spinCW 3.2s linear infinite; }
+  .spin-ccw { transform-origin: center; animation: spinCCW 3.2s linear infinite; }
+
+  /* Terminal / Oscilloscope Box */
+  .scope-box {
+    width: 780px;
+    background: #11151B;
+    border: 4px solid #090C10;
+    border-radius: 14px;
+    padding: 26px 32px;
+    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.65);
+  }
+  .scope-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #242C37;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 20px;
+    color: #FF5722;
+  }
+  .code-line {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 24px;
+    line-height: 1.65;
+    color: #E2E8F0;
+  }
+  .code-line.accent { color: #FF5722; font-weight: 700; }
+
+  /* Architecture Stack Layers */
+  .stack-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 680px;
+  }
+  .stack-layer {
+    background: #141921;
+    border: 4px solid #090C10;
+    border-left: 12px solid #FF5722;
+    padding: 22px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: -8px 12px 0 #090C10;
+  }
+  .stack-layer-title {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: #F8FAFC;
+  }
+  .stack-layer-val {
+    font-family: 'ProjuktiMono', monospace;
+    font-size: 22px;
+    color: #FF5722;
+    font-weight: 700;
+  }
+
+  /* Bottom Progress Micro-Rail */
+  .bottom-rail {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 8px;
+    background: rgba(15, 23, 42, 0.7);
+    z-index: 30;
+  }
+  .bottom-rail-fill {
+    height: 100%;
+    width: {{ stage.progress_pct }}%;
+    background: #FF5722;
+    box-shadow: 0 0 16px rgba(255, 87, 34, 0.85);
+  }
+
+  @keyframes hudSlideIn {
+    from { opacity: 0; transform: translateX(-36px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes drawLine {
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes popFade {
+    to { opacity: 1; }
+  }
+  @keyframes dashFlow {
+    to { stroke-dashoffset: -48; }
+  }
+  @keyframes spinCW {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes spinCCW {
+    from { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
+  }
+</style>
+</head>
+<body>
+<div class="blueprint-canvas">
+  <div class="cutting-mat"></div>
+  <div class="vignette"></div>
+
+  <!-- Top-Right Studio Brand Mark -->
+  <div class="brand-mark">
+    <div class="brand-icon">Z</div>
+    <div class="brand-label">{{ studio_name }}</div>
+  </div>
+
+  <!-- Top-Left Chamfered HUD Badge -->
+  <div class="hud-callout">
+    <div class="hud-step">{{ stage.step_badge }}</div>
+    <div class="hud-body">
+      <div class="hud-title">{{ stage.hud_title }}</div>
+      <div class="hud-subtitle">{{ stage.hud_subtitle }}</div>
+    </div>
+  </div>
+
+  <!-- Animated Orange Leader Line -->
+  <svg class="leader-svg" viewBox="0 0 1080 1920">
+    <path class="leader-path" d="M 420 260 L 495 540 L 535 880" />
+    <circle class="leader-dot" cx="535" cy="880" r="10" />
+  </svg>
+
+  <!-- Camera Rig -->
+  <div class="camera-rig" id="camera-rig">
+    <div class="stage-center">
+      {% if stage.stage_mode == 'metric_readout' %}
+        <div class="metric-pair">
+          <div class="metric-box">
+            <div class="metric-box-lbl">{{ stage.metric_left_label }}</div>
+            <div class="metric-box-val">{{ stage.metric_left_val }}</div>
+          </div>
+          <div class="metric-box right">
+            <div class="metric-box-lbl">{{ stage.metric_right_label }}</div>
+            <div class="metric-box-val">{{ stage.metric_right_val }}</div>
+          </div>
+        </div>
+        <div class="gauge-card">
+          <div class="gauge-lbl">{{ stage.gauge_label }}</div>
+          <svg width="220" height="120" viewBox="0 0 220 120">
+            <path d="M 24 104 A 86 86 0 0 1 196 104" fill="none" stroke="#334155" stroke-width="14" stroke-linecap="round"/>
+            <path d="M 24 104 A 86 86 0 0 1 196 104" fill="none" stroke="#FF5722" stroke-width="14" stroke-linecap="round"
+                  stroke-dasharray="{{ (stage.gauge_pct * 2.7)|round(1) }} 300"/>
+            <line x1="110" y1="104" x2="175" y2="54" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="110" cy="104" r="8" fill="#FF5722"/>
+          </svg>
+        </div>
+      {% endif %}
+
+      {% if stage.stage_mode in ['hardware_exploded', 'metric_readout', 'workbench_overview'] %}
+        <div class="iso-board">
+          <div class="iso-corner-pad tl"></div>
+          <div class="iso-corner-pad tr"></div>
+          <div class="iso-corner-pad bl"></div>
+          <div class="iso-corner-pad br"></div>
+          <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;" viewBox="0 0 660 440">
+            <path class="signal-trace" d="M 55 55 L 220 155 M 605 55 L 440 155 M 55 385 L 220 285 M 605 385 L 440 285" />
+          </svg>
+          <div class="iso-chip">
+            {{ stage.emblem_svg | safe }}
+            <div class="iso-chip-tag">{{ stage.hud_title }}</div>
+          </div>
+        </div>
+      {% elif stage.stage_mode == 'flow_rotation' %}
+        <svg width="760" height="560" viewBox="0 0 760 560">
+          <!-- Outer vector ring -->
+          <path d="M 110 350 A 280 200 0 0 0 650 350" fill="none" stroke="#FF5722" stroke-width="12" stroke-linecap="round"/>
+          <polygon points="650,320 676,368 622,366" fill="#FF5722"/>
+          <!-- Isometric nodes -->
+          <rect x="275" y="185" width="210" height="190" rx="18" fill="#181E27" stroke="#090C10" stroke-width="6"/>
+          <circle cx="170" cy="145" r="56" fill="#181E27" stroke="#FF5722" stroke-width="8"/>
+          <circle cx="590" cy="145" r="56" fill="#181E27" stroke="#FF5722" stroke-width="8"/>
+          <circle cx="170" cy="415" r="56" fill="#181E27" stroke="#FF5722" stroke-width="8"/>
+          <circle cx="590" cy="415" r="56" fill="#181E27" stroke="#FF5722" stroke-width="8"/>
+          <!-- Spinning vector arrows -->
+          <g class="spin-cw" style="transform-origin:170px 145px;">
+            <path d="M 130 145 A 40 40 0 1 1 205 165" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+          </g>
+          <g class="spin-ccw" style="transform-origin:590px 145px;">
+            <path d="M 550 145 A 40 40 0 1 1 625 165" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+          </g>
+          <g class="spin-ccw" style="transform-origin:170px 415px;">
+            <path d="M 130 415 A 40 40 0 1 1 205 435" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+          </g>
+          <g class="spin-cw" style="transform-origin:590px 415px;">
+            <path d="M 550 415 A 40 40 0 1 1 625 435" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+          </g>
+          <text x="380" y="290" text-anchor="middle" fill="#F8FAFC" font-family="ProjuktiMono, monospace" font-size="26" font-weight="700">BALANCED</text>
+        </svg>
+      {% elif stage.stage_mode == 'architecture_stack' %}
+        <div class="stack-wrap">
+          <div class="stack-layer">
+            <div class="stack-layer-title">01 · {{ stage.hud_title }}</div>
+            <div class="stack-layer-val">{{ stage.metric_left_val }}</div>
+          </div>
+          <div class="stack-layer">
+            <div class="stack-layer-title">02 · {{ stage.hud_subtitle }}</div>
+            <div class="stack-layer-val">{{ stage.metric_right_val }}</div>
+          </div>
+          <div class="stack-layer">
+            <div class="stack-layer-title">03 · {{ stage.gauge_label }}</div>
+            <div class="stack-layer-val">{{ stage.gauge_pct }}% SYNC</div>
+          </div>
+        </div>
+      {% else %}
+        <div class="scope-box">
+          <div class="scope-head">
+            <span>{{ stage.hud_title }} // TELEMETRY</span>
+            <span>{{ stage.gauge_pct }}%</span>
+          </div>
+          {% for ln in stage.code_lines %}
+          <div class="code-line {% if loop.first or loop.last %}accent{% endif %}">{{ ln }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="bottom-rail"><div class="bottom-rail-fill"></div></div>
+</div>
+
+<script>
+  (function() {
+    const cues = {{ (stage.sub_cues or []) | tojson }};
+    const rig = document.getElementById('camera-rig');
+    if (!rig || !cues.length) return;
+    let start = performance.now();
+    function tick(now) {
+      const t = (now - start) / 1000.0;
+      let active = cues[0];
+      for (let i = 0; i < cues.length; i++) {
+        if (t >= cues[i].t) active = cues[i];
+      }
+      const sc = active.camera_scale || 1.0;
+      const px = active.camera_pan_x || 0;
+      const py = active.camera_pan_y || 0;
+      rig.style.transform = `translate3d(${px}px, ${py}px, 0) scale(${sc})`;
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
+</script>
+</body>
+</html>

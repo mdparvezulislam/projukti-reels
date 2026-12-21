@@ -168,6 +168,16 @@ class PipelineWorker:
         except ValueError:
             interval_hours = 0.0
         if interval_hours > 0:
+            daily_target_raw = get_runtime_setting("AUTO_PRODUCE_DAILY_TARGET", "5").strip()
+            try:
+                daily_target = max(1, int(daily_target_raw))
+            except ValueError:
+                daily_target = 5
+            today_count_row = sqlite_store.query_one(
+                "SELECT COUNT(*) AS c FROM scripts WHERE created_at LIKE ?",
+                (f"{date_str}%",),
+            )
+            today_count = int(today_count_row["c"]) if today_count_row else 0
             last_auto = sqlite_store.get_setting("LAST_AUTO_PRODUCE_TS", "")
             due_auto = True
             if last_auto:
@@ -181,7 +191,7 @@ class PipelineWorker:
                     "SELECT id FROM jobs WHERE job_type = 'auto_produce_viral' AND status IN ('queued', 'running')"
                 )
             )
-            if due_auto and not has_pending_auto:
+            if due_auto and not has_pending_auto and today_count < daily_target:
                 sqlite_store.set_setting("LAST_AUTO_PRODUCE_TS", datetime.now(UTC).isoformat(), is_secret=False)
                 sqlite_store.create_job(
                     "auto_produce_viral",
@@ -451,7 +461,7 @@ class PipelineWorker:
             elif jtype == "ingest_video_link":
                 ingest = ingest_video_link(
                     url=str(payload["url"]),
-                    use_mlx_whisper=bool(payload.get("use_mlx_whisper", True)),
+                    use_mlx_whisper=bool(payload.get("use_mlx_whisper", False)),
                     ingest_id=payload.get("ingest_id"),
                 )
                 sqlite_store.append_job_log(
@@ -472,7 +482,7 @@ class PipelineWorker:
                 ingest = ingest_local_video_file(
                     video_path=_Path(str(payload["video_path"])),
                     title=str(payload.get("title") or ""),
-                    use_mlx_whisper=bool(payload.get("use_mlx_whisper", True)),
+                    use_mlx_whisper=bool(payload.get("use_mlx_whisper", False)),
                     ingest_id=payload.get("ingest_id"),
                 )
                 sqlite_store.append_job_log(

@@ -79,7 +79,7 @@ class Settings(BaseSettings):
     default_voice_bn: str = "bn-BD-NabanitaNeural"
     default_voice_en: str = "en-US-GuyNeural"
     default_gemini_voice: str = "voice_s96wfse3hn7k"
-    default_visual_style: Literal["explainer_clone", "cinematic_cards"] = "explainer_clone"
+    default_visual_style: Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"] = "explainer_clone"
     max_reel_seconds: int = 78
     phash_max_distance: int = 6
 

@@ -229,11 +229,16 @@ def _publish_facebook_live(
             headers={
                 "Authorization": f"OAuth {eff_token}",
                 "offset": "0",
+                "file_offset": "0",
                 "file_size": str(len(video_bytes)),
             },
             content=video_bytes,
         )
-        up_resp.raise_for_status()
+        if up_resp.status_code >= 400:
+            raise RuntimeError(f"Facebook Reels binary upload failed ({up_resp.status_code}): {up_resp.text[:240]}")
+
+        import time as _time
+        _time.sleep(1.5)
 
         fin_resp = client.post(
             base,
@@ -245,7 +250,8 @@ def _publish_facebook_live(
                 "access_token": eff_token,
             },
         )
-        fin_resp.raise_for_status()
+        if fin_resp.status_code >= 400:
+            raise RuntimeError(f"Facebook Reels publish failed ({fin_resp.status_code}): {fin_resp.text[:240]}")
         if thumb_path and thumb_path.exists():
             try:
                 # Attach custom cover thumbnail to the uploaded Graph video object when permitted

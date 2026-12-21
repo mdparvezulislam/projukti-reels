@@ -457,8 +457,9 @@ def _enforce_safety_constraints(
         if script.language == "bn":
             scene.narration_text = re.sub(r"(?:প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?)", "প্রযুক্তি রিলস", scene.narration_text)
             scene.narration_text = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "120 হার্জ", scene.narration_text)
-            scene.on_screen_headline = re.sub(r"[\u0400-\u04FF]+", "", scene.on_screen_headline).strip()
-            scene.on_screen_subtext = re.sub(r"[\u0400-\u04FF]+", "", scene.on_screen_subtext).strip()
+            scene.narration_text = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.narration_text).strip()
+            scene.on_screen_headline = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.on_screen_headline).strip()
+            scene.on_screen_subtext = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.on_screen_subtext).strip()
 
         if not has_product and scene.template_type in {
             "product_showcase_card",
@@ -812,7 +813,20 @@ def generate_custom_script(
         (title[:280], topic_url, details[:12000], f"Custom {genre} reel", utcnow_iso()),
     )
 
-    if resolved_style == "explainer_clone" and not is_full_script:
+    if resolved_style == "blueprint_workbench" and not is_full_script:
+        style_guide = (
+            "Write in a fast-paced, high-energy, casual Bangladeshi tech-maker explainer tone (Zero Studio style): "
+            "natural Dhaka Bangla mixed with crisp English technical terms (e.g., ESP32, API, GPU, Latency, MOSFET, Sensor), "
+            "structured as a tight causal 'how-it-works' breakdown (Hook -> Setup -> Bottleneck 'কিন্তু...' -> Fix/Mechanism -> Result -> CTA)."
+            if language == "bn"
+            else "Deliver a fast-paced, high-energy hands-on tech explainer (Zero Studio style) structured as a tight causal breakdown: Hook -> Setup -> Bottleneck -> Fix/Mechanism -> Result -> CTA."
+        )
+        template_hint = (
+            "Use punchy uppercase technical HUD labels in on_screen_headline (e.g. 'ESP32 PIN', '40 mA MAX', 'MPU6050', 'PHONE = REMOTE') "
+            "and short specs/metrics in on_screen_subtext (e.g. 'GYRO + ACCEL', '~1 A DRAW'). "
+            "Mix templates: hook_title_card, metric_counter_card, comparison_split_card, code_diff_card, news_headline_card, cta_outro_card."
+        )
+    elif resolved_style == "explainer_clone" and not is_full_script:
         style_guide = (
             "Write in a real, warm, conversational Bangladeshi YouTuber tone (everyday natural Dhaka-Bangla, flowing pauses, varied human emotions — zero stiff news anchor cadence)."
             if language == "bn"

@@ -173,7 +173,7 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
     visual_style = ((script or {}).get("visual_style") or "explainer_clone").strip()
     # explainer_clone chapters share a persistent brand/caption framing envelope,
     # so cap distinct-episode duplicate sensitivity at 3 (exact/near copies remain <=2).
-    style_max_dist = min(configured_max, 3) if visual_style == "explainer_clone" else configured_max
+    style_max_dist = min(configured_max, 3) if visual_style in {"explainer_clone", "blueprint_workbench"} else configured_max
     is_dup, min_dist = check_phash_duplicate(
         phash_sig,
         render_id,
