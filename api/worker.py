@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import subprocess
 from datetime import UTC, datetime
 from typing import Any
@@ -103,7 +104,8 @@ class PipelineWorker:
             self.scheduler.add_job(self._check_autopilot_rules, "interval", seconds=60, id="autopilot_tick", replace_existing=True)
             self.scheduler.start()
         # Automatically refresh Google Trends & viral category news on startup if stale
-        self._maybe_enqueue_trends_sync()
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            self._maybe_enqueue_trends_sync()
 
     def _maybe_enqueue_trends_sync(self) -> None:
         """Auto-enqueue light Google Trends + News refresh on startup and periodic interval."""

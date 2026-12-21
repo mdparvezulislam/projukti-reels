@@ -95,12 +95,34 @@ export default function TrendsPage() {
   }, []);
 
   useEffect(() => {
-    void loadSummary(selectedFilter, searchQuery);
-  }, [loadSummary, selectedFilter, searchQuery]);
-
-  useEffect(() => {
     let active = true;
     let source: EventSource | null = null;
+
+    const sync = () => {
+      const qs = new URLSearchParams();
+      if (selectedFilter && selectedFilter !== "all") qs.set("category", selectedFilter);
+      if (searchQuery.trim()) qs.set("search", searchQuery.trim());
+      qs.set("limit", "60");
+      Promise.all([
+        apiFetch<TrendsSummaryResponse>(`/api/trends/summary?${qs.toString()}`),
+        apiFetch<JobItem[]>("/api/jobs?limit=15"),
+      ])
+        .then(([sum, jobList]) => {
+          if (!active) return;
+          setSummary(sum);
+          setJobs(jobList);
+          setError("");
+        })
+        .catch((err) => {
+          if (active) {
+            setError(err instanceof Error ? err.message : "Failed to load trending feeds");
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
     try {
       source = new EventSource(`${getApiBase()}/api/jobs/stream`);
       const handleStream = (ev: MessageEvent<string>) => {
@@ -117,15 +139,14 @@ export default function TrendsPage() {
       source = null;
     }
 
-    const timer = setInterval(() => {
-      if (active) void loadSummary(selectedFilter, searchQuery);
-    }, 20000);
+    sync();
+    const timer = setInterval(sync, 20000);
     return () => {
       active = false;
       if (source) source.close();
       clearInterval(timer);
     };
-  }, [loadSummary, selectedFilter, searchQuery]);
+  }, [selectedFilter, searchQuery]);
 
   async function handleSyncNow() {
     setBusyKey("sync");
@@ -285,7 +306,10 @@ export default function TrendsPage() {
         </div>
       </header>
 
-      <LiveJobsBar jobs={jobs} title="Live Scraper, Ranker & Auto-Reel Jobs" />
+      <LiveJobsBar
+        jobs={jobs}
+        onRefresh={() => loadSummary(selectedFilter, searchQuery)}
+      />
 
       {notice && (
         <div

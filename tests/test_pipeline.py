@@ -1494,18 +1494,25 @@ def test_trends_categories_and_auto_sync(tmp_path, monkeypatch):
 
     # Auto topic selection prioritizes chosen category over higher raw global score in other categories
     monkeypatch.setattr(script_gen.ai_router, "has_gemini", lambda: False)
+    monkeypatch.setattr(script_gen.ai_router, "ollama_generate_json", lambda *a, **kw: None)
+    monkeypatch.setattr(script_gen, "enrich_topic_with_article", lambda tid, **kw: sqlite_store.query_one("SELECT * FROM topics WHERE id = ?", (tid,)))
     gen_res = script_gen.generate_script_for_topic(topic_id=None, language="bn", genre="tech")
     chosen_topic = sqlite_store.query_one("SELECT title, category FROM topics WHERE id = ?", (gen_res["topic_id"],))
     assert chosen_topic is not None
     assert chosen_topic["category"] == "gadgets_mobile"
 
-    # Startup / periodic trend sync enqueues once when TRENDS_LAST_SYNC_AT is missing
+    # Startup / periodic trend sync enqueues once when TRENDS_LAST_SYNC_AT is missing & DELETE closes job cleanly
     w = PipelineWorker()
     w._maybe_enqueue_trends_sync()
     queued = sqlite_store.query_all("SELECT id FROM jobs WHERE job_type = 'scrape_and_rank'")
     assert len(queued) == 1
     w._maybe_enqueue_trends_sync()
     assert len(sqlite_store.query_all("SELECT id FROM jobs WHERE job_type = 'scrape_and_rank'")) == 1
+
+    del_resp = client.delete(f"/api/jobs/{queued[0]['id']}")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted"] is True
+    assert sqlite_store.query_one("SELECT id FROM jobs WHERE id = ?", (queued[0]["id"],)) is None
 
 
 

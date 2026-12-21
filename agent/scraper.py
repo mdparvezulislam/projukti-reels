@@ -34,20 +34,21 @@ DEFAULT_RSS_FEEDS: list[tuple[str, str]] = [
 def _get_rss_feeds() -> list[tuple[str, str]]:
     """Resolve RSS feeds dynamically from RSS_FEEDS_JSON setting or defaults + Google News category feeds."""
     raw = get_runtime_setting("RSS_FEEDS_JSON", settings.rss_feeds_json).strip()
-    base_feeds: list[tuple[str, str]] = []
     if raw:
         try:
             parsed = json.loads(raw)
+            custom_feeds: list[tuple[str, str]] = []
             for item in parsed:
                 if isinstance(item, (list, tuple)) and len(item) >= 2:
                     src = str(item[0]).strip()
                     url = str(item[1]).strip()
                     if src and url.startswith("http"):
-                        base_feeds.append((src, url))
+                        custom_feeds.append((src, url))
+            if custom_feeds:
+                return custom_feeds
         except Exception:
-            base_feeds = []
-    if not base_feeds:
-        base_feeds = list(DEFAULT_RSS_FEEDS)
+            pass
+    base_feeds = list(DEFAULT_RSS_FEEDS)
     seen_urls = {u for _, u in base_feeds}
     for src, url in get_google_category_feeds():
         if url not in seen_urls:

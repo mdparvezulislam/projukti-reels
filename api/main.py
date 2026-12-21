@@ -2051,6 +2051,17 @@ def retry_job(job_id: int) -> dict[str, Any]:
     return {"retried": True, "old_job_id": job_id, "job_id": new_job_id}
 
 
+@app.delete("/api/jobs/{job_id}")
+def delete_job(job_id: int) -> dict[str, Any]:
+    """Permanently delete a finished, failed, or queued job card from the jobs log."""
+    job = sqlite_store.query_one("SELECT id FROM jobs WHERE id = ?", (job_id,))
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    sqlite_store.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+    job_events.notify()
+    return {"deleted": True, "job_id": job_id}
+
+
 @app.post("/api/jobs/clear")
 def clear_jobs(include_queued: bool = True) -> dict[str, Any]:
     if include_queued:

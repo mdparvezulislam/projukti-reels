@@ -253,6 +253,20 @@ export function LiveJobsBar({
     }
   }
 
+  async function handleDismissJob(jobId: number) {
+    setBusyJobId(jobId);
+    setDismissedIds((prev) => (prev.includes(jobId) ? prev : [...prev, jobId]));
+    setInternalJobs((prev) => prev.filter((j) => j.id !== jobId));
+    try {
+      await apiFetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      if (onRefresh) await onRefresh();
+    } catch {
+      // keep locally hidden if already deleted on backend
+    } finally {
+      setBusyJobId(null);
+    }
+  }
+
   return (
     <section
       aria-label="Realtime video pipeline progress"
@@ -396,26 +410,28 @@ export function LiveJobsBar({
                   </Button>
                 )}
                 {isFailed && (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busyJobId === job.id}
-                      onClick={() => handleRetry(job.id)}
-                      className="h-7 border-[#06B6D4]/40 bg-[#090D16] px-2.5 text-[11px] text-[#67E8F9]"
-                    >
-                      <RotateCcw className="mr-1 h-3 w-3" /> Retry
-                    </Button>
-                    <button
-                      type="button"
-                      aria-label={`Dismiss failed job ${job.id}`}
-                      onClick={() => setDismissedIds((prev) => [...prev, job.id])}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#1E293B] bg-[#090D16] text-[#94A3B8] hover:text-[#F8FAFC]"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busyJobId === job.id}
+                    onClick={() => handleRetry(job.id)}
+                    className="h-9 border-[#06B6D4]/40 bg-[#090D16] px-2.5 text-[11px] text-[#67E8F9]"
+                  >
+                    <RotateCcw className="mr-1 h-3 w-3" /> Retry
+                  </Button>
+                )}
+                {(isFailed || isDone) && (
+                  <button
+                    type="button"
+                    aria-label={`Close job ${job.id}`}
+                    title="Close job alert"
+                    disabled={busyJobId === job.id}
+                    onClick={() => void handleDismissJob(job.id)}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded border border-[#1E293B] bg-[#090D16] text-[#94A3B8] hover:border-[#EF4444]/50 hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 )}
                 {idx === 0 && finishedCount > 0 && (
                   <Button
