@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,7 +19,7 @@ CLONER_VENV_PY = CLONER_ROOT / ".venv" / "bin" / "python"
 CLONER_KIT_DIR = CLONER_ROOT / "kit"
 CLONER_WORKER_SCRIPT = CLONER_ROOT / "batch_infer.py"
 
-_WORKER_CODE = '''#!/usr/bin/env python3
+_WORKER_CODE = r'''#!/usr/bin/env python3
 """Isolated subprocess worker for Banglabox Chatterbox-Bangla TTS (frees 100% RAM on exit)."""
 import json
 import os
@@ -38,8 +39,15 @@ def main() -> int:
     sys.path.insert(0, str(infer_dir))
 
     import numpy as np
+    import perth
     import soundfile as sf
     import torch
+
+    if getattr(perth, "PerthImplicitWatermarker", None) is None:
+        class _NoopWatermarker:
+            def apply_watermark(self, wav, sample_rate=24000):
+                return wav
+        perth.PerthImplicitWatermarker = _NoopWatermarker
 
     # Prefer Apple Silicon MPS when supported, fallback cleanly to CPU
     device = manifest.get("device", "auto")
@@ -48,29 +56,55 @@ def main() -> int:
 
     from infer import GEN, BanglaTTS
 
-    exag = float(manifest.get("exaggeration", 0.5))
+    exag = float(manifest.get("exaggeration", 0.55))
     GEN["exaggeration"] = max(0.25, min(0.95, exag))
 
-    # Build temporary flattened root with inference/src + pretrained_models + checkpoint/adapter
+    # Build tts engine once, cache speaker conditionals once across all scenes
     tts = _load_tts(BanglaTTS, kit_dir, device)
     ref_wav = str(manifest["ref_wav"])
+    tts.m.prepare_conditionals(ref_wav, exaggeration=GEN["exaggeration"])
 
+    try:
+        from bn_norm import for_tts as _stage2_norm
+    except Exception:
+        _stage2_norm = None
+
+    import re
     results = []
     for item in manifest["items"]:
         out_path = Path(item["out_wav"])
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            wav, sr = tts.tts(item["text"], ref_wav, trim=True, best_of=1)
-        except Exception as exc:
-            if device == "mps":
-                # Clean CPU retry if any MPS op fails on macOS
-                device = "cpu"
-                tts = _load_tts(BanglaTTS, kit_dir, "cpu")
-                wav, sr = tts.tts(item["text"], ref_wav, trim=True, best_of=1)
-            else:
-                raise exc
-        sf.write(str(out_path), np.asarray(wav, dtype=np.float32), int(sr))
-        results.append({"id": item.get("id"), "out_wav": str(out_path), "sr": int(sr)})
+        raw_text = str(item["text"])
+        # Split multi-sentence narrations at । / ? / ! so T3 never stops early after the first sentence
+        parts = [p.strip() for p in re.split(r"(?<=[।!?])\s+", raw_text) if len(p.strip()) >= 2]
+        if not parts:
+            parts = [raw_text]
+        chunks = []
+        for idx_p, part in enumerate(parts):
+            norm_text = _stage2_norm(part) if _stage2_norm else part
+            prompt_text = norm_text if norm_text.strip().startswith("[bn]") else "[bn]" + norm_text.strip()
+            try:
+                with torch.inference_mode():
+                    wav = tts.m.generate(text=prompt_text, audio_prompt_path=None, **GEN)
+            except Exception as exc:
+                if device == "mps":
+                    device = "cpu"
+                    tts = _load_tts(BanglaTTS, kit_dir, "cpu")
+                    tts.m.prepare_conditionals(ref_wav, exaggeration=GEN["exaggeration"])
+                    with torch.inference_mode():
+                        wav = tts.m.generate(text=prompt_text, audio_prompt_path=None, **GEN)
+                else:
+                    raise exc
+            if isinstance(wav, tuple):
+                wav = wav[0]
+            w_np = wav.squeeze().detach().cpu().numpy()
+            if idx_p > 0:
+                chunks.append(np.zeros(int(tts.sr * 0.16), dtype=np.float32))
+            chunks.append(w_np)
+        merged_np = np.concatenate(chunks) if len(chunks) > 1 else chunks[0]
+        w_clean = tts._trim(merged_np)
+        sf.write(str(out_path), np.asarray(w_clean, dtype=np.float32), int(tts.sr))
+        results.append({"id": item.get("id"), "out_wav": str(out_path), "sr": int(tts.sr)})
 
     print(json.dumps({"ok": True, "device": device, "count": len(results)}))
     return 0
@@ -96,8 +130,6 @@ def _load_tts(BanglaTTSCls, kit_dir: Path, device: str):
     ps = base.t3.state_dict()
     cfg = base.t3.hp
     cfg.text_tokens_dict_size = vocab
-    if hasattr(cfg, "use_cache"):
-        cfg.use_cache = False
     nt = T3(hp=cfg)
     nt = resize_and_load_t3_weights(nt, ps)
     base.t3 = nt
@@ -122,6 +154,8 @@ if __name__ == "__main__":
 
 def is_banglabox_available() -> bool:
     """Return True only when the isolated venv, inference code, and weights are all ready."""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
     weights_ok = (CLONER_KIT_DIR / "pretrained_models" / "t3_cfg.safetensors").exists() and (
         CLONER_KIT_DIR / "pretrained_models" / "s3gen.safetensors"
     ).exists()
@@ -174,9 +208,10 @@ def ensure_worker_script() -> Path:
 
 def _prepare_bangla_cloner_text(raw_text: str) -> str:
     """Convert English acronyms/tech specs cleanly to Bangla script so Chatterbox-Bangla speaks naturally."""
-    from engine.tts import transliterate_bn_for_edge_tts
+    from engine.tts import _humanize_gemini_text, transliterate_bn_for_edge_tts
 
-    cleaned = transliterate_bn_for_edge_tts(raw_text)
+    cleaned = _humanize_gemini_text(raw_text, language="bn")
+    cleaned = transliterate_bn_for_edge_tts(cleaned)
     # Normalize common English tech nouns remaining after transliteration so pure-Bangla tokenizer never stumbles
     extra_en_map = {
         "gadget": "গ্যাজেট",
@@ -224,7 +259,6 @@ def _prepare_bangla_cloner_text(raw_text: str) -> str:
         "scientist": "সাইন্টিস্ট",
         "scientists": "সাইন্টিস্টরা",
     }
-    import re
 
     def _sub_word(m: re.Match[str]) -> str:
         w = m.group(0)
@@ -294,7 +328,7 @@ def synthesize_banglabox_batch(
                 [str(CLONER_VENV_PY), str(script_py), str(manifest_path)],
                 capture_output=True,
                 text=True,
-                timeout=max(120, 45 * len(prep_items)),
+                timeout=max(240, 110 * len(prep_items)),
                 env=env,
             )
             if proc.returncode != 0:

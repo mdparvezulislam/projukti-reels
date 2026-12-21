@@ -75,11 +75,17 @@ if command -v brew >/dev/null 2>&1 && brew services list 2>/dev/null | grep -q "
 fi
 stop_port "$OLLAMA_PORT" "Ollama LLM server"
 
-# Catch any detached workspace uvicorn, next, or ollama processes whose listening socket already closed
+# Catch any detached workspace uvicorn, api.serve, BanglaBox cloner, next, or ollama processes
 pkill -f "$ROOT_DIR/.venv/bin/uvicorn api.main:app" 2>/dev/null || true
+pkill -f "python -m api\.serve" 2>/dev/null || true
+pkill -f "$ROOT_DIR/models/banglabox_tts/batch_infer.py" 2>/dev/null || true
 pkill -f "$ROOT_DIR/dashboard.*next" 2>/dev/null || true
 pkill -f "ollama serve" 2>/dev/null || true
 sleep 0.5
 pkill -9 -f "$ROOT_DIR/.venv/bin/uvicorn api.main:app" 2>/dev/null || true
+pkill -9 -f "$ROOT_DIR/models/banglabox_tts/batch_infer.py" 2>/dev/null || true
+
+rm -f "$PID_DIR"/*.pid 2>/dev/null || true
+rm -f /tmp/banglabox_manifest_*.json 2>/dev/null || true
 
 echo "Projukti Reels Studio & Ollama stopped."

@@ -15,10 +15,35 @@ for arg in "$@"; do
     --prod) MODE="prod" ;;
     --check) RUN_PREFLIGHT=1 ;;
     --open) OPEN_BROWSER=1 ;;
+    -h|--help)
+      echo "Usage: ./start.sh [--prod] [--check] [--open]"
+      echo "  --prod   Build & run Next.js dashboard in production mode"
+      echo "  --check  Run lint, pytest, eslint & TypeScript checks before starting"
+      echo "  --open   Open http://127.0.0.1:$WEB_PORT in default browser once ready"
+      exit 0
+      ;;
   esac
 done
 
+export PYTORCH_ENABLE_MPS_FALLBACK="${PYTORCH_ENABLE_MPS_FALLBACK:-1}"
+
 mkdir -p "$PID_DIR" "$LOG_DIR"
+
+# Trim oversized log files (> 5 MB) to keep disk lean across long autopilot runs
+for logf in "$LOG_DIR/api.log" "$LOG_DIR/dashboard.log" "$LOG_DIR/ollama.log"; do
+  if [[ -f "$logf" ]] && [[ "$(wc -c < "$logf")" -gt 5242880 ]]; then
+    tail -n 2000 "$logf" > "$logf.tmp" && mv "$logf.tmp" "$logf"
+  fi
+done
+
+# Drop stale PID files left over from unexpected shutdowns
+for pidf in "$PID_DIR"/*.pid; do
+  [[ -e "$pidf" ]] || continue
+  old_pid="$(cat "$pidf" 2>/dev/null || true)"
+  if [[ -z "$old_pid" ]] || ! kill -0 "$old_pid" 2>/dev/null; then
+    rm -f "$pidf"
+  fi
+done
 
 preflight_check() {
   echo "Running pre-flight checks (ruff + pytest + eslint + tsc)..."
@@ -127,7 +152,7 @@ if is_port_listening "$WEB_PORT"; then
 else
   if [[ "$MODE" == "prod" ]]; then
     echo "Building Next.js 16 dashboard (production)..."
-    (cd "$ROOT_DIR/dashboard" && env NODE_ENV=production pnpm build)
+    (cd "$ROOT_DIR/dashboard" && env -u NODE_ENV pnpm build)
     echo "Starting Next.js 16 dashboard (production) on http://127.0.0.1:$WEB_PORT ..."
     spawn_detached "$ROOT_DIR/dashboard" "$LOG_DIR/dashboard.log" "$PID_DIR/dashboard.pid" \
       env NODE_ENV=production PORT="$WEB_PORT" HOSTNAME=127.0.0.1 ./node_modules/.bin/next start --hostname 127.0.0.1 --port "$WEB_PORT"
@@ -142,11 +167,17 @@ else
   }
 fi
 
+BANGLABOX_STATUS="Not installed"
+if [[ -x "$ROOT_DIR/models/banglabox_tts/.venv/bin/python" ]] && [[ -f "$ROOT_DIR/models/banglabox_tts/kit/pretrained_models/t3_cfg.safetensors" ]]; then
+  BANGLABOX_STATUS="Ready (Apple Silicon MPS/CPU)"
+fi
+
 echo ""
 echo "Projukti Reels Studio is running (mode: $MODE):"
 echo "  Dashboard : http://127.0.0.1:$WEB_PORT"
 echo "  API Docs  : http://127.0.0.1:$API_PORT/docs"
 echo "  Ollama    : http://127.0.0.1:$OLLAMA_PORT"
+echo "  BanglaBox : $BANGLABOX_STATUS"
 echo "  Logs      : $LOG_DIR/{api.log,dashboard.log,ollama.log}"
 echo "  Stop      : ./stop.sh"
 echo "  Help      : ./start.sh [--prod] [--check] [--open]"
