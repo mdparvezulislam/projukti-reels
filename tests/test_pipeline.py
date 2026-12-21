@@ -1842,3 +1842,74 @@ def test_hybrid_voice_studio_v2_batch_remix_and_tiers(tmp_path, monkeypatch):
     assert aud.json()["duration_sec"] > 2.0
 
 
+def test_local_banglabox_fish_and_cartesia_cloners(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+    from core.config import settings
+    from core.db import sqlite_store
+    from core.runtime import SETTINGS_SCHEMA
+    from engine import local_bangla_cloner, tts
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_cloners.db")
+    monkeypatch.setattr(settings, "out_dir", tmp_path / "out")
+    sqlite_store.init_schema()
+
+    keys = {s.key for s in SETTINGS_SCHEMA}
+    for k in ("FISH_API_KEY", "CARTESIA_API_KEY", "BANGLABOX_REFERENCE_WAV", "BANGLABOX_EXAGGERATION"):
+        assert k in keys
+
+    # Verify Bangla technical text preparation for pure-Bangla local cloner
+    prep = local_bangla_cloner._prepare_bangla_cloner_text("নতুন smartphone এ 5000mAh আর UV light রয়েছে")
+    assert "স্মার্টফোন" in prep
+    assert "মিলি-অ্যাম্পিয়ার" in prep
+    assert "ইউ ভি" in prep
+
+    # Upload a reference speech sample via API
+    dummy_wav = b"RIFF" + b"\x00" * 5000
+    client = TestClient(app)
+    up_resp = client.post(
+        "/api/voices/reference-sample",
+        files={"file": ("my_voice.wav", dummy_wav, "audio/wav")},
+    )
+    assert up_resp.status_code == 200
+    assert Path(up_resp.json()["reference_wav"]).exists()
+    assert sqlite_store.get_setting("BANGLABOX_REFERENCE_WAV", "") != ""
+
+    # Test banglabox_local batch path in synthesize_script_audio when Gemini is cooled down
+    tid = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) VALUES ('rss', 'Demo', 'https://ex.com/b', 'txt', 'ranked', '2026-01-01')"
+    )
+    sid = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, created_at, updated_at) VALUES (?, 'Clone Reel', 'bn', 'h', '{}', 'desc', '[]', 'tech', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    for idx in (1, 2):
+        sqlite_store.execute(
+            "INSERT INTO scenes (script_id, order_no, narration_text, on_screen_headline, on_screen_subtext, visual_prompt, template_type, motion, emotion, duration_sec) VALUES (?, ?, 'এটা বাংলা টেস্ট লাইন।', 'H', 'S', 'chip', 'explainer_stage', 'zoom_in_slow', 'neutral', 4.0)",
+            (sid, idx),
+        )
+
+    monkeypatch.setattr(local_bangla_cloner, "is_banglabox_available", lambda: True)
+    monkeypatch.setattr(tts.ai_router, "has_gemini", lambda: False)
+    monkeypatch.setattr(tts, "probe_duration_sec", lambda p: 3.8)
+    monkeypatch.setattr(tts, "_apply_condenser_mic_polish", lambda *a, **kw: None)
+
+    def fake_banglabox_batch(items, work_dir, voice_override=None, exaggeration=None):
+        outs = []
+        for it in items:
+            p = Path(it["out_wav"])
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(dummy_wav)
+            outs.append(p)
+        return outs
+
+    monkeypatch.setattr(local_bangla_cloner, "synthesize_banglabox_batch", fake_banglabox_batch)
+    res_clone = tts.synthesize_script_audio(sid, voice_realism_tier="gemini_studio_v2")
+    assert len(res_clone) == 2
+    assert all(r["provider_used"] == "banglabox_local" for r in res_clone)
+
+
+

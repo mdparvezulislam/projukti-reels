@@ -187,6 +187,9 @@ def health() -> dict[str, Any]:
             "active_voice": get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice),
             "voice_realism_tier": get_runtime_setting("VOICE_REALISM_TIER", settings.voice_realism_tier),
             "voice_continuity_mode": get_runtime_setting("VOICE_CONTINUITY_MODE", settings.voice_continuity_mode),
+            "banglabox_ready": __import__("engine.local_bangla_cloner", fromlist=["is_banglabox_available"]).is_banglabox_available(),
+            "fish_configured": bool(get_runtime_setting("FISH_API_KEY", settings.fish_api_key).strip()),
+            "cartesia_configured": bool(get_runtime_setting("CARTESIA_API_KEY", settings.cartesia_api_key).strip()),
             "elevenlabs_configured": bool(get_runtime_setting("ELEVENLABS_API_KEY", "").strip()),
             "sarvam_configured": bool(get_runtime_setting("SARVAM_API_KEY", settings.sarvam_api_key).strip()),
             "visual_style": get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style),
@@ -2219,6 +2222,26 @@ def audition_voice(req: VoiceAuditionRequest) -> dict[str, Any]:
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/voices/reference-sample")
+async def upload_voice_reference_sample(file: Annotated[UploadFile, File(...)]) -> dict[str, Any]:
+    """Upload a 5-20s clean Bangla speech sample for local zero-shot voice cloning."""
+    from engine.local_bangla_cloner import save_custom_reference_wav
+
+    data = await file.read()
+    if len(data) < 2000 or len(data) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Audio clip must be between 2 KB and 25 MB.")
+    voices_dir = settings.out_dir / "voices"
+    voices_dir.mkdir(parents=True, exist_ok=True)
+    ext = Path(file.filename or "ref.wav").suffix.lower() or ".wav"
+    tmp_src = voices_dir / f"_raw_ref_upload{ext}"
+    tmp_src.write_bytes(data)
+    try:
+        dest = save_custom_reference_wav(tmp_src)
+        return {"ok": True, "reference_wav": str(dest)}
+    finally:
+        tmp_src.unlink(missing_ok=True)
 
 
 @app.post("/api/voices/{voice_id}/activate")

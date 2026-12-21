@@ -859,6 +859,130 @@ def _synthesize_sarvam_scene(
     return out_wav
 
 
+def _synthesize_fish_audio_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    words_json: Path,
+) -> Path:
+    """Fish Audio S3-Pro instant multilingual Bangla cloning/TTS via api.fish.audio/v1/tts."""
+    api_key = get_runtime_setting("FISH_API_KEY", settings.fish_api_key).strip()
+    if not api_key:
+        raise RuntimeError("FISH_API_KEY not configured")
+    ref_id = get_runtime_setting("FISH_REFERENCE_ID", settings.fish_reference_id).strip()
+    raw_mp3 = scene_dir / f"scene_{order_no:02d}_fish.mp3"
+    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+
+    payload: dict[str, Any] = {"text": narration[:2400], "format": "mp3"}
+    if ref_id:
+        payload["reference_id"] = ref_id
+
+    with httpx.Client(timeout=35.0) as client:
+        resp = client.post(
+            "https://api.fish.audio/v1/tts",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "model": "s3-pro",
+            },
+            json=payload,
+        )
+        resp.raise_for_status()
+        raw_mp3.write_bytes(resp.content)
+
+    res = subprocess.run(
+        ["ffmpeg", "-y", "-i", str(raw_mp3), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(out_wav)],
+        capture_output=True,
+    )
+    raw_mp3.unlink(missing_ok=True)
+    if res.returncode != 0 or not out_wav.exists():
+        raise RuntimeError("Failed to normalize Fish Audio MP3")
+    if words_json.exists():
+        words_json.unlink()
+    _apply_condenser_mic_polish(out_wav, trim_long_gaps=True)
+    return out_wav
+
+
+def _synthesize_cartesia_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    language: Literal["bn", "en"],
+    words_json: Path,
+) -> Path:
+    """Cartesia Sonic ultra-fast natural Bengali/English synthesis (api.cartesia.ai/tts/bytes)."""
+    api_key = get_runtime_setting("CARTESIA_API_KEY", settings.cartesia_api_key).strip()
+    if not api_key:
+        raise RuntimeError("CARTESIA_API_KEY not configured")
+    voice_id = get_runtime_setting("CARTESIA_VOICE_ID", settings.cartesia_voice_id).strip() or "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4"
+    raw_wav = scene_dir / f"scene_{order_no:02d}_cartesia.wav"
+    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+
+    with httpx.Client(timeout=30.0) as client:
+        for model_id in ("sonic-3.6", "sonic-2"):
+            resp = client.post(
+                "https://api.cartesia.ai/tts/bytes",
+                headers={
+                    "Cartesia-Version": "2026-08-14",
+                    "X-API-Key": api_key,
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model_id": model_id,
+                    "transcript": narration[:2400],
+                    "voice": {"mode": "id", "id": voice_id},
+                    "language": language,
+                    "output_format": {
+                        "container": "wav",
+                        "encoding": "pcm_s16le",
+                        "sample_rate": 44100,
+                    },
+                },
+            )
+            if resp.status_code < 400 and len(resp.content) > 2000:
+                raw_wav.write_bytes(resp.content)
+                break
+        else:
+            resp.raise_for_status()
+
+    res = subprocess.run(
+        ["ffmpeg", "-y", "-i", str(raw_wav), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(out_wav)],
+        capture_output=True,
+    )
+    raw_wav.unlink(missing_ok=True)
+    if res.returncode != 0 or not out_wav.exists():
+        raise RuntimeError("Failed to normalize Cartesia WAV audio")
+    scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
+    if words_json.exists():
+        words_json.unlink()
+    _apply_condenser_mic_polish(out_wav, trim_long_gaps=True)
+    return out_wav
+
+
+def _synthesize_banglabox_scene(
+    scene_dir: Path,
+    order_no: int,
+    narration: str,
+    voice_override: str | None,
+    words_json: Path,
+) -> Path:
+    """Single-scene local Bangladeshi Dhaka zero-shot cloning via Banglabox Chatterbox-Bangla."""
+    from engine.local_bangla_cloner import synthesize_banglabox_batch
+
+    out_wav = scene_dir / f"scene_{order_no:02d}.wav"
+    synthesize_banglabox_batch(
+        [{"id": order_no, "text": narration, "out_wav": str(out_wav)}],
+        work_dir=scene_dir,
+        voice_override=voice_override,
+    )
+    scene_dir.joinpath(f"scene_{order_no:02d}.mp3").unlink(missing_ok=True)
+    if words_json.exists():
+        words_json.unlink()
+    _apply_condenser_mic_polish(out_wav, trim_long_gaps=False)
+    return out_wav
+
+
 def _split_master_wav_by_pauses(
     master_wav: Path,
     scenes: list[dict[str, Any]],
@@ -967,20 +1091,43 @@ def synthesize_scene_audio(
     narration = str(scene["narration_text"]).strip()
     has_el = bool(get_runtime_setting("ELEVENLABS_API_KEY", "").strip())
     has_sarvam = bool(get_runtime_setting("SARVAM_API_KEY", settings.sarvam_api_key).strip())
+    has_fish = bool(get_runtime_setting("FISH_API_KEY", settings.fish_api_key).strip())
+    has_cartesia = bool(get_runtime_setting("CARTESIA_API_KEY", settings.cartesia_api_key).strip())
 
     if locked_provider in {"edge", "edge_fallback"}:
         provider = "edge"
+
+    from engine.local_bangla_cloner import is_banglabox_available
 
     wants_elevenlabs = (
         provider == "elevenlabs"
         or (provider == "auto" and has_el and realism_tier == "full_elevenlabs_v3" and locked_provider in (None, "elevenlabs"))
         or (provider == "auto" and has_el and realism_tier == "hybrid_elevenlabs_hook" and order_no == 1 and locked_provider in (None, "elevenlabs"))
     )
+    wants_fish = (
+        provider == "auto"
+        and has_fish
+        and realism_tier == "fish_audio_s3"
+        and locked_provider in (None, "fish")
+    )
+    wants_cartesia = (
+        provider == "auto"
+        and has_cartesia
+        and realism_tier == "cartesia_sonic"
+        and locked_provider in (None, "cartesia")
+    )
     wants_sarvam = (
         provider == "auto"
         and has_sarvam
         and realism_tier == "sarvam_bulbul"
         and locked_provider in (None, "sarvam")
+    )
+    wants_banglabox = (
+        provider in {"auto", "gemini"}
+        and language == "bn"
+        and realism_tier == "banglabox_local"
+        and is_banglabox_available()
+        and locked_provider in (None, "banglabox_local")
     )
 
     if wants_elevenlabs:
@@ -990,10 +1137,31 @@ def synthesize_scene_audio(
         except Exception:
             audio_path = None  # type: ignore[assignment]
             provider_used = ""
+    elif wants_fish:
+        try:
+            audio_path = _synthesize_fish_audio_scene(scene_dir, order_no, narration, words_json)
+            provider_used = "fish"
+        except Exception:
+            audio_path = None  # type: ignore[assignment]
+            provider_used = ""
+    elif wants_cartesia:
+        try:
+            audio_path = _synthesize_cartesia_scene(scene_dir, order_no, narration, language, words_json)
+            provider_used = "cartesia"
+        except Exception:
+            audio_path = None  # type: ignore[assignment]
+            provider_used = ""
     elif wants_sarvam:
         try:
             audio_path = _synthesize_sarvam_scene(scene_dir, order_no, narration, language, words_json)
             provider_used = "sarvam"
+        except Exception:
+            audio_path = None  # type: ignore[assignment]
+            provider_used = ""
+    elif wants_banglabox:
+        try:
+            audio_path = _synthesize_banglabox_scene(scene_dir, order_no, narration, voice_override, words_json)
+            provider_used = "banglabox_local"
         except Exception:
             audio_path = None  # type: ignore[assignment]
             provider_used = ""
@@ -1268,6 +1436,67 @@ def synthesize_script_audio(
             used_batch = True
         except Exception:
             master_wav.unlink(missing_ok=True)
+
+    # Local Banglabox Chatterbox-Bangla Batch Cloning (Desi Bangladeshi zero-shot cloning — $0 & never sounds robotic)
+    from engine.local_bangla_cloner import is_banglabox_available, synthesize_banglabox_batch
+
+    wants_local_clone_batch = (
+        not used_batch
+        and len(batch_candidates) >= 1
+        and language == "bn"
+        and eff_provider in {"auto", "gemini"}
+        and is_banglabox_available()
+        and (
+            realism_tier == "banglabox_local"
+            or (
+                realism_tier in {"gemini_studio_v2", "hybrid_elevenlabs_hook"}
+                and (not ai_router.has_gemini() or ai_router.is_tts_rate_limited())
+            )
+        )
+    )
+    if wants_local_clone_batch:
+        scene_dir = settings.out_dir / "audio" / f"script_{script_id}"
+        scene_dir.mkdir(parents=True, exist_ok=True)
+        batch_spec = []
+        for sc in batch_candidates:
+            ord_no = int(sc["order_no"])
+            batch_spec.append(
+                {
+                    "id": int(sc["id"]),
+                    "text": _humanize_gemini_text(str(sc["narration_text"]).strip(), language=language),
+                    "out_wav": str(scene_dir / f"scene_{ord_no:02d}.wav"),
+                }
+            )
+        try:
+            out_wavs = synthesize_banglabox_batch(batch_spec, work_dir=scene_dir, voice_override=voice_override)
+            for sc, sp_wav in zip(batch_candidates, out_wavs, strict=True):
+                _apply_condenser_mic_polish(sp_wav, trim_long_gaps=False)
+                raw_dur = probe_duration_sec(sp_wav)
+                sc_dur = round(max(2.2, raw_dur + 0.18), 2)
+                sqlite_store.execute(
+                    "UPDATE scenes SET duration_sec = ?, audio_path = ? WHERE id = ?",
+                    (sc_dur, str(sp_wav), int(sc["id"])),
+                )
+                ord_no = int(sc["order_no"])
+                scene_dir.joinpath(f"scene_{ord_no:02d}.mp3").unlink(missing_ok=True)
+                wj = scene_dir / f"scene_{ord_no:02d}_words.json"
+                if wj.exists():
+                    wj.unlink()
+                results_by_order[ord_no] = {
+                    "scene_id": int(sc["id"]),
+                    "order_no": ord_no,
+                    "audio_path": str(sp_wav),
+                    "audio_duration": raw_dur,
+                    "scene_duration": sc_dur,
+                    "provider_used": "banglabox_local",
+                    "words_json": "",
+                }
+                completed_count += 1
+            if progress_cb:
+                progress_cb(completed_count, total_scenes, f"Voice {completed_count}/{total_scenes} (banglabox_local)")
+            used_batch = True
+        except Exception:
+            pass
 
     if not used_batch and batch_candidates:
         first = batch_candidates[0]

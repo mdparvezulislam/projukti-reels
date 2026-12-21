@@ -60,6 +60,7 @@ logs/
 
 # --- Generated Outputs, Renders, Stock & Model Binaries ---
 out/
+models/
 assets/stock/
 assets/products/
 assets/voices/

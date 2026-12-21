@@ -72,7 +72,14 @@ export default function TrendsPage() {
     "" | "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
   >("");
   const [selectedVoiceTier, setSelectedVoiceTier] = useState<
-    "" | "gemini_studio_v2" | "hybrid_elevenlabs_hook" | "full_elevenlabs_v3" | "sarvam_bulbul"
+    | ""
+    | "banglabox_local"
+    | "gemini_studio_v2"
+    | "fish_audio_s3"
+    | "cartesia_sonic"
+    | "hybrid_elevenlabs_hook"
+    | "full_elevenlabs_v3"
+    | "sarvam_bulbul"
   >("");
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -526,13 +533,24 @@ export default function TrendsPage() {
             value={selectedVoiceTier}
             onChange={(e) =>
               setSelectedVoiceTier(
-                e.target.value as "" | "gemini_studio_v2" | "hybrid_elevenlabs_hook" | "full_elevenlabs_v3" | "sarvam_bulbul"
+                e.target.value as
+                  | ""
+                  | "banglabox_local"
+                  | "gemini_studio_v2"
+                  | "fish_audio_s3"
+                  | "cartesia_sonic"
+                  | "hybrid_elevenlabs_hook"
+                  | "full_elevenlabs_v3"
+                  | "sarvam_bulbul"
               )
             }
             className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <option value="">Studio Default (Gemini v2)</option>
+            <option value="">Studio Default (Auto)</option>
+            <option value="banglabox_local">BanglaBox Local Clone (Desi Human $0)</option>
             <option value="gemini_studio_v2">Gemini Studio v2 (1-Call Batch)</option>
+            <option value="fish_audio_s3">Fish Audio S3-Pro (Desi Clone)</option>
+            <option value="cartesia_sonic">Cartesia Sonic (40ms Natural)</option>
             <option value="hybrid_elevenlabs_hook">Hybrid ElevenLabs Hook</option>
             <option value="full_elevenlabs_v3">Full ElevenLabs v3</option>
             <option value="sarvam_bulbul">Sarvam Bulbul v3</option>

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import {
   apiFetch,
+  getApiBase,
   outMediaUrl,
   type SettingEntry,
   type SettingsMap,
@@ -58,6 +59,8 @@ const FIELD_HELP_LINKS: Record<string, { label: string; href: string }> = {
   GEMINI_API_KEY: { label: "Get Gemini Key", href: "https://aistudio.google.com/apikey" },
   PEXELS_API_KEY: { label: "Get Pexels Key", href: "https://www.pexels.com/api/" },
   PIXABAY_API_KEY: { label: "Get Pixabay Key", href: "https://pixabay.com/api/docs/" },
+  FISH_API_KEY: { label: "Get Fish Audio Key", href: "https://fish.audio/app/api-keys/" },
+  CARTESIA_API_KEY: { label: "Get Cartesia Free Key", href: "https://play.cartesia.ai/keys" },
   ELEVENLABS_API_KEY: { label: "Get ElevenLabs Key", href: "https://elevenlabs.io/app/settings/api-keys" },
   SARVAM_API_KEY: { label: "Get Sarvam AI Key", href: "https://dashboard.sarvam.ai/" },
   META_PAGE_ID: { label: "Meta Graph Explorer", href: "https://developers.facebook.com/tools/explorer/" },
@@ -104,6 +107,7 @@ export default function SettingsPage() {
     provider_used: string;
     duration_sec: number;
   } | null>(null);
+  const [refUploadFile, setRefUploadFile] = useState<File | null>(null);
   const [voiceBusy, setVoiceBusy] = useState<string | null>(null);
   const [storage, setStorage] = useState<StorageStatsResponse | null>(null);
   const [cleaningScope, setCleaningScope] = useState<string | null>(null);
@@ -446,6 +450,33 @@ export default function SettingsPage() {
       setStatus(`Audition synthesized (${res.duration_sec}s via ${res.provider_used}).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Voice audition failed");
+    } finally {
+      setVoiceBusy(null);
+    }
+  }
+
+  async function handleUploadReferenceSample() {
+    if (!refUploadFile) {
+      setError("Choose a 5-20s clean Bangla audio sample (.wav or .mp3) first.");
+      return;
+    }
+    setVoiceBusy("ref-upload");
+    setError("");
+    setStatus("");
+    try {
+      const fd = new FormData();
+      fd.append("file", refUploadFile);
+      const resp = await fetch(`${getApiBase()}/api/voices/reference-sample`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "Upload failed");
+      setRefUploadFile(null);
+      await refreshAll();
+      setStatus(`Local zero-shot clone reference updated: ${data.reference_wav}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reference upload failed");
     } finally {
       setVoiceBusy(null);
     }
@@ -1186,6 +1217,30 @@ export default function SettingsPage() {
                     <audio controls src={`${outMediaUrl(auditionResult.audio_path)}?t=${auditionResult.duration_sec}`} className="h-9 w-full" />
                   </div>
                 )}
+
+                <div className="mt-2 space-y-2 border-t border-border pt-3">
+                  <Label htmlFor="local-ref-file" className="text-xs text-foreground">
+                    Upload Clean Reference Sample for Local BanglaBox Cloner (5–20s WAV/MP3)
+                  </Label>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      id="local-ref-file"
+                      type="file"
+                      accept="audio/*"
+                      onChange={(e) => setRefUploadFile(e.target.files?.[0] || null)}
+                      className="max-w-xs bg-card border-border text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={voiceBusy !== null || !refUploadFile}
+                      onClick={handleUploadReferenceSample}
+                      className="min-h-[40px] border-border text-xs"
+                    >
+                      {voiceBusy === "ref-upload" ? "Uploading…" : "Save Local Clone Reference"}
+                    </Button>
+                  </div>
+                </div>
               </form>
             </div>
           </section>

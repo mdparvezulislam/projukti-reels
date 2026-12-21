@@ -176,8 +176,18 @@ export interface HealthInfo {
     active_voice: string;
     visual_style?: "explainer_clone" | "blueprint_workbench" | "cinematic_cards";
     video_realism_tier?: "stock_free" | "hybrid_cinema_hook" | "full_omni_ai";
-    voice_realism_tier?: "gemini_studio_v2" | "hybrid_elevenlabs_hook" | "full_elevenlabs_v3" | "sarvam_bulbul";
+    voice_realism_tier?:
+      | "banglabox_local"
+      | "gemini_studio_v2"
+      | "fish_audio_s3"
+      | "cartesia_sonic"
+      | "hybrid_elevenlabs_hook"
+      | "full_elevenlabs_v3"
+      | "sarvam_bulbul";
     voice_continuity_mode?: "batch_unified" | "per_scene";
+    banglabox_ready?: boolean;
+    fish_configured?: boolean;
+    cartesia_configured?: boolean;
     elevenlabs_configured?: boolean;
     sarvam_configured?: boolean;
     omni_video_resolution?: "360p" | "720p" | "1080p";

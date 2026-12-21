@@ -356,13 +356,16 @@ def audition_voice_sample(
     emotion: str = "neutral",
 ) -> dict[str, Any]:
     """Synthesize a mastered studio preview line for dashboard A/B voice comparison."""
+    from engine.local_bangla_cloner import is_banglabox_available
     from engine.tts import (
         _apply_condenser_mic_polish,
         _humanize_gemini_text,
+        _synthesize_banglabox_scene,
+        _synthesize_cartesia_scene,
         _synthesize_elevenlabs_scene,
         _synthesize_fast_fallback,
+        _synthesize_fish_audio_scene,
         _synthesize_gemini_31_scene,
-        _synthesize_gemini_live_scene,
         _synthesize_sarvam_scene,
         probe_duration_sec,
     )
@@ -379,22 +382,38 @@ def audition_voice_sample(
     words_tmp = voices_dir / "audition_words.json"
 
     provider_used = "gemini"
-    final_path: Path = out_wav
+    final_path: Path | None = None
     spoken = _humanize_gemini_text(text, language=language, emotion=emotion)
     if tier in {"full_elevenlabs_v3", "hybrid_elevenlabs_hook"} and get_runtime_setting("ELEVENLABS_API_KEY", "").strip():
         try:
             final_path = _synthesize_elevenlabs_scene(voices_dir, 99, text, words_tmp)
             provider_used = "elevenlabs_v3"
         except Exception:
-            final_path = None  # type: ignore[assignment]
-    elif tier == "sarvam_bulbul" and get_runtime_setting("SARVAM_API_KEY", "").strip():
+            final_path = None
+    elif tier == "fish_audio_s3" and get_runtime_setting("FISH_API_KEY", settings.fish_api_key).strip():
+        try:
+            final_path = _synthesize_fish_audio_scene(voices_dir, 99, text, words_tmp)
+            provider_used = "fish_audio_s3"
+        except Exception:
+            final_path = None
+    elif tier == "cartesia_sonic" and get_runtime_setting("CARTESIA_API_KEY", settings.cartesia_api_key).strip():
+        try:
+            final_path = _synthesize_cartesia_scene(voices_dir, 99, text, language, words_tmp)
+            provider_used = "cartesia_sonic"
+        except Exception:
+            final_path = None
+    elif tier == "sarvam_bulbul" and get_runtime_setting("SARVAM_API_KEY", settings.sarvam_api_key).strip():
         try:
             final_path = _synthesize_sarvam_scene(voices_dir, 99, text, language, words_tmp)
             provider_used = "sarvam_bulbul"
         except Exception:
-            final_path = None  # type: ignore[assignment]
-    else:
-        final_path = None  # type: ignore[assignment]
+            final_path = None
+    elif tier == "banglabox_local" and language == "bn" and is_banglabox_available():
+        try:
+            final_path = _synthesize_banglabox_scene(voices_dir, 99, text, active_voice, words_tmp)
+            provider_used = "banglabox_local"
+        except Exception:
+            final_path = None
 
     if final_path is None:
         try:
@@ -407,10 +426,13 @@ def audition_voice_sample(
                 final_path = _synthesize_gemini_31_scene(voices_dir, 99, text, language, active_voice, words_tmp, emotion=emotion)
                 provider_used = "gemini_3.1"
             except Exception:
-                try:
-                    final_path = _synthesize_gemini_live_scene(voices_dir, 99, text, language, active_voice, words_tmp, emotion=emotion)
-                    provider_used = "gemini_live"
-                except Exception:
+                if language == "bn" and is_banglabox_available():
+                    try:
+                        final_path = _synthesize_banglabox_scene(voices_dir, 99, text, active_voice, words_tmp)
+                        provider_used = "banglabox_local"
+                    except Exception:
+                        final_path, provider_used = _synthesize_fast_fallback(voices_dir, 99, text, language, active_voice, words_tmp, emotion=emotion)
+                else:
                     final_path, provider_used = _synthesize_fast_fallback(voices_dir, 99, text, language, active_voice, words_tmp, emotion=emotion)
 
     target_final = voices_dir / "audition_latest.wav" if final_path.suffix == ".wav" else voices_dir / "audition_latest.mp3"
