@@ -16,11 +16,38 @@ export interface TopicItem {
   title: string;
   url: string;
   raw_text: string;
+  category?: string;
   viral_score: number;
   copyright_risk: number;
   recommended_angle: string;
   status: string;
   created_at: string;
+}
+
+export interface TrendCategoryItem {
+  key: string;
+  label: string;
+  label_bn: string;
+  description: string;
+  recommended_style: string;
+  total_count: number;
+  ready_count: number;
+}
+
+export interface TrendsSummaryResponse {
+  categories: TrendCategoryItem[];
+  active_category: string;
+  filter_category: string;
+  last_sync_at: string;
+  auto_refresh_hours: string;
+  google_hot_keywords: Array<{
+    phrase: string;
+    ngram_size: number;
+    total_freq: number;
+    avg_hook_strength: number;
+    occurrences: number;
+  }>;
+  topics: TopicItem[];
 }
 
 export interface SceneItem {
@@ -148,6 +175,7 @@ export interface HealthInfo {
     tts_provider: "auto" | "gemini" | "edge";
     active_voice: string;
     visual_style?: "explainer_clone" | "blueprint_workbench" | "cinematic_cards";
+    content_category?: string;
     publish_mode: "sandbox" | "live";
   };
   analytics: {

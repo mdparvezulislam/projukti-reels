@@ -1393,6 +1393,123 @@ def test_tts_locks_single_consistent_voice_on_drift(tmp_path, monkeypatch):
     assert any(c[1] == "edge" for c in calls)
 
 
+def test_youtube_oauth_auto_discovery_and_scope_relaxation(tmp_path, monkeypatch):
+    import json as _json
+
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+    from core import runtime
+    from core.config import settings
+    from core.db import sqlite_store
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_yt_oauth.db")
+    monkeypatch.setattr(settings, "root_dir", tmp_path)
+    monkeypatch.setattr(settings, "youtube_client_secrets_path", "")
+    sqlite_store.init_schema()
+
+    sec_file = tmp_path / "client_secret.json"
+    sec_file.write_text(
+        _json.dumps(
+            {
+                "web": {
+                    "client_id": "test-client-id.apps.googleusercontent.com",
+                    "project_id": "test-proj",
+                    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                    "token_uri": "https://oauth2.googleapis.com/token",
+                    "client_secret": "test-secret",
+                    "redirect_uris": ["http://127.0.0.1:8000/api/auth/youtube/callback"],
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert runtime.resolve_youtube_secrets_path() == str(sec_file.resolve())
+
+    client = TestClient(app)
+    r_start = client.get("/api/auth/youtube/start")
+    assert r_start.status_code == 200
+    assert r_start.json()["auth_url"].startswith("https://accounts.google.com/")
+    assert sqlite_store.get_setting("YT_OAUTH_CODE_VERIFIER", "") != ""
+
+    import google_auth_oauthlib.flow as g_flow
+
+    def fake_fetch_token(self, **kwargs):
+        import os
+
+        assert self.code_verifier
+        assert os.environ.get("OAUTHLIB_RELAX_TOKEN_SCOPE") == "1"
+        self.oauth2session.token = {
+            "access_token": "ya29.fake",
+            "refresh_token": "1//fake-refresh",
+            "token_type": "Bearer",
+            "expires_in": 3600,
+            "expires_at": 1999999999,
+        }
+
+    monkeypatch.setattr(g_flow.Flow, "fetch_token", fake_fetch_token)
+    r_cb = client.get("/api/auth/youtube/callback?code=fake_code&state=abc", follow_redirects=False)
+    assert r_cb.status_code == 307
+    assert "yt_connected=1" in r_cb.headers["location"]
+    assert sqlite_store.get_setting("YOUTUBE_REFRESH_TOKEN", "") == "1//fake-refresh"
+
+
+def test_trends_categories_and_auto_sync(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from agent import script_gen
+    from api.main import app
+    from api.worker import PipelineWorker
+    from core.categories import classify_topic_category
+    from core.db import sqlite_store
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_trends.db")
+    sqlite_store.init_schema()
+
+    assert classify_topic_category("Samsung Galaxy S26 camera specs review", source="gsmarena") == "gadgets_mobile"
+    assert classify_topic_category("Critical Chrome Zero-Day Security Breach Alert", source="gnews_security") == "cyber_security"
+    assert classify_topic_category("ESP32 MOSFET Drone Controller with Python SDK", source="github_trending") == "coding_diy"
+    assert classify_topic_category("NASA SpaceX Mars Rocket Quantum Discovery", source="gnews_sci_us") == "science_space"
+
+    sqlite_store.execute(
+        """
+        INSERT INTO topics (source, title, url, raw_text, category, viral_score, copyright_risk, recommended_angle, status, created_at)
+        VALUES
+          ('gsmarena', 'Galaxy Ultra Battery Upgrade', 'https://ex.com/g1', '6000mAh silicon battery upgrade', 'gadgets_mobile', 88.0, 5.0, 'Check battery', 'ranked', '2026-01-01'),
+          ('gnews_ai', 'Gemini 4 Flash Agent Launch', 'https://ex.com/a1', 'Fast AI coding agent release', 'ai_tech', 94.0, 5.0, 'Try AI agent', 'ranked', '2026-01-01')
+        """
+    )
+
+    client = TestClient(app)
+    r_cat = client.post("/api/trends/category", json={"category": "gadgets_mobile"})
+    assert r_cat.status_code == 200
+    assert r_cat.json()["active_category"] == "gadgets_mobile"
+
+    r_sum = client.get("/api/trends/summary?category=gadgets_mobile")
+    assert r_sum.status_code == 200
+    sum_data = r_sum.json()
+    assert sum_data["active_category"] == "gadgets_mobile"
+    assert len(sum_data["topics"]) == 1
+    assert sum_data["topics"][0]["title"] == "Galaxy Ultra Battery Upgrade"
+
+    # Auto topic selection prioritizes chosen category over higher raw global score in other categories
+    monkeypatch.setattr(script_gen.ai_router, "has_gemini", lambda: False)
+    gen_res = script_gen.generate_script_for_topic(topic_id=None, language="bn", genre="tech")
+    chosen_topic = sqlite_store.query_one("SELECT title, category FROM topics WHERE id = ?", (gen_res["topic_id"],))
+    assert chosen_topic is not None
+    assert chosen_topic["category"] == "gadgets_mobile"
+
+    # Startup / periodic trend sync enqueues once when TRENDS_LAST_SYNC_AT is missing
+    w = PipelineWorker()
+    w._maybe_enqueue_trends_sync()
+    queued = sqlite_store.query_all("SELECT id FROM jobs WHERE job_type = 'scrape_and_rank'")
+    assert len(queued) == 1
+    w._maybe_enqueue_trends_sync()
+    assert len(sqlite_store.query_all("SELECT id FROM jobs WHERE job_type = 'scrape_and_rank'")) == 1
+
+
+
+
 
 
 

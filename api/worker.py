@@ -28,6 +28,7 @@ from agent.script_gen import (
 )
 from agent.video_ingestor import ingest_local_video_file, ingest_video_link
 from core.ai_router import get_runtime_setting
+from core.categories import normalize_category_key
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
 from core.events import job_events
@@ -101,6 +102,38 @@ class PipelineWorker:
             self.scheduler.add_job(self._check_scheduled_publications, "interval", seconds=30, id="pub_tick", replace_existing=True)
             self.scheduler.add_job(self._check_autopilot_rules, "interval", seconds=60, id="autopilot_tick", replace_existing=True)
             self.scheduler.start()
+        # Automatically refresh Google Trends & viral category news on startup if stale
+        self._maybe_enqueue_trends_sync()
+
+    def _maybe_enqueue_trends_sync(self) -> None:
+        """Auto-enqueue light Google Trends + News refresh on startup and periodic interval."""
+        raw_hrs = get_runtime_setting(
+            "TRENDS_AUTO_REFRESH_HOURS", settings.trends_auto_refresh_hours
+        ).strip()
+        try:
+            refresh_hrs = float(raw_hrs)
+        except ValueError:
+            refresh_hrs = 3.0
+        if refresh_hrs <= 0:
+            return
+        last_sync = sqlite_store.get_setting("TRENDS_LAST_SYNC_AT", "")
+        needs_sync = not bool(last_sync)
+        if last_sync:
+            try:
+                elapsed_h = (datetime.now(UTC) - datetime.fromisoformat(last_sync)).total_seconds() / 3600.0
+                needs_sync = elapsed_h >= refresh_hrs
+            except Exception:
+                needs_sync = True
+        if not needs_sync:
+            return
+        pending_sync = sqlite_store.query_one(
+            "SELECT id FROM jobs WHERE job_type = 'scrape_and_rank' AND status IN ('queued', 'running')"
+        )
+        if not pending_sync:
+            sqlite_store.create_job(
+                "scrape_and_rank",
+                {"include_youtube": False, "limit": 50, "trigger": "auto_trends_sync"},
+            )
 
     async def stop(self) -> None:
         self._stop_event.set()
@@ -136,6 +169,8 @@ class PipelineWorker:
             sqlite_store.execute("UPDATE publications SET status = 'queued' WHERE id = ?", (row["id"],))
 
     async def _check_autopilot_rules(self) -> None:
+        self._maybe_enqueue_trends_sync()
+
         tz_name = get_runtime_setting("TIMEZONE", settings.timezone) or "Asia/Dhaka"
         try:
             now_local = datetime.now(ZoneInfo(tz_name))
@@ -317,33 +352,37 @@ class PipelineWorker:
                 sqlite_store.set_job_progress(job_id, 96, f"Ranked {len(r_res)} topics", f"Ranked {len(r_res)} topics")
 
             elif jtype in {"generate_script", "auto_produce_viral"}:
+                active_cat = normalize_category_key(
+                    payload.get("category")
+                    or get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+                )
+                if active_cat != "all":
+                    eligible_row = sqlite_store.query_one(
+                        "SELECT COUNT(*) AS c FROM topics WHERE status IN ('ranked', 'new') AND category = ? AND (viral_score - copyright_risk) >= 60",
+                        (active_cat,),
+                    )
+                else:
+                    eligible_row = sqlite_store.query_one(
+                        "SELECT COUNT(*) AS c FROM topics WHERE status IN ('ranked', 'new') AND (viral_score - copyright_risk) >= 60"
+                    )
+                eligible_count = int((eligible_row or {"c": 0})["c"])
                 wants_scrape = jtype == "auto_produce_viral" or (
                     payload.get("topic_id") is None
-                    and (
-                        payload.get("auto_scrape") is True
-                        or int(
-                            (
-                                sqlite_store.query_one(
-                                    "SELECT COUNT(*) AS c FROM topics WHERE status IN ('ranked', 'new') AND (viral_score - copyright_risk) >= 60"
-                                )
-                                or {"c": 0}
-                            )["c"]
-                        )
-                        < 2
-                    )
+                    and (payload.get("auto_scrape") is True or eligible_count < 2)
                 )
                 if wants_scrape:
-                    sqlite_store.set_job_progress(job_id, 3, "Fetching latest viral gadget & tech news")
+                    sqlite_store.set_job_progress(job_id, 3, "Fetching latest Google Trends & viral news")
                     run_all_scrapers(include_youtube=(jtype == "auto_produce_viral"))
                     sqlite_store.set_job_progress(job_id, 6, "Ranking top viral topics with AI")
-                    rank_pending_topics(limit=45)
-                sqlite_store.set_job_progress(job_id, 10, "Enriching full news specs & generating 40-80s storyboard")
+                    rank_pending_topics(limit=50)
+                sqlite_store.set_job_progress(job_id, 10, f"Enriching {active_cat} news specs & generating 40-80s storyboard")
                 res = generate_script_for_topic(
                     topic_id=payload.get("topic_id"),
                     language=payload.get("language", "bn"),
                     genre=payload.get("genre", "tech"),
                     scene_count=payload.get("scene_count"),
                     visual_style=payload.get("visual_style"),
+                    category=active_cat,
                 )
                 sqlite_store.set_job_progress(
                     job_id,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import json
+import os
 import shutil
 import time
 from contextlib import asynccontextmanager
@@ -57,6 +58,7 @@ from agent.voice_stylist import (
 )
 from api.worker import worker
 from core.ai_router import ai_router
+from core.categories import CATEGORY_BY_KEY, list_categories_payload, normalize_category_key
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.events import job_events
@@ -182,6 +184,9 @@ def health() -> dict[str, Any]:
             "tts_provider": get_runtime_setting("DEFAULT_TTS_PROVIDER", settings.default_tts_provider),
             "active_voice": get_runtime_setting("DEFAULT_GEMINI_VOICE", settings.default_gemini_voice),
             "visual_style": get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style),
+            "content_category": normalize_category_key(
+                get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+            ),
             "publish_mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
         },
         "analytics": analytics_db.corpus_stats(),
@@ -200,20 +205,90 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/topics")
-def list_topics(limit: int = 50) -> list[dict[str, Any]]:
-    return sqlite_store.query_all(
-        "SELECT * FROM topics ORDER BY (viral_score - copyright_risk) DESC, id DESC LIMIT ?",
-        (limit,),
+def list_topics(limit: int = 50, category: str | None = None, search: str = "") -> list[dict[str, Any]]:
+    sql = "SELECT * FROM topics WHERE 1=1"
+    params: list[Any] = []
+    cat = normalize_category_key(category)
+    if category and cat != "all":
+        sql += " AND category = ?"
+        params.append(cat)
+    q = search.strip()
+    if q:
+        sql += " AND (LOWER(title) LIKE ? OR LOWER(raw_text) LIKE ?)"
+        like = f"%{q.lower()}%"
+        params.extend([like, like])
+    sql += " ORDER BY (viral_score - copyright_risk) DESC, id DESC LIMIT ?"
+    params.append(limit)
+    return sqlite_store.query_all(sql, tuple(params))
+
+
+@app.get("/api/trends/summary")
+def get_trends_summary(category: str | None = None, search: str = "", limit: int = 60) -> dict[str, Any]:
+    """Return content categories, Google hot phrases, sync timestamps, and ranked viral stories."""
+    active_cat = normalize_category_key(
+        get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
     )
+    filter_cat = normalize_category_key(category) if category else "all"
+    count_rows = sqlite_store.query_all(
+        """
+        SELECT category,
+               COUNT(*) AS total_count,
+               SUM(CASE WHEN status IN ('ranked', 'new') THEN 1 ELSE 0 END) AS ready_count
+        FROM topics
+        GROUP BY category
+        """
+    )
+    counts_map: dict[str, dict[str, int]] = {
+        str(r["category"]): {"total": int(r["total_count"]), "ready": int(r["ready_count"] or 0)}
+        for r in count_rows
+    }
+    total_all = sum(v["total"] for v in counts_map.values())
+    ready_all = sum(v["ready"] for v in counts_map.values())
+
+    categories_out: list[dict[str, Any]] = []
+    for item in list_categories_payload():
+        k = item["key"]
+        if k == "all":
+            categories_out.append({**item, "total_count": total_all, "ready_count": ready_all})
+        else:
+            cinfo = counts_map.get(k, {"total": 0, "ready": 0})
+            categories_out.append({**item, "total_count": cinfo["total"], "ready_count": cinfo["ready"]})
+
+    topics_list = list_topics(limit=limit, category=filter_cat, search=search)
+    hot_keywords = analytics_db.top_hook_candidates(limit=16)
+    return {
+        "categories": categories_out,
+        "active_category": active_cat,
+        "filter_category": filter_cat,
+        "last_sync_at": sqlite_store.get_setting("TRENDS_LAST_SYNC_AT", ""),
+        "auto_refresh_hours": get_runtime_setting(
+            "TRENDS_AUTO_REFRESH_HOURS", settings.trends_auto_refresh_hours
+        ),
+        "google_hot_keywords": hot_keywords,
+        "topics": topics_list,
+    }
+
+
+@app.post("/api/trends/category")
+def set_active_trend_category(payload: dict[str, Any]) -> dict[str, Any]:
+    """Set the default priority content category used by Auto-Reel & background automation."""
+    raw_cat = str(payload.get("category") or "").strip().lower()
+    if raw_cat not in CATEGORY_BY_KEY:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid category '{raw_cat}'. Choose one of {list(CATEGORY_BY_KEY.keys())}",
+        )
+    sqlite_store.set_setting("DEFAULT_CONTENT_CATEGORY", raw_cat, is_secret=False)
+    return {"ok": True, "active_category": raw_cat}
 
 
 @app.post("/api/topics/scrape")
 def trigger_scrape(sync: bool = False) -> dict[str, Any]:
     if sync:
         res = run_all_scrapers(include_youtube=True)
-        ranked = rank_pending_topics(limit=15)
+        ranked = rank_pending_topics(limit=35)
         return {"mode": "sync", "scrape": res, "ranked_count": len(ranked)}
-    job_id = sqlite_store.create_job("scrape_and_rank", {"include_youtube": True, "limit": 15})
+    job_id = sqlite_store.create_job("scrape_and_rank", {"include_youtube": True, "limit": 35})
     return {"mode": "queued", "job_id": job_id}
 
 
@@ -257,6 +332,7 @@ def trigger_generate_script(req: GeneratePipelineRequest) -> dict[str, Any]:
             genre=req.genre,
             scene_count=req.scene_count,
             visual_style=req.visual_style,
+            category=req.category,
         )
     job_id = sqlite_store.create_job("generate_script", req.model_dump())
     return {"status": "queued", "job_id": job_id}
@@ -270,6 +346,10 @@ def trigger_auto_produce_viral(req: GeneratePipelineRequest | None = None) -> di
     payload["topic_id"] = None
     payload["auto_render"] = True
     payload["auto_scrape"] = True
+    if not payload.get("category"):
+        payload["category"] = normalize_category_key(
+            get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+        )
     job_id = sqlite_store.create_job("auto_produce_viral", payload)
     return {"status": "queued", "job_id": job_id}
 
@@ -1277,6 +1357,11 @@ def youtube_oauth_start(request: Request) -> dict[str, Any]:
         prompt="consent",
     )
     sqlite_store.set_setting("YT_OAUTH_STATE", state, is_secret=True)
+    sqlite_store.set_setting(
+        "YT_OAUTH_CODE_VERIFIER",
+        str(getattr(flow, "code_verifier", "") or ""),
+        is_secret=True,
+    )
     return {"auth_url": auth_url, "redirect_uri": callback_url}
 
 
@@ -1302,7 +1387,18 @@ def youtube_oauth_callback(request: Request, code: str = "", state: str = "") ->
         state=state or None,
         redirect_uri=callback_url,
     )
-    flow.fetch_token(code=code)
+    saved_verifier = sqlite_store.get_setting("YT_OAUTH_CODE_VERIFIER", "")
+    if saved_verifier:
+        flow.code_verifier = saved_verifier
+    # Google often returns extra granted scopes (openid/email/profile) alongside YouTube scopes.
+    os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
+    try:
+        flow.fetch_token(code=code)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"YouTube OAuth token exchange failed ({exc}). Click 'Save Path & Connect YouTube' in Settings to retry.",
+        ) from exc
     creds = flow.credentials
     if creds.refresh_token:
         sqlite_store.set_setting("YOUTUBE_REFRESH_TOKEN", creds.refresh_token, is_secret=True)

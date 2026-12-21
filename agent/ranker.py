@@ -7,6 +7,7 @@ from typing import Any
 
 from agent.scraper import enrich_topic_with_article
 from core.ai_router import ai_router
+from core.categories import TOPIC_CATEGORY_KEYS, classify_topic_category
 from core.db import analytics_db, sqlite_store
 from core.model_registry import get_model
 from core.models import TopicRankingBatch
@@ -23,12 +24,20 @@ SOURCE_BONUS: dict[str, float] = {
     "gsmarena": 14.0,
     "9to5mac": 12.0,
     "androidauthority": 12.0,
+    "gnews_tech_us": 13.0,
+    "gnews_ai": 13.0,
+    "gnews_bn_tech": 12.0,
+    "gtrends_bd": 14.0,
+    "gtrends_us": 11.0,
+    "gnews_sci_us": 10.0,
+    "gnews_security": 11.0,
+    "gnews_diy": 10.0,
     "theverge": 10.0,
     "techcrunch": 9.0,
     "engadget": 8.0,
     "arstechnica": 7.0,
     "hackernews": 3.0,
-    "github_trending": 2.0,
+    "github_trending": 5.0,
 }
 
 LOW_INTEREST_HINTS = ("quarterly earnings", "series c", "b2b saas", "board member", "rfc ")
@@ -96,6 +105,7 @@ def rank_pending_topics(limit: int = 20) -> list[dict[str, Any]]:
             "- Low score (20-50): Cryptic single-word projects, dry enterprise B2B news, internal corporate PR.\n"
             "- copyright_risk (0-100): 0 = factual public tech news / specs to explain originally; high = copyrighted movies/music/trailers.\n"
             "- recommended_angle: specific 1-sentence hook + key detail + viewer comment prompt for a 45-75s reel.\n"
+            f"- category: pick the best category from {list(TOPIC_CATEGORY_KEYS)}.\n"
             "- should_produce: true if viral_score >= 65 and copyright_risk <= 35.\n\n"
             f"Topics:\n{json.dumps(payload, ensure_ascii=False)}"
         )
@@ -132,21 +142,33 @@ def rank_pending_topics(limit: int = 20) -> list[dict[str, Any]]:
                 viral = float(info.get("viral_score", 60.0))
                 risk = float(info.get("copyright_risk", 15.0))
                 angle = str(info.get("recommended_angle", ""))[:220]
+                ai_cat = str(info.get("category") or "").strip()
+                category = ai_cat if ai_cat in TOPIC_CATEGORY_KEYS else classify_topic_category(
+                    str(topic.get("title") or ""),
+                    str(topic.get("raw_text") or ""),
+                    str(topic.get("source") or ""),
+                )
             else:
                 viral, risk, angle = _heuristic_score(topic, hot_set)
+                category = classify_topic_category(
+                    str(topic.get("title") or ""),
+                    str(topic.get("raw_text") or ""),
+                    str(topic.get("source") or ""),
+                )
 
             conn.execute(
                 """
                 UPDATE topics
-                SET viral_score = ?, copyright_risk = ?, recommended_angle = ?, status = 'ranked'
+                SET viral_score = ?, copyright_risk = ?, recommended_angle = ?, category = ?, status = 'ranked'
                 WHERE id = ?
                 """,
-                (viral, risk, angle, tid),
+                (viral, risk, angle, category, tid),
             )
             updated.append(
                 {
                     "id": tid,
                     "title": topic["title"],
+                    "category": category,
                     "viral_score": viral,
                     "copyright_risk": risk,
                     "recommended_angle": angle,

@@ -14,6 +14,7 @@ import httpx
 import yt_dlp
 from bs4 import BeautifulSoup
 
+from core.categories import classify_topic_category, get_google_category_feeds
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
@@ -31,23 +32,28 @@ DEFAULT_RSS_FEEDS: list[tuple[str, str]] = [
 
 
 def _get_rss_feeds() -> list[tuple[str, str]]:
-    """Resolve RSS feeds dynamically from RSS_FEEDS_JSON setting or defaults."""
+    """Resolve RSS feeds dynamically from RSS_FEEDS_JSON setting or defaults + Google News category feeds."""
     raw = get_runtime_setting("RSS_FEEDS_JSON", settings.rss_feeds_json).strip()
+    base_feeds: list[tuple[str, str]] = []
     if raw:
         try:
             parsed = json.loads(raw)
-            feeds: list[tuple[str, str]] = []
             for item in parsed:
                 if isinstance(item, (list, tuple)) and len(item) >= 2:
                     src = str(item[0]).strip()
                     url = str(item[1]).strip()
                     if src and url.startswith("http"):
-                        feeds.append((src, url))
-            if feeds:
-                return feeds
+                        base_feeds.append((src, url))
         except Exception:
-            pass
-    return DEFAULT_RSS_FEEDS
+            base_feeds = []
+    if not base_feeds:
+        base_feeds = list(DEFAULT_RSS_FEEDS)
+    seen_urls = {u for _, u in base_feeds}
+    for src, url in get_google_category_feeds():
+        if url not in seen_urls:
+            base_feeds.append((src, url))
+            seen_urls.add(url)
+    return base_feeds
 
 HOOK_POWER_WORDS = {
     "ai", "agent", "gemini", "claude", "openai", "chatgpt", "apple", "m1", "mac", "macbook",
@@ -215,12 +221,13 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
                 if exists:
                     continue
 
+                category = classify_topic_category(title, summary, source)
                 topic_id = sqlite_store.execute(
                     """
-                    INSERT INTO topics (source, title, url, raw_text, status, created_at)
-                    VALUES (?, ?, ?, ?, 'new', ?)
+                    INSERT INTO topics (source, title, url, raw_text, category, status, created_at)
+                    VALUES (?, ?, ?, ?, ?, 'new', ?)
                     """,
-                    (source, title[:280], link, summary[:3500], utcnow_iso()),
+                    (source, title[:280], link, summary[:3500], category, utcnow_iso()),
                 )
                 inserted += 1
                 word_rows.extend(extract_word_candidates(f"{title} {summary}", topic_id=topic_id))
@@ -261,8 +268,8 @@ def scrape_github_trending(limit: int = 10) -> dict[str, int]:
 
         topic_id = sqlite_store.execute(
             """
-            INSERT INTO topics (source, title, url, raw_text, status, created_at)
-            VALUES (?, ?, ?, ?, 'new', ?)
+            INSERT INTO topics (source, title, url, raw_text, category, status, created_at)
+            VALUES (?, ?, ?, ?, 'coding_diy', 'new', ?)
             """,
             ("github_trending", title[:280], link, desc[:2000], utcnow_iso()),
         )
@@ -352,12 +359,67 @@ def scrape_youtube_subtitles(search_query: str | None = None, max_videos: int = 
     return {"subtitles_saved": saved_subs, "word_candidates_added": len(word_rows)}
 
 
+def scrape_google_trends(geos: tuple[str, ...] = ("BD", "US"), limit_per_geo: int = 10) -> dict[str, int]:
+    """Fetch live Google Daily Search Trends RSS (BD + US) and index hot trend keywords."""
+    inserted = 0
+    word_rows: list[tuple[Any, ...]] = []
+    trend_feeds = [(f"gtrends_{geo.lower()}", f"https://trends.google.com/trending/rss?geo={geo}") for geo in geos]
+
+    with httpx.Client(timeout=12.0, follow_redirects=True, headers={"User-Agent": "ProjuktiReels/1.0"}) as client:
+        for src, feed_url in trend_feeds:
+            try:
+                resp = client.get(feed_url)
+                resp.raise_for_status()
+                parsed = feedparser.parse(resp.text)
+            except Exception:
+                continue
+
+            for entry in parsed.entries[:limit_per_geo]:
+                trend_kw = (entry.get("title") or "").strip()
+                news_title = (entry.get("ht_news_item_title") or "").strip()
+                news_url = (entry.get("ht_news_item_url") or entry.get("link") or "").strip()
+                traffic = (entry.get("ht_approx_traffic") or "").strip()
+                snippet = _strip_html(str(entry.get("ht_news_item_snippet") or entry.get("summary") or ""))
+
+                display_title = f"{trend_kw}: {news_title}" if news_title and trend_kw.lower() not in news_title.lower() else (news_title or trend_kw)
+                if not display_title or not news_url:
+                    continue
+
+                raw_parts = [p for p in (f"Google Trends ({traffic})" if traffic else "", snippet, news_title) if p]
+                raw_text = " | ".join(raw_parts)[:2500]
+                category = classify_topic_category(display_title, raw_text, src)
+
+                exists = sqlite_store.query_one("SELECT id FROM topics WHERE url = ?", (news_url,))
+                topic_id: int | None = int(exists["id"]) if exists else None
+                if topic_id is None:
+                    topic_id = sqlite_store.execute(
+                        """
+                        INSERT INTO topics (source, title, url, raw_text, category, status, created_at)
+                        VALUES (?, ?, ?, ?, ?, 'new', ?)
+                        """,
+                        (src, display_title[:280], news_url, raw_text, category, utcnow_iso()),
+                    )
+                    inserted += 1
+
+                # Always boost DuckDB hook vocabulary with live Google Trends queries
+                if trend_kw and len(trend_kw) >= 2:
+                    word_rows.append((topic_id, trend_kw.lower()[:48], min(3, max(1, len(trend_kw.split()))), 3, 92.0, 0.0, None))
+                word_rows.extend(extract_word_candidates(f"{display_title} {raw_text}", topic_id=topic_id))
+
+    if word_rows:
+        analytics_db.insert_word_candidates(word_rows)
+    return {"gtrends_inserted": inserted, "word_candidates_added": len(word_rows)}
+
+
 def run_all_scrapers(include_youtube: bool = True) -> dict[str, Any]:
-    """Run RSS, GitHub Trending, and optional YT subtitle mining."""
+    """Run Google Trends, Google News + Tech RSS, GitHub Trending, and optional YT subtitle mining."""
+    gt_res = scrape_google_trends()
     rss_res = scrape_rss_feeds()
     gh_res = scrape_github_trending()
     yt_res = scrape_youtube_subtitles() if include_youtube else {"subtitles_saved": 0}
+    sqlite_store.set_setting("TRENDS_LAST_SYNC_AT", utcnow_iso(), is_secret=False)
     return {
+        "gtrends_inserted": gt_res.get("gtrends_inserted", 0),
         "rss_inserted": rss_res.get("rss_inserted", 0),
         "github_inserted": gh_res.get("github_inserted", 0),
         "subtitles_saved": yt_res.get("subtitles_saved", 0),

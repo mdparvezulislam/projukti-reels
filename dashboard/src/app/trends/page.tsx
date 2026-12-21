@@ -1,0 +1,589 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Check,
+  ExternalLink,
+  Flame,
+  Play,
+  RefreshCw,
+  Search,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
+import {
+  apiFetch,
+  getApiBase,
+  type JobItem,
+  type TrendCategoryItem,
+  type TrendsSummaryResponse,
+} from "@/lib/api";
+import { LiveJobsBar } from "@/components/live-jobs-bar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+function formatSourceLabel(src: string): string {
+  const s = (src || "").toLowerCase();
+  const map: Record<string, string> = {
+    gtrends_bd: "Google Trends BD",
+    gtrends_us: "Google Trends US",
+    gnews_tech_us: "Google News Tech",
+    gnews_sci_us: "Google News Science",
+    gnews_ai: "Google News AI",
+    gnews_security: "Google News Security",
+    gnews_diy: "Google News DIY",
+    gnews_bn_tech: "Google News BN",
+    gsmarena: "GSMArena",
+    "9to5mac": "9to5Mac",
+    androidauthority: "Android Authority",
+    theverge: "The Verge",
+    techcrunch: "TechCrunch",
+    arstechnica: "Ars Technica",
+    engadget: "Engadget",
+    hackernews: "Hacker News",
+    github_trending: "GitHub Trending",
+  };
+  return map[s] || src || "Feed";
+}
+
+function formatSyncTime(iso: string): string {
+  if (!iso) return "Pending initial sync";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export default function TrendsPage() {
+  const [summary, setSummary] = useState<TrendsSummaryResponse | null>(null);
+  const [selectedFilter, setSelectedFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedStyle, setSelectedStyle] = useState<
+    "" | "explainer_clone" | "blueprint_workbench" | "cinematic_cards"
+  >("");
+  const [jobs, setJobs] = useState<JobItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const loadSummary = useCallback(async (cat: string, q: string) => {
+    try {
+      const qs = new URLSearchParams();
+      if (cat && cat !== "all") qs.set("category", cat);
+      if (q.trim()) qs.set("search", q.trim());
+      qs.set("limit", "60");
+      const [sum, jobList] = await Promise.all([
+        apiFetch<TrendsSummaryResponse>(`/api/trends/summary?${qs.toString()}`),
+        apiFetch<JobItem[]>("/api/jobs?limit=15"),
+      ]);
+      setSummary(sum);
+      setJobs(jobList);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load trending feeds");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSummary(selectedFilter, searchQuery);
+  }, [loadSummary, selectedFilter, searchQuery]);
+
+  useEffect(() => {
+    let active = true;
+    let source: EventSource | null = null;
+    try {
+      source = new EventSource(`${getApiBase()}/api/jobs/stream`);
+      const handleStream = (ev: MessageEvent<string>) => {
+        try {
+          const list = JSON.parse(ev.data) as JobItem[];
+          if (active) setJobs(list);
+        } catch {
+          // ignore malformed SSE packet
+        }
+      };
+      source.addEventListener("snapshot", handleStream);
+      source.addEventListener("jobs", handleStream);
+    } catch {
+      source = null;
+    }
+
+    const timer = setInterval(() => {
+      if (active) void loadSummary(selectedFilter, searchQuery);
+    }, 20000);
+    return () => {
+      active = false;
+      if (source) source.close();
+      clearInterval(timer);
+    };
+  }, [loadSummary, selectedFilter, searchQuery]);
+
+  async function handleSyncNow() {
+    setBusyKey("sync");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ job_id?: number }>("/api/topics/scrape", {
+        method: "POST",
+      });
+      setNotice(
+        `Google Trends & Category News sync queued (Job #${res.job_id ?? "ok"}). Fresh ranked stories appear automatically.`
+      );
+      await loadSummary(selectedFilter, searchQuery);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sync trigger failed");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleSetPriorityCategory(categoryKey: string) {
+    setBusyKey(`cat-${categoryKey}`);
+    setNotice("");
+    setError("");
+    try {
+      await apiFetch("/api/trends/category", {
+        method: "POST",
+        body: JSON.stringify({ category: categoryKey }),
+      });
+      setNotice(
+        `Auto-Reel priority locked to "${categoryKey}". Upcoming Auto-Reels & daily schedules will pick top viral stories from this category first.`
+      );
+      await loadSummary(selectedFilter, searchQuery);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save priority category");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleAutoProduce(lang: "bn" | "en") {
+    const activeOrFilter = selectedFilter !== "all" ? selectedFilter : summary?.active_category || "all";
+    setBusyKey(`auto-${lang}`);
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ job_id: number }>("/api/pipeline/auto-produce", {
+        method: "POST",
+        body: JSON.stringify({
+          language: lang,
+          genre: "tech",
+          category: activeOrFilter,
+          visual_style: selectedStyle || undefined,
+          auto_render: true,
+        }),
+      });
+      setNotice(
+        `Auto-Produce (${lang.toUpperCase()}) started for "${activeOrFilter}" → Job #${res.job_id}.`
+      );
+      await loadSummary(selectedFilter, searchQuery);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Auto-Produce failed");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleCreateTopicReel(topicId: number, catKey: string, lang: "bn" | "en") {
+    setBusyKey(`gen-${topicId}-${lang}`);
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ job_id: number }>("/api/scripts/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          topic_id: topicId,
+          language: lang,
+          genre: "tech",
+          category: catKey,
+          visual_style: selectedStyle || undefined,
+          auto_render: true,
+        }),
+      });
+      setNotice(
+        `Queued ${lang.toUpperCase()} full Reel pipeline (Job #${res.job_id}) for Topic #${topicId}.`
+      );
+      await loadSummary(selectedFilter, searchQuery);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reel generation failed");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  const categories: TrendCategoryItem[] = summary?.categories || [];
+  const activePriority = summary?.active_category || "all";
+  const categoryLabelMap: Record<string, string> = Object.fromEntries(
+    categories.map((c) => [c.key, c.label])
+  );
+
+  return (
+    <div className="min-w-0 space-y-6">
+      {/* Header */}
+      <header className="flex flex-col gap-4 border-b border-[#1E293B] pb-5 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[22px] font-semibold tracking-tight text-[#F8FAFC]">
+              Trending &amp; Content Categories
+            </h1>
+            <Badge variant="outline" className="border-[#06B6D4]/40 bg-[#06B6D4]/10 font-mono text-[11px] text-[#67E8F9]">
+              Auto-Sync: Every {summary?.auto_refresh_hours || "3"}h &amp; Startup
+            </Badge>
+          </div>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Google Daily Trends + categorized news ranked by viral velocity. Choose a priority category for daily automated Reels or launch any story in 1 click.
+          </p>
+          <p className="mt-1 font-mono text-xs text-[#64748B]">
+            Last Auto-Sync: <span className="text-[#CBD5E1]">{formatSyncTime(summary?.last_sync_at || "")}</span>
+            {" • "}
+            Active Auto Priority:{" "}
+            <span className="text-[#10B981]">
+              {categoryLabelMap[activePriority] || activePriority}
+            </span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSyncNow}
+            disabled={busyKey === "sync"}
+            className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:border-[#06B6D4]"
+          >
+            <RefreshCw className={`mr-1.5 h-4 w-4 ${busyKey === "sync" ? "animate-spin" : ""}`} />
+            {busyKey === "sync" ? "Syncing…" : "Sync Google & News"}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => handleAutoProduce("bn")}
+            disabled={busyKey === "auto-bn"}
+            className="min-h-[44px] bg-[#06B6D4] font-semibold text-[#041016] hover:bg-[#22D3EE]"
+          >
+            <Sparkles className="mr-1.5 h-4 w-4" />
+            {busyKey === "auto-bn" ? "Starting…" : "Auto Reel (BN)"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleAutoProduce("en")}
+            disabled={busyKey === "auto-en"}
+            className="min-h-[44px] border-[#334155] bg-[#101624] text-[#F8FAFC] hover:border-[#06B6D4]"
+          >
+            <Play className="mr-1.5 h-4 w-4" />
+            Auto Reel (EN)
+          </Button>
+        </div>
+      </header>
+
+      <LiveJobsBar jobs={jobs} title="Live Scraper, Ranker & Auto-Reel Jobs" />
+
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-md border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-3 text-sm text-[#A7F3D0]"
+        >
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-md border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-sm text-[#FCA5A5]"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Category Selection & Auto-Priority Cards */}
+      <section aria-labelledby="cat-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="cat-heading" className="text-[15px] font-semibold text-[#F8FAFC]">
+            1. Select Content Category &amp; Auto-Reel Focus
+          </h2>
+          <span className="text-xs text-[#94A3B8]">
+            Click card to browse • Click <strong className="text-[#F8FAFC]">Set Auto Priority</strong> to steer all automated daily reels
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {categories.map((cat) => {
+            const isFiltered = selectedFilter === cat.key;
+            const isPriority = activePriority === cat.key;
+            return (
+              <div
+                key={cat.key}
+                className={`flex flex-col justify-between rounded-md border p-3.5 transition-colors ${
+                  isFiltered
+                    ? "border-[#06B6D4] bg-[#161F33]"
+                    : "border-[#1E293B] bg-[#101624] hover:border-[#334155]"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedFilter(cat.key)}
+                  className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4] rounded"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#F8FAFC]">
+                      {cat.label}
+                    </span>
+                    <span className="shrink-0 rounded border border-[#1E293B] bg-[#090D16] px-2 py-0.5 font-mono text-xs tabular-nums text-[#CBD5E1]">
+                      {cat.total_count}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-medium text-[#67E8F9]">{cat.label_bn}</p>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#94A3B8]">
+                    {cat.description}
+                  </p>
+                </button>
+
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#1E293B] pt-2.5">
+                  <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                    {cat.ready_count} ready
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleSetPriorityCategory(cat.key)}
+                    disabled={isPriority || busyKey === `cat-${cat.key}`}
+                    className={`inline-flex min-h-[32px] items-center gap-1 rounded border px-2.5 text-xs font-medium transition-colors ${
+                      isPriority
+                        ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#34D399]"
+                        : "border-[#334155] bg-[#090D16] text-[#CBD5E1] hover:border-[#06B6D4] hover:text-[#67E8F9]"
+                    }`}
+                  >
+                    {isPriority ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        Auto Priority
+                      </>
+                    ) : busyKey === `cat-${cat.key}` ? (
+                      "Saving…"
+                    ) : (
+                      "Set Auto Priority"
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Google Hot Signals Strip */}
+      {summary && summary.google_hot_keywords.length > 0 && (
+        <section aria-label="Google hot trend keywords" className="rounded-md border border-[#1E293B] bg-[#101624] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F8FAFC]">
+              <Flame className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
+              Google Trends &amp; Viral Keyword Signals
+            </h2>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-xs text-[#67E8F9] hover:underline"
+              >
+                Clear search filter
+              </button>
+            )}
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {summary.google_hot_keywords.slice(0, 12).map((kw) => {
+              const active = searchQuery.toLowerCase() === kw.phrase.toLowerCase();
+              return (
+                <button
+                  key={kw.phrase}
+                  type="button"
+                  onClick={() => setSearchQuery(active ? "" : kw.phrase)}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-xs transition-colors ${
+                    active
+                      ? "border-[#06B6D4] bg-[#06B6D4]/15 text-[#67E8F9]"
+                      : "border-[#1E293B] bg-[#090D16] text-[#CBD5E1] hover:border-[#334155]"
+                  }`}
+                >
+                  <span>{kw.phrase}</span>
+                  <span className="text-[10px] tabular-nums text-[#F59E0B]">
+                    {Math.round(kw.avg_hook_strength)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Search & Visual Style Bar */}
+      <section className="grid grid-cols-1 gap-3 rounded-md border border-[#1E293B] bg-[#101624] p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-1.5 lg:col-span-2">
+          <Label htmlFor="trend-search" className="text-xs text-[#94A3B8]">
+            Filter Ranked Viral Updates
+          </Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" aria-hidden="true" />
+            <Input
+              id="trend-search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search iPhone, Gemini, ESP32, Samsung, security..."
+              className="h-11 bg-[#090D16] border-[#1E293B] pl-9 text-sm text-[#F8FAFC]"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="trend-style" className="text-xs text-[#94A3B8]">
+            Reel Visual Design Override
+          </Label>
+          <select
+            id="trend-style"
+            value={selectedStyle}
+            onChange={(e) =>
+              setSelectedStyle(
+                e.target.value as "" | "explainer_clone" | "blueprint_workbench" | "cinematic_cards"
+              )
+            }
+            className="h-11 w-full rounded-md border border-[#1E293B] bg-[#090D16] px-3 text-sm text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06B6D4]"
+          >
+            <option value="">Studio Default ({summary ? "Auto" : "Auto"})</option>
+            <option value="explainer_clone">Dynamic Tech Explainer (Sohag360)</option>
+            <option value="blueprint_workbench">Blueprint Workbench (Zero Studio Tech VFX)</option>
+            <option value="cinematic_cards">Cinematic Dark Cards</option>
+          </select>
+        </div>
+      </section>
+
+      {/* Ranked Trending Topics Feed */}
+      <section aria-labelledby="feed-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="feed-heading" className="flex items-center gap-2 text-[15px] font-semibold text-[#F8FAFC]">
+            <TrendingUp className="h-4 w-4 text-[#06B6D4]" aria-hidden="true" />
+            Ranked Viral Stories ({summary?.topics.length ?? 0})
+          </h2>
+          <Link href="/queue" className="text-xs text-[#67E8F9] hover:underline">
+            View Generated Scripts in Queue →
+          </Link>
+        </div>
+
+        {loading ? (
+          <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center text-sm text-[#94A3B8]">
+            Loading live Google Trends &amp; ranked stories…
+          </div>
+        ) : !summary || summary.topics.length === 0 ? (
+          <div className="rounded-md border border-[#1E293B] bg-[#101624] p-8 text-center">
+            <p className="text-sm text-[#F8FAFC]">
+              No stories match this filter yet.
+            </p>
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              Click <strong>Sync Google &amp; News</strong> above to fetch fresh trending topics across all categories.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {summary.topics.map((t) => {
+              const netScore = Math.round(t.viral_score - t.copyright_risk);
+              const catKey = t.category || "ai_tech";
+              const catLabel = categoryLabelMap[catKey] || catKey;
+              return (
+                <article
+                  key={t.id}
+                  className="flex flex-col justify-between gap-4 rounded-md border border-[#1E293B] bg-[#101624] p-4 transition-colors hover:border-[#334155] lg:flex-row lg:items-center"
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge
+                        variant="outline"
+                        className="border-[#06B6D4]/40 bg-[#06B6D4]/10 font-mono text-[11px] text-[#67E8F9]"
+                      >
+                        {formatSourceLabel(t.source)}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="border-[#334155] bg-[#090D16] text-[11px] text-[#CBD5E1]"
+                      >
+                        {catLabel}
+                      </Badge>
+                      <span
+                        className={`font-mono text-xs font-semibold tabular-nums ${
+                          netScore >= 65
+                            ? "text-[#10B981]"
+                            : netScore >= 40
+                              ? "text-[#F59E0B]"
+                              : "text-[#94A3B8]"
+                        }`}
+                      >
+                        Viral {Math.round(t.viral_score)} • Risk {Math.round(t.copyright_risk)}
+                      </span>
+                      <span className="font-mono text-[11px] uppercase text-[#64748B]">
+                        [{t.status}]
+                      </span>
+                    </div>
+
+                    <h3 className="text-sm font-semibold leading-snug text-[#F8FAFC] break-words">
+                      {t.title}
+                    </h3>
+
+                    {t.recommended_angle && (
+                      <p className="text-xs text-[#67E8F9]">
+                        Angle: {t.recommended_angle}
+                      </p>
+                    )}
+
+                    {t.raw_text && (
+                      <p className="line-clamp-2 text-xs leading-relaxed text-[#94A3B8]">
+                        {t.raw_text}
+                      </p>
+                    )}
+
+                    {t.url && t.url.startsWith("http") && (
+                      <a
+                        href={t.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-[#94A3B8] hover:text-[#67E8F9]"
+                      >
+                        Read source article <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+                    <Button
+                      type="button"
+                      onClick={() => handleCreateTopicReel(t.id, catKey, "bn")}
+                      disabled={busyKey === `gen-${t.id}-bn`}
+                      className="min-h-[44px] bg-[#06B6D4] px-3.5 text-xs font-semibold text-[#041016] hover:bg-[#22D3EE]"
+                    >
+                      <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      {busyKey === `gen-${t.id}-bn` ? "Queuing…" : "Create Reel (BN)"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleCreateTopicReel(t.id, catKey, "en")}
+                      disabled={busyKey === `gen-${t.id}-en`}
+                      className="min-h-[44px] border-[#334155] bg-[#090D16] px-3.5 text-xs text-[#F8FAFC] hover:border-[#06B6D4]"
+                    >
+                      <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      {busyKey === `gen-${t.id}-en` ? "Queuing…" : "Create Reel (EN)"}
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

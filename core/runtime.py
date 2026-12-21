@@ -48,6 +48,13 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("ELEVENLABS_API_KEY", "ElevenLabs API Key (Optional Studio Bangla)", "voice", secret=True, placeholder="sk_..."),
     SettingFieldSpec("ELEVENLABS_VOICE_ID", "ElevenLabs Voice ID", "voice", placeholder="pNInz6obpgDQGcFmaJgB"),
     SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("explainer_clone", "blueprint_workbench", "cinematic_cards")),
+    SettingFieldSpec(
+        "DEFAULT_CONTENT_CATEGORY",
+        "Auto-Reel Priority Category",
+        "ai",
+        options=("all", "ai_tech", "gadgets_mobile", "science_space", "cyber_security", "coding_diy", "global_viral"),
+    ),
+    SettingFieldSpec("TRENDS_AUTO_REFRESH_HOURS", "Google Trends Auto-Refresh Interval (Hours)", "ai", placeholder="3"),
     SettingFieldSpec("DEFAULT_VOICE_BN", "Bangla Edge-TTS Fallback Voice", "voice", placeholder="bn-BD-PradeepNeural"),
     SettingFieldSpec("DEFAULT_VOICE_EN", "English Edge-TTS Fallback Voice", "voice", placeholder="en-US-GuyNeural"),
     # Brand, Shop & Publishing

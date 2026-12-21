@@ -11,12 +11,14 @@ import {
   Send,
   Settings,
   Store,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { apiFetch, type HealthInfo } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/queue", label: "Queue", icon: ListChecks },
+  { href: "/trends", label: "Trending", icon: TrendingUp },
   { href: "/renders", label: "Renders", icon: Film },
   { href: "/commerce", label: "Commerce", icon: Store },
   { href: "/publish", label: "Publish", icon: Send },

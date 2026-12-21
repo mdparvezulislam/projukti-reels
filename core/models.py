@@ -20,6 +20,25 @@ TemplateType = Literal[
 
 VisualStyle = Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"]
 
+ContentCategory = Literal[
+    "all",
+    "ai_tech",
+    "gadgets_mobile",
+    "science_space",
+    "cyber_security",
+    "coding_diy",
+    "global_viral",
+]
+
+TopicCategory = Literal[
+    "ai_tech",
+    "gadgets_mobile",
+    "science_space",
+    "cyber_security",
+    "coding_diy",
+    "global_viral",
+]
+
 FramingMode = Literal["auto_fill", "smart_crop", "blur_pad", "split_stack"]
 AudioMixMode = Literal["tts_only", "source_original", "voiceover_over_ducked_source"]
 HookFramework = Literal[
@@ -100,6 +119,7 @@ class TopicScore(BaseModel):
     viral_score: float = Field(ge=0.0, le=100.0)
     copyright_risk: float = Field(ge=0.0, le=100.0, description="0=safe original angle, 100=high risk")
     recommended_angle: str = Field(max_length=200)
+    category: TopicCategory | None = None
     should_produce: bool
 
 
@@ -131,6 +151,7 @@ class GeneratePipelineRequest(BaseModel):
     genre: Literal["tech", "story", "news", "tutorial"] = "tech"
     scene_count: int | None = Field(default=None, ge=4, le=10)
     visual_style: VisualStyle | None = None
+    category: ContentCategory | None = None
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None
     auto_render: bool = True

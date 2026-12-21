@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from agent.scraper import enrich_topic_with_article
 from core.ai_router import ai_router, get_runtime_setting
+from core.categories import normalize_category_key
 from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.model_registry import get_model
@@ -660,8 +661,9 @@ def generate_script_for_topic(
     genre: Literal["tech", "story", "news", "tutorial"] = "tech",
     scene_count: int | None = None,
     visual_style: str | None = None,
+    category: str | None = None,
 ) -> dict[str, Any]:
-    """Select topic (or best ranked topic), generate multi-scene storyboard, and save to SQLite."""
+    """Select topic (or best ranked topic in priority category), generate multi-scene storyboard, and save."""
     lang: Literal["bn", "en"] = language or (
         "en" if get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language) == "en" else "bn"
     )
@@ -670,18 +672,33 @@ def generate_script_for_topic(
         or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
         or settings.default_visual_style
     )
+    active_cat = normalize_category_key(
+        category or get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+    )
 
     if topic_id is not None:
         topic = sqlite_store.query_one("SELECT * FROM topics WHERE id = ?", (topic_id,))
     else:
-        topic = sqlite_store.query_one(
-            """
-            SELECT * FROM topics
-            WHERE status IN ('ranked', 'new')
-            ORDER BY (viral_score - copyright_risk) DESC, id DESC
-            LIMIT 1
-            """
-        )
+        topic = None
+        if active_cat != "all":
+            topic = sqlite_store.query_one(
+                """
+                SELECT * FROM topics
+                WHERE status IN ('ranked', 'new') AND category = ?
+                ORDER BY (viral_score - copyright_risk) DESC, id DESC
+                LIMIT 1
+                """,
+                (active_cat,),
+            )
+        if topic is None:
+            topic = sqlite_store.query_one(
+                """
+                SELECT * FROM topics
+                WHERE status IN ('ranked', 'new')
+                ORDER BY (viral_score - copyright_risk) DESC, id DESC
+                LIMIT 1
+                """
+            )
 
     if not topic:
         raise ValueError("No eligible topic found. Run scraper first or provide a topic_id.")

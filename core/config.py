@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     # Scraping & Feed Discovery (overridable via SQLite settings)
     youtube_scrape_query: str = "latest ai tech gadgets review update shorts"
     rss_feeds_json: str = ""
+    default_content_category: str = "all"
+    trends_auto_refresh_hours: str = "3"
 
     # Defaults
     default_language: Literal["bn", "en"] = "bn"

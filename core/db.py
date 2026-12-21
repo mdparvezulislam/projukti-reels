@@ -381,6 +381,30 @@ class SQLiteStore:
                     if col_name not in pub_cols:
                         conn.execute(f"ALTER TABLE publications ADD COLUMN {col_sql}")
 
+                topic_cols = {
+                    row["name"]
+                    for row in conn.execute("PRAGMA table_info(topics)").fetchall()
+                }
+                if "category" not in topic_cols:
+                    conn.execute(
+                        "ALTER TABLE topics ADD COLUMN category TEXT NOT NULL DEFAULT 'ai_tech'"
+                    )
+                    from core.categories import classify_topic_category
+
+                    existing_topics = conn.execute(
+                        "SELECT id, source, title, raw_text FROM topics"
+                    ).fetchall()
+                    for t_row in existing_topics:
+                        cat = classify_topic_category(
+                            str(t_row["title"] or ""),
+                            str(t_row["raw_text"] or ""),
+                            str(t_row["source"] or ""),
+                        )
+                        conn.execute(
+                            "UPDATE topics SET category = ? WHERE id = ?",
+                            (cat, int(t_row["id"])),
+                        )
+
                 job_cols = {
                     row["name"]
                     for row in conn.execute("PRAGMA table_info(jobs)").fetchall()
