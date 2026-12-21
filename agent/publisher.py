@@ -219,7 +219,12 @@ def _publish_facebook_live(
             base,
             data={"upload_phase": "start", "access_token": eff_token},
         )
-        start_resp.raise_for_status()
+        if start_resp.status_code >= 400:
+            try:
+                err_msg = start_resp.json().get("error", {}).get("message") or start_resp.text[:240]
+            except Exception:
+                err_msg = start_resp.text[:240]
+            raise RuntimeError(f"Facebook Reels init failed ({start_resp.status_code}): {err_msg}")
         start_data = start_resp.json()
         video_id = str(start_data["video_id"])
         upload_url = str(start_data["upload_url"])

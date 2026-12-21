@@ -703,6 +703,31 @@ def api_sync_insights() -> dict[str, Any]:
     return sync_facebook_insights(limit=30)
 
 
+@app.get("/api/publish/defaults")
+def get_publish_defaults() -> dict[str, Any]:
+    """Return user's saved default target destination IDs."""
+    raw = sqlite_store.get_setting("DEFAULT_PUBLISH_DEST_IDS", "[]")
+    try:
+        ids = [int(x) for x in json.loads(raw or "[]")]
+    except Exception:
+        ids = []
+    return {"destination_ids": ids}
+
+
+@app.put("/api/publish/defaults")
+def set_publish_defaults(payload: dict[str, Any]) -> dict[str, Any]:
+    """Save default target destination IDs permanently (and optionally sync Daily 5x Autopilot)."""
+    ids = [int(x) for x in (payload.get("destination_ids") or [])]
+    sync_autopilot = bool(payload.get("sync_autopilot", True))
+    sqlite_store.set_setting("DEFAULT_PUBLISH_DEST_IDS", json.dumps(ids), is_secret=False)
+    if sync_autopilot and ids:
+        sqlite_store.execute(
+            "UPDATE autopilot_rules SET destination_ids_json = ? WHERE name LIKE 'Daily % Auto-Post%'",
+            (json.dumps(ids),),
+        )
+    return {"ok": True, "destination_ids": ids, "synced_autopilot": sync_autopilot}
+
+
 @app.get("/api/analytics")
 def get_analytics() -> dict[str, Any]:
     return {

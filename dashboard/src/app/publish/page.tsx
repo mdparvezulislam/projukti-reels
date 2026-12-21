@@ -88,8 +88,9 @@ function PublishWorkspace() {
       apiFetch<DestinationItem[]>("/api/destinations"),
       apiFetch<GroupShareTaskItem[]>("/api/group-shares"),
       apiFetch<HealthInfo>("/api/health").catch(() => null),
+      apiFetch<{ destination_ids: number[] }>("/api/publish/defaults").catch(() => ({ destination_ids: [] })),
     ])
-      .then(([r, p, d, gs, health]) => {
+      .then(([r, p, d, gs, health, defs]) => {
         if (!active) return;
         const passed = r.filter((x) => x.qc_passed === 1);
         setRenders(passed);
@@ -97,9 +98,9 @@ function PublishWorkspace() {
         setPubs(p);
         setDestinations(d);
         setGroupShares(gs);
-        setSelectedDestIds(
-          d.filter((x) => x.enabled && x.dest_type !== "facebook_group").map((x) => x.id)
-        );
+        const validIds = new Set(d.filter((x) => x.enabled && x.dest_type !== "facebook_group").map((x) => x.id));
+        const savedIds = (defs?.destination_ids || []).filter((id) => validIds.has(id));
+        setSelectedDestIds(savedIds.length > 0 ? savedIds : Array.from(validIds));
         if (health?.defaults) {
           if (health.defaults.publish_mode) setMode(health.defaults.publish_mode);
           if (health.defaults.language) setCopyLang(health.defaults.language);
@@ -140,7 +141,7 @@ function PublishWorkspace() {
     setError("");
     try {
       const res = await apiFetch<{
-        results: Array<{ platform: string; destination_name?: string; status: string }>;
+        results: Array<{ platform: string; destination_name?: string; status: string; error?: string }>;
       }>("/api/publish", {
         method: "POST",
         body: JSON.stringify({
@@ -156,14 +157,42 @@ function PublishWorkspace() {
           create_group_shares: createGroupShares,
         }),
       });
-      setNotice(
-        `Processed ${res.results
-          .map((x) => `${x.destination_name || x.platform}: ${x.status}`)
-          .join(", ")}`
-      );
+      const failed = res.results.filter((x) => x.status === "failed");
+      const succeeded = res.results.filter((x) => x.status !== "failed");
+      if (succeeded.length > 0) {
+        setNotice(
+          `Published: ${succeeded.map((x) => `${x.destination_name || x.platform} (${x.status})`).join(", ")}`
+        );
+      }
+      if (failed.length > 0) {
+        setError(
+          failed.map((x) => `${x.destination_name || x.platform}: ${x.error || "failed"}`).join(" | ")
+        );
+      }
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Publish failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveDefaultDests() {
+    if (selectedDestIds.length === 0) {
+      setError("Select at least one Page/Channel before saving defaults.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    setError("");
+    try {
+      await apiFetch("/api/publish/defaults", {
+        method: "PUT",
+        body: JSON.stringify({ destination_ids: selectedDestIds, sync_autopilot: true }),
+      });
+      setNotice(`Saved ${selectedDestIds.length} default target page(s) permanently & synced Daily 5x Auto-Pilot.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save default pages");
     } finally {
       setBusy(false);
     }
@@ -302,33 +331,61 @@ function PublishWorkspace() {
               {postableDests.length > 0 ? "Target Pages / Channels" : "Target Platforms"}
             </legend>
             {postableDests.length > 0 ? (
-              <div className="flex flex-wrap gap-4 pt-1">
-                {postableDests.map((d) => {
-                  const checked = selectedDestIds.includes(d.id);
-                  return (
-                    <label
-                      key={d.id}
-                      className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) =>
-                          setSelectedDestIds((prev) =>
-                            e.target.checked
-                              ? [...prev, d.id]
-                              : prev.filter((x) => x !== d.id)
-                          )
-                        }
-                        className="h-4 w-4 accent-[#06B6D4]"
-                      />
-                      <span>{d.name}</span>
-                      <span className="font-mono text-[10px] uppercase text-[#64748B]">
-                        ({d.dest_type === "facebook_page" ? "FB" : "YT"})
-                      </span>
-                    </label>
-                  );
-                })}
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-wrap gap-3">
+                  {postableDests.map((d) => {
+                    const checked = selectedDestIds.includes(d.id);
+                    return (
+                      <label
+                        key={d.id}
+                        className="inline-flex min-h-[36px] items-center gap-2 text-sm cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setSelectedDestIds((prev) =>
+                              e.target.checked
+                                ? [...prev, d.id]
+                                : prev.filter((x) => x !== d.id)
+                            )
+                          }
+                          className="h-4 w-4 accent-[#06B6D4]"
+                        />
+                        <span>{d.name}</span>
+                        <span className="font-mono text-[10px] uppercase text-[#64748B]">
+                          ({d.dest_type === "facebook_page" ? "FB" : "YT"})
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#1E293B] pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={handleSaveDefaultDests}
+                    className="h-8 border-[#06B6D4]/40 bg-[#06B6D4]/10 text-xs text-[#67E8F9] hover:bg-[#06B6D4]/20"
+                  >
+                    Save Selected as Default (+ Sync Auto-Pilot)
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDestIds(postableDests.map((d) => d.id))}
+                    className="text-[11px] text-[#94A3B8] hover:text-[#F8FAFC]"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDestIds([])}
+                    className="text-[11px] text-[#94A3B8] hover:text-[#F8FAFC]"
+                  >
+                    Clear
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="flex flex-wrap gap-5 pt-1">
