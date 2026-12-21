@@ -347,6 +347,68 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return target
 
 
+def _select_caption_theme(script_id: int) -> dict[str, str]:
+    """Choose content-wise caption colors, glow, and pill framing so every video's captions match its topic."""
+    script = sqlite_store.query_one("SELECT title, genre, visual_style FROM scripts WHERE id = ?", (script_id,)) or {}
+    title_low = str(script.get("title") or "").lower()
+    genre = str(script.get("genre") or "tech").lower()
+    vstyle = str(script.get("visual_style") or "explainer_clone")
+
+    if vstyle == "blueprint_workbench":
+        return {
+            "active": "#FF5722",
+            "glow": "rgba(255, 87, 34, 0.60)",
+            "pill_bg": "transparent",
+            "pill_border": "none",
+            "stroke": "8px #090D16",
+            "italic": "italic",
+        }
+    if any(k in title_low for k in ("hack", "breach", "suspend", "banned", "warning", "alert", "crash", "হ্যাক", "সতর্ক")):
+        return {
+            "active": "#FB7185",
+            "glow": "rgba(244, 63, 94, 0.65)",
+            "pill_bg": "rgba(20, 6, 12, 0.56)",
+            "pill_border": "1px solid rgba(251, 113, 133, 0.35)",
+            "stroke": "0px transparent",
+            "italic": "normal",
+        }
+    if any(k in title_low for k in ("science", "nasa", "space", "quantum", "bio", "battery", "মহাকাশ", "বিজ্ঞান")):
+        return {
+            "active": "#34D399",
+            "glow": "rgba(16, 185, 129, 0.58)",
+            "pill_bg": "rgba(4, 18, 15, 0.50)",
+            "pill_border": "1px solid rgba(52, 211, 153, 0.28)",
+            "stroke": "0px transparent",
+            "italic": "normal",
+        }
+    if any(k in title_low for k in ("ai", "gpt", "claude", "gemini", "code", "api", "mac", "linux", "এআই", "কোড")):
+        return {
+            "active": "#22D3EE",
+            "glow": "rgba(6, 182, 212, 0.62)",
+            "pill_bg": "rgba(6, 16, 28, 0.52)",
+            "pill_border": "1px solid rgba(34, 211, 238, 0.28)",
+            "stroke": "0px transparent",
+            "italic": "normal",
+        }
+    if genre == "story" or any(k in title_low for k in ("story", "গল্প", "রহস্য")):
+        return {
+            "active": "#FDE68A",
+            "glow": "rgba(245, 158, 11, 0.55)",
+            "pill_bg": "rgba(18, 12, 6, 0.52)",
+            "pill_border": "1px solid rgba(253, 230, 138, 0.25)",
+            "stroke": "0px transparent",
+            "italic": "normal",
+        }
+    return {
+        "active": "#F6C851",
+        "glow": "rgba(246, 200, 81, 0.58)",
+        "pill_bg": "transparent",
+        "pill_border": "none",
+        "stroke": "0px transparent",
+        "italic": "normal",
+    }
+
+
 def build_caption_overlay_concat(
     script_id: int,
     out_dir: Path,
@@ -358,6 +420,7 @@ def build_caption_overlay_concat(
     """Render transparent PNG caption frames via Chromium & emit ffconcat."""
     words, lang = collect_timeline_words(script_id, use_mlx_whisper=use_mlx_whisper)
     chunks = _build_caption_chunks(words, style_mode=style_mode)
+    cap_theme = _select_caption_theme(script_id)
     frames_dir = out_dir / "caption_frames"
     frames_dir.mkdir(parents=True, exist_ok=True)
 
@@ -393,9 +456,10 @@ def build_caption_overlay_concat(
         }}
         .pill {{
           max-width: 920px;
-          padding: 12px 24px;
-          background: transparent;
-          border: none;
+          padding: 12px 26px;
+          background: {cap_theme['pill_bg']};
+          border: {cap_theme['pill_border']};
+          border-radius: 18px;
           font-size: {font_px}px;
           line-height: 1.36;
           font-weight: 800;
@@ -407,8 +471,10 @@ def build_caption_overlay_concat(
           color: #F8FAFC;
         }}
         .active {{
-          color: #F6C851;
-          text-shadow: 0 0 22px rgba(246, 200, 81, 0.55), 0 4px 16px rgba(0, 0, 0, 0.92);
+          display: inline-block;
+          transform: scale(1.06);
+          color: {cap_theme['active']};
+          text-shadow: 0 0 24px {cap_theme['glow']}, 0 4px 16px rgba(0, 0, 0, 0.92);
         }}
         .upcoming {{
           color: rgba(248, 250, 252, 0.44);
@@ -440,6 +506,7 @@ def build_caption_overlay_concat(
           background: transparent;
           border: none;
           font-size: {font_px}px;
+          font-style: {cap_theme['italic']};
           line-height: 1.24;
           font-weight: 900;
           text-align: center;
@@ -449,8 +516,10 @@ def build_caption_overlay_concat(
           text-shadow: 0 6px 22px rgba(0, 0, 0, 0.95);
         }}
         .active {{
-          color: #FACC15;
-          text-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+          display: inline-block;
+          transform: scale(1.06);
+          color: {cap_theme['active']};
+          text-shadow: 0 0 20px {cap_theme['glow']};
         }}
         """
 

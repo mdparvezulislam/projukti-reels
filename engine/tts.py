@@ -163,7 +163,7 @@ def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> 
             "-i",
             str(wav_path),
             "-af",
-            f"{sil_filter}volume=-0.5dB,highpass=f=68,equalizer=f=165:t=q:w=1.2:g=1.2,equalizer=f=2150:t=q:w=1.6:g=0.9,acompressor=threshold=-19dB:ratio=1.8:attack=16:release=160,alimiter=limit=0.95,aresample=44100",
+            f"{sil_filter}volume=-0.4dB,highpass=f=75,equalizer=f=160:t=q:w=1.2:g=1.4,equalizer=f=3200:t=q:w=1.4:g=1.6,acompressor=threshold=-18dB:ratio=2.2:attack=12:release=120,alimiter=limit=0.95,aresample=44100",
             "-c:a",
             "pcm_s16le",
             str(tmp),

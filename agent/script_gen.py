@@ -457,6 +457,14 @@ def _enforce_safety_constraints(
         scene.narration_text = re.sub(r"\.{2,}", ",", scene.narration_text)
         scene.narration_text = re.sub(r"\s+", " ", scene.narration_text).strip()
         if script.language == "bn":
+            # Strip robotic AI intro/filler clichés so every line sounds like natural daily Dhaka-Bangla
+            for ai_cliche in (
+                r"চলুন জেনে নেওয়া যাক[,।:]?\s*",
+                r"তাই আর দেরি না করে[,।:]?\s*",
+                r"আজকের এই ভিডিওতে আমরা (?:জানব|জানবো|দেখব|দেখবো)[,।:]?\s*",
+                r"অবিশ্বাস্য হলেও সত্যি যে[,।:]?\s*",
+            ):
+                scene.narration_text = re.sub(ai_cliche, "", scene.narration_text).strip()
             scene.narration_text = re.sub(
                 r"(?:প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?|জিরো\s*স্টুডিও|Zero\s*Studio)",
                 "প্রযুক্তি রিলস",
@@ -896,8 +904,9 @@ def generate_custom_script(
         f"4. {template_hint} Write on_screen_headline & on_screen_subtext strictly in language={language}. NEVER use product_showcase_card or say 'Order Now' / 'অর্ডার করুন'.\n"
         f"5. Scene 1 MUST be hook_title_card; final scene MUST be cta_outro_card (topic-specific question/verdict + follow/comment CTA).\n"
         f"6. Set use_broll=true on 3-5 scenes so real photographic/motion visuals match every story beat dynamically.\n"
-        f"7. Pick a fitting emotion per scene (excited, suspense, sad, angry, loud, warm, neutral) matching the story beat.\n"
-        f"8. visual_prompt must be vivid realistic English cinematography/photo descriptions with zero logos or watermarks.\n"
+        f"7. HUMAN DAILY LANGUAGE & DEPTH: Write like a real Bangladeshi friend explaining over tea — use everyday spoken words, ZERO robotic AI clichés ('চলুন জেনে নেওয়া যাক', 'আর দেরি না করে'), ZERO filler fluff, and pack concrete helpful facts/steps in every scene.\n"
+        f"8. Pick a fitting emotion per scene (excited, suspense, sad, angry, loud, warm, neutral) matching the story beat.\n"
+        f"9. visual_prompt must be vivid realistic English cinematography/photo descriptions with zero logos or watermarks.\n"
     )
     ollama_schema_hint = (
         "Return strict JSON object with keys: title, language ('bn'|'en'), hook, seo_description, "

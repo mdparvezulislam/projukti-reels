@@ -1330,6 +1330,33 @@ def test_setup_daily_5_automation_endpoint(tmp_path, monkeypatch):
     assert data["rule"]["slots_csv"] == "09:30,13:00,16:30,19:30,22:00"
 
 
+def test_dynamic_content_wise_caption_themes(tmp_path, monkeypatch):
+    from core.db import sqlite_store
+    from engine.captions import _select_caption_theme
+
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_cap_themes.db")
+    sqlite_store.init_schema()
+    tid = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) VALUES ('rss', 'Demo', 'https://ex.com', 'txt', 'ranked', '2026-01-01')"
+    )
+    s_ai = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, visual_style, created_at, updated_at) VALUES (?, 'OpenAI GPT-5 Code API', 'bn', 'h', '{}', 'd', '[]', 'tech', 'explainer_clone', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    s_sec = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, visual_style, created_at, updated_at) VALUES (?, 'Major Linux Security Breach', 'bn', 'h', '{}', 'd', '[]', 'tech', 'explainer_clone', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    s_bp = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, visual_style, created_at, updated_at) VALUES (?, 'ESP32 Drone Build', 'bn', 'h', '{}', 'd', '[]', 'tech', 'blueprint_workbench', '2026-01-01', '2026-01-01')",
+        (tid,),
+    )
+    assert _select_caption_theme(s_ai)["active"] == "#22D3EE"
+    assert _select_caption_theme(s_sec)["active"] == "#FB7185"
+    assert _select_caption_theme(s_bp)["active"] == "#FF5722"
+
+
+
 
 
 

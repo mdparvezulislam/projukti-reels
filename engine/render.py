@@ -630,7 +630,11 @@ def render_script_video(
                 style_mode="explainer_top" if is_explainer else "classic_bottom",
             )
             overlay_y = 112 if is_explainer else (1380 if is_blueprint else max(1260, 1920 - margin_v - 210))
-            post_grade = "" if (is_explainer or is_blueprint) else preset["grade"]
+            post_grade = (
+                "unsharp=3:3:0.20:3:3:0.0,eq=contrast=1.02:saturation=1.04,"
+                if (is_explainer or is_blueprint)
+                else preset["grade"]
+            )
             _run_ffmpeg(
                 [
                     "ffmpeg", "-y",
