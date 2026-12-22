@@ -39,7 +39,16 @@ def test_deep_dive_long_director_and_template_all_modes():
 
     tpl_dir = Path(__file__).resolve().parent.parent / "engine" / "templates"
     env = Environment(loader=FileSystemLoader(str(tpl_dir)), autoescape=select_autoescape(["html"]))
+    from markupsafe import Markup
+
+    from engine.captions import highlight_inline_keywords_html, normalize_spoken_commands_in_text
+
+    env.filters["highlight_keywords"] = lambda v: Markup(highlight_inline_keywords_html(str(v or ""), is_bilingual_bn=True))
     tpl = env.get_template("deep_dive_stage.html")
+    assert normalize_spoken_commands_in_text("লেখো স্ল্যাশ ট্রুথ তারপর স্ল্যাশ ফিউচারইউ") == "লেখো /truth তারপর /futureyou"
+    hl = highlight_inline_keywords_html("ChatGPT-তে /truth লিখুন")
+    assert 'class="inline-cmd"' in hl and "/truth" in hl
+    assert 'class="inline-en"' in hl and "ChatGPT" in hl
     for ono, stage in plan.items():
         html = tpl.render(
             language="bn",

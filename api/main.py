@@ -892,11 +892,19 @@ def _include_in_default_destinations(dest_id: int) -> None:
 @app.post("/api/publish")
 def trigger_publish(req: PublishTriggerRequest) -> dict[str, Any]:
     if req.background and not req.scheduled_for:
-        render = sqlite_store.query_one("SELECT id, qc_passed FROM renders WHERE id = ?", (req.render_id,))
+        render = sqlite_store.query_one(
+            "SELECT id, qc_passed, final_mp4 FROM renders WHERE id = ?", (req.render_id,)
+        )
         if not render:
             raise HTTPException(status_code=404, detail=f"Render {req.render_id} not found")
         if int(render.get("qc_passed") or 0) != 1:
             raise HTTPException(status_code=400, detail="Render has not passed QC yet. Run QC before publishing.")
+        raw_mp4 = str(render.get("final_mp4") or "").strip()
+        if not raw_mp4 or not Path(raw_mp4).is_file():
+            raise HTTPException(
+                status_code=409,
+                detail="Local MP4 was already cleaned up after publishing. Re-render this script before posting again.",
+            )
         job_id = sqlite_store.create_job("publish_reel", req.model_dump())
         return {"status": "queued", "job_id": job_id}
     try:
@@ -935,6 +943,15 @@ def retry_publication(pub_id: int, background: bool = False) -> dict[str, Any]:
     row = sqlite_store.query_one("SELECT * FROM publications WHERE id = ?", (pub_id,))
     if not row:
         raise HTTPException(status_code=404, detail="Publication record not found")
+    render = sqlite_store.query_one(
+        "SELECT id, final_mp4 FROM renders WHERE id = ?", (int(row["render_id"]),)
+    )
+    raw_mp4 = str((render or {}).get("final_mp4") or "").strip()
+    if not raw_mp4 or not Path(raw_mp4).is_file():
+        raise HTTPException(
+            status_code=409,
+            detail="Local MP4 was already cleaned up after publishing. Re-render this script before retrying.",
+        )
     mode = "live" if row.get("mode") == "live" else "sandbox"
     dest_ids = [int(row["destination_id"])] if row.get("destination_id") else None
     if background:

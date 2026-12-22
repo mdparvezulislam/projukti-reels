@@ -141,6 +141,14 @@ def render_scene_visuals(
         loader=FileSystemLoader(str(TEMPLATES_DIR)),
         autoescape=select_autoescape(["html"]),
     )
+    from markupsafe import Markup
+
+    from engine.captions import highlight_inline_keywords_html
+
+    def _hl_kw_filter(val: Any) -> Markup:
+        return Markup(highlight_inline_keywords_html(str(val or ""), is_bilingual_bn=(str(script.get("language") or "bn") == "bn")))
+
+    env.filters["highlight_keywords"] = _hl_kw_filter
     fonts = _resolve_fonts()
     studio_name = get_studio_name()
     art_plan = direct_script_scenes(all_scenes, str(script.get("title") or ""), genre=genre)
@@ -526,7 +534,7 @@ def render_scene_visuals(
                         hud_page.goto(f"file://{html_path}", wait_until="load")
                         hud_page.evaluate("() => document.fonts.ready")
                         hud_page.evaluate("() => { if (window.__setStageTime) window.__setStageTime(99); }")
-                        hud_page.wait_for_timeout(650)
+                        hud_page.wait_for_timeout(950)
                         hud_page.screenshot(path=str(png_path), full_page=False, omit_background=True)
                         # Capture tiny open-mouth host sprite so live HD video scenes show talking lip-sync
                         stage_obj = explainer_plan.get(order_no) if is_explainer_clone else None

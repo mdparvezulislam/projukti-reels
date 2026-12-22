@@ -760,16 +760,20 @@ def generate_script_for_topic(
         if resolved_style == "deep_dive_long":
             lang_instruction = (
                 "Write narration_text in warm, helpful, high-retention Bangladeshi Bangla storytelling style "
-                "(EXACTLY like a 1.4M-view practical tutorial Reel: relatable 'তুমি কি জানো...?', crisp short sentences, ZERO robotic fillers, "
-                "real-life Bangladesh everyday examples like YouTube channel, office leave email, homemade cake business, chocolate price inflation, daily mobile habit!). "
+                "(Spotlight-Revenue + Hormozi + Ali Abdaal synthesis: 0-3s provocative Pattern-Interrupt Hook, 3-5s Open Loop promising the #1 secret later, "
+                "5-7s micro re-hooks, real-life BD everyday examples like YouTube channel, office leave email, homemade cake business, chocolate price inflation, daily mobile habit!). "
                 "Structure across 10-12 connected scenes (~95-145 seconds total): "
-                "Scene 1: provocative question hook + promise of 5 practical numbered secrets/commands. "
-                "Scenes 2-9: Cover 4-5 numbered tips clearly — ALWAYS include a real, usable, copy-paste command or prompt prefix in EVERY tip "
+                "Scene 1: provocative question hook + Open Loop promise of 5 practical numbered secrets/commands (e.g., '৩ নম্বরটা বেশিরভাগ মানুষ ভুল করে!'). "
+                "Scenes 2-9: Cover 4-5 numbered tips clearly using Contrast Pairs (সাধারণ ভুল বনাম স্মার্ট কমান্ড) + Rule of Three + real copy-paste command/prompt prefix in EVERY tip "
                 "(e.g., `/human`, `/truth`, `/redteam`, `/eli10`, `/futureyou`, CLI/Python command, or exact prompt formula) so viewers can actually type it in real work! "
+                "EXACT ENGLISH & COMMAND RULE: ALWAYS write `/commands`, CLI flags, AI tool names & key English tech words in EXACT literal English Latin letters "
+                "(e.g., `/truth`, `/human`, `/redteam`, `/eli10`, `/futureyou`, `ChatGPT`, `Gemini`, `API`, `JSON`, `Python`, `Git`, `Prompt`) inside BOTH `narration_text` AND `on_screen_subtext`! "
+                "NEVER transliterate commands into ugly Bangla phonetics like `স্ল্যাশ ট্রুথ`, `ইএলআইটেন`, or `ফিউচারইউ`! "
+                "BANNED AI CLICHÉS: NEVER say 'চলুন জেনে নেওয়া যাক', 'আজকের এই ভিডিওতে', 'আর দেরি না করে', or generic fluff. "
                 "For each tip give (a) bold number, name & exact `/command` (put `/command` right in `on_screen_subtext` before the comma, e.g. `/human, আমার জ্বর দুই দিনের ছুটি চাই বসকে মেইল লিখে দাও`), "
                 "(b) relatable everyday BD scenario ('ধরো তুমি...'), (c) bad/normal approach vs smart secret command/method, and (d) real payoff or questions caught! "
-                "Final tip: emotional biggest-impact takeaway. Final Scene: crisp Save + Follow CTA. "
-                "Keep on_screen_headline super short & punchy (2-5 Bangla words like '১. ট্রুথ মোড', 'সাধারণ উত্তর বনাম আসল') and on_screen_subtext with the exact short example/prompt/comparison separated by ', '. "
+                "Final tip: emotional biggest-impact takeaway. Final Scene: crisp Save + Follow + specific choice question CTA ('কোনটা আজই ট্রাই করবে — /truth নাকি /human?'). "
+                "Keep on_screen_headline super short & punchy (2-5 Bangla words like '১. /truth মোড', 'সাধারণ উত্তর বনাম আসল') and on_screen_subtext with the exact short example/prompt/comparison separated by ', '. "
                 "FACTUAL CURRENCY RULE: Whenever source prices are in USD / `$`, ALWAYS say `ডলার` (e.g., `$30` -> `৩০ ডলার`) — NEVER mistranslate `$30` as `৩০ টাকা`! "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
             )
@@ -788,7 +792,7 @@ def generate_script_for_topic(
                 "CONTINUOUS STORYTELLING RULE: Every scene MUST connect directly to the previous scene using natural cause-and-effect bridges "
                 "('এরপরই ঘটে...', 'কিন্তু এর পেছনের কারণটা...', 'বাস্তবে এর মানে কী দাঁড়ায়?'). NEVER sound like disconnected bullet points, and NEVER repeat the same starter phrase across scenes! "
                 "100% BANGLA ON-SCREEN CARDS: Write EVERY `on_screen_headline` (3-6 punchy Bangla words) and `on_screen_subtext` (2-3 crisp Bangla fact fragments separated by ', ') in BANGLA "
-                "(keep short unit/product identifiers like `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP` intact; NEVER write all-English card headlines or subtexts under Bangla narration!). "
+                "(keep exact `/commands`, CLI flags, and product/tech identifiers like `/truth`, `/human`, `ChatGPT`, `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP`, `API` intact in English Latin letters; NEVER transliterate commands into ugly Bangla phonetics or write all-English sentences under Bangla narration!). "
                 "FACTUAL CLARITY: Preserve numbers & units cleanly (`120Hz`, `233 গ্রাম`, `5000mAh`, `$449`) and NEVER mention obscure executive/engineer names without explaining who they are. "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed — NEVER invent third-party channels or misspell 'প্রযুক্তি রিলস'."
             )
@@ -990,7 +994,8 @@ def generate_custom_script(
         )
     )
     word_n = len(details.split())
-    target_scenes = scene_count or (5 if word_n < 35 else (7 if word_n < 95 else 8))
+    is_long_custom = resolved_style == "deep_dive_long"
+    target_scenes = scene_count or (10 if is_long_custom else (5 if word_n < 35 else (7 if word_n < 95 else 8)))
     topic_url = f"custom://{uuid.uuid4().hex[:12]}"
     topic_id = sqlite_store.execute(
         """
@@ -1001,7 +1006,21 @@ def generate_custom_script(
     )
 
     studio_brand = get_studio_name()
-    if resolved_style == "blueprint_workbench" and not is_full_script:
+    if resolved_style == "deep_dive_long" and not is_full_script:
+        style_guide = (
+            f"Write in a warm, helpful, high-retention Bangladeshi Bangla tutorial storytelling style "
+            f"(Hormozi + MrBeast + Ali Abdaal + Spotlight-Revenue frameworks: 0-3s Pattern-Interrupt Hook, 3-5s Open Loop, 5-7s re-hooks, Contrast Pairs, real-life BD examples like YouTube channel, office leave email, homemade cake business, daily phone habit, USD -> 'ডলার' NEVER 'টাকা'). "
+            f"EXACT ENGLISH & COMMAND RULE: ALWAYS keep `/commands`, CLI flags, and key English tech terms in EXACT literal English Latin letters "
+            f"(e.g. `/truth`, `/human`, `/redteam`, `/eli10`, `/futureyou`, `ChatGPT`, `Gemini`, `API`, `Python`) inside BOTH `narration_text` AND `on_screen_subtext` — NEVER write phonetic Bangla like `স্ল্যাশ ট্রুথ`, `ইএলআইটেন`, or `ফিউচারইউ`! "
+            f"BAN AI CLICHÉS ('চলুন জেনে নেওয়া যাক', 'আজকের এই ভিডিওতে', 'আর দেরি না করে'). Sign off ONLY as '{studio_brand}'."
+            if language == "bn"
+            else f"Write in a warm, high-retention practical tutorial style (0-3s hook, open loop, micro re-hooks, contrast pairs) with exact copy-paste `/commands` and real everyday scenarios. Sign off ONLY as '{studio_brand}'."
+        )
+        template_hint = (
+            "Write punchy 2-5 word headlines (e.g. '১. ট্রুথ মোড') and exact `/command, short real example` in on_screen_subtext. "
+            "Mix templates: hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card."
+        )
+    elif resolved_style == "blueprint_workbench" and not is_full_script:
         style_guide = (
             f"Write in a fast-paced, high-energy, casual Bangladeshi tech-maker explainer tone (tech workbench visual breakdown style): "
             f"natural Dhaka Bangla mixed with crisp English technical terms written cleanly (e.g., ESP32, MPU6050, API, GPU, Latency, MOSFET, PID, Sensor — NEVER awkwardly phonetically spelled in Bangla), "
@@ -1064,7 +1083,7 @@ def generate_custom_script(
         f"0. SINGLE FOCAL ATTRACTION & DIRECT HOOK: Keep the entire Reel laser-focused on ONE main topic & ONE magnetic attraction/feature. Scene 1 MUST jump straight into the main topic + its #1 attraction in the very first sentence — ZERO slow warm-up.\n"
         f"1. {style_guide}\n"
         f"{preservation_rule}"
-        f"3. Dynamically paced across {target_scenes} scenes (40-72s sweet spot, strictly under {max(40, get_runtime_int('MAX_REEL_SECONDS', settings.max_reel_seconds))}s) with seamless narrative connection from Scene 1 to final scene.\n"
+        f"3. Dynamically paced across {target_scenes} scenes ({'95-145s deep-dive tutorial with ~260-360 spoken words' if is_long_custom else '40-72s sweet spot, strictly under ' + str(max(40, get_runtime_int('MAX_REEL_SECONDS', settings.max_reel_seconds))) + 's'}) with seamless narrative connection from Scene 1 to final scene.\n"
         f"4. {template_hint} Write on_screen_headline & on_screen_subtext strictly in language={language}. NEVER use product_showcase_card or say 'Order Now' / 'অর্ডার করুন'.\n"
         f"5. Scene 1 MUST be hook_title_card; final scene MUST be cta_outro_card (topic-specific question/verdict + follow/comment CTA).\n"
         f"6. Set use_broll=true on 3-5 scenes so real photographic/motion visuals match every story beat dynamically.\n"

@@ -1924,9 +1924,12 @@ def direct_deep_dive_long_scenes(
         used_chips.add(secret_chip)
 
         m_num = re.search(r"[\d০-৯]+", headline)
-        chapter_num = m_num.group(0) if m_num else format_locale_digits(max(1, chapter_counter), language)
-        if len(chapter_num) == 1 and chapter_num.isdigit():
-            chapter_num = f"0{chapter_num}"
+        raw_num = m_num.group(0) if m_num else str(max(1, chapter_counter))
+        # Normalize single digit padding consistently in active locale (e.g. '০৫', never '0৫')
+        if len(raw_num) == 1:
+            chapter_num = format_locale_digits(0, language) + format_locale_digits(int(raw_num.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))), language)
+        else:
+            chapter_num = format_locale_digits(raw_num, language) if raw_num.isdigit() else raw_num
 
         raw_emoji = (ai_s.emoji_char.strip() if (ai_s and ai_s.emoji_char.strip()) else "") or _pick_scene_emoji(
             f"{title} {sc_txt}", "hook_question", str(sc.get("emotion") or "neutral")
@@ -1976,6 +1979,8 @@ def direct_deep_dive_long_scenes(
         ] or [headline]
 
         prompt_example = _clean_stage_text(ai_s.prompt_example, 68, language) if (ai_s and ai_s.prompt_example.strip()) else (pills[0] if pills else headline)
+        if secret_chip.startswith("/") and prompt_example.lower().startswith(secret_chip.lower()):
+            prompt_example = prompt_example[len(secret_chip):].lstrip(" ,:;|-–—") or prompt_example
         reply_preview = (
             _clean_stage_text(ai_s.reply_preview, 84, language)
             if (ai_s and ai_s.reply_preview.strip() and ai_s.reply_preview.strip() != prompt_example)

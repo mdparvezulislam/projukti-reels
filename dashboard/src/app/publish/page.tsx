@@ -79,10 +79,14 @@ function PublishWorkspace() {
         apiFetch<DestinationItem[]>("/api/destinations"),
         apiFetch<GroupShareTaskItem[]>("/api/group-shares"),
       ]);
-      const passed = r.filter((x) => x.qc_passed === 1);
+      const passed = r.filter(
+        (x) => x.qc_passed === 1 && Boolean(x.final_mp4) && x.has_local_video !== false
+      );
       setRenders(passed);
-      if (!selectedRenderId && passed.length > 0) {
+      if ((!selectedRenderId || !passed.some((x) => x.id === selectedRenderId)) && passed.length > 0) {
         setSelectedRenderId(passed[0].id);
+      } else if (passed.length === 0) {
+        setSelectedRenderId(0);
       }
       setPubs(p);
       setDestinations(d);
@@ -107,9 +111,13 @@ function PublishWorkspace() {
     ])
       .then(([r, p, d, gs, health, defs]) => {
         if (!active) return;
-        const passed = r.filter((x) => x.qc_passed === 1);
+        const passed = r.filter(
+          (x) => x.qc_passed === 1 && Boolean(x.final_mp4) && x.has_local_video !== false
+        );
         setRenders(passed);
-        setSelectedRenderId((prev) => prev || (passed.length > 0 ? passed[0].id : 0));
+        setSelectedRenderId((prev) =>
+          prev && passed.some((x) => x.id === prev) ? prev : passed.length > 0 ? passed[0].id : 0
+        );
         setPubs(p);
         setDestinations(d);
         setGroupShares(gs);
@@ -156,9 +164,12 @@ function PublishWorkspace() {
       return;
     }
     let active = true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 18000);
     setGeneratingCopy(true);
     apiFetch<GeneratedCopyResponse>("/api/publish/generate-copy", {
       method: "POST",
+      signal: ctrl.signal,
       body: JSON.stringify({
         render_id: selectedRenderId,
         target_platform: "facebook_page",
@@ -172,10 +183,13 @@ function PublishWorkspace() {
       })
       .catch(() => {})
       .finally(() => {
+        clearTimeout(timer);
         if (active) setGeneratingCopy(false);
       });
     return () => {
       active = false;
+      clearTimeout(timer);
+      ctrl.abort();
     };
   }, [selectedRenderId, copyLang, applyCopyToForm]);
 
@@ -732,7 +746,7 @@ function PublishWorkspace() {
 
             <Button
               type="submit"
-              disabled={busy || renders.length === 0}
+              disabled={busy || !activeRender || !mp4Url}
               className="min-h-[44px] bg-primary px-6 font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               {scheduledFor ? (
@@ -833,18 +847,27 @@ function PublishWorkspace() {
                           )}
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
-                          {(p.status === "failed" || p.status === "skipped_quota") && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => handleRetryPub(p.id)}
-                              className="h-8 border-primary/40 bg-[var(--primary-soft)] px-2.5 text-[11px] text-primary"
-                            >
-                              Retry
-                            </Button>
-                          )}
+                          {(p.status === "failed" || p.status === "skipped_quota") &&
+                            (p.final_mp4 ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => handleRetryPub(p.id)}
+                                className="h-8 border-primary/40 bg-[var(--primary-soft)] px-2.5 text-[11px] text-primary"
+                              >
+                                Retry
+                              </Button>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="h-7 border-border px-2 font-mono text-[10px] text-muted-foreground"
+                                title="Local MP4 was cleaned after publishing. Re-render script to re-post."
+                              >
+                                Cleaned
+                              </Badge>
+                            ))}
                           <button
                             type="button"
                             onClick={() => handleDeletePub(p.id)}

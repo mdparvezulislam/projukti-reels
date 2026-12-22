@@ -6,6 +6,7 @@ import hashlib
 import random
 import re
 import threading
+import time
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,42 @@ def _try_reserve_url(seen_urls: set[str], *keys: str) -> bool:
             if k:
                 seen_urls.add(k)
         return True
+
+
+def _download_bytes_with_deadline(
+    client: httpx.Client,
+    url: str,
+    max_bytes: int = 16_000_000,
+    deadline_sec: float = 12.0,
+) -> bytes | None:
+    """Stream HTTP bytes with a strict wall-clock deadline so slow CloudFront trickles never stall renders."""
+    if not hasattr(client, "stream"):
+        try:
+            resp = client.get(url)
+            content = getattr(resp, "content", b"")
+            if getattr(resp, "status_code", 200) == 200 and content and len(content) <= max_bytes:
+                return bytes(content)
+            return None
+        except Exception:
+            return None
+    t_end = time.monotonic() + deadline_sec
+    buf = bytearray()
+    try:
+        with client.stream("GET", url) as resp:
+            if resp.status_code != 200:
+                return None
+            cl = int(resp.headers.get("content-length") or 0)
+            if cl > max_bytes:
+                return None
+            for chunk in resp.iter_bytes(chunk_size=65536):
+                if time.monotonic() > t_end:
+                    return None
+                buf.extend(chunk)
+                if len(buf) > max_bytes:
+                    return None
+        return bytes(buf)
+    except Exception:
+        return None
 
 
 def recent_used_asset_urls(limit: int = 150) -> set[str]:
@@ -115,9 +152,9 @@ def _fetch_wikimedia_video(
                         continue
                     raw_vid = out_dir / f"wiki_raw_{scene_id}.webm"
                     out_mp4 = out_dir / f"wiki_broll_{scene_id}.mp4"
-                    dl = client.get(dl_url)
-                    if dl.status_code == 200 and len(dl.content) >= 20_000:
-                        raw_vid.write_bytes(dl.content)
+                    dl_bytes = _download_bytes_with_deadline(client, dl_url, max_bytes=16_000_000, deadline_sec=10.0)
+                    if dl_bytes and len(dl_bytes) >= 20_000:
+                        raw_vid.write_bytes(dl_bytes)
                         res = subprocess.run(
                             [
                                 "ffmpeg", "-y", "-t", "10", "-i", str(raw_vid),
@@ -571,6 +608,7 @@ _OFFTOPIC_PIXABAY_TAGS = {
     "food", "recipe", "cooking", "cake", "baking", "coffee", "tea", "wine",
     "wedding", "bride", "couple", "kiss", "romance", "valentines", "christmas", "santa",
     "halloween", "baby", "newborn", "yoga", "makeup", "nail", "haircut", "fashion",
+    "whatsapp", "snapchat", "tiktok", "facebook", "instagram", "emoji", "smiley",
 }
 
 
@@ -617,7 +655,7 @@ def _fetch_nasa_video(
     search_q = _extract_stock_query(query)
     seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
     try:
-        with httpx.Client(timeout=12.0, follow_redirects=True) as client:
+        with httpx.Client(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=True) as client:
             resp = client.get(
                 "https://images-api.nasa.gov/search",
                 params={"q": search_q, "media_type": "video", "page_size": 10},
@@ -629,6 +667,15 @@ def _fetch_nasa_video(
                 data_obj = (item.get("data") or [{}])[0]
                 nasa_id = str(data_obj.get("nasa_id") or "").strip()
                 if not nasa_id:
+                    continue
+                nasa_meta = f"{nasa_id} {data_obj.get('title') or ''}".lower()
+                if any(
+                    bad in nasa_meta
+                    for bad in (
+                        "logo", "bumper", "music", "intro", "outro", "credits",
+                        "interview", "speech", "briefing", "conference", "panel", "podcast",
+                    )
+                ):
                     continue
                 src_key = f"nasa://{nasa_id}"
                 if not _try_reserve_url(seen_urls, src_key):
@@ -650,10 +697,10 @@ def _fetch_nasa_video(
                 dl_url = mp4_urls[0]
                 raw_path = out_dir / f"nasa_{nasa_id}_raw.mp4"
                 out_path = out_dir / f"nasa_{nasa_id}.mp4"
-                dl = client.get(dl_url)
-                if dl.status_code != 200 or len(dl.content) < 30_000 or len(dl.content) > 28_000_000:
+                dl_bytes = _download_bytes_with_deadline(client, dl_url, max_bytes=14_000_000, deadline_sec=9.0)
+                if not dl_bytes or len(dl_bytes) < 30_000:
                     continue
-                raw_path.write_bytes(dl.content)
+                raw_path.write_bytes(dl_bytes)
                 _normalize_video_to_portrait(raw_path, out_path, duration_limit=12.0)
                 if out_path.exists() and out_path.stat().st_size > 20_000:
                     _record_asset(
@@ -689,7 +736,7 @@ def _fetch_pixabay_vertical(
     primary_q = _extract_stock_query(query)
     queries = [primary_q, *FALLBACK_VIDEO_QUERIES[:2]]
     try:
-        with httpx.Client(timeout=35.0, follow_redirects=True) as client:
+        with httpx.Client(timeout=httpx.Timeout(18.0, connect=6.0), follow_redirects=True) as client:
             for q in queries:
                 if not q:
                     continue
@@ -716,17 +763,22 @@ def _fetch_pixabay_vertical(
                         continue
                     videos_map = hit.get("videos") or {}
                     candidate = (
-                        videos_map.get("large")
-                        or videos_map.get("medium")
+                        videos_map.get("medium")
                         or videos_map.get("small")
+                        or videos_map.get("large")
                     )
                     if not candidate or not candidate.get("url"):
                         continue
+                    if int(candidate.get("size") or 0) > 18_000_000:
+                        candidate = videos_map.get("small") or candidate
                     dl_url = str(candidate["url"])
                     raw_path = out_dir / f"pixabay_{hit['id']}_raw.mp4"
                     out_path = out_dir / f"pixabay_{hit['id']}.mp4"
                     if not out_path.exists():
-                        raw_path.write_bytes(client.get(dl_url).content)
+                        dl_bytes = _download_bytes_with_deadline(client, dl_url, max_bytes=18_000_000, deadline_sec=12.0)
+                        if not dl_bytes:
+                            continue
+                        raw_path.write_bytes(dl_bytes)
                         _normalize_video_to_portrait(raw_path, out_path, duration_limit=12.0)
                     _record_asset(
                         scene_id=scene_id,

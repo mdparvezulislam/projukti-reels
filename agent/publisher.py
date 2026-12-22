@@ -302,20 +302,32 @@ def _publish_facebook_live(
             mb = len(video_bytes) / (1024 * 1024)
             progress_cb(45, f"Streaming {mb:.1f} MB Reel binary to Facebook")
 
-        up_resp = client.post(
-            upload_url,
-            headers={
-                "Authorization": f"OAuth {eff_token}",
-                "offset": "0",
-                "file_offset": "0",
-                "file_size": str(len(video_bytes)),
-            },
-            content=video_bytes,
-        )
+        import time as _time
+        up_resp: httpx.Response | None = None
+        for attempt in range(3):
+            try:
+                up_resp = client.post(
+                    upload_url,
+                    headers={
+                        "Authorization": f"OAuth {eff_token}",
+                        "offset": "0",
+                        "file_offset": "0",
+                        "file_size": str(len(video_bytes)),
+                    },
+                    content=video_bytes,
+                )
+                if up_resp.status_code < 500:
+                    break
+            except (httpx.TimeoutException, httpx.TransportError):
+                if attempt == 2:
+                    raise
+                if progress_cb:
+                    progress_cb(45, f"Retrying Facebook upload ({attempt + 2}/3)")
+                _time.sleep(2.0 * (attempt + 1))
+        assert up_resp is not None
         if up_resp.status_code >= 400:
             raise RuntimeError(f"Facebook Reels binary upload failed ({up_resp.status_code}): {up_resp.text[:240]}")
 
-        import time as _time
         if progress_cb:
             progress_cb(75, "Finalizing Facebook Reel & publishing live")
         _time.sleep(1.5)
@@ -428,6 +440,54 @@ def create_group_share_tasks_for_render(
     return created
 
 
+def _cleanup_render_if_complete(render_id: int, script_id: int) -> bool:
+    """Purge heavy local media only when no scheduled/queued/pending default uploads remain."""
+    auto_clean_raw = get_runtime_setting(
+        "AUTO_CLEANUP_AFTER_PUBLISH",
+        "true" if settings.auto_cleanup_after_publish else "false",
+    ).strip().lower()
+    if auto_clean_raw not in {"1", "true", "yes", "on"}:
+        return False
+
+    has_pending = sqlite_store.query_one(
+        "SELECT COUNT(*) AS c FROM publications WHERE render_id = ? AND status IN ('scheduled', 'queued')",
+        (render_id,),
+    )
+    if has_pending and int(has_pending["c"]) > 0:
+        return False
+
+    # Do not purge local MP4 before all enabled default publish destinations receive it
+    raw_defs = sqlite_store.get_setting("DEFAULT_PUBLISH_DEST_IDS", "[]")
+    try:
+        default_ids = [int(x) for x in json.loads(raw_defs or "[]")]
+    except Exception:
+        default_ids = []
+    if default_ids:
+        placeholders = ",".join("?" for _ in default_ids)
+        enabled_defs = sqlite_store.query_all(
+            f"SELECT id FROM destinations WHERE id IN ({placeholders}) AND enabled = 1 AND dest_type != 'facebook_group'",
+            tuple(default_ids),
+        )
+        req_ids = {int(d["id"]) for d in enabled_defs}
+        if req_ids:
+            pub_rows = sqlite_store.query_all(
+                "SELECT destination_id FROM publications WHERE render_id = ? AND status = 'published' AND destination_id IS NOT NULL",
+                (render_id,),
+            )
+            done_ids = {int(r["destination_id"]) for r in pub_rows}
+            if not req_ids.issubset(done_ids):
+                return False
+
+    from core.storage import purge_script_artifacts
+
+    purge_script_artifacts(script_id)
+    sqlite_store.execute(
+        "UPDATE renders SET status = 'published_cleaned', final_mp4 = '', thumbnail_path = '' WHERE id = ?",
+        (render_id,),
+    )
+    return True
+
+
 def publish_render(
     render_id: int,
     platforms: list[Literal["youtube", "facebook"]] | None = None,
@@ -439,6 +499,7 @@ def publish_render(
     first_comment: str | None = None,
     spin_captions: bool = True,
     create_group_shares: bool = True,
+    auto_cleanup: bool = True,
     progress_cb: Callable[[int, str], None] | None = None,
 ) -> list[dict[str, Any]]:
     """Publish or schedule a QC-passed render to YouTube Shorts and/or multiple Facebook Pages."""
@@ -450,11 +511,16 @@ def publish_render(
     if int(render.get("qc_passed") or 0) != 1:
         raise ValueError("Render has not passed QC yet. Run QC before publishing.")
 
-    mp4_path = Path(render["final_mp4"])
-    if not mp4_path.exists():
+    raw_mp4 = str(render.get("final_mp4") or "").strip()
+    if not raw_mp4:
+        raise FileNotFoundError(
+            "Local MP4 was already cleaned up after publishing. Re-render this script before posting again."
+        )
+    mp4_path = Path(raw_mp4)
+    if not mp4_path.is_file():
         raise FileNotFoundError(f"MP4 file missing: {mp4_path}")
     thumb_raw = str(render.get("thumbnail_path") or "").strip()
-    thumb_path = Path(thumb_raw) if thumb_raw else None
+    thumb_path = Path(thumb_raw) if thumb_raw and Path(thumb_raw).is_file() else None
 
     script = sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (render["script_id"],))
     if not script:
@@ -707,31 +773,15 @@ def publish_render(
             spin_captions=spin_captions,
         )
 
-    # Auto-cleanup heavy on-disk media after successful live publish (keeps DB analytics & history intact)
-    auto_clean_raw = get_runtime_setting(
-        "AUTO_CLEANUP_AFTER_PUBLISH",
-        "true" if settings.auto_cleanup_after_publish else "false",
-    ).strip().lower()
+    # Auto-cleanup heavy on-disk media after ALL batch destinations succeed (keeps DB analytics & history intact)
     if (
-        effective_mode == "live"
-        and auto_clean_raw in {"1", "true", "yes", "on"}
+        auto_cleanup
+        and effective_mode == "live"
         and results
         and any(r.get("status") == "published" for r in results)
-        and not any(r.get("status") == "failed" for r in results)
+        and not any(r.get("status") in {"failed", "skipped_quota"} for r in results)
     ):
-        from core.storage import purge_script_artifacts
-
-        script_id_pub = int(render["script_id"])
-        has_pending_pub = sqlite_store.query_one(
-            "SELECT COUNT(*) AS c FROM publications WHERE render_id = ? AND status IN ('scheduled', 'queued')",
-            (render_id,),
-        )
-        if not has_pending_pub or int(has_pending_pub["c"]) == 0:
-            purge_script_artifacts(script_id_pub)
-            sqlite_store.execute(
-                "UPDATE renders SET status = 'published_cleaned', final_mp4 = '', thumbnail_path = '' WHERE id = ?",
-                (render_id,),
-            )
+        _cleanup_render_if_complete(render_id, int(render["script_id"]))
 
     return results
 
@@ -925,7 +975,7 @@ def run_autopilot_rule(rule_id: int) -> dict[str, Any]:
     cutoff_iso = (datetime.now(UTC) - timedelta(days=cooldown_days)).isoformat()
 
     sql = """
-        SELECT r.id AS render_id, r.script_id, s.language, r.qc_score
+        SELECT r.id AS render_id, r.script_id, r.final_mp4, s.language, r.qc_score
         FROM renders r
         JOIN scripts s ON r.script_id = s.id
         WHERE r.qc_passed = 1 AND r.final_mp4 != ''
@@ -935,14 +985,20 @@ def run_autopilot_rule(rule_id: int) -> dict[str, Any]:
         sql += " AND s.language = ?"
         params.append(lang_filter)
     sql += " ORDER BY r.qc_score DESC, r.id DESC LIMIT 40"
-    candidates = sqlite_store.query_all(sql, tuple(params))
+    raw_candidates = sqlite_store.query_all(sql, tuple(params))
+    candidates = [
+        c for c in raw_candidates
+        if str(c.get("final_mp4") or "").strip() and Path(str(c["final_mp4"])).is_file()
+    ]
     if not candidates:
-        return {"rule_id": rule_id, "published": 0, "reason": "No QC-passed renders available."}
+        return {"rule_id": rule_id, "published": 0, "reason": "No QC-passed renders with local MP4 available."}
 
     mode: Literal["sandbox", "live"] = (
         "live" if get_runtime_setting("PUBLISH_MODE", settings.publish_mode) == "live" else "sandbox"
     )
     published_batches: list[dict[str, Any]] = []
+    grouped_dests: dict[int, list[dict[str, Any]]] = {}
+    script_by_render: dict[int, int] = {}
 
     for dest_id in dest_ids:
         dest = sqlite_store.query_one(
@@ -965,20 +1021,32 @@ def run_autopilot_rule(rule_id: int) -> dict[str, Any]:
             )
             if not recent:
                 chosen_render_id = rid
+                script_by_render[rid] = int(cand["script_id"])
                 break
 
         if chosen_render_id is None:
             continue
+        grouped_dests.setdefault(chosen_render_id, []).append(dest)
 
+    # Publish all destinations per render in ONE batch before cleaning up the MP4
+    for rid, dest_list in grouped_dests.items():
         res = publish_render(
-            render_id=chosen_render_id,
-            destination_ids=[dest_id],
+            render_id=rid,
+            destination_ids=[int(d["id"]) for d in dest_list],
             mode=mode,
             first_comment=None if int(rule.get("auto_first_comment") or 1) == 1 else "",
             spin_captions=True,
-            create_group_shares=(dest["dest_type"] == "facebook_page"),
+            create_group_shares=any(d["dest_type"] == "facebook_page" for d in dest_list),
+            auto_cleanup=False,
         )
         published_batches.extend(res)
+        if (
+            mode == "live"
+            and res
+            and any(r.get("status") == "published" for r in res)
+            and not any(r.get("status") in {"failed", "skipped_quota"} for r in res)
+        ):
+            _cleanup_render_if_complete(rid, script_by_render[rid])
 
     sqlite_store.execute(
         "UPDATE autopilot_rules SET last_run_at = ? WHERE id = ?",

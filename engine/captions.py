@@ -418,6 +418,83 @@ def _select_caption_theme(script_id: int) -> dict[str, str]:
     }
 
 
+_PHONETIC_COMMAND_MAP: list[tuple[str, str]] = [
+    (r"প্রজেক্টি\s+রিলস", "প্রযুক্তি রিলস"),
+    (r"স্ল্যাশ\s+ট্রুথ", "/truth"),
+    (r"স্ল্যাশ\s+হিউম্যান", "/human"),
+    (r"স্ল্যাশ\s+রেড\s*টিম", "/redteam"),
+    (r"স্ল্যাশ\s+ই\s*এল\s*আই\s*টেন", "/eli10"),
+    (r"স্ল্যাশ\s+ফিউচার\s*ইউ", "/futureyou"),
+    (r"ই\s*এল\s*আই\s*টেন", "/eli10"),
+    (r"ফিউচার\s*ইউ", "/futureyou"),
+    (r"স্ল্যাশ\s+([a-zA-Z][a-zA-Z0-9_-]{1,20})", r"/\1"),
+]
+
+_CMD_TOKEN_RE = re.compile(r"^(?:[`'\"(\[]*)((?:/|--|-)[a-zA-Z][a-zA-Z0-9_.:/-]{1,22})(?:[`'\"),.!?;:\]]*)$")
+_EN_TECH_TOKEN_RE = re.compile(r"^(?:[`'\"(\[]*)([A-Za-z][A-Za-z0-9_+.#-]{1,22}|\$\d+(?:\.\d+)?[KMB]?|\d+(?:\.\d+)?(?:Hz|kHz|MHz|GHz|GB|TB|MB|mAh|W|ms|nm|K|x|X))(?:[`'\"),.!?;:\]]*)$")
+_COMMON_EN_STOP = {"the", "and", "for", "with", "that", "this", "from", "your", "have", "will", "into", "just", "like", "what", "when", "here", "you", "are", "not", "all", "can", "was", "but", "our", "out", "new", "one", "how", "why", "who", "its", "use", "get", "now"}
+
+
+def normalize_spoken_commands_in_text(text: str) -> str:
+    """Restore phonetic Bangla slash-command spellings back to literal English `/command` text for display."""
+    out = text or ""
+    for pat, repl in _PHONETIC_COMMAND_MAP:
+        out = re.sub(pat, repl, out, flags=re.IGNORECASE)
+    return out
+
+
+_INLINE_MIXED_RE = re.compile(
+    r"(?P<cmd>(?<!\w)(?:/|--)[a-zA-Z][a-zA-Z0-9_.:/-]{1,22})|(?P<en>\b[A-Za-z][A-Za-z0-9_+.#]{1,22}\b|\$\d+(?:\.\d+)?[KMB]?|\d+(?:\.\d+)?(?:Hz|kHz|MHz|GHz|GB|TB|MB|mAh|W|ms|nm|x|X)\b)"
+)
+
+
+def _highlight_token_parts(tok: str, base_cls: str, cmd_cls: str, en_cls: str, is_bilingual_bn: bool) -> str:
+    """Highlight `/commands` & English tech words even when attached to Bangla suffixes (e.g. `ChatGPT-তে`)."""
+    raw = str(tok or "")
+    if not raw:
+        return ""
+    if _CMD_TOKEN_RE.match(raw):
+        return f'<span class="{base_cls} {cmd_cls}">{html.escape(raw)}</span>'.replace('class=" ', 'class="')
+    if not is_bilingual_bn:
+        return f'<span class="{base_cls}">{html.escape(raw)}</span>' if base_cls else html.escape(raw)
+
+    parts: list[str] = []
+    pos = 0
+    for m in _INLINE_MIXED_RE.finditer(raw):
+        if m.start() > pos:
+            parts.append(html.escape(raw[pos : m.start()]))
+        matched = m.group(0)
+        if m.group("cmd"):
+            parts.append(f'<span class="{cmd_cls}">{html.escape(matched)}</span>')
+        elif matched.lower() not in _COMMON_EN_STOP:
+            parts.append(f'<span class="{en_cls}">{html.escape(matched)}</span>')
+        else:
+            parts.append(html.escape(matched))
+        pos = m.end()
+    if pos < len(raw):
+        parts.append(html.escape(raw[pos:]))
+    inner = "".join(parts)
+    if base_cls:
+        return f'<span class="{base_cls}">{inner}</span>'
+    return inner
+
+
+def _format_caption_token_html(tok: str, cls: str, is_bilingual_bn: bool) -> str:
+    """Render slash commands & English tech keywords as distinct glowing inline pill badges inside captions."""
+    return _highlight_token_parts(tok, cls, "cmd-chip", "en-kw", is_bilingual_bn)
+
+
+def highlight_inline_keywords_html(text: str, is_bilingual_bn: bool = True) -> str:
+    """Highlight `/commands`, CLI flags, and key English tech terms inside card headlines & subtexts."""
+    norm = normalize_spoken_commands_in_text(str(text or ""))
+    if not norm:
+        return ""
+    return " ".join(
+        _highlight_token_parts(tok, "", "inline-cmd", "inline-en", is_bilingual_bn)
+        for tok in norm.split(" ")
+    )
+
+
 def build_caption_overlay_concat(
     script_id: int,
     out_dir: Path,
@@ -428,6 +505,25 @@ def build_caption_overlay_concat(
 ) -> Path:
     """Render transparent PNG caption frames via Chromium & emit ffconcat."""
     words, lang = collect_timeline_words(script_id, use_mlx_whisper=use_mlx_whisper)
+    # Restore literal `/command` chips in Bangla captions when narration used phonetic spellings
+    if lang == "bn" and words:
+        i = 0
+        merged_words: list[dict[str, Any]] = []
+        while i < len(words):
+            w_cur = dict(words[i])
+            if i + 1 < len(words):
+                pair = f"{w_cur['word']} {words[i + 1]['word']}"
+                norm_pair = normalize_spoken_commands_in_text(pair)
+                if norm_pair != pair and norm_pair.startswith("/"):
+                    w_cur["word"] = norm_pair
+                    w_cur["end"] = words[i + 1]["end"]
+                    merged_words.append(w_cur)
+                    i += 2
+                    continue
+            w_cur["word"] = normalize_spoken_commands_in_text(str(w_cur["word"]))
+            merged_words.append(w_cur)
+            i += 1
+        words = merged_words
     chunks = _build_caption_chunks(words, style_mode="explainer_top" if style_mode == "crimson_deepdive_bottom" else style_mode)
     cap_theme = _select_caption_theme(script_id)
     frames_dir = out_dir / "caption_frames"
@@ -486,6 +582,41 @@ def build_caption_overlay_concat(
           text-shadow: 0 0 28px {cap_theme['glow']};
         }}
         .upcoming {{ color: rgba(248, 250, 252, 0.28); }}
+        .cmd-chip {{
+          display: inline-block;
+          font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
+          font-size: 0.90em;
+          font-weight: 800;
+          color: #FFFFFF;
+          background: rgba(239, 68, 68, 0.28);
+          border: 2px solid rgba(248, 113, 113, 0.78);
+          border-radius: 14px;
+          padding: 1px 14px 3px;
+          box-shadow: 0 0 22px rgba(239, 68, 68, 0.42);
+        }}
+        .cmd-chip.active {{
+          background: linear-gradient(135deg, #EF4444, #DC2626);
+          color: #FFFFFF;
+          border-color: #FCA5A5;
+          box-shadow: 0 0 32px rgba(239, 68, 68, 0.85);
+        }}
+        .en-kw {{
+          display: inline-block;
+          font-family: 'CapEN', sans-serif;
+          font-size: 0.92em;
+          font-weight: 800;
+          color: #67E8F9;
+          background: rgba(6, 182, 212, 0.16);
+          border: 1.5px solid rgba(34, 211, 238, 0.46);
+          border-radius: 12px;
+          padding: 0 10px 2px;
+        }}
+        .en-kw.active {{
+          color: #090D16;
+          background: #22D3EE;
+          border-color: #A5F3FC;
+          text-shadow: none;
+        }}
         """
     elif is_top:
         base_css = f"""
@@ -530,6 +661,41 @@ def build_caption_overlay_concat(
         }}
         .upcoming {{
           color: rgba(248, 250, 252, 0.44);
+        }}
+        .cmd-chip {{
+          display: inline-block;
+          font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
+          font-size: 0.90em;
+          font-weight: 800;
+          color: #FDE68A;
+          background: rgba(245, 158, 11, 0.22);
+          border: 2px solid rgba(251, 191, 36, 0.72);
+          border-radius: 12px;
+          padding: 0 12px 2px;
+          text-shadow: none;
+        }}
+        .cmd-chip.active {{
+          background: #F59E0B;
+          color: #090D16;
+          border-color: #FEF3C7;
+          box-shadow: 0 0 26px rgba(245, 158, 11, 0.75);
+        }}
+        .en-kw {{
+          display: inline-block;
+          font-family: 'CapEN', sans-serif;
+          font-size: 0.92em;
+          font-weight: 800;
+          color: #67E8F9;
+          background: rgba(6, 182, 212, 0.16);
+          border: 1.5px solid rgba(34, 211, 238, 0.44);
+          border-radius: 10px;
+          padding: 0 9px 1px;
+        }}
+        .en-kw.active {{
+          color: #090D16;
+          background: #22D3EE;
+          border-color: #A5F3FC;
+          text-shadow: none;
         }}
         """
     else:
@@ -592,15 +758,15 @@ def build_caption_overlay_concat(
                     timeline_entries.append((blank_png, round(start - cursor, 3)))
 
                 spans = []
+                is_bn_cap = lang == "bn"
                 for t_idx, tok in enumerate(frame["tokens"]):
-                    esc = html.escape(tok)
                     if t_idx == frame["active_idx"]:
-                        spans.append(f'<span class="active">{esc}</span>')
+                        spans.append(_format_caption_token_html(tok, "active", is_bn_cap))
                     elif is_top or is_deepdive:
                         cls = "spoken" if t_idx < frame["active_idx"] else "upcoming"
-                        spans.append(f'<span class="{cls}">{esc}</span>')
+                        spans.append(_format_caption_token_html(tok, cls, is_bn_cap))
                     else:
-                        spans.append(f"<span>{esc}</span>")
+                        spans.append(_format_caption_token_html(tok, "", is_bn_cap))
 
                 png_path = frames_dir / f"cap_{idx:04d}.png"
                 page.set_content(
