@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import re
 import tempfile
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -193,45 +195,54 @@ def extract_word_candidates(
 
 
 def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
-    """Fetch latest tech news from RSS feeds and persist new unique topics."""
+    """Fetch latest tech news from RSS feeds concurrently and persist new unique topics."""
     inserted = 0
     word_rows: list[tuple[Any, ...]] = []
+    feeds = _get_rss_feeds()
 
-    with httpx.Client(timeout=15.0, follow_redirects=True, headers={"User-Agent": "ProjuktiReels/1.0"}) as client:
-        for source, url in _get_rss_feeds():
-            try:
+    def _fetch_one(pair: tuple[str, str]) -> tuple[str, list[Any]]:
+        source, url = pair
+        try:
+            with httpx.Client(timeout=8.0, follow_redirects=True, headers={"User-Agent": "ProjuktiReels/1.0"}) as client:
                 resp = client.get(url)
                 resp.raise_for_status()
                 parsed = feedparser.parse(resp.text)
-            except Exception:
+                return source, list(parsed.entries[:limit_per_feed])
+        except Exception:
+            return source, []
+
+    fetched_batches: list[tuple[str, list[Any]]] = []
+    if feeds:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(feeds))) as pool:
+            fetched_batches = list(pool.map(_fetch_one, feeds))
+
+    for source, entries in fetched_batches:
+        for entry in entries:
+            title = (entry.get("title") or "").strip()
+            link = (entry.get("link") or "").strip()
+            raw_summary = entry.get("summary") or entry.get("description") or ""
+            if entry.get("content") and isinstance(entry.get("content"), list):
+                encoded_val = str(entry["content"][0].get("value") or "")
+                if len(encoded_val) > len(raw_summary):
+                    raw_summary = encoded_val
+            summary = _strip_html(raw_summary)
+            if not title or not link:
                 continue
 
-            for entry in parsed.entries[:limit_per_feed]:
-                title = (entry.get("title") or "").strip()
-                link = (entry.get("link") or "").strip()
-                raw_summary = entry.get("summary") or entry.get("description") or ""
-                if entry.get("content") and isinstance(entry.get("content"), list):
-                    encoded_val = str(entry["content"][0].get("value") or "")
-                    if len(encoded_val) > len(raw_summary):
-                        raw_summary = encoded_val
-                summary = _strip_html(raw_summary)
-                if not title or not link:
-                    continue
+            exists = sqlite_store.query_one("SELECT id FROM topics WHERE url = ?", (link,))
+            if exists:
+                continue
 
-                exists = sqlite_store.query_one("SELECT id FROM topics WHERE url = ?", (link,))
-                if exists:
-                    continue
-
-                category = classify_topic_category(title, summary, source)
-                topic_id = sqlite_store.execute(
-                    """
-                    INSERT INTO topics (source, title, url, raw_text, category, status, created_at)
-                    VALUES (?, ?, ?, ?, ?, 'new', ?)
-                    """,
-                    (source, title[:280], link, summary[:3500], category, utcnow_iso()),
-                )
-                inserted += 1
-                word_rows.extend(extract_word_candidates(f"{title} {summary}", topic_id=topic_id))
+            category = classify_topic_category(title, summary, source)
+            topic_id = sqlite_store.execute(
+                """
+                INSERT INTO topics (source, title, url, raw_text, category, status, created_at)
+                VALUES (?, ?, ?, ?, ?, 'new', ?)
+                """,
+                (source, title[:280], link, summary[:3500], category, utcnow_iso()),
+            )
+            inserted += 1
+            word_rows.extend(extract_word_candidates(f"{title} {summary}", topic_id=topic_id))
 
     if word_rows:
         analytics_db.insert_word_candidates(word_rows)
@@ -412,12 +423,26 @@ def scrape_google_trends(geos: tuple[str, ...] = ("BD", "US"), limit_per_geo: in
     return {"gtrends_inserted": inserted, "word_candidates_added": len(word_rows)}
 
 
-def run_all_scrapers(include_youtube: bool = True) -> dict[str, Any]:
-    """Run Google Trends, Google News + Tech RSS, GitHub Trending, and optional YT subtitle mining."""
+def run_all_scrapers(
+    include_youtube: bool = True,
+    progress_cb: Callable[[int, str], None] | None = None,
+) -> dict[str, Any]:
+    """Run Google Trends, parallel Google News + Tech RSS, GitHub Trending, and optional YT subtitle mining."""
+    if progress_cb:
+        progress_cb(18, "Fetching Google Daily Trends (BD + US)")
     gt_res = scrape_google_trends()
+    if progress_cb:
+        progress_cb(34, f"Parallel fetching RSS & Google News (Trends +{gt_res.get('gtrends_inserted', 0)})")
     rss_res = scrape_rss_feeds()
+    if progress_cb:
+        progress_cb(48, f"Scanning GitHub Trending (RSS +{rss_res.get('rss_inserted', 0)})")
     gh_res = scrape_github_trending()
-    yt_res = scrape_youtube_subtitles() if include_youtube else {"subtitles_saved": 0}
+    if include_youtube:
+        if progress_cb:
+            progress_cb(56, "Extracting YouTube Shorts hook transcripts")
+        yt_res = scrape_youtube_subtitles()
+    else:
+        yt_res = {"subtitles_saved": 0}
     sqlite_store.set_setting("TRENDS_LAST_SYNC_AT", utcnow_iso(), is_secret=False)
     return {
         "gtrends_inserted": gt_res.get("gtrends_inserted", 0),

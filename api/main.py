@@ -726,8 +726,10 @@ def delete_render_permanently(render_id: int) -> dict[str, Any]:
     remaining = sqlite_store.query_one(
         "SELECT COUNT(*) AS c FROM renders WHERE script_id = ?", (script_id,)
     )
-    if remaining and int(remaining["c"]) == 0:
-        _safe_rmtree(settings.out_dir / "renders" / f"script_{script_id}")
+    if not remaining or int(remaining["c"]) == 0:
+        from core.storage import purge_script_artifacts
+
+        purge_script_artifacts(script_id, remove_qc_fix=False)
 
     return {"deleted": True, "render_id": render_id}
 

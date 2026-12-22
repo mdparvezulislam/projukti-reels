@@ -196,9 +196,19 @@ def render_scene_visuals(
                     try:
                         existing_st = json.loads(str(s_row["stage_data_json"]))
                         if isinstance(existing_st, dict):
-                            existing_st["stage_mode"] = explainer_plan[ono]["stage_mode"]
-                            existing_st["kicker_label"] = explainer_plan[ono]["kicker_label"]
-                            existing_st["sub_cues"] = explainer_plan[ono]["sub_cues"]
+                            for fld in (
+                                "stage_mode",
+                                "kicker_label",
+                                "compare_variant",
+                                "layout_variant",
+                                "compare_left_label",
+                                "compare_right_label",
+                                "hero_emoji",
+                                "alt_emoji",
+                                "sub_cues",
+                            ):
+                                if fld in explainer_plan[ono]:
+                                    existing_st[fld] = explainer_plan[ono][fld]
                             sqlite_store.execute(
                                 "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
                                 (json.dumps(existing_st, ensure_ascii=False), int(s_row["id"])),

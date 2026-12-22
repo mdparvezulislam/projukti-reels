@@ -23,17 +23,17 @@ XFADE_SEC = 0.45
 XFADE_TYPES = ["smoothleft", "dissolve", "fadefast", "smoothright", "smoothup"]
 
 QUALITY_PRESETS: dict[str, dict[str, str]] = {
-    "standard": {"clip": "6M", "concat": "8M", "final": "10M", "grade": ""},
+    "standard": {"clip": "5M", "concat": "5M", "final": "5M", "grade": ""},
     "high": {
-        "clip": "8M",
-        "concat": "10M",
-        "final": "12M",
+        "clip": "6M",
+        "concat": "6M",
+        "final": "6M",
         "grade": "unsharp=3:3:0.25:3:3:0.0,eq=contrast=1.03:saturation=1.05,vignette=PI/7,",
     },
     "ultra": {
-        "clip": "10M",
-        "concat": "13M",
-        "final": "15M",
+        "clip": "8M",
+        "concat": "8M",
+        "final": "8M",
         "grade": "unsharp=3:3:0.4:3:3:0.0,eq=contrast=1.05:saturation=1.08,vignette=PI/7,",
     },
 }
@@ -733,6 +733,12 @@ def render_script_video(
         "UPDATE scripts SET status = 'rendered', updated_at = ? WHERE id = ?",
         (utcnow_iso(), script_id),
     )
+
+    # Keep out/renders lean automatically: prune older duplicate MP4s for this script & any orphans
+    from core.storage import cleanup_orphaned_script_dirs, prune_duplicate_renders
+
+    prune_duplicate_renders(script_id, keep_latest=1)
+    cleanup_orphaned_script_dirs()
 
     return {
         "render_id": render_id,

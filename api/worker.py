@@ -384,9 +384,12 @@ class PipelineWorker:
 
         try:
             if jtype == "scrape_and_rank":
-                sqlite_store.set_job_progress(job_id, 20, "Scraping RSS, GitHub & Shorts")
-                s_res = run_all_scrapers(include_youtube=bool(payload.get("include_youtube", True)))
-                sqlite_store.set_job_progress(job_id, 65, "Ranking candidates with AI", f"Scraped: {json.dumps(s_res)}")
+                sqlite_store.set_job_progress(job_id, 15, "Starting Google Trends & News sync")
+                s_res = run_all_scrapers(
+                    include_youtube=bool(payload.get("include_youtube", True)),
+                    progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
+                )
+                sqlite_store.set_job_progress(job_id, 66, "Ranking candidates with AI", f"Scraped: {json.dumps(s_res)}")
                 r_res = rank_pending_topics(limit=int(payload.get("limit", 45)))
                 sqlite_store.set_job_progress(job_id, 96, f"Ranked {len(r_res)} topics", f"Ranked {len(r_res)} topics")
 

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Projukti Labs — Projukti Reels Automated Media Studio</title>
+  <meta name="description" content="Projukti Labs builds Projukti Reels — an automated short-form tech, AI, and engineering video production and publishing studio." />
+  <!-- Optional Google Search Console HTML Tag Verification: paste your content token below if not using Cloudflare DNS TXT -->
+  <!-- <meta name="google-site-verification" content="YOUR_VERIFICATION_TOKEN" /> -->
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #101624;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #06b6d4;
+      --orange: #ff5722;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 0;
+    }
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    nav { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a:hover { color: var(--accent); }
+    main { padding: 56px 0; }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      background: rgba(6, 182, 212, 0.1);
+      padding: 4px 10px;
+      border-radius: 4px;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.2; margin-bottom: 16px; }
+    .lead { font-size: 17px; color: var(--muted); max-width: 720px; margin-bottom: 36px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 18px;
+      margin-bottom: 44px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 22px;
+    }
+    .card h2 { font-size: 16px; margin-bottom: 8px; color: var(--text); }
+    .card p { font-size: 14px; color: var(--muted); }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-block;
+      padding: 11px 18px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #041016; }
+    .btn-outline { border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
+    .foot-links a { color: var(--accent); text-decoration: none; }
+    .foot-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="/">
+        <span class="brand-dot"></span>
+        Projukti Labs · Projukti Reels
+      </a>
+      <nav aria-label="Primary">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/data-deletion">Data Deletion</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <span class="badge">Official Studio · pr.projuktilabs.tech</span>
+    <h1>Projukti Reels — Automated Tech &amp; AI Short-Video Studio</h1>
+    <p class="lead">
+      Projukti Labs operates <strong>Projukti Reels</strong>, an internal creative automation platform that produces 1080×1920 vertical technology, AI, and engineering explainer videos in Bangla and English and publishes them to authorized brand channels on YouTube and Facebook Pages.
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>YouTube Shorts Integration</h2>
+        <p>Uses authorized Google OAuth 2.0 (<code>youtube.upload</code> and <code>youtube.readonly</code>) strictly to upload original Shorts and monitor channel processing metrics.</p>
+      </div>
+      <div class="card">
+        <h2>Facebook Pages Reels</h2>
+        <p>Uses authorized Meta Graph API permissions (<code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_posts</code>) strictly for our own managed Pages.</p>
+      </div>
+      <div class="card">
+        <h2>Privacy &amp; Data Protection</h2>
+        <p>Zero third-party user data is sold or shared. All OAuth credentials stay encrypted on our private studio host and can be revoked at any time.</p>
+      </div>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="/privacy">Read Privacy Policy</a>
+      <a class="btn btn-outline" href="/terms">Terms of Service</a>
+      <a class="btn btn-outline" href="https://www.facebook.com/1487451991121523" target="_blank" rel="noopener noreferrer">Official Facebook Page</a>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <div>&copy; 2026 Projukti Labs (projuktilabs.tech). Contact: contact.projuktireels@gmail.com</div>
+      <div class="foot-links">
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/data-deletion">Data Deletion</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

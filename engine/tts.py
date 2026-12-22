@@ -175,11 +175,11 @@ def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> 
     )
     mastering = (
         f"{sil_filter}"
-        "highpass=f=75,"
-        "equalizer=f=145:t=q:w=1.1:g=1.4,"
-        "equalizer=f=3200:t=q:w=1.3:g=1.8,"
-        "equalizer=f=6500:t=q:w=1.6:g=-2.2,"
-        "acompressor=threshold=-20dB:ratio=2.2:attack=12:release=140,"
+        "highpass=f=72,"
+        "equalizer=f=135:t=q:w=1.05:g=1.8,"
+        "equalizer=f=2900:t=q:w=1.2:g=1.4,"
+        "equalizer=f=6800:t=q:w=1.6:g=-2.5,"
+        "acompressor=threshold=-21dB:ratio=1.9:attack=14:release=160,"
         "alimiter=limit=0.95,aresample=44100"
     )
     res = subprocess.run(

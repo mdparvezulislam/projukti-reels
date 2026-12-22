@@ -83,6 +83,7 @@ pkill -f "$ROOT_DIR/dashboard.*next" 2>/dev/null || true
 pkill -f "ollama serve" 2>/dev/null || true
 sleep 0.5
 pkill -9 -f "$ROOT_DIR/.venv/bin/uvicorn api.main:app" 2>/dev/null || true
+pkill -9 -f "python -m api\.serve" 2>/dev/null || true
 pkill -9 -f "$ROOT_DIR/models/banglabox_tts/batch_infer.py" 2>/dev/null || true
 
 rm -f "$PID_DIR"/*.pid 2>/dev/null || true

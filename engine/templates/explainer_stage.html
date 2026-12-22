@@ -514,6 +514,95 @@
   .metric-stage-wrap.is-active .bar-fill.fast { width: 92%; }
   .metric-stage-wrap.is-active .bar-fill.slow { width: 38%; }
 
+  /* Animated expressive topic-emoji reaction badges */
+  @keyframes emojiBounce {
+    0%, 100% { transform: translateY(0px) rotate(-4deg) scale(1); }
+    50%      { transform: translateY(-14px) rotate(6deg) scale(1.10); }
+  }
+  @keyframes emojiDrift {
+    0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); opacity: 0.90; }
+    50%      { transform: translate3d(10px, -18px, 0) scale(1.14); opacity: 1; }
+  }
+  @keyframes shiftArrowPulse {
+    0%, 100% { transform: translateY(0px) scale(1); opacity: 0.85; }
+    50%      { transform: translateY(10px) scale(1.16); opacity: 1; }
+  }
+  .emoji-hero-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 96px; height: 96px; border-radius: 26px;
+    background: rgba(10, 15, 28, 0.84);
+    border: 2px solid var(--accent-border);
+    font-size: 52px; line-height: 1;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56), 0 0 28px var(--accent-soft);
+    animation: emojiBounce 2.6s ease-in-out infinite;
+    backdrop-filter: blur(10px);
+  }
+  .emoji-float-corner {
+    position: absolute; right: 56px; top: 210px; z-index: 6;
+    font-size: 62px; line-height: 1;
+    filter: drop-shadow(0 12px 24px rgba(0,0,0,0.65));
+    animation: emojiDrift 3.4s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .emoji-inline { display: inline-block; font-size: 1.05em; margin-right: 6px; animation: emojiBounce 2.8s ease-in-out infinite; }
+
+  /* 4 Dynamic Compare Layout Variants (zero repetitive red/VS/green template!) */
+  .compare-side-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: stretch;
+  }
+  .compare-side-card {
+    border-radius: 28px; padding: 34px 28px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 24px 52px rgba(0,0,0,0.58);
+  }
+  .compare-side-card.left {
+    background: rgba(34, 16, 26, 0.86); border: 2px solid rgba(251, 113, 133, 0.55);
+    transform: rotate(-1.2deg);
+  }
+  .compare-side-card.right {
+    background: rgba(9, 34, 28, 0.90); border: 2px solid rgba(52, 211, 153, 0.72);
+    transform: rotate(1.2deg);
+  }
+  .compare-meter-wrap { display: flex; flex-direction: column; gap: 24px; }
+  .compare-meter-card {
+    border-radius: 24px; padding: 28px 32px;
+    background: rgba(10, 16, 28, 0.88); border: 1.5px solid rgba(255,255,255,0.16);
+    display: flex; flex-direction: column; gap: 14px;
+    backdrop-filter: blur(14px);
+  }
+  .compare-meter-track {
+    width: 100%; height: 18px; border-radius: 999px; background: rgba(255,255,255,0.10); overflow: hidden;
+  }
+  .compare-meter-fill-old {
+    height: 100%; width: 42%; border-radius: 999px;
+    background: linear-gradient(90deg, #F43F5E, #FB7185);
+  }
+  .compare-meter-fill-new {
+    height: 100%; width: 88%; border-radius: 999px;
+    background: linear-gradient(90deg, #10B981, #34D399);
+    box-shadow: 0 0 22px rgba(52, 211, 153, 0.55);
+  }
+  .compare-shift-arrow {
+    align-self: center; font-size: 56px; line-height: 1;
+    filter: drop-shadow(0 0 22px var(--accent-soft));
+    animation: shiftArrowPulse 1.8s ease-in-out infinite;
+  }
+  .compare-diag-old {
+    width: 86%; align-self: flex-start; border-radius: 24px; padding: 30px 34px;
+    background: rgba(32, 16, 24, 0.86); border-left: 10px solid #FB7185;
+    box-shadow: 0 20px 44px rgba(0,0,0,0.52);
+  }
+  .compare-diag-new {
+    width: 88%; align-self: flex-end; border-radius: 24px; padding: 32px 36px;
+    background: rgba(9, 34, 26, 0.92); border-right: 10px solid #34D399;
+    box-shadow: 0 24px 52px rgba(0,0,0,0.62), 0 0 36px rgba(52, 211, 153, 0.22);
+  }
+  .var-b .stage-heading { text-align: center; }
+  .var-b .kicker-pill { align-self: center; }
+  .var-c .bento-tile { border-top: none; border-left: 6px solid var(--accent); }
+  .var-c .check-row.is-checked { border-left: 8px solid #34D399; transform: translateX(12px); }
+
   /* 5. SPLIT CONTRAST WIPE (Old vs New Full-Width Split) */
   .compare-wrap {
     width: 100%; height: 100%;
@@ -732,7 +821,7 @@
 {% endmacro %}
 </head>
 <body>
-<div class="stage-canvas pack-{{ stage.visual_pack or 'dev_blueprint' }} mode-{{ stage.stage_mode }}">
+<div class="stage-canvas pack-{{ stage.visual_pack or 'dev_blueprint' }} mode-{{ stage.stage_mode }} var-{{ stage.layout_variant or 'a' }}">
   {% if not transparent_hud %}
     {% if broll_image_uris and broll_image_uris|length > 1 %}
       <img class="cinema-broll shot-a" src="{{ broll_image_uris[0] }}" alt="" />
@@ -742,6 +831,9 @@
     {% endif %}
   {% endif %}
   <div class="cinema-scrim"></div>
+  {% if stage.alt_emoji %}
+    <div class="emoji-float-corner">{{ stage.alt_emoji }}</div>
+  {% endif %}
 
   <div class="bokeh-layer">
     <div class="bokeh b1"></div>
@@ -927,24 +1019,69 @@
 
     {% elif stage.stage_mode == 'character_compare' %}
       <div class="compare-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
+        <div class="cue-item" data-cue="0" style="display:flex;align-items:center;gap:14px;">
+          <span class="kicker-pill"><span class="emoji-inline">{{ stage.hero_emoji or '⚖️' }}</span>{{ stage.kicker_label }}</span>
+        </div>
         <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
-        <div class="compare-panel is-old cue-item" data-cue="0">
-          <div style="font-size:22px;font-weight:800;color:#FDA4AF;letter-spacing:0.04em;">{{ stage.compare_left_label }}</div>
-          <div style="font-size:34px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
-        </div>
-        <div class="compare-vs-row">
-          <svg id="energy-connector" class="energy-connector" viewBox="0 0 800 10">
-            <line x1="0" y1="5" x2="800" y2="5" stroke="var(--accent)" stroke-width="5" stroke-dasharray="18 14" style="animation: dashFlow 1.2s linear infinite;"/>
-          </svg>
-          <div id="compare-vs" class="compare-vs">VS</div>
-        </div>
-        <div id="primary-right-layer" class="compare-panel is-new primary-right-layer cue-item" data-cue="1">
-          <div style="font-size:22px;font-weight:800;color:#4ADE80;letter-spacing:0.04em;">{{ stage.compare_right_label }}</div>
-          <div style="font-size:36px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
-        </div>
+
+        {% if stage.compare_variant == 'side_by_side' %}
+          <div class="compare-side-grid">
+            <div class="compare-side-card left cue-item" data-cue="0">
+              <div style="font-size:48px;">⚠️</div>
+              <div style="font-size:21px;font-weight:800;color:#FDA4AF;letter-spacing:0.04em;">{{ stage.compare_left_label }}</div>
+              <div style="font-size:31px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
+            </div>
+            <div id="primary-right-layer" class="compare-side-card right primary-right-layer cue-item" data-cue="1">
+              <div style="font-size:48px;">{{ stage.hero_emoji or '🚀' }}</div>
+              <div style="font-size:21px;font-weight:800;color:#4ADE80;letter-spacing:0.04em;">{{ stage.compare_right_label }}</div>
+              <div style="font-size:32px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
+            </div>
+          </div>
+
+        {% elif stage.compare_variant == 'verdict_bar' %}
+          <div class="compare-meter-wrap">
+            <div class="compare-meter-card cue-item" data-cue="0">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:22px;font-weight:800;color:#FDA4AF;">⚠️ {{ stage.compare_left_label }}</span>
+                <span style="font-size:22px;font-weight:800;color:#FDA4AF;">42%</span>
+              </div>
+              <div style="font-size:32px;font-weight:700;color:#F1F5F9;line-height:1.3;">{{ stage.compare_left }}</div>
+              <div class="compare-meter-track"><div class="compare-meter-fill-old"></div></div>
+            </div>
+            <div id="primary-right-layer" class="compare-meter-card primary-right-layer cue-item" data-cue="1" style="border-color:rgba(52,211,153,0.62);">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:22px;font-weight:800;color:#4ADE80;">{{ stage.hero_emoji or '🔥' }} {{ stage.compare_right_label }}</span>
+                <span style="font-size:22px;font-weight:800;color:#4ADE80;">88%</span>
+              </div>
+              <div style="font-size:34px;font-weight:800;color:#FFFFFF;line-height:1.3;">{{ stage.compare_right }}</div>
+              <div class="compare-meter-track"><div class="compare-meter-fill-new"></div></div>
+            </div>
+          </div>
+
+        {% elif stage.compare_variant == 'diagonal_duel' %}
+          <div class="compare-diag-old cue-item" data-cue="0">
+            <div style="font-size:22px;font-weight:800;color:#FDA4AF;margin-bottom:8px;">⚠️ {{ stage.compare_left_label }}</div>
+            <div style="font-size:34px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
+          </div>
+          <div id="primary-right-layer" class="compare-diag-new primary-right-layer cue-item" data-cue="1">
+            <div style="font-size:22px;font-weight:800;color:#4ADE80;margin-bottom:8px;">{{ stage.hero_emoji or '✨' }} {{ stage.compare_right_label }}</div>
+            <div style="font-size:36px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
+          </div>
+
+        {% else %}
+          <div class="compare-panel is-old cue-item" data-cue="0" style="padding:26px 32px;">
+            <div style="font-size:22px;font-weight:800;color:#FDA4AF;letter-spacing:0.04em;">{{ stage.compare_left_label }}</div>
+            <div style="font-size:32px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
+          </div>
+          <div class="compare-shift-arrow">{{ stage.alt_emoji or '⚡' }} ⬇️</div>
+          <div id="primary-right-layer" class="compare-panel is-new primary-right-layer cue-item" data-cue="1">
+            <div style="font-size:22px;font-weight:800;color:#4ADE80;letter-spacing:0.04em;">{{ stage.hero_emoji or '🚀' }} {{ stage.compare_right_label }}</div>
+            <div style="font-size:36px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
+          </div>
+        {% endif %}
+
         <div id="holo-morph-panel" class="holo-morph-panel">
-          <div style="width:120px;height:120px;">{{ stage.emblem_svg | safe }}</div>
+          <div class="emoji-hero-badge">{{ stage.hero_emoji or '⚡' }}</div>
           <div style="font-size:24px;font-weight:800;color:var(--accent);">{{ stage.stage_title }}</div>
         </div>
       </div>
@@ -996,7 +1133,9 @@
     {% else %}
       <div class="cta-wrap">
         <div class="glass-panel cta-panel cue-item" data-cue="0">
-          <span class="kicker-pill" style="align-self:flex-start;"><span class="live-dot"></span>{{ stage.kicker_label }}</span>
+          <div style="display:flex;align-items:center;gap:14px;">
+            <span class="kicker-pill" style="align-self:flex-start;"><span class="emoji-inline">{{ stage.hero_emoji or '💬' }}</span>{{ stage.kicker_label }}</span>
+          </div>
           <div class="stage-heading" style="font-size:58px;">{{ stage.stage_title }}</div>
           {% if stage.pills %}
             <div style="display:flex;flex-direction:column;gap:14px;">

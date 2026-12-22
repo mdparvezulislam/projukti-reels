@@ -65,6 +65,7 @@ def _fetch_wikimedia_video(
         "icon", "logo", "diagram", "chart", "flag", "jupiter", "saturn", "venus",
         "lecture", "conference", "talk", "interview", "speech", "parliament",
         "meeting", "panel", "campus", "university", "group", "tour", "visitor",
+        "building", "tower", "facade", "plaza", "headquarters", "sony", "office",
         "cartoon", "anime", "meme", "slideshow",
     )
     if is_moon_query:
@@ -357,6 +358,7 @@ def _fetch_open_stock_pack(
         "wordpress", "php", "syntax", "source_code", "jquery", "javascript", "laravel",
         "disc", "album", "vinyl", "cover", "label", "stamp", "postcard",
         "certificate", "scan", "conference", "podium", "lecture", "panel", "group", "people", "crowd", "tour", "visitor", "office", "lawn", "exterior", "headquarters", "observatory",
+        "building", "tower", "facade", "plaza", "campus", "sony", "corporate", "mall", "street",
         "church", "cathedral", "chapel", "temple", "mosque", "abbey", "altar", "butterfly", "moth", "insect", "beetle", "animal", "bird", "fish", "contour", "topograph", "elevation", "geolog", "census", "chart",
         "flower", "blossom", "petal", "plant", "garden", "tree", "leaf", "flora", "botan",
         "rubik", "puzzle", "cube", "doll", "anime", "manga", "cosplay", "cartoon", "avatar",

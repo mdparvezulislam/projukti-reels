@@ -101,10 +101,11 @@ class Settings(BaseSettings):
     cartesia_api_key: str = ""
     cartesia_voice_id: str = "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4"
     banglabox_reference_wav: str = ""
-    banglabox_exaggeration: str = "0.55"
+    banglabox_exaggeration: str = "0.62"
     sarvam_api_key: str = ""
     sarvam_speaker: str = "shubh"
     default_visual_style: Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"] = "explainer_clone"
+    auto_cleanup_after_publish: bool = True
     max_reel_seconds: int = 78
     phash_max_distance: int = 6
 

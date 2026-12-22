@@ -134,7 +134,7 @@ def _trim_wav(w, sr: int = 24000):
         sp[:fi] *= np.linspace(0, 1, fi) ** 0.5
         fo = min(len(sp), int(sr * 0.01))
         sp[-fo:] *= np.linspace(1, 0, fo)
-    return np.concatenate([np.zeros(int(sr * 0.08), dtype=np.float32), sp, np.zeros(int(sr * 0.05), dtype=np.float32)])
+    return np.concatenate([np.zeros(int(sr * 0.11), dtype=np.float32), sp, np.zeros(int(sr * 0.09), dtype=np.float32)])
 
 
 def main() -> int:
@@ -178,8 +178,12 @@ def main() -> int:
     except Exception:
         _stage2_norm = None
 
-    exag = float(manifest.get("exaggeration", 0.55))
-    GEN["exaggeration"] = max(0.25, min(0.95, exag))
+    exag = float(manifest.get("exaggeration", 0.62))
+    GEN["exaggeration"] = max(0.30, min(0.95, exag))
+    # Warmer, livelier human Bangla phrasing (less flat/robotic, crisp consonants)
+    GEN["temperature"] = 0.58
+    GEN["repetition_penalty"] = 1.45
+    GEN["cfg_weight"] = 0.55
     mdir = kit_dir / "pretrained_models"
     ref_wav = str(manifest["ref_wav"])
 
@@ -459,7 +463,7 @@ def synthesize_banglabox_batch(
     exag_val = (
         exaggeration
         if exaggeration is not None
-        else float(get_runtime_setting("BANGLABOX_EXAGGERATION", "0.55") or "0.55")
+        else float(get_runtime_setting("BANGLABOX_EXAGGERATION", "0.62") or "0.62")
     )
 
     prep_items = []

@@ -137,12 +137,29 @@ export default function TrendsPage() {
         });
     };
 
+    const completedSeen = new Set<number>();
+    let hydratedOnce = false;
     try {
       source = new EventSource(`${getApiBase()}/api/jobs/stream`);
       const handleStream = (ev: MessageEvent<string>) => {
         try {
           const list = JSON.parse(ev.data) as JobItem[];
-          if (active) setJobs(list);
+          if (!active) return;
+          setJobs(list);
+          let needsRefresh = false;
+          for (const j of list) {
+            if (
+              j.status === "completed" &&
+              (j.job_type === "scrape_and_rank" || j.job_type === "generate_script" || j.job_type === "auto_produce_viral")
+            ) {
+              if (hydratedOnce && !completedSeen.has(j.id)) {
+                needsRefresh = true;
+              }
+              completedSeen.add(j.id);
+            }
+          }
+          hydratedOnce = true;
+          if (needsRefresh) sync();
         } catch {
           // ignore malformed SSE packet
         }

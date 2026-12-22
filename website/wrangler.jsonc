@@ -1,0 +1,13 @@
+{
+  "name": "projukti-labs-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  },
+  "routes": [
+    {
+      "pattern": "pr.projuktilabs.tech",
+      "custom_domain": true
+    }
+  ]
+}

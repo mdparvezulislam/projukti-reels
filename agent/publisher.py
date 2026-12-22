@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -462,11 +463,23 @@ def publish_render(
     effective_mode: Literal["sandbox", "live"] = mode or (
         "live" if get_runtime_setting("PUBLISH_MODE", settings.publish_mode) == "live" else "sandbox"
     )
-    title = title_override or script["title"]
-    base_description = description_override or script["seo_description"] or f"{title}\n\n#Shorts"
-    tags = json.loads(script.get("hashtags_json") or "[]")
     lang = "en" if script.get("language") == "en" else "bn"
-    auto_cmt = first_comment if first_comment is not None else _build_default_first_comment(script)
+
+    def _strip_foreign_leaks(txt: str) -> str:
+        # Remove accidental Arabic/Cyrillic/CJK script tokens leaked by LLMs inside Bangla copy
+        if lang != "bn":
+            return txt
+        cleaned = re.sub(r"[\u0600-\u06FF\u0400-\u04FF\u4E00-\u9FFF]+", "", txt)
+        return re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+
+    title = _strip_foreign_leaks(title_override or script["title"])
+    base_description = _strip_foreign_leaks(
+        description_override or script["seo_description"] or f"{title}\n\n#Shorts"
+    )
+    tags = json.loads(script.get("hashtags_json") or "[]")
+    auto_cmt = _strip_foreign_leaks(
+        first_comment if first_comment is not None else _build_default_first_comment(script)
+    )
 
     targets: list[dict[str, Any]] = []
     if destination_ids:
@@ -694,6 +707,32 @@ def publish_render(
             spin_captions=spin_captions,
         )
 
+    # Auto-cleanup heavy on-disk media after successful live publish (keeps DB analytics & history intact)
+    auto_clean_raw = get_runtime_setting(
+        "AUTO_CLEANUP_AFTER_PUBLISH",
+        "true" if settings.auto_cleanup_after_publish else "false",
+    ).strip().lower()
+    if (
+        effective_mode == "live"
+        and auto_clean_raw in {"1", "true", "yes", "on"}
+        and results
+        and any(r.get("status") == "published" for r in results)
+        and not any(r.get("status") == "failed" for r in results)
+    ):
+        from core.storage import purge_script_artifacts
+
+        script_id_pub = int(render["script_id"])
+        has_pending_pub = sqlite_store.query_one(
+            "SELECT COUNT(*) AS c FROM publications WHERE render_id = ? AND status IN ('scheduled', 'queued')",
+            (render_id,),
+        )
+        if not has_pending_pub or int(has_pending_pub["c"]) == 0:
+            purge_script_artifacts(script_id_pub)
+            sqlite_store.execute(
+                "UPDATE renders SET status = 'published_cleaned', final_mp4 = '', thumbnail_path = '' WHERE id = ?",
+                (render_id,),
+            )
+
     return results
 
 
@@ -796,7 +835,79 @@ def sync_facebook_insights(limit: int = 25) -> dict[str, Any]:
             except Exception as exc:
                 errors.append(f"pub#{pub['id']}: {str(exc)[:100]}")
 
-    return {"checked": len(pubs), "synced": synced, "errors": errors[:5]}
+    yt_pubs = sqlite_store.query_all(
+        """
+        SELECT id, post_id FROM publications
+        WHERE platform = 'youtube' AND mode = 'live' AND status = 'published' AND post_id != ''
+        ORDER BY id DESC LIMIT ?
+        """,
+        (limit,),
+    )
+    yt_checked = 0
+    if yt_pubs:
+        secrets_path = get_runtime_setting(
+            "YOUTUBE_CLIENT_SECRETS_PATH", settings.youtube_client_secrets_path
+        )
+        refresh_token = get_runtime_setting("YOUTUBE_REFRESH_TOKEN", settings.youtube_refresh_token)
+        if secrets_path and refresh_token and Path(secrets_path).exists():
+            try:
+                client_cfg = json.loads(Path(secrets_path).read_text(encoding="utf-8"))
+                sec = client_cfg.get("installed") or client_cfg.get("web") or client_cfg
+                creds = Credentials(
+                    token=None,
+                    refresh_token=refresh_token,
+                    token_uri=sec.get("token_uri", "https://oauth2.googleapis.com/token"),
+                    client_id=sec["client_id"],
+                    client_secret=sec["client_secret"],
+                    scopes=[
+                        "https://www.googleapis.com/auth/youtube.upload",
+                        "https://www.googleapis.com/auth/youtube.readonly",
+                    ],
+                )
+                creds.refresh(GoogleAuthRequest())
+                vid_ids = ",".join(str(p["post_id"]) for p in yt_pubs[:45])
+                yt_checked = len(yt_pubs)
+                with httpx.Client(timeout=15.0) as yt_client:
+                    r_yt = yt_client.get(
+                        "https://www.googleapis.com/youtube/v3/videos",
+                        params={"part": "statistics,processingDetails", "id": vid_ids},
+                        headers={"Authorization": f"Bearer {creds.token}"},
+                    )
+                    if r_yt.status_code == 200:
+                        by_vid = {str(it["id"]): it for it in (r_yt.json().get("items") or [])}
+                        for p in yt_pubs:
+                            it = by_vid.get(str(p["post_id"]))
+                            if not it:
+                                continue
+                            stats = it.get("statistics") or {}
+                            proc = str((it.get("processingDetails") or {}).get("processingStatus") or "")
+                            views = int(stats.get("viewCount") or 0)
+                            likes = int(stats.get("likeCount") or 0)
+                            cmts = int(stats.get("commentCount") or 0)
+                            sqlite_store.execute(
+                                """
+                                UPDATE publications
+                                SET plays_count = ?, reach_count = ?, likes_count = ?, comments_count = ?,
+                                    first_comment_status = CASE WHEN ? != '' THEN ? ELSE first_comment_status END,
+                                    insights_synced_at = ?
+                                WHERE id = ?
+                                """,
+                                (
+                                    views,
+                                    views,
+                                    likes,
+                                    cmts,
+                                    proc,
+                                    f"yt:{proc}",
+                                    utcnow_iso(),
+                                    int(p["id"]),
+                                ),
+                            )
+                            synced += 1
+            except Exception as exc:
+                errors.append(f"yt_sync: {str(exc)[:100]}")
+
+    return {"checked": len(pubs) + yt_checked, "synced": synced, "errors": errors[:5]}
 
 
 def run_autopilot_rule(rule_id: int) -> dict[str, Any]:

@@ -823,6 +823,45 @@ def _usable_stage_clause(phrase: str, max_len: int, language: str) -> str:
     return cleaned
 
 
+def _pick_scene_emoji(text: str, mode: str, emotion: str = "neutral") -> tuple[str, str]:
+    """Select expressive topic- & emotion-matched emoji pair for animated video badges."""
+    low = text.lower()
+    if any(k in low for k in ("moon", "supermoon", "lunar", "eclipse", "চাঁদ", "পূর্ণিমা", "সুপারমুন")):
+        return ("🌕", "✨")
+    if any(k in low for k in ("rocket", "starship", "spacex", "nasa", "orbit", "mars", "মহাকাশ", "রকেট")):
+        return ("🚀", "🌌")
+    if any(k in low for k in ("code", "coding", "api", "terminal", "cli", "freebuff", "open source", "কোডিং", "প্রোগ্রাম")):
+        return ("💻", "⚡")
+    if any(k in low for k in ("ai", "gpt", "claude", "gemini", "llm", "model", "robot", "এআই", "মডেল", "রোবট")):
+        return ("🤖", "✨")
+    if any(k in low for k in ("hack", "security", "breach", "virus", "ban", "warning", "সতর্ক", "হ্যাক", "ঝুঁকি", "নিরাপত্তা")):
+        return ("🛡️", "⚠️")
+    if any(k in low for k in ("uv", "lab", "science", "chemical", "catalyst", "quantum", "বিজ্ঞান", "ল্যাব", "কেমিক্যাল")):
+        return ("🧪", "💡")
+    if any(k in low for k in ("phone", "iphone", "galaxy", "pixel", "camera", "battery", "display", "ফোন", "ব্যাটারি", "ক্যামেরা")):
+        return ("📱", "🔥")
+    if any(k in low for k in ("$", "million", "funding", "price", "user", "মিলিয়ন", "কোটি", "ফান্ড", "দাম", "ব্যবহারকারী")):
+        return ("📈", "💰")
+    if any(k in low for k in ("ad", "ads", "বিজ্ঞাপন", "বিরক্তি", "ফ্রি", "free", "subscription", "সাবস্ক্রিপশন")):
+        return ("⚖️", "💡")
+    mode_defaults: dict[str, tuple[str, str]] = {
+        "cinema_fullbleed": ("🔥", "✨"),
+        "hook_question": ("🤯", "⚡"),
+        "spec_bento": ("🧩", "💎"),
+        "metric_surge": ("📊", "🚀"),
+        "story_timeline": ("🧭", "✨"),
+        "character_compare": ("⚔️", "✨"),
+        "code_terminal": ("💻", "⚡"),
+        "step_checklist": ("✅", "🎯"),
+        "numbered_circles": ("🔄", "⚡"),
+        "shield_summary": ("🛡️", "💎"),
+        "follow_cta": ("💬", "🚀"),
+    }
+    if emotion in {"urgent", "shock"}:
+        return ("⚡", "🔥")
+    return mode_defaults.get(mode, ("💡", "✨"))
+
+
 def direct_explainer_clone_scenes(
     scenes: list[dict[str, Any]],
     title: str,
@@ -1204,23 +1243,61 @@ def direct_explainer_clone_scenes(
         resolved_mode = mode if (not persisted_mode or persisted_mode in (used_modes - {mode})) else persisted_mode
         if resolved_mode not in used_modes:
             used_modes.add(resolved_mode)
-        kicker_lbl = _localize_mode_kicker(resolved_mode, visual_pack, language)  # type: ignore[arg-type]
-        comp_l_lbl = "সীমাবদ্ধতা" if language == "bn" else "LIMIT / BEFORE"
-        comp_r_lbl = "নতুন সম্ভাবনা" if language == "bn" else "NEW ADVANTAGE"
-        if visual_pack == "keynote_editorial" and language == "bn":
-            comp_l_lbl, comp_r_lbl = "মূল বিবেচ্য", "মূল শক্তি"
-        elif visual_pack == "breaking_incident" and language == "bn":
-            comp_l_lbl, comp_r_lbl = "সংকট", "সমাধান"
-        elif visual_pack == "dev_blueprint" and language == "bn":
-            comp_l_lbl, comp_r_lbl = "আগের পদ্ধতি", "নতুন টুল"
-        elif visual_pack == "science_magazine" and language == "bn":
-            comp_l_lbl, comp_r_lbl = "বাধা / চ্যালেঞ্জ", "বাস্তব প্রভাব"
+
+        sid_num = int(sc.get("script_id") or 1)
+        seed_idx = sid_num * 7 + order_no * 3
+
+        # Dynamic topic-aware kicker labels so no two videos reuse identical static headers
+        kicker_pools_bn: dict[str, tuple[str, ...]] = {
+            "character_compare": ("বাস্তব তুলনা", "দুই দিকের হিসাব", "কী বদলাচ্ছে", "মূল পার্থক্য", "লাভ বনাম বাস্তবতা"),
+            "spec_bento": ("মূল পয়েন্ট", "গুরুত্বপূর্ণ দিক", "ভেতরের ফিচার", "যা জানতে হবে"),
+            "metric_surge": ("বড় সংখ্যা", "রিয়েল ডাটা", "পরিসংখ্যান", "চমকানো তথ্য"),
+            "story_timeline": ("ঘটনার ক্রম", "কীভাবে ঘটছে", "ধাপে ধাপে", "পুরো প্রক্রিয়া"),
+            "step_checklist": ("কাজের তালিকা", "লক্ষ্য করুন", "গুরুত্বপূর্ণ চেকলিস্ট"),
+            "code_terminal": ("টেক আর্কিটেকচার", "সিস্টেম ইনসাইড", "ডেভেলপার নোট"),
+            "shield_summary": ("চূড়ান্ত সারাংশ", "মূল টেকঅ্যাওয়ে", "একনজরে আসল কথা"),
+            "follow_cta": ("আপনার মতামত", "কমেন্টে জানান", "কী মনে হয়?"),
+            "cinema_fullbleed": ("ব্রেকিং আপডেট", "আজকের বড় খবর", "মূল প্রেক্ষাপট", "হট টপিক"),
+            "hook_question": ("ভাবার বিষয়", "সত্যি কি সম্ভব?", "জেনে নিন", "অবাক তথ্য"),
+        }
+        if language == "bn":
+            k_pool = kicker_pools_bn.get(resolved_mode)
+            kicker_lbl = k_pool[seed_idx % len(k_pool)] if k_pool else _localize_mode_kicker(resolved_mode, visual_pack, language)  # type: ignore[arg-type]
+        else:
+            kicker_lbl = _localize_mode_kicker(resolved_mode, visual_pack, language)  # type: ignore[arg-type]
+
+        compare_pairs_bn = (
+            ("আগের সীমাবদ্ধতা", "নতুন সম্ভাবনা"),
+            ("সমস্যার দিক", "বাস্তব সমাধান"),
+            ("পুরনো নিয়ম", "স্মার্ট পরিবর্তন"),
+            ("ঝুঁকি বা বাধা", "মূল সুবিধা"),
+            ("সাধারণ ধারণা", "আসল বাস্তবতা"),
+        )
+        compare_pairs_en = (
+            ("OLD LIMIT", "NEW EDGE"),
+            ("THE FRICTION", "THE PAYOFF"),
+            ("BEFORE", "RIGHT NOW"),
+            ("TRADEOFF", "REAL GAIN"),
+        )
+        if language == "bn":
+            comp_l_lbl, comp_r_lbl = compare_pairs_bn[seed_idx % len(compare_pairs_bn)]
+        else:
+            comp_l_lbl, comp_r_lbl = compare_pairs_en[seed_idx % len(compare_pairs_en)]
+
+        compare_variants = ("side_by_side", "verdict_bar", "shift_arrow", "diagonal_duel")
+        compare_variant = compare_variants[seed_idx % len(compare_variants)]
+        layout_variant = ("a", "b", "c")[seed_idx % 3]
+        hero_emoji, alt_emoji = _pick_scene_emoji(f"{title} {sc_txt}", resolved_mode, str(sc.get("emotion") or "neutral"))
 
         stage_payload = {
             "visual_pack": visual_pack,
             "kicker_label": kicker_lbl,
             "compare_left_label": comp_l_lbl,
             "compare_right_label": comp_r_lbl,
+            "compare_variant": compare_variant,
+            "layout_variant": layout_variant,
+            "hero_emoji": hero_emoji,
+            "alt_emoji": alt_emoji,
             "hide_header_pill": idx == 0,
             "topic_badge": clean_badge,
             "character_style": resolved_char,
