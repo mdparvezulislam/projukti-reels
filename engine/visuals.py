@@ -264,7 +264,14 @@ def render_scene_visuals(
         src_c = str(scene.get("source_clip_path") or "").strip()
         if src_c and Path(src_c).exists():
             continue
-        if (is_blueprint_workbench and ono in blueprint_plan) or (is_deep_dive_long and ono in deep_dive_plan):
+        if is_blueprint_workbench and ono in blueprint_plan:
+            continue
+        if is_deep_dive_long and ono in deep_dive_plan:
+            vq = str(deep_dive_plan[ono].get("visual_query") or "").strip()
+            sc_copy = dict(scene)
+            if vq:
+                sc_copy["visual_prompt"] = vq
+            broll_specs.append((ono, sc_copy, 1, False))
             continue
         if is_explainer_clone and ono in explainer_plan:
             # ALWAYS fetch real live video / multi-angle B-roll for every explainer scene (zero blank gradient-only slides)
@@ -380,6 +387,15 @@ def render_scene_visuals(
                         transparent_hud = True
                     elif is_deep_dive_long and order_no in deep_dive_plan:
                         template_name = "deep_dive_stage.html"
+                        pack = prefetched_packs.get(order_no) or []
+                        for b in pack:
+                            if b["kind"] == "video" and not broll_video_path:
+                                broll_video_path = b["path"]
+                                transparent_hud = True
+                            elif b["kind"] == "image":
+                                uri = _file_to_data_uri(Path(b["path"]))
+                                if uri:
+                                    broll_uris.append(uri)
                     elif is_blueprint_workbench and order_no in blueprint_plan:
                         template_name = "blueprint_stage.html"
                     elif is_explainer_clone and order_no in explainer_plan:

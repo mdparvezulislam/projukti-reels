@@ -356,8 +356,13 @@ def render_script_video(
                 if is_source_clip
                 else (
                     f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                    f"{ae_motion},fps=30,eq=brightness=-0.04:contrast=1.08:saturation=1.08,"
-                    f"noise=alls=4:allf=t+u"
+                    f"{ae_motion},fps=30,"
+                    + (
+                        "eq=brightness=-0.08:contrast=1.10:saturation=0.95,"
+                        if is_deepdive
+                        else "eq=brightness=-0.04:contrast=1.08:saturation=1.08,"
+                    )
+                    + "noise=alls=4:allf=t+u"
                 )
             )
             if clean_cinema and order_no == 1:
@@ -377,7 +382,7 @@ def render_script_video(
             f_parts = [f"[0:v]{bg_chain}[bg]", hud_chain, "[bg][hud]overlay=0:0:shortest=1[bh]"]
             last_lbl = "[bh]"
             next_idx = 2
-            if has_anim_emoji and emoji_gif_path is not None:
+            if has_anim_emoji and emoji_gif_path is not None and not is_deepdive:
                 ff_cmd.extend(["-ignore_loop", "0", "-i", str(emoji_gif_path)])
                 f_parts.append(
                     f"[{next_idx}:v]fps=30,scale=118:118:force_original_aspect_ratio=decrease,format=rgba[emo]"

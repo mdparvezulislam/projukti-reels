@@ -27,9 +27,13 @@ def test_deep_dive_long_director_and_template_all_modes():
     assert plan[7]["stage_mode"] == "save_follow_cta"
 
     prev = ""
+    chips: set[str] = set()
     for ono in sorted(plan):
         assert plan[ono]["stage_mode"] != prev
         prev = plan[ono]["stage_mode"]
+        assert plan[ono]["visual_query"]
+        assert plan[ono]["secret_chip"] not in chips
+        chips.add(plan[ono]["secret_chip"])
         cues = build_deep_dive_cue_timeline(9.0, plan[ono])
         assert len(cues) >= 2
 

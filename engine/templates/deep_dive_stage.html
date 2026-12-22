@@ -44,7 +44,7 @@
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background: #070405;
+    background: {% if transparent_hud %}transparent{% else %}#070405{% endif %};
     color: #F8FAFC;
     font-family: 'DDBengali', 'DDDisplay', 'DDSans', 'Bangla MN', sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -55,9 +55,23 @@
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background:
+    background: {% if transparent_hud %}transparent{% else %}
       radial-gradient(ellipse 82% 48% at 50% 28%, rgba(127, 29, 29, 0.42) 0%, rgba(28, 7, 10, 0.72) 52%, #070405 100%),
-      #070405;
+      #070405
+    {% endif %};
+  }
+  @keyframes bgZoomSlow {
+    0%   { transform: scale(1.02) translate3d(0, 0, 0); }
+    100% { transform: scale(1.12) translate3d(-12px, -10px, 0); }
+  }
+  .dd-bg-media {
+    position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px);
+    object-fit: cover; opacity: 0.44; filter: saturate(0.95) contrast(1.08) brightness(0.72);
+    z-index: 0; animation: bgZoomSlow 12s ease-out forwards; pointer-events: none;
+  }
+  .dd-scrim {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(12, 4, 6, 0.72) 0%, rgba(22, 6, 10, 0.42) 34%, rgba(10, 4, 6, 0.62) 66%, rgba(7, 4, 5, 0.90) 100%);
   }
 
   /* Subtle top edge chapter progress rail */
@@ -305,6 +319,10 @@
 </head>
 <body>
 <div class="canvas">
+  {% if not transparent_hud and broll_image_uri %}
+    <img class="dd-bg-media" src="{{ broll_image_uri }}" alt="" />
+  {% endif %}
+  <div class="dd-scrim"></div>
   <div class="top-rail"><div id="progress-fill" class="top-rail-fill"></div></div>
   <div class="center-halo"></div>
   <canvas id="fx-canvas" width="1080" height="1920"></canvas>
@@ -424,6 +442,11 @@
       const target = Number(el.getAttribute("data-step") || 1);
       if (cue.step >= target) el.classList.add("is-shown");
     });
+    if (tSec >= 50) {
+      document.querySelectorAll(".meter-fill-white, .meter-fill-red").forEach(el => {
+        el.style.animation = "none";
+      });
+    }
   }
   window.__setStageTime = applyAt;
   let t0 = null;
@@ -435,28 +458,82 @@
   }
   document.fonts.ready.then(() => { applyAt(0); requestAnimationFrame(tick); });
 
-  // Subtle floating crimson embers VFX canvas
+  // Multi-shader crimson VFX canvas matched to stage.vfx_preset (zero static empty background!)
+  const VFX_PRESET = {{ (stage.vfx_preset or 'embers') | tojson }};
   const cv = document.getElementById("fx-canvas");
   if (cv && cv.getContext) {
     const ctx = cv.getContext("2d");
-    const pts = Array.from({ length: 28 }, (_, i) => ({
+    let fno = 0;
+    const pts = Array.from({ length: 36 }, (_, i) => ({
       x: ((i * 197) % 1040) + 20,
       y: ((i * 283) % 1880) + 20,
-      r: 1.5 + (i % 4) * 1.1,
-      vy: -(0.5 + (i % 5) * 0.25),
-      a: 0.22 + (i % 4) * 0.14,
+      r: 1.8 + (i % 4) * 1.2,
+      vy: -(0.7 + (i % 5) * 0.35),
+      vx: (((i % 5) - 2) * 0.25),
+      a: 0.25 + (i % 4) * 0.16,
+      col: i % 3 === 0 ? "#EF4444" : (i % 3 === 1 ? "#FCA5A5" : "#F8FAFC"),
+    }));
+    const nodes = Array.from({ length: 14 }, (_, i) => ({
+      x: 80 + ((i * 211) % 920),
+      y: 160 + ((i * 313) % 1560),
+      vx: (((i % 3) - 1) || 1) * 0.6,
+      vy: ((i % 2) * 2 - 1) * 0.45,
     }));
     function draw() {
+      fno += 1;
       ctx.clearRect(0, 0, 1080, 1920);
-      for (const m of pts) {
-        m.y += m.vy;
-        if (m.y < -12) m.y = 1932;
-        ctx.globalAlpha = m.a;
-        ctx.fillStyle = "#EF4444";
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-        ctx.fill();
+      if (VFX_PRESET === "radar_scan") {
+        const ang = (fno * 0.03) % (Math.PI * 2);
+        ctx.strokeStyle = "#EF4444";
+        for (let r = 180; r <= 700; r += 170) {
+          ctx.globalAlpha = 0.14; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(540, 620, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = 0.28; ctx.fillStyle = "#EF4444";
+        ctx.beginPath(); ctx.moveTo(540, 620); ctx.arc(540, 620, 700, ang - 0.32, ang); ctx.closePath(); ctx.fill();
+      } else if (VFX_PRESET === "hud_telemetry") {
+        ctx.strokeStyle = "#EF4444";
+        for (const nd of nodes) {
+          nd.x += nd.vx; nd.y += nd.vy;
+          if (nd.x < 40 || nd.x > 1040) nd.vx *= -1;
+          if (nd.y < 120 || nd.y > 1780) nd.vy *= -1;
+        }
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+            if (d < 290) {
+              ctx.globalAlpha = (1 - d / 290) * 0.34; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.moveTo(nodes[i].x, nodes[i].y); ctx.lineTo(nodes[j].x, nodes[j].y); ctx.stroke();
+            }
+          }
+          ctx.globalAlpha = 0.7; ctx.fillStyle = "#FCA5A5";
+          ctx.beginPath(); ctx.arc(nodes[i].x, nodes[i].y, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (VFX_PRESET === "shockwave_pulse") {
+        const rad = ((fno * 9) % 760) + 40;
+        ctx.strokeStyle = "#EF4444"; ctx.lineWidth = Math.max(1, 6 - rad / 150);
+        ctx.globalAlpha = Math.max(0, 0.45 - rad / 820);
+        ctx.beginPath(); ctx.arc(540, 640, rad, 0, Math.PI * 2); ctx.stroke();
+      } else if (VFX_PRESET === "light_leak") {
+        const x = 180 + Math.sin(fno * 0.025) * 320 + 360;
+        const g = ctx.createRadialGradient(x, 540, 20, x, 540, 480);
+        g.addColorStop(0, "rgba(239,68,68,0.28)"); g.addColorStop(1, "transparent");
+        ctx.globalAlpha = 0.6; ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
       }
+      for (const m of pts) {
+        m.y += m.vy; m.x += m.vx;
+        if (m.y < -12) m.y = 1932;
+        if (m.x < -12) m.x = 1092;
+        if (m.x > 1092) m.x = -12;
+        ctx.globalAlpha = m.a;
+        ctx.fillStyle = VFX_PRESET === "confetti_burst" ? m.col : "#EF4444";
+        if (VFX_PRESET === "confetti_burst") {
+          ctx.fillRect(m.x, m.y, m.r * 2.4, m.r * 1.2);
+        } else {
+          ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
       requestAnimationFrame(draw);
     }
     requestAnimationFrame(draw);

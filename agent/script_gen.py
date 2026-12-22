@@ -687,13 +687,24 @@ def generate_script_for_topic(
         from datetime import UTC, datetime, timedelta
 
         fresh_cutoff = (datetime.now(UTC) - timedelta(hours=36)).isoformat()
+        deal_filter = (
+            " AND LOWER(title) NOT LIKE '%cheap stuff%'"
+            " AND LOWER(title) NOT LIKE '%doesn%t suck%'"
+            " AND LOWER(title) NOT LIKE '%best deals%'"
+            " AND LOWER(title) NOT LIKE '%discount%'"
+            " AND LOWER(title) NOT LIKE '%price drop%'"
+            " AND LOWER(title) NOT LIKE '%coupon%'"
+            " AND LOWER(title) NOT LIKE '%on sale%'"
+            if resolved_style == "deep_dive_long"
+            else ""
+        )
         topic = None
         if active_cat != "all":
             topic = sqlite_store.query_one(
-                """
+                f"""
                 SELECT * FROM topics
                 WHERE status IN ('ranked', 'new') AND category = ? AND category != 'gadgets_mobile'
-                  AND created_at >= ?
+                  AND created_at >= ?{deal_filter}
                 ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC
                 LIMIT 1
                 """,
@@ -701,9 +712,9 @@ def generate_script_for_topic(
             )
             if topic is None:
                 topic = sqlite_store.query_one(
-                    """
+                    f"""
                     SELECT * FROM topics
-                    WHERE status IN ('ranked', 'new') AND category = ? AND category != 'gadgets_mobile'
+                    WHERE status IN ('ranked', 'new') AND category = ? AND category != 'gadgets_mobile'{deal_filter}
                     ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC
                     LIMIT 1
                     """,
@@ -711,10 +722,10 @@ def generate_script_for_topic(
                 )
         if topic is None:
             topic = sqlite_store.query_one(
-                """
+                f"""
                 SELECT * FROM topics
                 WHERE status IN ('ranked', 'new') AND category != 'gadgets_mobile'
-                  AND created_at >= ?
+                  AND created_at >= ?{deal_filter}
                 ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC
                 LIMIT 1
                 """,
@@ -722,9 +733,9 @@ def generate_script_for_topic(
             )
         if topic is None:
             topic = sqlite_store.query_one(
-                """
+                f"""
                 SELECT * FROM topics
-                WHERE status IN ('ranked', 'new') AND category != 'gadgets_mobile'
+                WHERE status IN ('ranked', 'new') AND category != 'gadgets_mobile'{deal_filter}
                 ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC
                 LIMIT 1
                 """
@@ -759,6 +770,7 @@ def generate_script_for_topic(
                 "(b) relatable everyday BD scenario ('ধরো তুমি...'), (c) bad/normal approach vs smart secret command/method, and (d) real payoff or questions caught! "
                 "Final tip: emotional biggest-impact takeaway. Final Scene: crisp Save + Follow CTA. "
                 "Keep on_screen_headline super short & punchy (2-5 Bangla words like '১. ট্রুথ মোড', 'সাধারণ উত্তর বনাম আসল') and on_screen_subtext with the exact short example/prompt/comparison separated by ', '. "
+                "FACTUAL CURRENCY RULE: Whenever source prices are in USD / `$`, ALWAYS say `ডলার` (e.g., `$30` -> `৩০ ডলার`) — NEVER mistranslate `$30` as `৩০ টাকা`! "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
             )
         elif resolved_style == "blueprint_workbench":

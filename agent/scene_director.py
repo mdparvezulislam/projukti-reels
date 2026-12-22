@@ -1770,17 +1770,83 @@ DeepDiveStageMode = Literal[
 ]
 
 
+class DeepDiveScenePlan(BaseModel):
+    """Gemini-directed per-scene visual choreography synced 1:1 to spoken narration."""
+
+    order_no: int = Field(ge=1, le=16)
+    stage_mode: DeepDiveStageMode
+    top_pill: str = Field(min_length=2, max_length=28)
+    secret_chip: str = Field(min_length=1, max_length=24)
+    stage_title: str = Field(min_length=2, max_length=58)
+    stage_subtext: str = Field(default="", max_length=140)
+    prompt_example: str = Field(default="", max_length=72)
+    reply_preview: str = Field(default="", max_length=90)
+    flow_from: str = Field(default="", max_length=42)
+    flow_to: str = Field(default="", max_length=42)
+    questions: list[str] = Field(default_factory=list, max_length=3)
+    meter_top_label: str = Field(default="", max_length=32)
+    meter_bot_label: str = Field(default="", max_length=32)
+    meter_top_pct: int = Field(default=92, ge=20, le=100)
+    meter_bot_pct: int = Field(default=48, ge=10, le=100)
+    emoji_char: str = Field(default="💡", max_length=6)
+    visual_query: str = Field(default="", max_length=48)
+    sfx_key: str = Field(default="", max_length=24)
+
+
+class DeepDivePlan(BaseModel):
+    """Full episode art-direction plan ensuring zero repetition & exact voice-to-visual sync."""
+
+    scenes: list[DeepDiveScenePlan]
+
+
 def direct_deep_dive_long_scenes(
     scenes: list[dict[str, Any]],
     title: str,
     genre: str = "tutorial",
     language: str = "bn",
 ) -> dict[int, dict[str, Any]]:
-    """Plan non-repeating 8-mode crimson dark-UI scenes modeled on high-retention 90-150s Bangla tutorials."""
+    """Plan voice-synced 8-mode crimson dark-UI scenes with AI-matched background footage, chips, emojis & SFX."""
     if not scenes:
         return {}
 
     from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
+
+    # Ask Gemini 3.7 Flash Director to choreograph EVERY scene so on-screen visuals match spoken words 1:1
+    ai_map: dict[int, DeepDiveScenePlan] = {}
+    if ai_router.has_gemini():
+        scene_briefs = [
+            {
+                "order_no": int(s["order_no"]),
+                "headline": str(s.get("on_screen_headline") or "")[:60],
+                "subtext": str(s.get("on_screen_subtext") or "")[:110],
+                "narration": str(s.get("narration_text") or "")[:200],
+            }
+            for s in scenes
+        ]
+        dir_prompt = (
+            f"You are an elite motion-graphics director for a high-retention vertical Reel (style: dark crimson minimal UI + live atmospheric background footage + animated emoji).\n"
+            f"Title: {title} | Language: {language} | Genre: {genre}\n"
+            f"RULE #1 (100% VOICE-TO-SCENE MATCH): What the viewer SEES MUST directly illustrate what the narrator says in THAT exact scene! NEVER put a game controller or gadget inside a fake AI chat prompt box unless the narrator actually talks about typing a prompt.\n"
+            f"RULE #2 (NO REPETITION): NEVER repeat the same `stage_mode` in two consecutive scenes. NEVER repeat the same `secret_chip` (e.g., NEVER repeat 'সিক্রেট কৌশল'!). NEVER repeat the same `emoji_char` more than twice across the video. NEVER make `prompt_example == reply_preview`.\n"
+            f"RULE #3 (REAL COMMANDS): Whenever a scene mentions a `/command` (like `/truth`, `/human`, `/redteam`, `/eli10`, `/futureyou`), put that EXACT `/command` in `secret_chip`!\n"
+            f"RULE #4 (`visual_query`): Provide a concrete 2-3 word ENGLISH stock video/photo search query matching the literal object/action spoken in THIS scene (e.g., 'typing laptop dark', 'business email office', 'bakery cake kitchen', 'money inflation coins', 'smartphone night bed', 'rocket launch space', 'cybersecurity lock matrix').\n"
+            f"RULE #5 (`sfx_key`): Vary distinctly across scenes from: typing, coin_drop, space_whoosh, data_beep, heartbeat, electric_spark, bell_soft, camera_flash, page_flip, crowd_cheer, shutter, glitch, ping, ding, sparkle, boom, whip.\n"
+            f"RULE #6 (LANGUAGE): All visible text (`top_pill`, `stage_title`, `prompt_example`, `reply_preview`, `flow_from`, `flow_to`, `questions`, `meter_*_label`) STRICTLY in {language} (keep `/commands` & short product/tech tokens intact).\n"
+            f"Modes: hook_chat_intro (scene 1 only), chapter_title, prompt_input_demo, flow_transform, question_stack, dual_meter_bars, icon_spotlight, save_follow_cta (last scene only).\n"
+            f"Scenes:\n{json.dumps(scene_briefs, ensure_ascii=False)}"
+        )
+        for role in ("director", "fast"):
+            try:
+                plan_obj = ai_router.gemini_structured(
+                    prompt=dir_prompt,
+                    schema_cls=DeepDivePlan,
+                    model=get_model(role),
+                )
+                if plan_obj and plan_obj.scenes:
+                    ai_map = {int(item.order_no): item for item in plan_obj.scenes}
+                    break
+            except Exception:
+                continue
 
     body_cycle: tuple[DeepDiveStageMode, ...] = (
         "prompt_input_demo",
@@ -1789,21 +1855,24 @@ def direct_deep_dive_long_scenes(
         "question_stack",
         "chapter_title",
         "dual_meter_bars",
-        "prompt_input_demo",
-        "flow_transform",
     )
+    fallback_emojis = ("🤯", "🎯", "✍️", "🛡️", "💡", "⚡", "📈", "⏳", "🚀", "🎉")
+    fallback_sfx_cycle = ("camera_flash", "typing", "whip", "ping", "page_flip", "data_beep", "coin_drop", "heartbeat", "electric_spark", "sparkle")
     transition_pool = ("zoomin", "fadewhite", "smoothup", "wiperight", "circleopen", "slidedown", "wipeleft")
     vfx_pool = ("embers", "light_leak", "radar_scan", "shockwave_pulse", "hud_telemetry")
 
     n = len(scenes)
     out: dict[int, dict[str, Any]] = {}
     prev_mode = ""
+    prev_sfx = ""
+    used_chips: set[str] = set()
     chapter_counter = 0
 
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
-        headline = _clean_stage_text(str(sc.get("on_screen_headline") or ""), 56, language)
-        subtext = _clean_stage_text(str(sc.get("on_screen_subtext") or ""), 150, language)
+        ai_s = ai_map.get(order_no)
+        headline = _clean_stage_text(str((ai_s.stage_title if ai_s and ai_s.stage_title else sc.get("on_screen_headline")) or ""), 56, language)
+        subtext = _clean_stage_text(str((ai_s.stage_subtext if ai_s and ai_s.stage_subtext else sc.get("on_screen_subtext")) or ""), 150, language)
         narr = str(sc.get("narration_text") or "").strip()
         sc_txt = f"{headline} {subtext} {narr}"
 
@@ -1812,15 +1881,17 @@ def direct_deep_dive_long_scenes(
             mode: DeepDiveStageMode = "hook_chat_intro"
         elif idx == n - 1:
             mode = "save_follow_cta"
+        elif ai_s and ai_s.stage_mode not in {"hook_chat_intro", "save_follow_cta"} and ai_s.stage_mode != prev_mode:
+            mode = ai_s.stage_mode
         else:
             low = sc_txt.lower()
-            if any(k in low for k in ("প্রম্পট", "লেখো", "secret", "prompt", "টাইপ", "word", "কোড")):
+            if any(k in low for k in ("প্রম্পট", "লেখো", "secret", "prompt", "টাইপ", "/human", "/truth", "/redteam", "/eli10")):
                 cand: DeepDiveStageMode = "prompt_input_demo"
             elif any(k in low for k in ("কীভাবে", "কেন", "?", "কি হবে", "ভুল", "ঝুঁকি", "প্রশ্ন")):
                 cand = "question_stack"
             elif any(k in low for k in ("তুলনা", "আগে", "পরে", "বনাম", "সাধারণ", "কড়া", "vs", "বদলে")):
                 cand = "flow_transform"
-            elif any(k in low for k in ("%", "টাকা", "দাম", "ঘণ্টা", "মিনিট", "গুণ", "কম", "বেশি", "বার")):
+            elif any(k in low for k in ("%", "টাকা", "ডলার", "দাম", "ঘণ্টা", "মিনিট", "গুণ", "কম", "বেশি")):
                 cand = "dual_meter_bars"
             elif re.search(r"^(?:[১-৯0-9]+[.)]|এক|দুই|তিন|চার|পাঁচ)", headline):
                 cand = "chapter_title"
@@ -1837,55 +1908,97 @@ def direct_deep_dive_long_scenes(
         parts = [p.strip() for p in re.split(r"[,।;•|\n]+", subtext or narr) if len(p.strip()) >= 4]
         pills = [_clean_stage_text(p, 48, language) for p in parts[:3] if _clean_stage_text(p, 48, language)]
         if not pills:
-            pills = [headline or ("মূল কৌশল" if language == "bn" else "Key Tip")]
+            pills = [headline or ("মূল বিষয়" if language == "bn" else "Key Insight")]
 
-        # Build mode-specific compact payload
-        # Extract real copy-paste /command (e.g., /human, /truth, /redteam, /eli10) or short secret keyword!
+        # Extract real copy-paste /command (e.g., /human, /truth, /redteam, /eli10) or unique scene keyword
         cmd_match = re.search(r"(?<!\w)(/[a-zA-Z][a-zA-Z0-9_-]{2,18})\b", f"{subtext} {headline} {narr}")
         if cmd_match:
             secret_chip = cmd_match.group(1)
+        elif ai_s and ai_s.secret_chip.strip() and ai_s.secret_chip.strip() not in used_chips:
+            secret_chip = ai_s.secret_chip.strip()[:22]
         elif ":" in headline:
             secret_chip = headline.split(":", 1)[0][:20]
         else:
-            secret_chip = "Secret Word" if language == "en" else "সিক্রেট কৌশল"
+            words_h = [w for w in headline.split() if len(w) >= 2]
+            secret_chip = " ".join(words_h[:2])[:20] if words_h else (f"ধাপ {format_locale_digits(idx + 1, language)}" if language == "bn" else f"Step {idx + 1}")
+        used_chips.add(secret_chip)
+
         m_num = re.search(r"[\d০-৯]+", headline)
         chapter_num = m_num.group(0) if m_num else format_locale_digits(max(1, chapter_counter), language)
         if len(chapter_num) == 1 and chapter_num.isdigit():
             chapter_num = f"0{chapter_num}"
 
-        hero_emoji, alt_emoji = _pick_scene_emoji(f"{title} {sc_txt}", "hook_question", str(sc.get("emotion") or "neutral"))
+        raw_emoji = (ai_s.emoji_char.strip() if (ai_s and ai_s.emoji_char.strip()) else "") or _pick_scene_emoji(
+            f"{title} {sc_txt}", "hook_question", str(sc.get("emotion") or "neutral")
+        )[0]
+        if idx > 0 and raw_emoji == "🤖" and not any(k in sc_txt.lower() for k in ("robot", "রোবট", "ai")):
+            raw_emoji = fallback_emojis[idx % len(fallback_emojis)]
+        hero_emoji = raw_emoji or fallback_emojis[idx % len(fallback_emojis)]
         hero_emoji_gif = ensure_noto_emoji_gif(hero_emoji, fallback_cp="1f525")
-        content_sfx = resolve_content_sfx_key(f"{title} {sc_txt}", mode, fallback="boom")
+
+        sfx_cand = (ai_s.sfx_key.strip().lower() if (ai_s and ai_s.sfx_key.strip()) else "") or resolve_content_sfx_key(
+            f"{headline} {narr}", mode, fallback=fallback_sfx_cycle[idx % len(fallback_sfx_cycle)]
+        )
+        if sfx_cand == prev_sfx:
+            sfx_cand = fallback_sfx_cycle[(idx + 2) % len(fallback_sfx_cycle)]
+        prev_sfx = sfx_cand
+        content_sfx = sfx_cand
 
         top_pill_lbl = (
-            "সবসময় হ্যাঁ" if (idx == 0 and language == "bn")
-            else ("নতুন প্রম্পট" if (mode == "prompt_input_demo" and language == "bn")
-            else ("মূল পার্থক্য" if (mode == "flow_transform" and language == "bn")
-            else ("গুরুত্বপূর্ণ প্রশ্ন" if (mode == "question_stack" and language == "bn")
-            else ("বাস্তব হিসাব" if (mode == "dual_meter_bars" and language == "bn")
-            else ("সেভ করে রাখুন" if (mode == "save_follow_cta" and language == "bn")
-            else ("পয়েন্ট " + chapter_num if language == "bn" else f"STEP {chapter_num}"))))))
+            _clean_stage_text(ai_s.top_pill, 26, language)
+            if (ai_s and ai_s.top_pill.strip())
+            else (
+                "মূল প্রশ্ন" if (idx == 0 and language == "bn")
+                else ("রিয়েল কমান্ড" if (cmd_match and language == "bn")
+                else ("প্রম্পট ডেমো" if (mode == "prompt_input_demo" and language == "bn")
+                else ("মূল পার্থক্য" if (mode == "flow_transform" and language == "bn")
+                else ("গুরুত্বপূর্ণ প্রশ্ন" if (mode == "question_stack" and language == "bn")
+                else ("বাস্তব হিসাব" if (mode == "dual_meter_bars" and language == "bn")
+                else ("সেভ করে রাখুন" if (mode == "save_follow_cta" and language == "bn")
+                else ("পয়েন্ট " + chapter_num if language == "bn" else f"STEP {chapter_num}")))))))
+            )
         )
 
-        # Flow transform & meter labels
-        flow_from = pills[0] if pills else ("সাধারণ" if language == "bn" else "Before")
-        flow_to = pills[1] if len(pills) > 1 else (headline if headline != flow_from else ("কাজের ✓" if language == "bn" else "Smart ✓"))
-        meter_top_lbl = pills[0][:28] if pills else ("আগের অবস্থা" if language == "bn" else "Input")
-        meter_bot_lbl = pills[1][:28] if len(pills) > 1 else ("আসল প্রভাব" if language == "bn" else "Result")
+        flow_from = _clean_stage_text(ai_s.flow_from, 42, language) if (ai_s and ai_s.flow_from.strip()) else (pills[0] if pills else ("সাধারণ" if language == "bn" else "Before"))
+        flow_to = _clean_stage_text(ai_s.flow_to, 42, language) if (ai_s and ai_s.flow_to.strip()) else (pills[1] if len(pills) > 1 else (headline if headline != flow_from else ("কাজের ✓" if language == "bn" else "Smart ✓")))
+        if flow_to == flow_from:
+            flow_to = headline if headline and headline != flow_from else ("সেরা রেজাল্ট ✓" if language == "bn" else "Better Result ✓")
+
+        meter_top_lbl = _clean_stage_text(ai_s.meter_top_label, 30, language) if (ai_s and ai_s.meter_top_label.strip()) else (pills[0][:28] if pills else ("আগের অবস্থা" if language == "bn" else "Input"))
+        meter_bot_lbl = _clean_stage_text(ai_s.meter_bot_label, 30, language) if (ai_s and ai_s.meter_bot_label.strip()) else (pills[1][:28] if len(pills) > 1 else ("আসল প্রভাব" if language == "bn" else "Result"))
+        meter_top_pct = int(ai_s.meter_top_pct) if ai_s else 94
+        meter_bot_pct = int(ai_s.meter_bot_pct) if ai_s else (52 if idx % 2 == 0 else 86)
+
+        questions_list = [
+            _clean_stage_text(q, 54, language)
+            for q in ((ai_s.questions if (ai_s and ai_s.questions) else pills)[:3])
+            if _clean_stage_text(q, 54, language)
+        ] or [headline]
+
+        prompt_example = _clean_stage_text(ai_s.prompt_example, 68, language) if (ai_s and ai_s.prompt_example.strip()) else (pills[0] if pills else headline)
+        reply_preview = (
+            _clean_stage_text(ai_s.reply_preview, 84, language)
+            if (ai_s and ai_s.reply_preview.strip() and ai_s.reply_preview.strip() != prompt_example)
+            else (
+                pills[1]
+                if len(pills) > 1 and pills[1] != prompt_example
+                else (
+                    headline
+                    if headline and headline != prompt_example
+                    else _clean_stage_text(narr, 64, language)
+                )
+            )
+        )
+
+        visual_query = (
+            ai_s.visual_query.strip()[:48]
+            if (ai_s and ai_s.visual_query.strip())
+            else str(sc.get("visual_prompt") or "dark modern laptop technology")[:48]
+        )
 
         progress_pct = 0 if idx == 0 else (100 if idx == n - 1 else int(round((idx / max(1, n - 1)) * 100)))
         prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
 
-        prompt_example = pills[0] if pills else headline
-        reply_preview = (
-            pills[1]
-            if len(pills) > 1 and pills[1] != prompt_example
-            else (
-                headline
-                if headline and headline != prompt_example
-                else _clean_stage_text(narr, 64, language)
-            )
-        )
         stage_payload: dict[str, Any] = {
             "stage_mode": mode,
             "visual_pack": "breaking_incident",
@@ -1894,18 +2007,19 @@ def direct_deep_dive_long_scenes(
             "secret_chip": secret_chip,
             "stage_title": headline or _clean_stage_text(narr, 44, language),
             "stage_subtext": subtext,
-            "window_title": ("AI চ্যাট" if idx == 0 and language == "bn" else ("AI উত্তর" if language == "bn" else "AI Output")),
+            "window_title": ("AI চ্যাট" if (idx == 0 and language == "bn") else ("প্রো রেজাল্ট" if (mode == "prompt_input_demo" and language == "bn") else ("AI উত্তর" if language == "bn" else "AI Output"))),
             "prompt_example": prompt_example,
             "reply_preview": reply_preview,
             "flow_from": flow_from,
             "flow_to": flow_to,
-            "questions": pills[:3],
+            "questions": questions_list,
             "meter_top_label": meter_top_lbl,
             "meter_bot_label": meter_bot_lbl,
-            "meter_top_pct": 94,
-            "meter_bot_pct": 58 if (idx % 2 == 0) else 86,
+            "meter_top_pct": meter_top_pct,
+            "meter_bot_pct": meter_bot_pct,
+            "visual_query": visual_query,
             "hero_emoji": hero_emoji,
-            "alt_emoji": alt_emoji,
+            "alt_emoji": hero_emoji,
             "hero_emoji_gif": hero_emoji_gif,
             "vfx_preset": "confetti_burst" if idx == n - 1 else vfx_pool[idx % len(vfx_pool)],
             "transition_fx": "zoomin" if idx == 0 else transition_pool[idx % len(transition_pool)],
