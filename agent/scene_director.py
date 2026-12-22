@@ -834,8 +834,18 @@ def _pick_scene_emoji(text: str, mode: str, emotion: str = "neutral") -> tuple[s
         return ("💻", "⚡")
     if any(k in low for k in ("ai", "gpt", "claude", "gemini", "llm", "model", "robot", "এআই", "মডেল", "রোবট")):
         return ("🤖", "✨")
+    if any(k in low for k in ("student", "college", "school", "university", "madrassa", "holiday", "কলেজ", "স্কুল", "মাদ্রাসা", "ছুটি", "শিক্ষা")):
+        return ("🎓", "⏰")
+    if any(k in low for k in ("battery", "charge", "mah", "power", "ব্যাটারি", "চার্জ")):
+        return ("🔋", "⚡")
+    if any(k in low for k in ("trophy", "win", "record", "best", "champion", "রেকর্ড", "সেরা")):
+        return ("🏆", "🌟")
+    if any(k in low for k in ("crash", "drop", "fall", "down", "কমেছে", "ধস")):
+        return ("📉", "🚨")
+    if any(k in low for k in ("weather", "storm", "rain", "cyclone", "flood", "ঝড়", "বৃষ্টি", "আবহাওয়া")):
+        return ("🌩️", "🌊")
     if any(k in low for k in ("hack", "security", "breach", "virus", "ban", "warning", "সতর্ক", "হ্যাক", "ঝুঁকি", "নিরাপত্তা")):
-        return ("🛡️", "⚠️")
+        return ("🔒", "🚨")
     if any(k in low for k in ("uv", "lab", "science", "chemical", "catalyst", "quantum", "বিজ্ঞান", "ল্যাব", "কেমিক্যাল")):
         return ("🧪", "💡")
     if any(k in low for k in ("phone", "iphone", "galaxy", "pixel", "camera", "battery", "display", "ফোন", "ব্যাটারি", "ক্যামেরা")):
@@ -1295,16 +1305,16 @@ def direct_explainer_clone_scenes(
         # Deep VFX preset, expressive host mood, cinema transition & Noto animated emoji lookup
         vfx_by_pack: dict[str, tuple[str, ...]] = {
             "breaking_incident": ("radar_scan", "shockwave_pulse", "embers", "light_leak", "hud_telemetry"),
-            "science_magazine": ("aurora_beams", "starfield_drift", "radar_scan", "light_leak", "shockwave_pulse"),
+            "science_magazine": ("aurora_beams", "light_leak", "radar_scan", "shockwave_pulse", "embers"),
             "keynote_editorial": ("light_leak", "aurora_beams", "hud_telemetry", "embers", "confetti_burst"),
-            "dev_blueprint": ("matrix_rain", "hud_telemetry", "radar_scan", "shockwave_pulse", "aurora_beams"),
-            "cinema_story": ("embers", "light_leak", "aurora_beams", "starfield_drift", "confetti_burst"),
+            "dev_blueprint": ("hud_telemetry", "aurora_beams", "radar_scan", "shockwave_pulse", "light_leak"),
+            "cinema_story": ("embers", "light_leak", "aurora_beams", "confetti_burst", "shockwave_pulse"),
         }
-        vfx_pool = vfx_by_pack.get(visual_pack, ("aurora_beams", "embers", "matrix_rain", "light_leak", "radar_scan"))
+        vfx_pool = vfx_by_pack.get(visual_pack, ("aurora_beams", "embers", "light_leak", "radar_scan", "hud_telemetry"))
         vfx_preset = vfx_pool[(seed_idx + idx) % len(vfx_pool)]
         if resolved_mode == "follow_cta":
             vfx_preset = "confetti_burst"
-        elif resolved_mode == "code_terminal":
+        elif resolved_mode == "code_terminal" and is_code_scene:
             vfx_preset = "matrix_rain"
 
         emotion_low = str(sc.get("emotion") or "neutral").lower()
@@ -1341,11 +1351,16 @@ def direct_explainer_clone_scenes(
         _emoji_to_cp: dict[str, str] = {
             "🔥": "1f525", "😱": "1f631", "🚀": "1f680", "⚡": "26a1", "🤯": "1f92f",
             "💡": "1f4a1", "⚠️": "26a0", "✅": "2705", "📈": "1f4c8", "📊": "1f4ca",
-            "🧠": "1f9e0", "🤖": "1f916", "🌍": "1f30d", "🌌": "1f30d", "💬": "1f4ac",
-            "🎉": "1f389", "⏳": "23f3", "👀": "1f440", "🎯": "1f3af", "✨": "2728",
-            "🌕": "2728", "💻": "1f916", "🛡️": "26a0", "🧪": "1f4a1", "📱": "1f525",
-            "⚖️": "1f4a1", "🧩": "2728", "💎": "2728", "🧭": "1f3af", "⚔️": "26a1",
-            "🔄": "26a1", "💰": "1f4c8",
+            "📉": "1f4c9", "🧠": "1f9e0", "🤖": "1f916", "🌍": "1f30d", "🌌": "1f6f8",
+            "🛸": "1f6f8", "💬": "1f4ac", "🎉": "1f389", "🥳": "1f973", "⏳": "23f3",
+            "⏰": "23f0", "👀": "1f440", "🎯": "1f3af", "✨": "2728", "🌟": "1f31f",
+            "⭐": "2b50", "🌕": "1f31f", "💻": "1f4bb", "🛡️": "1f512", "🔒": "1f512",
+            "🧪": "1f4a1", "📱": "1f525", "🔋": "1f50b", "🔌": "1f50c", "⚖️": "1f914",
+            "🤔": "1f914", "🧩": "2699", "⚙️": "2699", "🛠️": "1f6e0", "💎": "1f48e",
+            "🧭": "1f3af", "⚔️": "1f4a5", "💥": "1f4a5", "💣": "1f4a3", "🔄": "2699",
+            "💰": "1f4b8", "💸": "1f4b8", "🚨": "1f6a8", "❌": "274c", "🏆": "1f3c6",
+            "😎": "1f60e", "😲": "1f632", "🤩": "1f929", "🙌": "1f64c", "👏": "1f44f",
+            "👍": "1f44d", "👎": "1f44e", "🌩️": "1f329", "🌊": "1f30a", "🎓": "1f393",
         }
         hero_cp = _emoji_to_cp.get(hero_emoji.strip(), "1f525")
         hero_cand = emoji_dir / f"{hero_cp}.gif"
@@ -1489,15 +1504,21 @@ def build_explainer_cue_timeline(
 
         fx_name = fx_list[i % len(fx_list)]
         if fx_name in {"holo_morph", "beam_draw"}:
-            cue_sfx = "woosh"
+            cue_sfx = "whip"
         elif fx_name in {"hero_enter"} and i == 0:
             cue_sfx = "boom"
         elif fx_name in {"vs_beam_ignite", "emblem_ignite"}:
             cue_sfx = "glitch"
         elif fx_name in {"metric_pop", "term_ready"}:
-            cue_sfx = "ding"
+            cue_sfx = "level_up"
         elif fx_name in {"cta_buttons_pop", "gold_sparks"}:
             cue_sfx = "sparkle"
+        elif fx_name in {"node_1_2_glow", "node_3_4_glow"}:
+            cue_sfx = "ping"
+        elif fx_name in {"pill_1_pop", "check_1"}:
+            cue_sfx = "click"
+        elif fx_name in {"check_2", "check_3"}:
+            cue_sfx = "tick"
         elif fx_name in {"spotlight_surge", "aura_pulse"} and i == n_t - 1:
             cue_sfx = "riser"
         elif pct_end > pct_start and i == n_t - 1:

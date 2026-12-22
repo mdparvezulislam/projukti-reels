@@ -194,7 +194,7 @@ def _fetch_pexels_vertical(
                 videos = resp.json().get("videos", [])
                 for vid in videos:
                     vid_page = str(vid.get("url") or f"pexels://{vid.get('id')}")
-                    if vid_page in seen_urls:
+                    if not _try_reserve_url(seen_urls, vid_page):
                         continue
                     files = sorted(
                         [f for f in vid.get("video_files", []) if f.get("file_type") == "video/mp4"],
@@ -203,7 +203,6 @@ def _fetch_pexels_vertical(
                     if not files:
                         continue
                     dl_url = files[0]["link"]
-                    seen_urls.add(vid_page)
                     out_path = out_dir / f"pexels_{vid['id']}.mp4"
                     if not out_path.exists():
                         video_bytes = client.get(dl_url).content
@@ -577,7 +576,7 @@ def _fetch_pixabay_vertical(
     if not api_key:
         return None
 
-    seen_urls = set(exclude_urls or set()) | recent_used_asset_urls()
+    seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
     queries = [_extract_stock_query(query), *FALLBACK_VIDEO_QUERIES[:2]]
     try:
         with httpx.Client(timeout=35.0, follow_redirects=True) as client:
@@ -589,14 +588,14 @@ def _fetch_pixabay_vertical(
                     params={
                         "key": api_key,
                         "q": q,
-                        "per_page": 10,
+                        "per_page": 15,
                         "safesearch": "true",
                     },
                 )
                 resp.raise_for_status()
                 for hit in resp.json().get("hits", []):
                     vid_page = str(hit.get("pageURL") or f"pixabay://{hit.get('id')}")
-                    if vid_page in seen_urls:
+                    if not _try_reserve_url(seen_urls, vid_page):
                         continue
                     videos_map = hit.get("videos") or {}
                     candidate = (
@@ -607,7 +606,6 @@ def _fetch_pixabay_vertical(
                     if not candidate or not candidate.get("url"):
                         continue
                     dl_url = str(candidate["url"])
-                    seen_urls.add(vid_page)
                     raw_path = out_dir / f"pixabay_{hit['id']}_raw.mp4"
                     out_path = out_dir / f"pixabay_{hit['id']}.mp4"
                     if not out_path.exists():

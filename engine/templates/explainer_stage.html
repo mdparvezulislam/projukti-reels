@@ -929,10 +929,11 @@
     <div class="emoji-float-corner">{{ stage.alt_emoji }}</div>
   {% endif %}
   {% if stage.show_host_pip and stage.stage_mode != 'shield_summary' %}
+    {% set mood_bn = {'shocked': 'অবাক!', 'warning': 'সতর্ক!', 'celebrating': 'সাবাশ!', 'thinking': 'ভাবুন', 'pointing_up': 'দেখুন', 'explaining': 'ব্যাখ্যা'} %}
     <div class="host-pip-dock {{ 'side-left' if (stage.host_side or 'right') == 'left' else '' }} mood-{{ stage.host_mood or 'explaining' }}">
       {{ character_svg('gold', stage.character_style, 'hero-actor') }}
     </div>
-    <div class="host-pip-badge {{ 'side-left' if (stage.host_side or 'right') == 'left' else '' }}">{{ stage.host_mood or 'live' }}</div>
+    <div class="host-pip-badge {{ 'side-left' if (stage.host_side or 'right') == 'left' else '' }}">{{ mood_bn.get(stage.host_mood or 'explaining', 'লাইভ') if language == 'bn' else (stage.host_mood or 'live') }}</div>
   {% endif %}
 
   <div class="bokeh-layer">

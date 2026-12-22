@@ -282,7 +282,10 @@ def render_script_video(
     transition_offsets_ms: list[int] = []
     micro_cue_events: list[tuple[str, int]] = []
     total_duration = 0.0
-    valid_cue_sfx = {"pop", "tick", "chime", "woosh", "boom", "riser", "glitch", "shutter", "ding", "sparkle", "drop"}
+    valid_cue_sfx = {
+        "pop", "tick", "chime", "woosh", "boom", "riser", "glitch", "shutter",
+        "ding", "sparkle", "drop", "thump", "ping", "level_up", "whip", "error", "click",
+    }
 
     for idx, scene in enumerate(scenes):
         dur = float(scene["duration_sec"])
@@ -661,6 +664,12 @@ def render_script_video(
             "ding": (settings.assets_dir / "sfx" / "ding_notify.wav", "0.11"),
             "sparkle": (settings.assets_dir / "sfx" / "sparkle_chime.wav", "0.13"),
             "drop": (settings.assets_dir / "sfx" / "bass_drop.wav", "0.15"),
+            "thump": (settings.assets_dir / "sfx" / "sub_thump.wav", "0.14"),
+            "ping": (settings.assets_dir / "sfx" / "alert_ping.wav", "0.10"),
+            "level_up": (settings.assets_dir / "sfx" / "level_up.wav", "0.12"),
+            "whip": (settings.assets_dir / "sfx" / "whip_fast.wav", "0.11"),
+            "error": (settings.assets_dir / "sfx" / "error_buzz.wav", "0.09"),
+            "click": (settings.assets_dir / "sfx" / "ui_click.wav", "0.08"),
         }
         if (is_explainer or is_blueprint) and micro_cue_events:
             for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:18]):

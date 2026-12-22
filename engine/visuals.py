@@ -475,7 +475,8 @@ def render_scene_visuals(
                             )
                         hud_page.goto(f"file://{html_path}", wait_until="load")
                         hud_page.evaluate("() => document.fonts.ready")
-                        hud_page.wait_for_timeout(450)
+                        hud_page.evaluate("() => { if (window.__setStageTime) window.__setStageTime(99); }")
+                        hud_page.wait_for_timeout(650)
                         hud_page.screenshot(path=str(png_path), full_page=False, omit_background=True)
                         final_visual = broll_video_path
                     else:
