@@ -61,3 +61,14 @@ def test_deep_dive_long_accepts_12_scenes_and_scheduler_defaults():
     assert draft.order_no == 12
     assert settings.auto_long_daily_target == "1"
     assert settings.auto_long_interval_hours == "12"
+
+
+def test_deep_dive_long_extracts_real_slash_commands():
+    scenes = [
+        {"order_no": 1, "duration_sec": 8.0, "on_screen_headline": "৫টি কমান্ড", "on_screen_subtext": "AI থেকে ১০ গুণ রেজাল্ট", "narration_text": "আজ শিখবো ৫টি রিয়েল কমান্ড।"},
+        {"order_no": 2, "duration_sec": 10.0, "on_screen_headline": "হিউম্যান ইমেইল", "on_screen_subtext": "/human, আমার জ্বর দুই দিনের ছুটি চাই বসকে মেইল লিখে দাও", "narration_text": "লেখো /human তারপর নিজের প্রয়োজন।"},
+        {"order_no": 3, "duration_sec": 8.0, "on_screen_headline": "সেভ করুন", "on_screen_subtext": "ফলো করুন", "narration_text": "ভিডিওটি সেভ করুন।"},
+    ]
+    plan = direct_deep_dive_long_scenes(scenes, "AI কমান্ড গাইড", genre="tutorial", language="bn")
+    assert plan[2]["secret_chip"] == "/human"
+    assert plan[2]["prompt_example"] != plan[2]["reply_preview"]

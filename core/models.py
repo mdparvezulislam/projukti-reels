@@ -158,10 +158,11 @@ class GeneratePipelineRequest(BaseModel):
     topic_id: int | None = None
     language: Literal["bn", "en"] = "bn"
     genre: Literal["tech", "story", "news", "tutorial"] = "tech"
-    scene_count: int | None = Field(default=None, ge=4, le=10)
+    scene_count: int | None = Field(default=None, ge=4, le=14)
     visual_style: VisualStyle | None = None
     video_realism_tier: VideoRealismTier | None = None
     voice_realism_tier: VoiceRealismTier | None = None
+    quality: Literal["standard", "high", "ultra"] = "high"
     category: ContentCategory | None = None
     tts_provider: Literal["auto", "edge", "gemini"] | None = None
     voice: str | None = None

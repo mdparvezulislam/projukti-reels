@@ -191,6 +191,7 @@ export interface HealthInfo {
     tts_provider: "auto" | "gemini" | "edge";
     active_voice: string;
     visual_style?: "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "cinematic_cards";
+    quality?: "standard" | "high" | "ultra";
     video_realism_tier?: "stock_free" | "hybrid_cinema_hook" | "full_omni_ai";
     voice_realism_tier?:
       | "banglabox_local"

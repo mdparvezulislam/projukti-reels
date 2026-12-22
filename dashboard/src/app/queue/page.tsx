@@ -140,6 +140,14 @@ const QUICK_TEMPLATES: Array<{
       "কীভাবে async ওয়ার্কার এবং SQLite WAL মোড দিয়ে কোনো ভারী Redis সার্ভার ছাড়াই Mac Mini M1-এ ব্যাকগ্রাউন্ড জব প্রসেস করা যায়, ৩টি প্র্যাকটিক্যাল কোড ধাপসহ।",
   },
   {
+    label: "Long AI Guide (/human)",
+    genre: "tutorial",
+    scenes: 10,
+    title: "ChatGPT ও Gemini-তে সেরা রেজাল্ট পাওয়ার ৫টি রিয়েল কমান্ড!",
+    details:
+      "দৈনন্দিন কাজে ব্যবহার করার ৫টি প্র্যাকটিক্যাল সিক্রেট কমান্ড: ১. /truth (মিষ্টি কথা বাদ দিয়ে সৎ ও কড়া ফিডব্যাক নেওয়া), ২. /human (বসকে ছুটির মেইল বা ক্লায়েন্ট রিপ্লাই একদম মানুষের মতো লেখা), ৩. /redteam (ব্যবসার প্ল্যান বা আইডিয়ার ঝুঁকি আগেই ধরা), ৪. /eli10 (যেকোনো কঠিন টপিক ১০ বছরের বাচ্চার মতো সহজ করা), ৫. /futureyou (১০ বছর পরের সফল আমি আজকের অভ্যাস নিয়ে কী বলবে)। শেষে Save ও Follow CTA।",
+  },
+  {
     label: "Before vs After",
     genre: "tech",
     scenes: 6,
@@ -387,6 +395,41 @@ export default function QueuePage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to clear jobs");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleGenerateLong(language: "bn" | "en" = "bn") {
+    setBusyAction("gen-long");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ job_id?: number }>("/api/pipeline/auto-produce", {
+        method: "POST",
+        body: JSON.stringify({
+          language,
+          genre: "tutorial",
+          category: "ai_tech",
+          scene_count: 10,
+          visual_style: "deep_dive_long",
+          quality: "ultra",
+          video_realism_tier: customRealismTier,
+          voice_realism_tier: customVoiceTier,
+          tts_provider: customTts,
+          voice: customVoice || null,
+          auto_render: true,
+          auto_scrape: true,
+        }),
+      });
+      setNotice(
+        res.job_id
+          ? `Long Helpful Guide queued (Job #${res.job_id}) • Ultra quality, /commands, voice & auto-publish ready.`
+          : "Long Helpful Guide queued!"
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to queue Long Guide");
     } finally {
       setBusyAction(null);
     }
@@ -675,6 +718,17 @@ export default function QueuePage() {
           >
             <Sparkles className="mr-1.5 h-3.5 w-3.5" />
             Auto Reel (BN)
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleGenerateLong("bn")}
+            disabled={busyAction !== null}
+            className="min-h-[40px] border-[var(--status-danger)]/45 bg-[var(--status-danger-bg)] text-xs font-semibold text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)]"
+            title="Auto-writes a 10-scene helpful guide with real /commands, Ultra Crimson VFX, animated emojis, human voice & auto-publishes to Facebook & YouTube"
+          >
+            <Clapperboard className="mr-1.5 h-3.5 w-3.5" />
+            Long Guide (BN)
           </Button>
           <Button
             type="button"
@@ -1299,6 +1353,9 @@ export default function QueuePage() {
                       setCustomGenre(tpl.genre);
                       setCustomScenes(tpl.scenes);
                       setCustomLang("bn");
+                      if (tpl.label.includes("Long AI Guide")) {
+                        setCustomVisualStyle("deep_dive_long");
+                      }
                     }}
                     className="min-h-[34px] rounded-md border border-[var(--border-strong)] bg-background px-2.5 text-xs font-medium text-foreground/85 hover:border-primary hover:text-foreground"
                   >

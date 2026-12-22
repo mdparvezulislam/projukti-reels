@@ -1840,9 +1840,14 @@ def direct_deep_dive_long_scenes(
             pills = [headline or ("মূল কৌশল" if language == "bn" else "Key Tip")]
 
         # Build mode-specific compact payload
-        secret_chip = headline.split(":", 1)[0][:20] if ":" in headline else (
-            "Secret Word" if language == "en" else "সিক্রেট কৌশল"
-        )
+        # Extract real copy-paste /command (e.g., /human, /truth, /redteam, /eli10) or short secret keyword!
+        cmd_match = re.search(r"(?<!\w)(/[a-zA-Z][a-zA-Z0-9_-]{2,18})\b", f"{subtext} {headline} {narr}")
+        if cmd_match:
+            secret_chip = cmd_match.group(1)
+        elif ":" in headline:
+            secret_chip = headline.split(":", 1)[0][:20]
+        else:
+            secret_chip = "Secret Word" if language == "en" else "সিক্রেট কৌশল"
         m_num = re.search(r"[\d০-৯]+", headline)
         chapter_num = m_num.group(0) if m_num else format_locale_digits(max(1, chapter_counter), language)
         if len(chapter_num) == 1 and chapter_num.isdigit():
@@ -1871,6 +1876,16 @@ def direct_deep_dive_long_scenes(
         progress_pct = 0 if idx == 0 else (100 if idx == n - 1 else int(round((idx / max(1, n - 1)) * 100)))
         prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
 
+        prompt_example = pills[0] if pills else headline
+        reply_preview = (
+            pills[1]
+            if len(pills) > 1 and pills[1] != prompt_example
+            else (
+                headline
+                if headline and headline != prompt_example
+                else _clean_stage_text(narr, 64, language)
+            )
+        )
         stage_payload: dict[str, Any] = {
             "stage_mode": mode,
             "visual_pack": "breaking_incident",
@@ -1880,8 +1895,8 @@ def direct_deep_dive_long_scenes(
             "stage_title": headline or _clean_stage_text(narr, 44, language),
             "stage_subtext": subtext,
             "window_title": ("AI চ্যাট" if idx == 0 and language == "bn" else ("AI উত্তর" if language == "bn" else "AI Output")),
-            "prompt_example": pills[0] if pills else headline,
-            "reply_preview": pills[1] if len(pills) > 1 else (subtext or headline),
+            "prompt_example": prompt_example,
+            "reply_preview": reply_preview,
             "flow_from": flow_from,
             "flow_to": flow_to,
             "questions": pills[:3],
