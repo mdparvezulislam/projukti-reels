@@ -354,6 +354,15 @@ def _select_caption_theme(script_id: int) -> dict[str, str]:
     genre = str(script.get("genre") or "tech").lower()
     vstyle = str(script.get("visual_style") or "explainer_clone")
 
+    if vstyle == "deep_dive_long":
+        return {
+            "active": "#EF4444",
+            "glow": "rgba(239, 68, 68, 0.72)",
+            "pill_bg": "rgba(12, 5, 7, 0.90)",
+            "pill_border": "2px solid rgba(239, 68, 68, 0.50)",
+            "stroke": "0px transparent",
+            "italic": "normal",
+        }
     if vstyle == "blueprint_workbench":
         return {
             "active": "#FF5722",
@@ -415,27 +424,70 @@ def build_caption_overlay_concat(
     total_duration: float,
     font_scale: float = 1.0,
     use_mlx_whisper: bool = False,
-    style_mode: Literal["classic_bottom", "explainer_top"] = "classic_bottom",
+    style_mode: Literal["classic_bottom", "explainer_top", "crimson_deepdive_bottom"] = "classic_bottom",
 ) -> Path:
     """Render transparent PNG caption frames via Chromium & emit ffconcat."""
     words, lang = collect_timeline_words(script_id, use_mlx_whisper=use_mlx_whisper)
-    chunks = _build_caption_chunks(words, style_mode=style_mode)
+    chunks = _build_caption_chunks(words, style_mode="explainer_top" if style_mode == "crimson_deepdive_bottom" else style_mode)
     cap_theme = _select_caption_theme(script_id)
     frames_dir = out_dir / "caption_frames"
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     fonts_dir = settings.assets_dir / "fonts"
-    bn_font = fonts_dir / "HindSiliguri-Bold.ttf" if style_mode == "explainer_top" else fonts_dir / "AnekBangla-Variable.ttf"
+    bn_font = fonts_dir / "HindSiliguri-Bold.ttf" if style_mode in {"explainer_top", "crimson_deepdive_bottom"} else fonts_dir / "AnekBangla-Variable.ttf"
     if not bn_font.exists():
         bn_font = fonts_dir / "HindSiliguri-Bold.ttf"
     en_font = fonts_dir / "Inter-Variable.ttf"
     bn_src = f"file://{bn_font}" if bn_font.exists() else ""
     en_src = f"file://{en_font}" if en_font.exists() else ""
     is_top = style_mode == "explainer_top"
-    canvas_h = 290 if is_top else 260
-    font_px = int(round((50 if is_top else 54) * font_scale))
+    is_deepdive = style_mode == "crimson_deepdive_bottom"
+    canvas_h = 380 if is_deepdive else (290 if is_top else 260)
+    font_px = int(round((58 if is_deepdive else (50 if is_top else 54)) * font_scale))
 
-    if is_top:
+    if is_deepdive:
+        base_css = f"""
+        @font-face {{
+          font-family: 'CapBN';
+          src: url('{bn_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        @font-face {{
+          font-family: 'CapEN';
+          src: url('{en_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        html, body {{
+          margin: 0; padding: 0;
+          width: 1080px; height: {canvas_h}px;
+          background: transparent;
+          display: flex; align-items: center; justify-content: center;
+          font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
+        }}
+        .pill {{
+          width: 940px;
+          min-height: 230px;
+          padding: 36px 46px;
+          background: {cap_theme['pill_bg']};
+          border: {cap_theme['pill_border']};
+          border-radius: 34px;
+          box-shadow: 0 0 54px rgba(239, 68, 68, 0.24), inset 0 1px 0 rgba(255,255,255,0.08);
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px;
+          font-size: {font_px}px;
+          line-height: 1.38;
+          font-weight: 800;
+          text-align: center;
+        }}
+        .spoken {{ color: #FFFFFF; }}
+        .active {{
+          display: inline-block;
+          transform: scale(1.06);
+          color: {cap_theme['active']};
+          text-shadow: 0 0 28px {cap_theme['glow']};
+        }}
+        .upcoming {{ color: rgba(248, 250, 252, 0.28); }}
+        """
+    elif is_top:
         base_css = f"""
         @font-face {{
           font-family: 'CapBN';
@@ -544,7 +596,7 @@ def build_caption_overlay_concat(
                     esc = html.escape(tok)
                     if t_idx == frame["active_idx"]:
                         spans.append(f'<span class="active">{esc}</span>')
-                    elif is_top:
+                    elif is_top or is_deepdive:
                         cls = "spoken" if t_idx < frame["active_idx"] else "upcoming"
                         spans.append(f'<span class="{cls}">{esc}</span>')
                     else:

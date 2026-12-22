@@ -18,7 +18,7 @@ TemplateType = Literal[
     "split_reaction_hook",
 ]
 
-VisualStyle = Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"]
+VisualStyle = Literal["explainer_clone", "blueprint_workbench", "deep_dive_long", "cinematic_cards"]
 VideoRealismTier = Literal["stock_free", "hybrid_cinema_hook", "full_omni_ai"]
 VoiceRealismTier = Literal[
     "banglabox_local",
@@ -84,7 +84,7 @@ EmotionType = Literal[
 class SceneDraft(BaseModel):
     """Structured scene returned by Gemini script generator."""
 
-    order_no: int = Field(ge=1, le=12, description="1-based scene sequence index.")
+    order_no: int = Field(ge=1, le=16, description="1-based scene sequence index.")
     duration_sec: float = Field(ge=1.5, le=25.0, description="Estimated scene duration in seconds.")
     narration_text: str = Field(min_length=5, description="Natural spoken voiceover line.")
     on_screen_headline: str = Field(

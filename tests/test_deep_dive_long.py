@@ -1,0 +1,63 @@
+"""Tests for deep_dive_long 90-150s crimson tutorial mode & daily auto-scheduler."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from agent.scene_director import build_deep_dive_cue_timeline, direct_deep_dive_long_scenes
+from core.config import settings
+from core.models import SceneDraft
+
+
+def test_deep_dive_long_director_and_template_all_modes():
+    scenes = [
+        {"order_no": 1, "duration_sec": 9.0, "on_screen_headline": "সবসময় হ্যাঁ", "on_screen_subtext": "ChatGPT কেন সব কথায় হ্যাঁ বলে?", "narration_text": "তুমি কি জানো চ্যাট জিপিটি তোমার প্রায় সব কথায় হ্যাঁ বলে?"},
+        {"order_no": 2, "duration_sec": 11.0, "on_screen_headline": "১. ট্রুথ মোড", "on_screen_subtext": "Truth Mode, আমি ইউটিউব চ্যানেল খুলতে চাই", "narration_text": "এক, ট্রুথ মোড। প্রম্পটের আগে লেখো ট্রুথ মোড।"},
+        {"order_no": 3, "duration_sec": 10.0, "on_screen_headline": "কড়া বনাম কাজের", "on_screen_subtext": "কড়া কথা, কাজের ফলাফল ✓", "narration_text": "সাধারণ কথা বাদ দিয়ে কড়া সত্যিটাই কাজে লাগবে।"},
+        {"order_no": 4, "duration_sec": 12.0, "on_screen_headline": "ব্যবসার ঝুঁকি", "on_screen_subtext": "ডেলিভারি খরচ কীভাবে উঠবে?, কাস্টমার না পেলে কী করবে?", "narration_text": "প্রশ্নগুলো আগে ধরা পড়লে তুমি এগিয়ে থাকবে।"},
+        {"order_no": 5, "duration_sec": 11.0, "on_screen_headline": "ইনফ্লেশন হিসাব", "on_screen_subtext": "টাকা একই আছে, কেনার ক্ষমতা কমে গেছে", "narration_text": "গত বছর ১০ টাকা এখন ১৫ টাকা, কেনার ক্ষমতা কম।"},
+        {"order_no": 6, "duration_sec": 9.0, "on_screen_headline": "২. হিউম্যান টোন", "on_screen_subtext": "ছোট সহজ বাংলা, প্রাকৃতিক মেইল", "narration_text": "দুই, হিউম্যান টোন দিলে লেখা স্বাভাবিক হয়।"},
+        {"order_no": 7, "duration_sec": 8.0, "on_screen_headline": "সেভ ও ফলো করুন", "on_screen_subtext": "আরও এআই টিপসের জন্য যুক্ত থাকুন", "narration_text": "ভিডিওটি সেভ করে রাখো আর ফলো করো।"},
+    ]
+    plan = direct_deep_dive_long_scenes(scenes, "ChatGPT-এর ৫টি গোপন কৌশল", genre="tutorial", language="bn")
+    assert len(plan) == 7
+    assert plan[1]["stage_mode"] == "hook_chat_intro"
+    assert plan[7]["stage_mode"] == "save_follow_cta"
+
+    prev = ""
+    for ono in sorted(plan):
+        assert plan[ono]["stage_mode"] != prev
+        prev = plan[ono]["stage_mode"]
+        cues = build_deep_dive_cue_timeline(9.0, plan[ono])
+        assert len(cues) >= 2
+
+    tpl_dir = Path(__file__).resolve().parent.parent / "engine" / "templates"
+    env = Environment(loader=FileSystemLoader(str(tpl_dir)), autoescape=select_autoescape(["html"]))
+    tpl = env.get_template("deep_dive_stage.html")
+    for ono, stage in plan.items():
+        html = tpl.render(
+            language="bn",
+            fonts={"display": "", "bengali": "", "inter": ""},
+            studio_name="Projukti Reels",
+            stage=stage,
+        )
+        assert "Projukti Reels" in html
+        assert stage["top_pill"] in html
+        assert ono >= 1
+
+
+def test_deep_dive_long_accepts_12_scenes_and_scheduler_defaults():
+    draft = SceneDraft(
+        order_no=12,
+        duration_sec=10.0,
+        narration_text="এটি বারো নম্বর দীর্ঘ সিনের ভয়েসওভার লাইন।",
+        on_screen_headline="১২. সারাংশ",
+        on_screen_subtext="মূল পয়েন্ট, ফলো করুন",
+        template_type="cta_outro_card",
+        visual_prompt="dark crimson tech stage",
+    )
+    assert draft.order_no == 12
+    assert settings.auto_long_daily_target == "1"
+    assert settings.auto_long_interval_hours == "12"

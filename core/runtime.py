@@ -53,6 +53,8 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("ENABLE_LYRIA_BGM", "Enable Lyria Custom BGM", "ai", options=("false", "true")),
     SettingFieldSpec("MAX_REEL_SECONDS", "Max Reel Duration (Seconds)", "ai", placeholder="78"),
     SettingFieldSpec("AUTO_PRODUCE_INTERVAL_HOURS", "Auto-Produce News Interval Hours (0=Manual)", "ai", placeholder="0"),
+    SettingFieldSpec("AUTO_LONG_DAILY_TARGET", "Auto Daily Long Deep-Dive Videos (1-2)", "ai", options=("0", "1", "2")),
+    SettingFieldSpec("AUTO_LONG_INTERVAL_HOURS", "Long Deep-Dive Interval Hours", "ai", placeholder="12"),
     SettingFieldSpec("PHASH_MAX_DISTANCE", "pHash Duplicate Guard Threshold", "ai", placeholder="6"),
     # Voice & Language
     SettingFieldSpec("DEFAULT_LANGUAGE", "Default Language", "voice", options=("bn", "en")),
@@ -100,7 +102,7 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
         "voice",
         options=("shubh", "aditya", "rahul", "rohan", "ritu", "priya", "neha", "pooja"),
     ),
-    SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("explainer_clone", "blueprint_workbench", "cinematic_cards")),
+    SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("explainer_clone", "blueprint_workbench", "deep_dive_long", "cinematic_cards")),
     SettingFieldSpec(
         "DEFAULT_CONTENT_CATEGORY",
         "Auto-Reel Priority Category",

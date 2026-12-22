@@ -190,7 +190,7 @@ export interface HealthInfo {
     language: "bn" | "en";
     tts_provider: "auto" | "gemini" | "edge";
     active_voice: string;
-    visual_style?: "explainer_clone" | "blueprint_workbench" | "cinematic_cards";
+    visual_style?: "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "cinematic_cards";
     video_realism_tier?: "stock_free" | "hybrid_cinema_hook" | "full_omni_ai";
     voice_realism_tier?:
       | "banglabox_local"

@@ -257,6 +257,53 @@ class PipelineWorker:
                     },
                 )
 
+        # Separate daily auto-scheduler for helpful 90-150s Deep-Dive Long Reels (1-2/day)
+        long_target_raw = get_runtime_setting("AUTO_LONG_DAILY_TARGET", settings.auto_long_daily_target).strip()
+        long_interval_raw = get_runtime_setting("AUTO_LONG_INTERVAL_HOURS", settings.auto_long_interval_hours).strip()
+        try:
+            long_target = max(0, int(long_target_raw))
+        except ValueError:
+            long_target = 1
+        try:
+            long_interval_h = max(1.0, float(long_interval_raw))
+        except ValueError:
+            long_interval_h = 12.0
+        if long_target > 0:
+            today_long_row = sqlite_store.query_one(
+                "SELECT COUNT(*) AS c FROM scripts WHERE created_at LIKE ? AND visual_style = 'deep_dive_long'",
+                (f"{date_str}%",),
+            )
+            today_long_count = int(today_long_row["c"]) if today_long_row else 0
+            last_long_ts = sqlite_store.get_setting("LAST_AUTO_LONG_TS", "")
+            due_long = True
+            if last_long_ts:
+                try:
+                    elapsed_lh = (datetime.now(UTC) - datetime.fromisoformat(last_long_ts)).total_seconds() / 3600.0
+                    due_long = elapsed_lh >= long_interval_h
+                except Exception:
+                    due_long = True
+            has_pending_long = bool(
+                sqlite_store.query_one(
+                    "SELECT id FROM jobs WHERE job_type = 'auto_produce_viral' AND status IN ('queued', 'running') AND payload_json LIKE '%deep_dive_long%'"
+                )
+            )
+            if due_long and not has_pending_long and today_long_count < long_target:
+                sqlite_store.set_setting("LAST_AUTO_LONG_TS", datetime.now(UTC).isoformat(), is_secret=False)
+                sqlite_store.create_job(
+                    "auto_produce_viral",
+                    {
+                        "language": get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language) or "bn",
+                        "genre": "tutorial",
+                        "category": normalize_category_key(
+                            get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+                        ),
+                        "visual_style": "deep_dive_long",
+                        "scene_count": 10,
+                        "video_realism_tier": get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier),
+                        "auto_render": True,
+                    },
+                )
+
     async def _loop(self) -> None:
         """Serial track: heavy jobs (renders, TTS, visuals, ingests) run one-at-a-time."""
         while not self._stop_event.is_set():

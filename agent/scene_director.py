@@ -1754,4 +1754,214 @@ def build_blueprint_cue_timeline(
     return cues
 
 
+# ---------------------------------------------------------------------------
+# Deep-Dive Long Explainer Art Director ("deep_dive_long" — 90-150s Crimson VFX)
+# ---------------------------------------------------------------------------
+
+DeepDiveStageMode = Literal[
+    "hook_chat_intro",
+    "prompt_input_demo",
+    "flow_transform",
+    "question_stack",
+    "dual_meter_bars",
+    "icon_spotlight",
+    "chapter_title",
+    "save_follow_cta",
+]
+
+
+def direct_deep_dive_long_scenes(
+    scenes: list[dict[str, Any]],
+    title: str,
+    genre: str = "tutorial",
+    language: str = "bn",
+) -> dict[int, dict[str, Any]]:
+    """Plan non-repeating 8-mode crimson dark-UI scenes modeled on high-retention 90-150s Bangla tutorials."""
+    if not scenes:
+        return {}
+
+    from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
+
+    body_cycle: tuple[DeepDiveStageMode, ...] = (
+        "prompt_input_demo",
+        "flow_transform",
+        "icon_spotlight",
+        "question_stack",
+        "chapter_title",
+        "dual_meter_bars",
+        "prompt_input_demo",
+        "flow_transform",
+    )
+    transition_pool = ("zoomin", "fadewhite", "smoothup", "wiperight", "circleopen", "slidedown", "wipeleft")
+    vfx_pool = ("embers", "light_leak", "radar_scan", "shockwave_pulse", "hud_telemetry")
+
+    n = len(scenes)
+    out: dict[int, dict[str, Any]] = {}
+    prev_mode = ""
+    chapter_counter = 0
+
+    for idx, sc in enumerate(scenes):
+        order_no = int(sc["order_no"])
+        headline = _clean_stage_text(str(sc.get("on_screen_headline") or ""), 56, language)
+        subtext = _clean_stage_text(str(sc.get("on_screen_subtext") or ""), 150, language)
+        narr = str(sc.get("narration_text") or "").strip()
+        sc_txt = f"{headline} {subtext} {narr}"
+
+        # Pick mode matching scene semantics without repeating consecutive modes
+        if idx == 0:
+            mode: DeepDiveStageMode = "hook_chat_intro"
+        elif idx == n - 1:
+            mode = "save_follow_cta"
+        else:
+            low = sc_txt.lower()
+            if any(k in low for k in ("প্রম্পট", "লেখো", "secret", "prompt", "টাইপ", "word", "কোড")):
+                cand: DeepDiveStageMode = "prompt_input_demo"
+            elif any(k in low for k in ("কীভাবে", "কেন", "?", "কি হবে", "ভুল", "ঝুঁকি", "প্রশ্ন")):
+                cand = "question_stack"
+            elif any(k in low for k in ("তুলনা", "আগে", "পরে", "বনাম", "সাধারণ", "কড়া", "vs", "বদলে")):
+                cand = "flow_transform"
+            elif any(k in low for k in ("%", "টাকা", "দাম", "ঘণ্টা", "মিনিট", "গুণ", "কম", "বেশি", "বার")):
+                cand = "dual_meter_bars"
+            elif re.search(r"^(?:[১-৯0-9]+[.)]|এক|দুই|তিন|চার|পাঁচ)", headline):
+                cand = "chapter_title"
+            else:
+                cand = body_cycle[(idx - 1) % len(body_cycle)]
+            if cand == prev_mode:
+                cand = next((m for m in body_cycle if m != prev_mode), "icon_spotlight")
+            mode = cand
+        prev_mode = mode
+
+        if mode in {"chapter_title", "prompt_input_demo"}:
+            chapter_counter = min(9, chapter_counter + 1)
+
+        parts = [p.strip() for p in re.split(r"[,।;•|\n]+", subtext or narr) if len(p.strip()) >= 4]
+        pills = [_clean_stage_text(p, 48, language) for p in parts[:3] if _clean_stage_text(p, 48, language)]
+        if not pills:
+            pills = [headline or ("মূল কৌশল" if language == "bn" else "Key Tip")]
+
+        # Build mode-specific compact payload
+        secret_chip = headline.split(":", 1)[0][:20] if ":" in headline else (
+            "Secret Word" if language == "en" else "সিক্রেট কৌশল"
+        )
+        m_num = re.search(r"[\d০-৯]+", headline)
+        chapter_num = m_num.group(0) if m_num else format_locale_digits(max(1, chapter_counter), language)
+        if len(chapter_num) == 1 and chapter_num.isdigit():
+            chapter_num = f"0{chapter_num}"
+
+        hero_emoji, alt_emoji = _pick_scene_emoji(f"{title} {sc_txt}", "hook_question", str(sc.get("emotion") or "neutral"))
+        hero_emoji_gif = ensure_noto_emoji_gif(hero_emoji, fallback_cp="1f525")
+        content_sfx = resolve_content_sfx_key(f"{title} {sc_txt}", mode, fallback="boom")
+
+        top_pill_lbl = (
+            "সবসময় হ্যাঁ" if (idx == 0 and language == "bn")
+            else ("নতুন প্রম্পট" if (mode == "prompt_input_demo" and language == "bn")
+            else ("মূল পার্থক্য" if (mode == "flow_transform" and language == "bn")
+            else ("গুরুত্বপূর্ণ প্রশ্ন" if (mode == "question_stack" and language == "bn")
+            else ("বাস্তব হিসাব" if (mode == "dual_meter_bars" and language == "bn")
+            else ("সেভ করে রাখুন" if (mode == "save_follow_cta" and language == "bn")
+            else ("পয়েন্ট " + chapter_num if language == "bn" else f"STEP {chapter_num}"))))))
+        )
+
+        # Flow transform & meter labels
+        flow_from = pills[0] if pills else ("সাধারণ" if language == "bn" else "Before")
+        flow_to = pills[1] if len(pills) > 1 else (headline if headline != flow_from else ("কাজের ✓" if language == "bn" else "Smart ✓"))
+        meter_top_lbl = pills[0][:28] if pills else ("আগের অবস্থা" if language == "bn" else "Input")
+        meter_bot_lbl = pills[1][:28] if len(pills) > 1 else ("আসল প্রভাব" if language == "bn" else "Result")
+
+        progress_pct = 0 if idx == 0 else (100 if idx == n - 1 else int(round((idx / max(1, n - 1)) * 100)))
+        prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
+
+        stage_payload: dict[str, Any] = {
+            "stage_mode": mode,
+            "visual_pack": "breaking_incident",
+            "top_pill": top_pill_lbl,
+            "chapter_num": chapter_num,
+            "secret_chip": secret_chip,
+            "stage_title": headline or _clean_stage_text(narr, 44, language),
+            "stage_subtext": subtext,
+            "window_title": ("AI চ্যাট" if idx == 0 and language == "bn" else ("AI উত্তর" if language == "bn" else "AI Output")),
+            "prompt_example": pills[0] if pills else headline,
+            "reply_preview": pills[1] if len(pills) > 1 else (subtext or headline),
+            "flow_from": flow_from,
+            "flow_to": flow_to,
+            "questions": pills[:3],
+            "meter_top_label": meter_top_lbl,
+            "meter_bot_label": meter_bot_lbl,
+            "meter_top_pct": 94,
+            "meter_bot_pct": 58 if (idx % 2 == 0) else 86,
+            "hero_emoji": hero_emoji,
+            "alt_emoji": alt_emoji,
+            "hero_emoji_gif": hero_emoji_gif,
+            "vfx_preset": "confetti_burst" if idx == n - 1 else vfx_pool[idx % len(vfx_pool)],
+            "transition_fx": "zoomin" if idx == 0 else transition_pool[idx % len(transition_pool)],
+            "punch_zoom": idx in {0, n - 1} or mode in {"chapter_title", "flow_transform"},
+            "content_sfx": content_sfx,
+            "progress_pct": progress_pct,
+            "prev_progress_pct": prev_pct,
+            "cta_save": "সেভ করে রাখুন" if language == "bn" else "Save This",
+            "cta_follow": "+ ফলো করুন" if language == "bn" else "+ Follow",
+            "scene_index": order_no,
+            "total_scenes": n,
+        }
+        stage_payload["sub_cues"] = build_deep_dive_cue_timeline(
+            scene_dur=float(sc.get("duration_sec") or 9.0),
+            stage_payload=stage_payload,
+            word_events=None,
+        )
+        out[order_no] = stage_payload
+    return out
+
+
+def build_deep_dive_cue_timeline(
+    scene_dur: float,
+    stage_payload: dict[str, Any],
+    word_events: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Build crisp reveal & SFX cues synced to spoken beats for deep_dive_long scenes."""
+    dur = max(2.5, float(scene_dur))
+    mode = str(stage_payload.get("stage_mode") or "hook_chat_intro")
+    c_sfx = str(stage_payload.get("content_sfx") or "pop")
+    trigger_times: list[float] = [0.0]
+    if word_events and len(word_events) >= 6:
+        total_w = len(word_events)
+        for frac in (0.22, 0.48, 0.72, 0.88):
+            idx = min(total_w - 1, max(1, int(round(frac * (total_w - 1)))))
+            t_val = float(word_events[idx].get("start", frac * dur))
+            if t_val - trigger_times[-1] >= 0.8 and t_val < dur - 0.35:
+                trigger_times.append(round(t_val, 3))
+    else:
+        step = max(1.0, min(2.0, dur / 4.2))
+        cur = step
+        while cur < dur - 0.45 and len(trigger_times) < 5:
+            trigger_times.append(round(cur, 3))
+            cur += step
+
+    cues: list[dict[str, Any]] = []
+    n_t = len(trigger_times)
+    for i, t_sec in enumerate(trigger_times):
+        if i == 0:
+            sfx_k = "boom" if mode in {"chapter_title", "hook_chat_intro"} else ""
+        elif i == 1:
+            sfx_k = "typing" if mode == "prompt_input_demo" else c_sfx
+        elif i == n_t - 1:
+            sfx_k = "sparkle" if mode == "save_follow_cta" else "ding"
+        else:
+            sfx_k = "ping" if mode == "question_stack" else "click"
+        cues.append(
+            {
+                "t": round(t_sec, 3),
+                "step": i + 1,
+                "pct": int(round(
+                    int(stage_payload.get("prev_progress_pct", 0))
+                    + (int(stage_payload.get("progress_pct", 100)) - int(stage_payload.get("prev_progress_pct", 0)))
+                    * ((i + 1) / max(1, n_t))
+                )),
+                "camera_scale": round(1.0 + (0.032 if i % 2 == 1 else 0.052 if i == n_t - 1 else 0.0), 3),
+                "sfx": sfx_k,
+            }
+        )
+    return cues
+
+
+
 

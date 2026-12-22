@@ -105,7 +105,9 @@ class Settings(BaseSettings):
     banglabox_exaggeration: str = "0.62"
     sarvam_api_key: str = ""
     sarvam_speaker: str = "shubh"
-    default_visual_style: Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"] = "explainer_clone"
+    default_visual_style: Literal["explainer_clone", "blueprint_workbench", "deep_dive_long", "cinematic_cards"] = "explainer_clone"
+    auto_long_daily_target: str = "1"
+    auto_long_interval_hours: str = "12"
     auto_cleanup_after_publish: bool = True
     max_reel_seconds: int = 78
     phash_max_distance: int = 6

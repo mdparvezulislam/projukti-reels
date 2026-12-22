@@ -530,7 +530,11 @@ def _enforce_safety_constraints(
                 scene.use_broll = False
         total_dur += scene.duration_sec
 
-    max_reel_sec = max(15, get_runtime_int("MAX_REEL_SECONDS", settings.max_reel_seconds))
+    max_reel_sec = (
+        165
+        if len(script.scenes) >= 10
+        else max(15, get_runtime_int("MAX_REEL_SECONDS", settings.max_reel_seconds))
+    )
     if total_dur > max_reel_sec:
         ratio = max_reel_sec / total_dur
         for scene in script.scenes:
@@ -742,7 +746,20 @@ def generate_script_for_topic(
     allow_code_tpl = arc_key == "ai_dev_release" or genre == "tutorial"
 
     if lang == "bn":
-        if resolved_style == "blueprint_workbench":
+        if resolved_style == "deep_dive_long":
+            lang_instruction = (
+                "Write narration_text in warm, helpful, high-retention Bangladeshi Bangla storytelling style "
+                "(EXACTLY like a 1.4M-view practical tutorial Reel: relatable 'তুমি কি জানো...?', crisp short sentences, ZERO robotic fillers, "
+                "real-life Bangladesh everyday examples like YouTube channel, office leave email, homemade cake business, chocolate price inflation, daily mobile habit!). "
+                "Structure across 10-12 connected scenes (~95-145 seconds total): "
+                "Scene 1: provocative question hook + promise of 5 practical numbered secrets/steps. "
+                "Scenes 2-9: Cover 4-5 numbered tips clearly — for each tip give (a) bold number & name ('এক, ট্রুথ মোড', 'দুই, ...'), "
+                "(b) relatable everyday scenario ('ধরো তুমি...'), (c) exact bad/normal approach vs smart secret prompt/method, and (d) concrete real payoff or questions caught! "
+                "Final tip: emotional biggest-impact takeaway. Final Scene: crisp Save + Follow CTA. "
+                "Keep on_screen_headline super short & punchy (2-5 Bangla words like '১. ট্রুথ মোড', 'সাধারণ উত্তর বনাম আসল') and on_screen_subtext with the exact short example/prompt/comparison separated by ', '. "
+                f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
+            )
+        elif resolved_style == "blueprint_workbench":
             lang_instruction = (
                 "Write narration_text in fast-paced, energetic Bangladeshi tech-maker Banglish (Zero Studio style): "
                 "casual Dhaka Bengali paired naturally with exact English tech specs/components (e.g., ESP32, API, GPU, Latency, MOSFET, 120Hz, 40 mA). "
@@ -769,14 +786,17 @@ def generate_script_for_topic(
 
     raw_text_full = str(topic.get("raw_text") or "")
     raw_len = len(raw_text_full.split())
-    target_scenes = scene_count or (7 if raw_len < 120 else 8)
+    is_long_mode = resolved_style == "deep_dive_long"
+    target_scenes = scene_count or (10 if is_long_mode else (7 if raw_len < 120 else 8))
+    length_label = "95-145 second" if is_long_mode else "45-72 second"
+    words_label = "~260-360 crisp spoken words" if is_long_mode else "~130-185 brisk spoken words"
     tpl_choices = (
         "hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card"
-        if allow_code_tpl
+        if (allow_code_tpl or is_long_mode)
         else "hook_title_card, news_headline_card, metric_counter_card, comparison_split_card, cta_outro_card (avoid code_diff_card unless code/CLI is genuinely shown)"
     )
     prompt = (
-        f"Create a deeply meaningful, tightly connected 45-72 second ({target_scenes}-scene) vertical Reel covering the complete core news & practical takeaway.\n"
+        f"Create a deeply meaningful, tightly connected {length_label} ({target_scenes}-scene) vertical Reel covering the complete core news & practical takeaway.\n"
         f"Genre: {genre} | Topic Narrative Arc: {arc_key}\n"
         f"{arc_guide}\n"
         f"Source: {topic['source']}\n"
@@ -787,7 +807,7 @@ def generate_script_for_topic(
         f"Rules:\n"
         f"0. SINGLE FOCAL ATTRACTION & DIRECT HOOK: Identify ONE standout attraction/breakthrough of the main topic and build EVERY scene tightly around it (no scattered side-topics). Scene 1 MUST hit the main topic + its #1 attraction directly in the very first sentence — ZERO slow warm-up.\n"
         f"1. {lang_instruction}\n"
-        f"2. TARGET LENGTH & DEPTH: ~130-185 brisk spoken words total across {target_scenes} scenes (45-72s spoken audio; helpful, easy to follow, zero fluff or random filler clauses).\n"
+        f"2. TARGET LENGTH & DEPTH: {words_label} total across {target_scenes} scenes ({length_label} spoken audio; helpful, easy to follow, zero fluff or random filler clauses).\n"
         f"3. TEMPLATE MATCHING: Choose `template_type` from {tpl_choices} organically per scene so layouts serve THIS topic (Scene 1=`hook_title_card`, Final Scene=`cta_outro_card` with a topic-specific viewer comment question).\n"
         f"4. VISUAL COHESION: Set `use_broll=true` on 4-6 scenes with specific 2-4 word concrete English visual/object photo subjects matching what the speaker says right then (zero text/logos/code screenshots).\n"
         f"5. Vary `emotion` naturally (`excited`, `warm`, `neutral`, `suspense`) — reserve `sad` strictly for genuinely tragic human moments."
@@ -840,7 +860,7 @@ def _coerce_llm_script_dict(raw: dict[str, Any], language: Literal["bn", "en"]) 
     valid_motion = {"zoom_in_fast", "zoom_in_slow", "pan_up", "slide_left", "pulse_glow", "static_clean"}
     valid_emo = {"neutral", "excited", "warm", "sad", "angry", "loud", "suspense"}
     norm_scenes: list[dict[str, Any]] = []
-    for idx, sc in enumerate(scenes_in[:10], start=1):
+    for idx, sc in enumerate(scenes_in[:14], start=1):
         if not isinstance(sc, dict):
             continue
         nar = str(sc.get("narration_text") or sc.get("narration") or "").strip()
