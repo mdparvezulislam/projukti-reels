@@ -42,31 +42,11 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         google_feeds=(
             (
                 "gnews_ai",
-                "https://news.google.com/rss/search?q=AI+Gemini+OpenAI+ChatGPT+Claude+when:3d&hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=AI+Gemini+OpenAI+ChatGPT+Claude+when:1d&hl=en-US&gl=US&ceid=US:en",
             ),
             (
                 "gnews_bn_tech",
-                "https://news.google.com/rss/search?q=AI+tech+smartphone+when:3d&hl=bn&gl=BD&ceid=BD:bn",
-            ),
-        ),
-    ),
-    CategorySpec(
-        key="gadgets_mobile",
-        label="Smartphones & Gadgets",
-        label_bn="স্মার্টফোন, গ্যাজেট ও রিভিউ",
-        description="iPhone, Galaxy, Pixel, OnePlus, laptops, chips, battery specs, and camera leaks.",
-        recommended_style="explainer_clone",
-        keywords=(
-            "iphone", "ipad", "macbook", "apple", "samsung", "galaxy", "pixel",
-            "oneplus", "xiaomi", "realme", "vivo", "oppo", "nothing", "phone",
-            "smartphone", "tablet", "watch", "earbuds", "camera", "battery",
-            "mah", "oled", "amoled", "snapdragon", "dimensity", "gadget", "laptop",
-            "review", "unboxing", "flagship", "ultra",
-        ),
-        google_feeds=(
-            (
-                "gnews_tech_us",
-                "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=AI+technology+cybersecurity+science+when:1d&hl=bn&gl=BD&ceid=BD:bn",
             ),
         ),
     ),
@@ -162,8 +142,6 @@ def classify_topic_category(
     hay = f"{title} {raw_text[:1200]}".lower()
 
     # Source priors when unambiguous
-    if src in {"gsmarena", "9to5mac", "androidauthority"}:
-        return "gadgets_mobile"
     if src == "gnews_security":
         return "cyber_security"
     if src == "gnews_sci_us":
@@ -185,10 +163,8 @@ def classify_topic_category(
         scores["coding_diy"] += 3
     elif src in {"gtrends_bd", "gtrends_us"}:
         scores["global_viral"] += 3
-    elif src in {"gnews_ai", "hackernews"}:
+    elif src in {"gnews_ai", "hackernews", "gnews_bn_tech"}:
         scores["ai_tech"] += 2
-    elif src in {"gnews_tech_us", "gnews_bn_tech"}:
-        scores["gadgets_mobile"] += 2
 
     best_key = max(TOPIC_CATEGORY_KEYS, key=lambda k: scores[k])
     if scores[best_key] > 0:

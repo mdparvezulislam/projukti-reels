@@ -680,23 +680,48 @@ def generate_script_for_topic(
     if topic_id is not None:
         topic = sqlite_store.query_one("SELECT * FROM topics WHERE id = ?", (topic_id,))
     else:
+        from datetime import UTC, datetime, timedelta
+
+        fresh_cutoff = (datetime.now(UTC) - timedelta(hours=36)).isoformat()
         topic = None
         if active_cat != "all":
             topic = sqlite_store.query_one(
                 """
                 SELECT * FROM topics
-                WHERE status IN ('ranked', 'new') AND category = ?
-                ORDER BY (viral_score - copyright_risk) DESC, id DESC
+                WHERE status IN ('ranked', 'new') AND category = ? AND category != 'gadgets_mobile'
+                  AND created_at >= ?
+                ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC
                 LIMIT 1
                 """,
-                (active_cat,),
+                (active_cat, fresh_cutoff),
+            )
+            if topic is None:
+                topic = sqlite_store.query_one(
+                    """
+                    SELECT * FROM topics
+                    WHERE status IN ('ranked', 'new') AND category = ? AND category != 'gadgets_mobile'
+                    ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC
+                    LIMIT 1
+                    """,
+                    (active_cat,),
+                )
+        if topic is None:
+            topic = sqlite_store.query_one(
+                """
+                SELECT * FROM topics
+                WHERE status IN ('ranked', 'new') AND category != 'gadgets_mobile'
+                  AND created_at >= ?
+                ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC
+                LIMIT 1
+                """,
+                (fresh_cutoff,),
             )
         if topic is None:
             topic = sqlite_store.query_one(
                 """
                 SELECT * FROM topics
-                WHERE status IN ('ranked', 'new')
-                ORDER BY (viral_score - copyright_risk) DESC, id DESC
+                WHERE status IN ('ranked', 'new') AND category != 'gadgets_mobile'
+                ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC
                 LIMIT 1
                 """
             )

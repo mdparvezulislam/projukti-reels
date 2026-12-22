@@ -1119,9 +1119,10 @@ def test_viral_gadget_ranker_enrichment_and_40_80s_pipeline(
     from agent.ranker import _heuristic_score
     from agent.scraper import DEFAULT_RSS_FEEDS, enrich_topic_with_article
 
-    assert len(DEFAULT_RSS_FEEDS) >= 8
+    assert len(DEFAULT_RSS_FEEDS) >= 4
+    assert all(src not in {"gsmarena", "9to5mac", "androidauthority"} for src, _ in DEFAULT_RSS_FEEDS)
     feed_names = {name for name, _ in DEFAULT_RSS_FEEDS}
-    assert {"gsmarena", "9to5mac", "androidauthority", "theverge", "techcrunch"} <= feed_names
+    assert {"theverge", "techcrunch", "arstechnica", "hackernews"} <= feed_names
 
     gadget_score, _, _ = _heuristic_score(
         {
@@ -1457,6 +1458,8 @@ def test_youtube_oauth_auto_discovery_and_scope_relaxation(tmp_path, monkeypatch
 
 
 def test_trends_categories_and_auto_sync(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
     from fastapi.testclient import TestClient
 
     from agent import script_gen
@@ -1468,40 +1471,44 @@ def test_trends_categories_and_auto_sync(tmp_path, monkeypatch):
     monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "test_trends.db")
     sqlite_store.init_schema()
 
-    assert classify_topic_category("Samsung Galaxy S26 camera specs review", source="gsmarena") == "gadgets_mobile"
     assert classify_topic_category("Critical Chrome Zero-Day Security Breach Alert", source="gnews_security") == "cyber_security"
     assert classify_topic_category("ESP32 MOSFET Drone Controller with Python SDK", source="github_trending") == "coding_diy"
     assert classify_topic_category("NASA SpaceX Mars Rocket Quantum Discovery", source="gnews_sci_us") == "science_space"
+    assert classify_topic_category("OpenAI Gemini 4 Agent Release", source="gnews_ai") == "ai_tech"
 
+    fresh_ts = datetime.now(UTC).isoformat()
     sqlite_store.execute(
         """
         INSERT INTO topics (source, title, url, raw_text, category, viral_score, copyright_risk, recommended_angle, status, created_at)
         VALUES
-          ('gsmarena', 'Galaxy Ultra Battery Upgrade', 'https://ex.com/g1', '6000mAh silicon battery upgrade', 'gadgets_mobile', 88.0, 5.0, 'Check battery', 'ranked', '2026-01-01'),
-          ('gnews_ai', 'Gemini 4 Flash Agent Launch', 'https://ex.com/a1', 'Fast AI coding agent release', 'ai_tech', 94.0, 5.0, 'Try AI agent', 'ranked', '2026-01-01')
-        """
+          ('github_trending', 'ESP32 AI Drone Firmware', 'https://ex.com/d1', 'Open source ESP32 drone controller', 'coding_diy', 88.0, 5.0, 'Build DIY drone', 'ranked', ?),
+          ('gnews_ai', 'Gemini 4 Flash Agent Launch', 'https://ex.com/a1', 'Fast AI coding agent release', 'ai_tech', 94.0, 5.0, 'Try AI agent', 'ranked', ?),
+          ('gsmarena', 'Old Mobile Phone Review', 'https://ex.com/m1', 'Smartphone camera battery review', 'gadgets_mobile', 99.0, 2.0, 'Skip me', 'ranked', '2025-01-01')
+        """,
+        (fresh_ts, fresh_ts),
     )
 
     client = TestClient(app)
-    r_cat = client.post("/api/trends/category", json={"category": "gadgets_mobile"})
+    r_cat = client.post("/api/trends/category", json={"category": "coding_diy"})
     assert r_cat.status_code == 200
-    assert r_cat.json()["active_category"] == "gadgets_mobile"
+    assert r_cat.json()["active_category"] == "coding_diy"
 
-    r_sum = client.get("/api/trends/summary?category=gadgets_mobile")
+    r_sum = client.get("/api/trends/summary?category=coding_diy")
     assert r_sum.status_code == 200
     sum_data = r_sum.json()
-    assert sum_data["active_category"] == "gadgets_mobile"
+    assert sum_data["active_category"] == "coding_diy"
     assert len(sum_data["topics"]) == 1
-    assert sum_data["topics"][0]["title"] == "Galaxy Ultra Battery Upgrade"
+    assert sum_data["topics"][0]["title"] == "ESP32 AI Drone Firmware"
+    assert all(c["key"] != "gadgets_mobile" for c in sum_data["categories"])
 
-    # Auto topic selection prioritizes chosen category over higher raw global score in other categories
+    # Auto topic selection prioritizes chosen category over higher raw global score in other categories & skips removed mobile category
     monkeypatch.setattr(script_gen.ai_router, "has_gemini", lambda: False)
     monkeypatch.setattr(script_gen.ai_router, "ollama_generate_json", lambda *a, **kw: None)
     monkeypatch.setattr(script_gen, "enrich_topic_with_article", lambda tid, **kw: sqlite_store.query_one("SELECT * FROM topics WHERE id = ?", (tid,)))
     gen_res = script_gen.generate_script_for_topic(topic_id=None, language="bn", genre="tech")
     chosen_topic = sqlite_store.query_one("SELECT title, category FROM topics WHERE id = ?", (gen_res["topic_id"],))
     assert chosen_topic is not None
-    assert chosen_topic["category"] == "gadgets_mobile"
+    assert chosen_topic["category"] == "coding_diy"
 
     # Startup / periodic trend sync enqueues once when TRENDS_LAST_SYNC_AT is missing & DELETE closes job cleanly
     w = PipelineWorker()

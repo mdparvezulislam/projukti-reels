@@ -105,7 +105,7 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
         "DEFAULT_CONTENT_CATEGORY",
         "Auto-Reel Priority Category",
         "ai",
-        options=("all", "ai_tech", "gadgets_mobile", "science_space", "cyber_security", "coding_diy", "global_viral"),
+        options=("all", "ai_tech", "science_space", "cyber_security", "coding_diy", "global_viral"),
     ),
     SettingFieldSpec("TRENDS_AUTO_REFRESH_HOURS", "Google Trends Auto-Refresh Interval (Hours)", "ai", placeholder="3"),
     SettingFieldSpec("DEFAULT_VOICE_BN", "Bangla Edge-TTS Fallback Voice", "voice", placeholder="bn-BD-PradeepNeural"),

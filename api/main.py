@@ -256,26 +256,51 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/api/topics")
-def list_topics(limit: int = 50, category: str | None = None, search: str = "") -> list[dict[str, Any]]:
-    sql = "SELECT * FROM topics WHERE 1=1"
+def list_topics(
+    limit: int = 50,
+    category: str | None = None,
+    search: str = "",
+    max_age_hours: int = 36,
+) -> list[dict[str, Any]]:
+    from datetime import UTC, datetime, timedelta
+
+    cutoff_iso = (datetime.now(UTC) - timedelta(hours=max(1, int(max_age_hours)))).isoformat()
+    base_where = "WHERE status != 'archived' AND category != 'gadgets_mobile'"
     params: list[Any] = []
     cat = normalize_category_key(category)
     if category and cat != "all":
-        sql += " AND category = ?"
+        base_where += " AND category = ?"
         params.append(cat)
     q = search.strip()
     if q:
-        sql += " AND (LOWER(title) LIKE ? OR LOWER(raw_text) LIKE ?)"
+        base_where += " AND (LOWER(title) LIKE ? OR LOWER(raw_text) LIKE ?)"
         like = f"%{q.lower()}%"
         params.extend([like, like])
-    sql += " ORDER BY (viral_score - copyright_risk) DESC, id DESC LIMIT ?"
-    params.append(limit)
-    return sqlite_store.query_all(sql, tuple(params))
+
+    # Strictly prefer fresh updated trends (last max_age_hours); fall back only when 0 fresh items exist
+    fresh_rows = sqlite_store.query_all(
+        f"SELECT * FROM topics {base_where} AND created_at >= ? ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC LIMIT ?",
+        (*params, cutoff_iso, limit),
+    )
+    if fresh_rows:
+        return fresh_rows
+    return sqlite_store.query_all(
+        f"SELECT * FROM topics {base_where} ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC LIMIT ?",
+        (*params, limit),
+    )
 
 
 @app.get("/api/trends/summary")
-def get_trends_summary(category: str | None = None, search: str = "", limit: int = 60) -> dict[str, Any]:
-    """Return content categories, Google hot phrases, sync timestamps, and ranked viral stories."""
+def get_trends_summary(
+    category: str | None = None,
+    search: str = "",
+    limit: int = 60,
+    max_age_hours: int = 36,
+) -> dict[str, Any]:
+    """Return content categories, Google hot phrases, sync timestamps, and fresh ranked viral stories."""
+    from datetime import UTC, datetime, timedelta
+
+    cutoff_iso = (datetime.now(UTC) - timedelta(hours=max(1, int(max_age_hours)))).isoformat()
     active_cat = normalize_category_key(
         get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
     )
@@ -286,8 +311,10 @@ def get_trends_summary(category: str | None = None, search: str = "", limit: int
                COUNT(*) AS total_count,
                SUM(CASE WHEN status IN ('ranked', 'new') THEN 1 ELSE 0 END) AS ready_count
         FROM topics
+        WHERE status != 'archived' AND category != 'gadgets_mobile' AND created_at >= ?
         GROUP BY category
-        """
+        """,
+        (cutoff_iso,),
     )
     counts_map: dict[str, dict[str, int]] = {
         str(r["category"]): {"total": int(r["total_count"]), "ready": int(r["ready_count"] or 0)}
@@ -305,12 +332,13 @@ def get_trends_summary(category: str | None = None, search: str = "", limit: int
             cinfo = counts_map.get(k, {"total": 0, "ready": 0})
             categories_out.append({**item, "total_count": cinfo["total"], "ready_count": cinfo["ready"]})
 
-    topics_list = list_topics(limit=limit, category=filter_cat, search=search)
+    topics_list = list_topics(limit=limit, category=filter_cat, search=search, max_age_hours=max_age_hours)
     hot_keywords = analytics_db.top_hook_candidates(limit=16)
     return {
         "categories": categories_out,
         "active_category": active_cat,
         "filter_category": filter_cat,
+        "max_age_hours": max_age_hours,
         "last_sync_at": sqlite_store.get_setting("TRENDS_LAST_SYNC_AT", ""),
         "auto_refresh_hours": get_runtime_setting(
             "TRENDS_AUTO_REFRESH_HOURS", settings.trends_auto_refresh_hours
@@ -619,9 +647,9 @@ def api_ai_rewrite_scene(
 
 @app.get("/api/renders")
 def list_renders(limit: int = 40) -> list[dict[str, Any]]:
-    return sqlite_store.query_all(
+    rows = sqlite_store.query_all(
         """
-        SELECT r.*, s.title AS script_title, s.language AS language
+        SELECT r.*, s.title AS script_title, s.language AS language, s.visual_style AS visual_style
         FROM renders r
         JOIN scripts s ON r.script_id = s.id
         ORDER BY r.id DESC
@@ -629,6 +657,29 @@ def list_renders(limit: int = 40) -> list[dict[str, Any]]:
         """,
         (limit,),
     )
+    if not rows:
+        return rows
+    r_ids = [int(r["id"]) for r in rows]
+    placeholders = ",".join("?" for _ in r_ids)
+    pub_rows = sqlite_store.query_all(
+        f"""
+        SELECT render_id, platform, mode, status, url, plays_count, likes_count, comments_count, shares_count
+        FROM publications
+        WHERE render_id IN ({placeholders})
+        ORDER BY id DESC
+        """,
+        tuple(r_ids),
+    )
+    pubs_by_render: dict[int, list[dict[str, Any]]] = {}
+    for p in pub_rows:
+        pubs_by_render.setdefault(int(p["render_id"]), []).append(p)
+    for r in rows:
+        mp4_p = str(r.get("final_mp4") or "").strip()
+        th_p = str(r.get("thumbnail_path") or "").strip()
+        r["has_local_video"] = bool(mp4_p and Path(mp4_p).exists())
+        r["has_thumbnail"] = bool(th_p and Path(th_p).exists())
+        r["publications"] = pubs_by_render.get(int(r["id"]), [])
+    return rows
 
 
 @app.post("/api/renders/start/{script_id}")

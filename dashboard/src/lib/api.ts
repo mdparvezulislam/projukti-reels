@@ -92,11 +92,24 @@ export interface ScriptItem {
   renders?: RenderItem[];
 }
 
+export interface RenderPublicationSummary {
+  render_id: number;
+  platform: string;
+  mode: string;
+  status: string;
+  url: string;
+  plays_count?: number;
+  likes_count?: number;
+  comments_count?: number;
+  shares_count?: number;
+}
+
 export interface RenderItem {
   id: number;
   script_id: number;
   script_title?: string;
   language?: string;
+  visual_style?: string;
   final_mp4: string;
   thumbnail_path: string;
   captions_ass_path: string;
@@ -109,6 +122,9 @@ export interface RenderItem {
   phash_signature: string;
   status: string;
   created_at: string;
+  has_local_video?: boolean;
+  has_thumbnail?: boolean;
+  publications?: RenderPublicationSummary[];
 }
 
 export interface PublicationItem {

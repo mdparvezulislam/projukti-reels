@@ -34,7 +34,6 @@ VoiceRealismTier = Literal[
 ContentCategory = Literal[
     "all",
     "ai_tech",
-    "gadgets_mobile",
     "science_space",
     "cyber_security",
     "coding_diy",
@@ -43,7 +42,6 @@ ContentCategory = Literal[
 
 TopicCategory = Literal[
     "ai_tech",
-    "gadgets_mobile",
     "science_space",
     "cyber_security",
     "coding_diy",

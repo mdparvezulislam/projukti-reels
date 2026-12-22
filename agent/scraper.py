@@ -22,15 +22,24 @@ from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
 
 DEFAULT_RSS_FEEDS: list[tuple[str, str]] = [
-    ("gsmarena", "https://www.gsmarena.com/rss-news-reviews.php3"),
-    ("9to5mac", "https://9to5mac.com/feed/"),
-    ("androidauthority", "https://www.androidauthority.com/feed/"),
     ("theverge", "https://www.theverge.com/rss/index.xml"),
     ("techcrunch", "https://techcrunch.com/feed/"),
     ("arstechnica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
-    ("engadget", "https://www.engadget.com/rss.xml"),
     ("hackernews", "https://hnrss.org/frontpage?count=20"),
 ]
+
+_MOBILE_REVIEW_PAT = re.compile(
+    r"\b(phone review|smartphone review|mobile review|unboxing|camera test|battery drain|hands[- ]on|"
+    r"galaxy s\d+|redmi\s+\w+|realme\s+\w+|poco\s+\w+|oneplus\s+\d+|vivo\s+\w+|oppo\s+\w+|xiaomi\s+\d+|"
+    r"best phones|budget phone|flagship killer)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_mobile_review_topic(title: str, raw_text: str = "") -> bool:
+    """Reject phone/mobile review articles so Trending stays focused on AI, Science, Security, DIY & Global Buzz."""
+    hay = f"{title} {raw_text[:280]}"
+    return bool(_MOBILE_REVIEW_PAT.search(hay))
 
 
 def _get_rss_feeds() -> list[tuple[str, str]]:
@@ -226,7 +235,7 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
                 if len(encoded_val) > len(raw_summary):
                     raw_summary = encoded_val
             summary = _strip_html(raw_summary)
-            if not title or not link:
+            if not title or not link or _is_mobile_review_topic(title, summary):
                 continue
 
             exists = sqlite_store.query_one("SELECT id FROM topics WHERE url = ?", (link,))
@@ -394,7 +403,7 @@ def scrape_google_trends(geos: tuple[str, ...] = ("BD", "US"), limit_per_geo: in
                 snippet = _strip_html(str(entry.get("ht_news_item_snippet") or entry.get("summary") or ""))
 
                 display_title = f"{trend_kw}: {news_title}" if news_title and trend_kw.lower() not in news_title.lower() else (news_title or trend_kw)
-                if not display_title or not news_url:
+                if not display_title or not news_url or _is_mobile_review_topic(display_title, snippet):
                     continue
 
                 raw_parts = [p for p in (f"Google Trends ({traffic})" if traffic else "", snippet, news_title) if p]
@@ -443,6 +452,19 @@ def run_all_scrapers(
         yt_res = scrape_youtube_subtitles()
     else:
         yt_res = {"subtitles_saved": 0}
+    # Auto-archive stale unscripted topics (>36h old) & any removed mobile review category rows
+    from datetime import UTC, datetime, timedelta
+
+    stale_cutoff = (datetime.now(UTC) - timedelta(hours=36)).isoformat()
+    sqlite_store.execute(
+        """
+        UPDATE topics
+        SET status = 'archived'
+        WHERE status IN ('new', 'ranked')
+          AND (category = 'gadgets_mobile' OR created_at < ?)
+        """,
+        (stale_cutoff,),
+    )
     sqlite_store.set_setting("TRENDS_LAST_SYNC_AT", utcnow_iso(), is_secret=False)
     return {
         "gtrends_inserted": gt_res.get("gtrends_inserted", 0),
