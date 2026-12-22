@@ -892,7 +892,8 @@ def direct_explainer_clone_scenes(
         except Exception:
             plan_obj = None
 
-    if plan_obj is None:
+    # Only fall back to local Ollama when Gemini key is absent (prevents 8GB M1 RAM swap stalls during visual rendering)
+    if plan_obj is None and not ai_router.has_gemini():
         raw_ollama = ai_router.ollama_generate_json(
             'Return JSON {"topic_badge":str,"character_style":"tech_creator","milestones":[{"step_no":1,"label":str}],"scenes":[{"order_no":1,"theme":"cobalt_cyan","stage_mode":"hook_question","emblem":"spark_ai","progress_pct":0,"completed_steps":0,"active_step":1,"stage_title":str,"pills":[str],"compare_left":"","compare_right":""}]}. '
             + prompt
@@ -985,6 +986,7 @@ def direct_explainer_clone_scenes(
     n = len(scenes)
     out: dict[int, dict[str, Any]] = {}
     prev_mode = ""
+    used_modes: set[str] = set()
     prev_theme = ""
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
@@ -1045,20 +1047,43 @@ def direct_explainer_clone_scenes(
         elif idx == n - 1:
             mode = ai_s.stage_mode if (ai_s and ai_s.stage_mode in {"follow_cta", "shield_summary"}) else "follow_cta"
         else:
+            all_variety_pool: list[StageArchetype] = list(
+                dict.fromkeys([
+                    *archetype_cycle,
+                    "spec_bento",
+                    "story_timeline",
+                    "emblem_reveal",
+                    "step_checklist",
+                    "numbered_circles",
+                    "character_compare",
+                    "shield_summary",
+                    "cinema_fullbleed",
+                ])
+            )
             cand = ai_s.stage_mode if (ai_s and ai_s.stage_mode) else tpl_to_stage.get(tpl_raw)
             if cand == "code_terminal" and not is_code_scene:
                 cand = "spec_bento" if visual_pack == "keynote_editorial" else "story_timeline"
             if cand == "metric_surge" and not metric_val:
-                cand = "spec_bento" if visual_pack == "keynote_editorial" else "cinema_fullbleed"
-            if cand and cand != prev_mode and cand not in {"hook_question", "follow_cta"}:
+                cand = "spec_bento" if visual_pack == "keynote_editorial" else "numbered_circles"
+            if cand and cand != prev_mode and cand not in used_modes and cand not in {"hook_question", "follow_cta"}:
                 mode = cand
             else:
-                alt_pool = [
-                    m for m in archetype_cycle
-                    if m != prev_mode and (m != "metric_surge" or metric_val) and (m != "code_terminal" or is_code_scene)
+                fresh_pool = [
+                    m for m in all_variety_pool
+                    if m not in used_modes
+                    and m != prev_mode
+                    and m not in {"hook_question", "follow_cta"}
+                    and (m != "metric_surge" or metric_val)
+                    and (m != "code_terminal" or is_code_scene)
                 ]
-                mode = alt_pool[(idx + 1) % len(alt_pool)] if alt_pool else "cinema_fullbleed"
+                if not fresh_pool:
+                    fresh_pool = [
+                        m for m in all_variety_pool
+                        if m != prev_mode and (m != "metric_surge" or metric_val) and (m != "code_terminal" or is_code_scene)
+                    ]
+                mode = fresh_pool[(idx + 1) % len(fresh_pool)] if fresh_pool else "emblem_reveal"
         prev_mode = mode
+        used_modes.add(mode)
 
         theme_cand = ai_s.theme if (ai_s and ai_s.theme in EXPLAINER_THEMES) else theme_cycle[idx % len(theme_cycle)]
         if theme_cand == prev_theme:
@@ -1174,14 +1199,22 @@ def direct_explainer_clone_scenes(
             for k in ("phone", "snapdragon", "chip", "battery", "display", "camera", "ram", "oled", "honor", "iphone", "galaxy", "pixel", "gadget")
         )
         terminal_title = "hardware_specs.log" if is_hw_topic else "system_trace.log"
-        resolved_mode = str(persisted.get("stage_mode") or mode)
+        persisted_mode = str(persisted.get("stage_mode") or "")
+        # Never keep a stale persisted mode that duplicates an earlier scene's layout
+        resolved_mode = mode if (not persisted_mode or persisted_mode in (used_modes - {mode})) else persisted_mode
+        if resolved_mode not in used_modes:
+            used_modes.add(resolved_mode)
         kicker_lbl = _localize_mode_kicker(resolved_mode, visual_pack, language)  # type: ignore[arg-type]
-        comp_l_lbl = "চ্যালেঞ্জ / আগে" if language == "bn" else "BEFORE / LIMIT"
-        comp_r_lbl = "সুবিধা / আপডেট" if language == "bn" else "NOW / ADVANTAGE"
+        comp_l_lbl = "সীমাবদ্ধতা" if language == "bn" else "LIMIT / BEFORE"
+        comp_r_lbl = "নতুন সম্ভাবনা" if language == "bn" else "NEW ADVANTAGE"
         if visual_pack == "keynote_editorial" and language == "bn":
             comp_l_lbl, comp_r_lbl = "মূল বিবেচ্য", "মূল শক্তি"
         elif visual_pack == "breaking_incident" and language == "bn":
             comp_l_lbl, comp_r_lbl = "সংকট", "সমাধান"
+        elif visual_pack == "dev_blueprint" and language == "bn":
+            comp_l_lbl, comp_r_lbl = "আগের পদ্ধতি", "নতুন টুল"
+        elif visual_pack == "science_magazine" and language == "bn":
+            comp_l_lbl, comp_r_lbl = "বাধা / চ্যালেঞ্জ", "বাস্তব প্রভাব"
 
         stage_payload = {
             "visual_pack": visual_pack,

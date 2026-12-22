@@ -1470,7 +1470,8 @@ def synthesize_script_audio(
         try:
             def _bb_progress(done_n: int, tot_n: int, lbl: str) -> None:
                 if progress_cb:
-                    progress_cb(min(total_scenes, completed_count + done_n), total_scenes, lbl)
+                    scaled = int(round((done_n / max(1, tot_n)) * len(batch_spec)))
+                    progress_cb(min(total_scenes, completed_count + scaled), total_scenes, lbl)
 
             try:
                 out_wavs = synthesize_banglabox_batch(

@@ -549,9 +549,9 @@ export default function TrendsPage() {
             className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Studio Default (Auto)</option>
-            <option value="banglabox_local">BanglaBox Local Clone (Human Desi $0 ~2.5m)</option>
-            <option value="gemini_studio_v2">Gemini Studio v2 (1-Call Batch ~6s / Auto Fallback)</option>
-            <option value="fast_edge">Fast Neural (Edge-TTS + SM7B Polish ~5s)</option>
+            <option value="banglabox_local">BanglaBox Local Clone (Best Human Desi $0)</option>
+            <option value="gemini_studio_v2">Gemini Studio v2 (Human Batch / BanglaBox Fallback)</option>
+            <option value="fast_edge">Fast Draft Only (Edge-TTS ~5s, Synthetic Voice)</option>
             <option value="fish_audio_s3">Fish Audio S3-Pro (Desi Clone)</option>
             <option value="cartesia_sonic">Cartesia Sonic (40ms Natural)</option>
             <option value="hybrid_elevenlabs_hook">Hybrid ElevenLabs Hook</option>

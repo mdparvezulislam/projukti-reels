@@ -37,6 +37,7 @@ class AIRouter:
         self._tts_cooldown_until: float = 0.0
         self._tts_model_cooldowns: dict[str, float] = {}
         self._tts31_cooldown_until: float = 0.0
+        self._image_cooldown_until: float = 0.0
 
     def is_tts_rate_limited(self) -> bool:
         now = time.monotonic()
@@ -130,7 +131,7 @@ class AIRouter:
         model = status["configured_model"]
         with heavy_stage_lock:
             try:
-                with httpx.Client(timeout=90.0) as client:
+                with httpx.Client(timeout=25.0) as client:
                     resp = client.post(
                         f"{base}/api/generate",
                         json={
@@ -160,12 +161,13 @@ class AIRouter:
         system_instruction: str | None = None,
     ) -> T:
         """Call Gemini Interactions API with strict Pydantic JSON schema + resilient 503/429 fallback."""
-        client = self._gemini_v1()
+        client = self._get_client(api_version="v1", timeout_ms=20_000, fast_fail=True)
         primary = model or get_model("script")
         candidates: list[str] = [primary]
         for fb in get_model_chain("script"):
             if fb and fb not in candidates:
                 candidates.append(fb)
+        candidates = candidates[:2]
 
         base_kwargs: dict[str, Any] = {
             "input": prompt,
@@ -182,7 +184,7 @@ class AIRouter:
         last_exc: Exception | None = None
         for model_name in candidates:
             kwargs = {**base_kwargs, "model": model_name}
-            for attempt in range(3):
+            for attempt in range(2):
                 try:
                     interaction = client.interactions.create(**kwargs)
                     raw_txt = (interaction.output_text or "").strip()
@@ -199,8 +201,8 @@ class AIRouter:
                     transient = any(
                         tok in msg for tok in ("503", "502", "500", "429", "unavailable", "high demand", "timeout")
                     )
-                    if transient and attempt < 2:
-                        time.sleep(0.8 * (attempt + 1))
+                    if transient and attempt < 1:
+                        time.sleep(0.5)
                         continue
                     if not any(tok in msg for tok in ("503", "502", "500", "429", "404", "unavailable", "high demand", "not found")):
                         raise
@@ -588,19 +590,48 @@ class AIRouter:
     def gemini_generate_image(
         self, prompt: str, out_path: Path, aspect_ratio: str = "9:16"
     ) -> Path:
-        """Generate vertical B-roll illustration via v1beta Nano Banana models."""
-        client = self._gemini_v1beta(timeout_ms=15_000)
-        interaction = client.interactions.create(
-            model=get_model("image"),
-            input=prompt,
-            response_modalities=["image"],
-            response_format={"type": "image", "aspect_ratio": aspect_ratio},
-            store=False,
-        )
-        if not interaction.output_image or not interaction.output_image.data:
+        """Generate vertical B-roll illustration via v1beta REST with strict timeout & cooldown."""
+        if time.monotonic() < self._image_cooldown_until:
+            raise RuntimeError("Gemini image generation cooldown active; using fast stock fallback.")
+        key = self.gemini_api_key().strip()
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+        try:
+            resp = httpx.post(
+                "https://generativelanguage.googleapis.com/v1beta/interactions",
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json={
+                    "model": get_model("image"),
+                    "input": prompt,
+                    "response_modalities": ["image"],
+                    "response_format": {"type": "image", "aspect_ratio": aspect_ratio},
+                    "store": False,
+                },
+                timeout=12.0,
+            )
+            if resp.status_code >= 400:
+                self._image_cooldown_until = time.monotonic() + 600.0
+                raise RuntimeError(f"Gemini image HTTP {resp.status_code}: {resp.text[:160]}")
+            payload = resp.json()
+        except Exception:
+            self._image_cooldown_until = time.monotonic() + 600.0
+            raise
+        img_b64 = ""
+        for step in reversed(payload.get("steps") or []):
+            if step.get("type") == "model_output":
+                for part in reversed(step.get("content") or []):
+                    if part.get("type") == "image" and part.get("data"):
+                        img_b64 = str(part["data"])
+                        break
+            if img_b64:
+                break
+        if not img_b64:
+            img_b64 = str((payload.get("output_image") or {}).get("data") or "")
+        if not img_b64:
+            self._image_cooldown_until = time.monotonic() + 300.0
             raise RuntimeError("Gemini image generation returned empty output.")
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_bytes(base64.b64decode(interaction.output_image.data))
+        out_path.write_bytes(base64.b64decode(img_b64))
         return out_path
 
     def _upload_and_wait(self, client: genai.Client, file_path: Path, mime_type: str | None = None) -> Any:

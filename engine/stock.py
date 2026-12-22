@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import random
 import re
+import threading
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,21 @@ FALLBACK_VIDEO_QUERIES = [
     "technology server room lights",
     "futuristic data visualization screen",
 ]
+
+
+_STOCK_URL_LOCK = threading.Lock()
+
+
+def _try_reserve_url(seen_urls: set[str], *keys: str) -> bool:
+    """Atomically check & reserve URL keys across parallel scene prefetch threads."""
+    with _STOCK_URL_LOCK:
+        for k in keys:
+            if k and k in seen_urls:
+                return False
+        for k in keys:
+            if k:
+                seen_urls.add(k)
+        return True
 
 
 def recent_used_asset_urls(limit: int = 150) -> set[str]:
@@ -44,6 +60,15 @@ def _fetch_wikimedia_video(
 
     search_q = _extract_stock_query(query)
     seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
+    is_moon_query = any(k in search_q.lower() for k in ("moon", "lunar", "eclipse"))
+    vid_bad_titles = (
+        "icon", "logo", "diagram", "chart", "flag", "jupiter", "saturn", "venus",
+        "lecture", "conference", "talk", "interview", "speech", "parliament",
+        "meeting", "panel", "campus", "university", "group", "tour", "visitor",
+        "cartoon", "anime", "meme", "slideshow",
+    )
+    if is_moon_query:
+        vid_bad_titles = (*vid_bad_titles, "mars", "mercury", "neptune", "uranus", "pluto")
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
     try:
         with httpx.Client(timeout=6.0, headers=headers, follow_redirects=True) as client:
@@ -54,7 +79,7 @@ def _fetch_wikimedia_video(
                     "generator": "search",
                     "gsrsearch": f"{search_q} filetype:video",
                     "gsrnamespace": 6,
-                    "gsrlimit": 6,
+                    "gsrlimit": 12,
                     "prop": "imageinfo",
                     "iiprop": "url|size|mime",
                     "format": "json",
@@ -64,15 +89,20 @@ def _fetch_wikimedia_video(
                 return None
             pages = (resp.json().get("query") or {}).get("pages") or {}
             for page in pages.values():
+                title_low = str(page.get("title") or "").lower()
+                if any(bad in title_low for bad in vid_bad_titles):
+                    continue
                 info = (page.get("imageinfo") or [{}])[0]
                 mime = str(info.get("mime") or "").lower()
                 dl_url = str(info.get("url") or "")
                 size_bytes = int(info.get("size") or 0)
-                if not dl_url.startswith("http") or dl_url in seen_urls:
+                if not dl_url.startswith("http"):
                     continue
                 if "video" not in mime and not dl_url.lower().endswith((".mp4", ".webm")):
                     continue
                 if size_bytes > 18_000_000:
+                    continue
+                if not _try_reserve_url(seen_urls, dl_url):
                     continue
                 raw_vid = out_dir / f"wiki_raw_{scene_id}.webm"
                 out_mp4 = out_dir / f"wiki_broll_{scene_id}.mp4"
@@ -91,7 +121,6 @@ def _fetch_wikimedia_video(
                 )
                 raw_vid.unlink(missing_ok=True)
                 if res.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 20_000:
-                    seen_urls.add(dl_url)
                     _record_asset(
                         scene_id=scene_id,
                         asset_type="video",
@@ -253,14 +282,20 @@ def _cinematic_studio_backdrop(
 def _extract_stock_query(prompt: str) -> str:
     """Distill concrete 2-3 photographic nouns from a scene prompt, avoiding abstract filler."""
     low = prompt.lower()
+    if any(k in low for k in ("supermoon", "full moon", "lunar", "eclipse", "moonlight", "moon", "চাঁদ", "পূর্ণিমা", "সুপারমুন")):
+        return "full moon night sky"
+    if any(k in low for k in ("starship", "falcon", "rocket launch", "spacex", "nasa launch", "rocket")):
+        return "rocket launch space"
+    if any(k in low for k in ("freebuff", "coding", "copilot", "cursor", "ide", "programming", "developer", "open source", "terminal", "cli", "api", "কোডিং")):
+        return "computer programming dark monitor"
     if any(k in low for k in ("honor", "magic", "iphone", "galaxy", "pixel", "smartphone", "flagship", "fingerprint", "oled", "display", "battery", "aluminum", "chassis", "weight", "ergonom", "brightness", "nits")):
         return "smartphone hardware studio"
     if any(k in low for k in ("uv", "ultraviolet", "chemical", "molecule", "pfas", "pfoa", "catalyst", "pollution", "water filter", "forever chemical", "biotech", "chemistry", "scientist", "researcher", "laboratory", "microscope", "dna")):
         return "chemistry laboratory microscope"
     if any(k in low for k in ("robot", "humanoid", "robotics", "drone", "actuator")):
         return "robotics engineering hardware"
-    if any(k in low for k in ("rocket", "nasa", "spacex", "mars", "orbit", "satellite", "telescope", "moon")):
-        return "space telescope satellite"
+    if any(k in low for k in ("mars", "orbit", "satellite", "telescope", "nebula", "cosmos")):
+        return "deep space telescope galaxy"
     if any(k in low for k in ("cloud", "gcp", "azure", "server", "outage", "suspend", "datacenter", "firestore")):
         return "server room data center"
     if any(k in low for k in ("superconduct", "physics", "quantum", "material", "chip", "processor", "snapdragon", "nvidia", "gpu", "cpu")):
@@ -321,11 +356,12 @@ def _fetch_open_stock_pack(
         "screenshot", "css", "html", "stylesheet", "bootstrap", "code_snippet",
         "wordpress", "php", "syntax", "source_code", "jquery", "javascript", "laravel",
         "disc", "album", "vinyl", "cover", "label", "stamp", "postcard",
-        "certificate", "scan", "conference", "podium", "lecture", "panel",
+        "certificate", "scan", "conference", "podium", "lecture", "panel", "group", "people", "crowd", "tour", "visitor", "office", "lawn", "exterior", "headquarters", "observatory",
+        "church", "cathedral", "chapel", "temple", "mosque", "abbey", "altar", "butterfly", "moth", "insect", "beetle", "animal", "bird", "fish", "contour", "topograph", "elevation", "geolog", "census", "chart",
         "flower", "blossom", "petal", "plant", "garden", "tree", "leaf", "flora", "botan",
         "rubik", "puzzle", "cube", "doll", "anime", "manga", "cosplay", "cartoon", "avatar",
         "snowglobe", "christmas", "snowman", "toy", "ornament", "clipart",
-        "barcode", "qrcode", "text_", "watermark", "template",
+        "barcode", "qrcode", "text_", "watermark", "template", "jupiter", "saturn",
     )
     if not is_space_query:
         bad_titles = (*bad_titles, "milky_way", "milky way", "night_sky", "night sky", "nebula", "starfield", "constellation", "galaxy")
@@ -367,6 +403,10 @@ def _fetch_open_stock_pack(
                     title_low = str(page.get("title") or "").lower()
                     if any(bad in title_low for bad in bad_titles):
                         continue
+                    # Require at least one concrete topic noun in the filename/title so Wikimedia never returns churches/maps/insects
+                    req_noun_tokens = [t for t in search_q.lower().split() if len(t) >= 4 and t not in {"dark", "night", "studio", "modern", "space", "deep", "full"}]
+                    if req_noun_tokens and not any(tok in title_low for tok in req_noun_tokens):
+                        continue
                     info = (page.get("imageinfo") or [{}])[0]
                     mime = str(info.get("mime") or "").lower()
                     w = int(info.get("width") or 0)
@@ -378,10 +418,8 @@ def _fetch_open_stock_pack(
                     if w < 640 or h < 420 or not dl_url.startswith("http"):
                         continue
                     dedupe_key = orig_url or dl_url
-                    if dedupe_key in seen_urls or dl_url in seen_urls:
+                    if not _try_reserve_url(seen_urls, dedupe_key, dl_url):
                         continue
-                    seen_urls.add(dedupe_key)
-                    seen_urls.add(dl_url)
                     out_path = out_dir / f"open_stock_{scene_id}_{q_hash}_{len(collected)+1}.png"
                     try:
                         dl = client.get(dl_url)
@@ -407,7 +445,7 @@ def _fetch_open_stock_pack(
 
         # 2. Quick Openverse CC fallback (strictly capped download tries so it never hangs)
         if len(collected) < max_images:
-            req_tokens = [w for w in search_q.split() if len(w) >= 3]
+            req_tokens = [w for w in search_q.split() if len(w) >= 4 and w not in {"dark", "night", "studio", "modern"}]
             dl_attempts = 0
             for q_try in query_variants[:2]:
                 if len(collected) >= max_images or dl_attempts >= 4:

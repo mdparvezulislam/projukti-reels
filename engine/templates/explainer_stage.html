@@ -202,7 +202,7 @@
     z-index: 2;
     pointer-events: none;
     background: {% if transparent_hud %}
-      linear-gradient(180deg, rgba(5, 7, 11, 0.78) 0%, rgba(5, 7, 11, 0.12) 26%, rgba(5, 7, 11, 0.24) 70%, rgba(5, 7, 11, 0.88) 100%)
+      linear-gradient(180deg, rgba(5, 7, 11, 0.86) 0%, rgba(5, 7, 11, 0.44) 28%, rgba(5, 7, 11, 0.56) 54%, rgba(5, 7, 11, 0.62) 74%, rgba(5, 7, 11, 0.92) 100%)
     {% elif stage.stage_mode in ['cinema_fullbleed', 'spec_bento'] %}
       linear-gradient(180deg, rgba(5, 7, 11, 0.82) 0%, rgba(5, 7, 11, 0.22) 28%, rgba(5, 7, 11, 0.34) 56%, rgba(5, 7, 11, 0.90) 86%, rgba(5, 7, 11, 0.95) 100%)
     {% else %}
@@ -367,7 +367,9 @@
   .kicker-pill {
     display: inline-flex; align-items: center; gap: 10px;
     padding: 10px 22px; border-radius: 999px;
-    background: var(--accent-soft); border: 1.5px solid var(--accent-border);
+    background: rgba(6, 10, 18, 0.86); border: 1.5px solid var(--accent-border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(10px);
     font-family: 'ProjuktiMono', 'ProjuktiSans', sans-serif;
     font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
     color: var(--accent);

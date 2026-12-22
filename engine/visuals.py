@@ -196,6 +196,8 @@ def render_scene_visuals(
                     try:
                         existing_st = json.loads(str(s_row["stage_data_json"]))
                         if isinstance(existing_st, dict):
+                            existing_st["stage_mode"] = explainer_plan[ono]["stage_mode"]
+                            existing_st["kicker_label"] = explainer_plan[ono]["kicker_label"]
                             existing_st["sub_cues"] = explainer_plan[ono]["sub_cues"]
                             sqlite_store.execute(
                                 "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
@@ -264,7 +266,7 @@ def render_scene_visuals(
                     sc,
                     count=cnt,
                     palette=art_plan[ono]["palette"] if art_plan.get(ono) else None,
-                    exclude_urls=set(used_broll_urls),
+                    exclude_urls=used_broll_urls,
                     allow_omni=omni_flag,
                     realism_tier=effective_realism_tier,
                 ): ono
@@ -499,8 +501,8 @@ def render_scene_visuals(
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
                             if is_explainer_clone or is_blueprint_workbench:
-                                total_rec_ms = max(3200, int(round((float(scene.get("duration_sec") or 5.0) + 0.25) * 1000)))
-                                snap_ms = min(1850, total_rec_ms // 2)
+                                total_rec_ms = max(3600, int(round((float(scene.get("duration_sec") or 5.0) + 0.25) * 1000)))
+                                snap_ms = min(3200, int(total_rec_ms * 0.68))
                                 page.wait_for_timeout(snap_ms)
                                 page.screenshot(path=str(png_path), full_page=False)
                                 page.wait_for_timeout(max(500, total_rec_ms - snap_ms))
