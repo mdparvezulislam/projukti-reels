@@ -1347,30 +1347,11 @@ def direct_explainer_clone_scenes(
         elif emotion_low in {"urgent", "shock"}:
             transition_fx = "fadewhite"
 
-        emoji_dir = Path(__file__).resolve().parent.parent / "assets" / "vfx" / "emoji"
-        _emoji_to_cp: dict[str, str] = {
-            "🔥": "1f525", "😱": "1f631", "🚀": "1f680", "⚡": "26a1", "🤯": "1f92f",
-            "💡": "1f4a1", "⚠️": "26a0", "✅": "2705", "📈": "1f4c8", "📊": "1f4ca",
-            "📉": "1f4c9", "🧠": "1f9e0", "🤖": "1f916", "🌍": "1f30d", "🌌": "1f6f8",
-            "🛸": "1f6f8", "💬": "1f4ac", "🎉": "1f389", "🥳": "1f973", "⏳": "23f3",
-            "⏰": "23f0", "👀": "1f440", "🎯": "1f3af", "✨": "2728", "🌟": "1f31f",
-            "⭐": "2b50", "🌕": "1f31f", "💻": "1f4bb", "🛡️": "1f512", "🔒": "1f512",
-            "🧪": "1f4a1", "📱": "1f525", "🔋": "1f50b", "🔌": "1f50c", "⚖️": "1f914",
-            "🤔": "1f914", "🧩": "2699", "⚙️": "2699", "🛠️": "1f6e0", "💎": "1f48e",
-            "🧭": "1f3af", "⚔️": "1f4a5", "💥": "1f4a5", "💣": "1f4a3", "🔄": "2699",
-            "💰": "1f4b8", "💸": "1f4b8", "🚨": "1f6a8", "❌": "274c", "🏆": "1f3c6",
-            "😎": "1f60e", "😲": "1f632", "🤩": "1f929", "🙌": "1f64c", "👏": "1f44f",
-            "👍": "1f44d", "👎": "1f44e", "🌩️": "1f329", "🌊": "1f30a", "🎓": "1f393",
-        }
-        hero_cp = _emoji_to_cp.get(hero_emoji.strip(), "1f525")
-        hero_cand = emoji_dir / f"{hero_cp}.gif"
-        hero_fb = emoji_dir / "1f525.gif"
-        hero_emoji_gif = str(hero_cand) if (hero_cand.exists() and hero_cand.stat().st_size > 2000) else (str(hero_fb) if hero_fb.exists() else "")
+        from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
 
-        alt_cp = _emoji_to_cp.get(alt_emoji.strip(), "2728")
-        alt_cand = emoji_dir / f"{alt_cp}.gif"
-        alt_fb = emoji_dir / "2728.gif"
-        alt_emoji_gif = str(alt_cand) if (alt_cand.exists() and alt_cand.stat().st_size > 2000) else (str(alt_fb) if alt_fb.exists() else "")
+        hero_emoji_gif = ensure_noto_emoji_gif(hero_emoji, fallback_cp="1f525")
+        alt_emoji_gif = ensure_noto_emoji_gif(alt_emoji, fallback_cp="2728")
+        content_sfx = resolve_content_sfx_key(f"{title} {sc_txt}", resolved_mode, fallback="pop")
         show_host_pip = resolved_mode not in {"shield_summary", "cinema_fullbleed"} or idx in {0, n - 1}
         host_side = "right" if (idx % 2 == 0) else "left"
         punch_zoom = idx == 0 or resolved_mode in {"metric_surge", "character_compare", "follow_cta"} or host_mood in {"shocked", "warning"}
@@ -1386,6 +1367,7 @@ def direct_explainer_clone_scenes(
             "alt_emoji": alt_emoji,
             "hero_emoji_gif": hero_emoji_gif,
             "alt_emoji_gif": alt_emoji_gif,
+            "content_sfx": content_sfx,
             "vfx_preset": vfx_preset,
             "host_mood": host_mood,
             "show_host_pip": show_host_pip,
@@ -1523,6 +1505,8 @@ def build_explainer_cue_timeline(
             cue_sfx = "riser"
         elif pct_end > pct_start and i == n_t - 1:
             cue_sfx = "chime"
+        elif i == 1 and stage_payload.get("content_sfx"):
+            cue_sfx = str(stage_payload["content_sfx"])
         elif i in (1, 2, 3):
             cue_sfx = "shutter" if i == 2 else "pop"
         else:

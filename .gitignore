@@ -58,18 +58,27 @@ db/*.duckdb*
 *.log
 logs/
 
-# --- Generated Outputs, Renders, Stock & Model Binaries ---
+# --- Generated Outputs, Renders, Stock, VFX Caches & Model Binaries ---
 out/
 models/
 assets/stock/
 assets/products/
 assets/voices/
 assets/bgm/*.wav
+assets/bgm/*.mp3
+assets/bgm/generated/
 assets/sfx/*.wav
+assets/vfx/emoji/*.gif
+assets/vfx/emoji/*.webp
+assets/vfx/emoji/_missing.json
+*.mp4
+*.webm
+*.mov
 !assets/bgm/.gitkeep
 !assets/bgm/manifest.json
 !assets/fonts/.gitkeep
 !assets/sfx/.gitkeep
+!assets/vfx/emoji/.gitkeep
 
 # --- Temp, Scratch, IDE & macOS ---
 *.tmp

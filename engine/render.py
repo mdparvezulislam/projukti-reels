@@ -18,6 +18,7 @@ from core.config import settings
 from core.db import sqlite_store, utcnow_iso
 from engine.captions import build_ass_subtitles, build_caption_overlay_concat
 from engine.tts import probe_duration_sec, synthesize_script_audio
+from engine.vfx_assets import ensure_mood_bgm_wav, ensure_sfx_wav
 
 XFADE_SEC = 0.45
 XFADE_TYPES = ["zoomin", "wiperight", "smoothup", "circleopen", "fadewhite", "hlslice", "slidedown", "wipeleft"]
@@ -98,30 +99,17 @@ def _lyria_bgm_track(bgm_dir: Path) -> Path | None:
     return cached if cached.exists() and cached.stat().st_size > 0 else None
 
 
-def _select_bgm_track(visual_style: str = "cinematic_cards") -> Path | None:
-    """Pick a background bed: explainer ambient (for explainer_clone) -> Lyria 3.5 -> manifest -> first seeded track."""
+def _select_bgm_track(visual_style: str = "cinematic_cards", visual_pack: str = "dev_blueprint") -> Path | None:
+    """Pick a mood-matched background bed: Lyria 3.5 -> visual-pack BGM -> manifest -> auto-synthesized ambient."""
     bgm_dir = settings.assets_dir / "bgm"
     manifest = bgm_dir / "manifest.json"
-    if visual_style == "blueprint_workbench":
-        tech_pulse = bgm_dir / "tech_pulse_118.wav"
-        if tech_pulse.exists():
-            return tech_pulse
-    if visual_style == "explainer_clone" and manifest.exists():
-        try:
-            items = json.loads(manifest.read_text(encoding="utf-8"))
-            for item in items:
-                if item.get("mood") == "explainer_clone":
-                    p = Path(item["path"])
-                    if p.exists():
-                        return p
-        except Exception:
-            pass
-
     if _lyria_bgm_enabled():
         lyria = _lyria_bgm_track(bgm_dir)
         if lyria:
             return lyria
-
+    mood_track = ensure_mood_bgm_wav(visual_pack=visual_pack, visual_style=visual_style)
+    if mood_track and mood_track.exists():
+        return mood_track
     if manifest.exists():
         try:
             items = json.loads(manifest.read_text(encoding="utf-8"))
@@ -281,10 +269,13 @@ def render_script_video(
     scene_transitions: list[str] = []
     transition_offsets_ms: list[int] = []
     micro_cue_events: list[tuple[str, int]] = []
+    detected_visual_pack = "dev_blueprint"
     total_duration = 0.0
     valid_cue_sfx = {
-        "pop", "tick", "chime", "woosh", "boom", "riser", "glitch", "shutter",
+        "pop", "tick", "chime", "woosh", "whoosh", "boom", "riser", "glitch", "shutter",
         "ding", "sparkle", "drop", "thump", "ping", "level_up", "whip", "error", "click",
+        "typing", "coin_drop", "space_whoosh", "data_beep", "heartbeat", "electric_spark",
+        "bell_soft", "camera_flash", "page_flip", "crowd_cheer",
     }
 
     for idx, scene in enumerate(scenes):
@@ -297,6 +288,8 @@ def render_script_video(
             try:
                 st = json.loads(str(scene["stage_data_json"]))
                 scene_trans = str(st.get("transition_fx") or "")
+                if idx == 0 and st.get("visual_pack"):
+                    detected_visual_pack = str(st["visual_pack"])
                 for cue in st.get("sub_cues") or []:
                     sfx_k = str(cue.get("sfx") or "")
                     if sfx_k in valid_cue_sfx and float(cue.get("t", 0)) >= 0.0:
@@ -614,16 +607,17 @@ def render_script_video(
             ]
         )
 
-        # Build audio master: voice + sidechain-ducked BGM + subtle transition SFX + loudnorm
+        # Build audio master: voice + sidechain-ducked mood-matched BGM + auto-synthesized transition SFX + loudnorm
         bgm_track = _select_bgm_track(
             visual_style="blueprint_workbench"
             if is_blueprint
-            else ("explainer_clone" if is_explainer else "cinematic_cards")
+            else ("explainer_clone" if is_explainer else "cinematic_cards"),
+            visual_pack=detected_visual_pack,
         )
-        sfx_name = "pop_reveal.wav" if is_blueprint else ("woosh_soft.wav" if is_explainer else "whoosh_transition.wav")
-        whoosh_sfx = settings.assets_dir / "sfx" / sfx_name
-        if not whoosh_sfx.exists():
-            whoosh_sfx = settings.assets_dir / "sfx" / "whoosh_transition.wav"
+        sfx_key = "pop" if is_blueprint else ("woosh" if is_explainer else "whoosh")
+        whoosh_sfx, _ = ensure_sfx_wav(sfx_key)
+        if whoosh_sfx is None:
+            whoosh_sfx, _ = ensure_sfx_wav("whoosh")
         bgm_vol = "0.10" if is_blueprint else ("0.14" if is_explainer else "0.26")
         sfx_vol = "0.22" if is_blueprint else ("0.14" if is_explainer else "0.35")
         loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_explainer or is_blueprint) else "loudnorm=I=-14:LRA=11:TP=-1.5"
@@ -652,32 +646,13 @@ def render_script_video(
                 mix_inputs.append(f"[sfx{s_idx}]")
                 next_in += 1
 
-        sfx_bank = {
-            "pop": (settings.assets_dir / "sfx" / "pop_reveal.wav", "0.08"),
-            "tick": (settings.assets_dir / "sfx" / "pulse_tick.wav", "0.08"),
-            "chime": (settings.assets_dir / "sfx" / "chime_milestone.wav", "0.14"),
-            "woosh": (settings.assets_dir / "sfx" / "woosh_soft.wav", "0.11"),
-            "boom": (settings.assets_dir / "sfx" / "boom_impact.wav", "0.16"),
-            "riser": (settings.assets_dir / "sfx" / "riser_sweep.wav", "0.09"),
-            "glitch": (settings.assets_dir / "sfx" / "glitch_zap.wav", "0.10"),
-            "shutter": (settings.assets_dir / "sfx" / "shutter_click.wav", "0.09"),
-            "ding": (settings.assets_dir / "sfx" / "ding_notify.wav", "0.11"),
-            "sparkle": (settings.assets_dir / "sfx" / "sparkle_chime.wav", "0.13"),
-            "drop": (settings.assets_dir / "sfx" / "bass_drop.wav", "0.15"),
-            "thump": (settings.assets_dir / "sfx" / "sub_thump.wav", "0.14"),
-            "ping": (settings.assets_dir / "sfx" / "alert_ping.wav", "0.10"),
-            "level_up": (settings.assets_dir / "sfx" / "level_up.wav", "0.12"),
-            "whip": (settings.assets_dir / "sfx" / "whip_fast.wav", "0.11"),
-            "error": (settings.assets_dir / "sfx" / "error_buzz.wav", "0.09"),
-            "click": (settings.assets_dir / "sfx" / "ui_click.wav", "0.08"),
-        }
         if (is_explainer or is_blueprint) and micro_cue_events:
-            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:18]):
-                sfx_file, s_vol = sfx_bank.get(sfx_k, (None, "0.07"))
+            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:20]):
+                sfx_file, s_vol_f = ensure_sfx_wav(sfx_k)
                 if sfx_file and sfx_file.exists():
                     audio_cmd.extend(["-i", str(sfx_file)])
                     filter_parts.append(
-                        f"[{next_in}:a]aresample=44100,volume={s_vol},adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"
+                        f"[{next_in}:a]aresample=44100,volume={s_vol_f:.2f},adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"
                     )
                     mix_inputs.append(f"[csfx{c_idx}]")
                     next_in += 1

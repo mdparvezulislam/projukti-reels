@@ -199,9 +199,16 @@ def health() -> dict[str, Any]:
         },
         "video_readiness": {
             "active_source_mode": active_source_mode,
-            "animated_emoji_count": len(list((settings.assets_dir / "vfx" / "emoji").glob("*.gif"))),
-            "sfx_count": len(list((settings.assets_dir / "sfx").glob("*.wav"))),
+            **__import__("engine.vfx_assets", fromlist=["asset_bank_stats"]).asset_bank_stats(),
             "warnings": warnings,
+        },
+        "automation": {
+            "auto_produce_interval_hours": get_runtime_setting("AUTO_PRODUCE_INTERVAL_HOURS", "0"),
+            "auto_produce_daily_target": get_runtime_setting("AUTO_PRODUCE_DAILY_TARGET", "5"),
+            "auto_publish_after_qc": get_runtime_setting("AUTO_PUBLISH_AFTER_QC", "false").lower() in {"1", "true", "yes", "on"},
+            "auto_cleanup_after_publish": get_runtime_setting("AUTO_CLEANUP_AFTER_PUBLISH", "true").lower() in {"1", "true", "yes", "on"},
+            "schedule_hours": get_runtime_setting("SCHEDULE_HOURS", settings.schedule_hours),
+            "publish_mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
         },
         "defaults": {
             "studio_name": get_studio_name(),

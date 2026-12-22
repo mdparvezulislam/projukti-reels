@@ -237,6 +237,11 @@ class PipelineWorker:
                     {
                         "language": get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language) or "bn",
                         "genre": "tech",
+                        "category": normalize_category_key(
+                            get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+                        ),
+                        "visual_style": get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style),
+                        "video_realism_tier": get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier),
                         "auto_render": True,
                     },
                 )
