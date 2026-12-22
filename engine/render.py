@@ -20,7 +20,7 @@ from engine.captions import build_ass_subtitles, build_caption_overlay_concat
 from engine.tts import probe_duration_sec, synthesize_script_audio
 
 XFADE_SEC = 0.45
-XFADE_TYPES = ["smoothleft", "dissolve", "fadefast", "smoothright", "smoothup"]
+XFADE_TYPES = ["zoomin", "wiperight", "smoothup", "circleopen", "fadewhite", "hlslice", "slidedown", "wipeleft"]
 
 QUALITY_PRESETS: dict[str, dict[str, str]] = {
     "standard": {"clip": "5M", "concat": "5M", "final": "5M", "grade": ""},
@@ -148,12 +148,18 @@ def _concat_with_xfade(
     bitrate: str = "10M",
     xfade_sec: float = XFADE_SEC,
     trans_override: str | None = None,
+    transitions: list[str] | None = None,
 ) -> None:
     """Join scene clips with smooth xfade transitions while preserving exact audio timeline."""
     if len(clips) == 1:
         _run_ffmpeg(["ffmpeg", "-y", "-i", str(clips[0]), "-c", "copy", str(out_mp4)])
         return
 
+    valid_trans = {
+        "zoomin", "wiperight", "wipeleft", "smoothup", "smoothdown", "smoothleft",
+        "smoothright", "circleopen", "fadewhite", "fadefast", "dissolve", "hlslice",
+        "slidedown", "slideup", "pixelize",
+    }
     cmd: list[str] = ["ffmpeg", "-y"]
     for c in clips:
         cmd.extend(["-i", str(c)])
@@ -162,11 +168,15 @@ def _concat_with_xfade(
     cum_dur = scene_durations[0]
     prev_label = "[0:v]"
     for idx in range(1, len(clips)):
-        trans = trans_override or XFADE_TYPES[(idx - 1) % len(XFADE_TYPES)]
+        chosen = (
+            trans_override
+            or (transitions[idx] if transitions and idx < len(transitions) and transitions[idx] in valid_trans else "")
+            or XFADE_TYPES[(idx - 1) % len(XFADE_TYPES)]
+        )
         out_label = "[vout]" if idx == len(clips) - 1 else f"[vx{idx}]"
         offset = max(0.2, cum_dur - 0.0)
         filters.append(
-            f"{prev_label}[{idx}:v]xfade=transition={trans}:duration={xfade_sec:.2f}:offset={offset:.3f}{out_label}"
+            f"{prev_label}[{idx}:v]xfade=transition={chosen}:duration={xfade_sec:.2f}:offset={offset:.3f}{out_label}"
         )
         prev_label = out_label
         cum_dur += scene_durations[idx]
@@ -268,24 +278,29 @@ def render_script_video(
 
     scene_specs: list[tuple[int, dict[str, Any], float, float, int]] = []
     scene_durations: list[float] = []
+    scene_transitions: list[str] = []
     transition_offsets_ms: list[int] = []
     micro_cue_events: list[tuple[str, int]] = []
     total_duration = 0.0
+    valid_cue_sfx = {"pop", "tick", "chime", "woosh", "boom", "riser", "glitch", "shutter", "ding", "sparkle", "drop"}
 
     for idx, scene in enumerate(scenes):
         dur = float(scene["duration_sec"])
         scene_durations.append(dur)
+        scene_trans = ""
         if idx > 0:
             transition_offsets_ms.append(int(round(total_duration * 1000)))
         if (is_explainer or is_blueprint) and scene.get("stage_data_json"):
             try:
                 st = json.loads(str(scene["stage_data_json"]))
+                scene_trans = str(st.get("transition_fx") or "")
                 for cue in st.get("sub_cues") or []:
                     sfx_k = str(cue.get("sfx") or "")
-                    if sfx_k in {"pop", "tick", "chime", "woosh"} and float(cue.get("t", 0)) > 0.2:
+                    if sfx_k in valid_cue_sfx and float(cue.get("t", 0)) >= 0.0:
                         micro_cue_events.append((sfx_k, int(round((total_duration + float(cue["t"])) * 1000))))
             except Exception:
                 pass
+        scene_transitions.append(scene_trans)
         total_duration += dur
         clip_dur = dur + (xfade_sec if idx < len(scenes) - 1 else 0.0)
         frames = max(30, int(round(clip_dur * 30)))
@@ -304,15 +319,34 @@ def render_script_video(
         clip_mp4 = clips_dir / f"scene_{order_no:02d}.mp4"
         is_source_clip = bool(scene.get("source_clip_path"))
         safe_dur = max(1.0, clip_dur)
-        if idx % 2 == 0:
+        stage_meta: dict[str, Any] = {}
+        if scene.get("stage_data_json"):
+            try:
+                loaded_st = json.loads(str(scene["stage_data_json"]))
+                if isinstance(loaded_st, dict):
+                    stage_meta = loaded_st
+            except Exception:
+                stage_meta = {}
+        use_punch = bool(stage_meta.get("punch_zoom"))
+        emoji_gif_path = Path(str(stage_meta.get("hero_emoji_gif") or "")) if stage_meta.get("hero_emoji_gif") else None
+        has_anim_emoji = bool(emoji_gif_path and emoji_gif_path.exists() and emoji_gif_path.suffix.lower() == ".gif")
+        emoji_x = 68 if str(stage_meta.get("host_side") or "right") == "right" else 894
+
+        if use_punch and not is_source_clip:
+            # Beat-hit kinetic punch-zoom (1.0 -> 1.11 -> 1.04) for energetic live-video feel
             ae_motion = (
-                f"scale=w='1080+72*min(1\\,t/{safe_dur:.2f})':h='1920+128*min(1\\,t/{safe_dur:.2f})'"
-                f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
+                "scale=w='1080+118*abs(sin(t*0.72))':h='1920+210*abs(sin(t*0.72))'"
+                ":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.0"
+            )
+        elif idx % 2 == 0:
+            ae_motion = (
+                f"scale=w='1080+88*min(1\\,t/{safe_dur:.2f})':h='1920+156*min(1\\,t/{safe_dur:.2f})'"
+                f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.2"
             )
         else:
             ae_motion = (
-                f"scale=w='1080+72*(1-min(1\\,t/{safe_dur:.2f}))':h='1920+128*(1-min(1\\,t/{safe_dur:.2f}))'"
-                f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.5"
+                f"scale=w='1080+88*(1-min(1\\,t/{safe_dur:.2f}))':h='1920+156*(1-min(1\\,t/{safe_dur:.2f}))'"
+                f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.2"
             )
 
         if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
@@ -322,7 +356,8 @@ def render_script_video(
                 if is_source_clip
                 else (
                     f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-                    f"{ae_motion},fps=30,eq=brightness=-0.05:contrast=1.06:saturation=1.02"
+                    f"{ae_motion},fps=30,eq=brightness=-0.04:contrast=1.08:saturation=1.08,"
+                    f"noise=alls=4:allf=t+u"
                 )
             )
             if clean_cinema and order_no == 1:
@@ -334,23 +369,36 @@ def render_script_video(
                 )
             else:
                 hud_chain = "[1:v]format=rgba[hud]"
-            _run_ffmpeg(
+            ff_cmd = [
+                "ffmpeg", "-y",
+                "-stream_loop", "-1", "-i", str(visual_src),
+                "-loop", "1", "-i", str(hud_png),
+            ]
+            if has_anim_emoji and emoji_gif_path is not None:
+                ff_cmd.extend(["-ignore_loop", "0", "-i", str(emoji_gif_path)])
+                f_cx = (
+                    f"[0:v]{bg_chain}[bg];"
+                    f"{hud_chain};"
+                    f"[2:v]fps=30,scale=118:118:force_original_aspect_ratio=decrease,format=rgba[emo];"
+                    f"[bg][hud]overlay=0:0:shortest=1[bh];"
+                    f"[bh][emo]overlay={emoji_x}:444:shortest=1,format=yuv420p[vout]"
+                )
+            else:
+                f_cx = (
+                    f"[0:v]{bg_chain}[bg];"
+                    f"{hud_chain};"
+                    f"[bg][hud]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                )
+            ff_cmd.extend(
                 [
-                    "ffmpeg", "-y",
-                    "-stream_loop", "-1", "-i", str(visual_src),
-                    "-loop", "1", "-i", str(hud_png),
                     "-t", f"{clip_dur:.3f}",
-                    "-filter_complex",
-                    (
-                        f"[0:v]{bg_chain}[bg];"
-                        f"{hud_chain};"
-                        f"[bg][hud]overlay=0:0:shortest=1,format=yuv420p[vout]"
-                    ),
+                    "-filter_complex", f_cx,
                     "-map", "[vout]", "-an",
                     "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
                     str(clip_mp4),
                 ]
             )
+            _run_ffmpeg(ff_cmd)
         elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
             is_webm = visual_src.suffix.lower() == ".webm"
             if (is_explainer or is_blueprint) and is_webm and not is_source_clip:
@@ -546,6 +594,7 @@ def render_script_video(
             bitrate=preset["concat"],
             xfade_sec=xfade_sec,
             trans_override=None,
+            transitions=scene_transitions,
         )
 
         # Concat voice clips cleanly; avoid double-compressing native Gemini studio voices
@@ -601,13 +650,20 @@ def render_script_video(
                 next_in += 1
 
         sfx_bank = {
-            "pop": (settings.assets_dir / "sfx" / "pop_reveal.wav", "0.075"),
-            "tick": (settings.assets_dir / "sfx" / "pop_reveal.wav", "0.085"),
-            "chime": (settings.assets_dir / "sfx" / "chime_milestone.wav", "0.15"),
-            "woosh": (settings.assets_dir / "sfx" / "woosh_soft.wav", "0.10"),
+            "pop": (settings.assets_dir / "sfx" / "pop_reveal.wav", "0.08"),
+            "tick": (settings.assets_dir / "sfx" / "pulse_tick.wav", "0.08"),
+            "chime": (settings.assets_dir / "sfx" / "chime_milestone.wav", "0.14"),
+            "woosh": (settings.assets_dir / "sfx" / "woosh_soft.wav", "0.11"),
+            "boom": (settings.assets_dir / "sfx" / "boom_impact.wav", "0.16"),
+            "riser": (settings.assets_dir / "sfx" / "riser_sweep.wav", "0.09"),
+            "glitch": (settings.assets_dir / "sfx" / "glitch_zap.wav", "0.10"),
+            "shutter": (settings.assets_dir / "sfx" / "shutter_click.wav", "0.09"),
+            "ding": (settings.assets_dir / "sfx" / "ding_notify.wav", "0.11"),
+            "sparkle": (settings.assets_dir / "sfx" / "sparkle_chime.wav", "0.13"),
+            "drop": (settings.assets_dir / "sfx" / "bass_drop.wav", "0.15"),
         }
         if (is_explainer or is_blueprint) and micro_cue_events:
-            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:12]):
+            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:18]):
                 sfx_file, s_vol = sfx_bank.get(sfx_k, (None, "0.07"))
                 if sfx_file and sfx_file.exists():
                     audio_cmd.extend(["-i", str(sfx_file)])

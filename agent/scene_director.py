@@ -922,14 +922,17 @@ def direct_explainer_clone_scenes(
 
     plan_obj: ExplainerPlan | None = None
     if ai_router.has_gemini():
-        try:
-            plan_obj = ai_router.gemini_structured(
-                prompt=prompt,
-                schema_cls=ExplainerPlan,
-                model=get_model("fast"),
-            )
-        except Exception:
-            plan_obj = None
+        for model_role in ("director", "fast"):
+            try:
+                plan_obj = ai_router.gemini_structured(
+                    prompt=prompt,
+                    schema_cls=ExplainerPlan,
+                    model=get_model(model_role),
+                )
+                if plan_obj is not None:
+                    break
+            except Exception:
+                plan_obj = None
 
     # Only fall back to local Ollama when Gemini key is absent (prevents 8GB M1 RAM swap stalls during visual rendering)
     if plan_obj is None and not ai_router.has_gemini():
@@ -1289,6 +1292,74 @@ def direct_explainer_clone_scenes(
         layout_variant = ("a", "b", "c")[seed_idx % 3]
         hero_emoji, alt_emoji = _pick_scene_emoji(f"{title} {sc_txt}", resolved_mode, str(sc.get("emotion") or "neutral"))
 
+        # Deep VFX preset, expressive host mood, cinema transition & Noto animated emoji lookup
+        vfx_by_pack: dict[str, tuple[str, ...]] = {
+            "breaking_incident": ("radar_scan", "shockwave_pulse", "embers", "light_leak", "hud_telemetry"),
+            "science_magazine": ("aurora_beams", "starfield_drift", "radar_scan", "light_leak", "shockwave_pulse"),
+            "keynote_editorial": ("light_leak", "aurora_beams", "hud_telemetry", "embers", "confetti_burst"),
+            "dev_blueprint": ("matrix_rain", "hud_telemetry", "radar_scan", "shockwave_pulse", "aurora_beams"),
+            "cinema_story": ("embers", "light_leak", "aurora_beams", "starfield_drift", "confetti_burst"),
+        }
+        vfx_pool = vfx_by_pack.get(visual_pack, ("aurora_beams", "embers", "matrix_rain", "light_leak", "radar_scan"))
+        vfx_preset = vfx_pool[(seed_idx + idx) % len(vfx_pool)]
+        if resolved_mode == "follow_cta":
+            vfx_preset = "confetti_burst"
+        elif resolved_mode == "code_terminal":
+            vfx_preset = "matrix_rain"
+
+        emotion_low = str(sc.get("emotion") or "neutral").lower()
+        if idx == 0 or emotion_low in {"shock", "surprised", "curious"}:
+            host_mood = "shocked"
+        elif emotion_low in {"urgent", "warning", "alert", "tense"} or visual_pack == "breaking_incident":
+            host_mood = "warning"
+        elif resolved_mode == "follow_cta" or emotion_low in {"excited", "celebrate", "happy"}:
+            host_mood = "celebrating"
+        elif resolved_mode == "character_compare":
+            host_mood = "thinking"
+        elif resolved_mode == "metric_surge":
+            host_mood = "pointing_up"
+        else:
+            host_mood = "explaining"
+
+        transition_pool = (
+            "zoomin",
+            "wiperight",
+            "smoothup",
+            "circleopen",
+            "fadewhite",
+            "hlslice",
+            "slidedown",
+            "wipeleft",
+        )
+        transition_fx = transition_pool[(seed_idx + idx * 3) % len(transition_pool)]
+        if idx == 0:
+            transition_fx = "zoomin"
+        elif emotion_low in {"urgent", "shock"}:
+            transition_fx = "fadewhite"
+
+        emoji_dir = Path(__file__).resolve().parent.parent / "assets" / "vfx" / "emoji"
+        _emoji_to_cp: dict[str, str] = {
+            "🔥": "1f525", "😱": "1f631", "🚀": "1f680", "⚡": "26a1", "🤯": "1f92f",
+            "💡": "1f4a1", "⚠️": "26a0", "✅": "2705", "📈": "1f4c8", "📊": "1f4ca",
+            "🧠": "1f9e0", "🤖": "1f916", "🌍": "1f30d", "🌌": "1f30d", "💬": "1f4ac",
+            "🎉": "1f389", "⏳": "23f3", "👀": "1f440", "🎯": "1f3af", "✨": "2728",
+            "🌕": "2728", "💻": "1f916", "🛡️": "26a0", "🧪": "1f4a1", "📱": "1f525",
+            "⚖️": "1f4a1", "🧩": "2728", "💎": "2728", "🧭": "1f3af", "⚔️": "26a1",
+            "🔄": "26a1", "💰": "1f4c8",
+        }
+        hero_cp = _emoji_to_cp.get(hero_emoji.strip(), "1f525")
+        hero_cand = emoji_dir / f"{hero_cp}.gif"
+        hero_fb = emoji_dir / "1f525.gif"
+        hero_emoji_gif = str(hero_cand) if (hero_cand.exists() and hero_cand.stat().st_size > 2000) else (str(hero_fb) if hero_fb.exists() else "")
+
+        alt_cp = _emoji_to_cp.get(alt_emoji.strip(), "2728")
+        alt_cand = emoji_dir / f"{alt_cp}.gif"
+        alt_fb = emoji_dir / "2728.gif"
+        alt_emoji_gif = str(alt_cand) if (alt_cand.exists() and alt_cand.stat().st_size > 2000) else (str(alt_fb) if alt_fb.exists() else "")
+        show_host_pip = resolved_mode not in {"shield_summary", "cinema_fullbleed"} or idx in {0, n - 1}
+        host_side = "right" if (idx % 2 == 0) else "left"
+        punch_zoom = idx == 0 or resolved_mode in {"metric_surge", "character_compare", "follow_cta"} or host_mood in {"shocked", "warning"}
+
         stage_payload = {
             "visual_pack": visual_pack,
             "kicker_label": kicker_lbl,
@@ -1298,6 +1369,14 @@ def direct_explainer_clone_scenes(
             "layout_variant": layout_variant,
             "hero_emoji": hero_emoji,
             "alt_emoji": alt_emoji,
+            "hero_emoji_gif": hero_emoji_gif,
+            "alt_emoji_gif": alt_emoji_gif,
+            "vfx_preset": vfx_preset,
+            "host_mood": host_mood,
+            "show_host_pip": show_host_pip,
+            "host_side": host_side,
+            "transition_fx": transition_fx,
+            "punch_zoom": punch_zoom,
             "hide_header_pill": idx == 0,
             "topic_badge": clean_badge,
             "character_style": resolved_char,
@@ -1409,12 +1488,22 @@ def build_explainer_cue_timeline(
             fx_list = ["halo_expand", "emblem_ignite", "pill_fan_in", "aura_pulse", "shield_glow"]
 
         fx_name = fx_list[i % len(fx_list)]
-        if fx_name == "holo_morph":
+        if fx_name in {"holo_morph", "beam_draw"}:
             cue_sfx = "woosh"
+        elif fx_name in {"hero_enter"} and i == 0:
+            cue_sfx = "boom"
+        elif fx_name in {"vs_beam_ignite", "emblem_ignite"}:
+            cue_sfx = "glitch"
+        elif fx_name in {"metric_pop", "term_ready"}:
+            cue_sfx = "ding"
+        elif fx_name in {"cta_buttons_pop", "gold_sparks"}:
+            cue_sfx = "sparkle"
+        elif fx_name in {"spotlight_surge", "aura_pulse"} and i == n_t - 1:
+            cue_sfx = "riser"
         elif pct_end > pct_start and i == n_t - 1:
             cue_sfx = "chime"
         elif i in (1, 2, 3):
-            cue_sfx = "pop"
+            cue_sfx = "shutter" if i == 2 else "pop"
         else:
             cue_sfx = ""
 

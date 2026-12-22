@@ -1388,6 +1388,8 @@ def test_tts_locks_single_consistent_voice_on_drift(tmp_path, monkeypatch):
         return {"scene_id": int(scene["id"]), "order_no": ord_no, "audio_path": "", "provider_used": prov}
 
     monkeypatch.setattr(tts, "synthesize_scene_audio", fake_synth)
+    monkeypatch.setattr(tts.ai_router, "has_gemini", lambda: False)
+    monkeypatch.setattr("engine.local_bangla_cloner.is_banglabox_available", lambda: False)
     res = tts.synthesize_script_audio(sid, tts_provider="auto")
     assert all(r["provider_used"] == "edge" for r in res)
     assert any(c[1] == "edge" for c in calls)

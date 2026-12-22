@@ -287,28 +287,28 @@ export default function TrendsPage() {
       {/* Header */}
       <header className="flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[26px] font-semibold tracking-tight text-foreground">
               Trending &amp; Content Categories
             </h1>
-            <Badge variant="outline" className="border-primary/40 bg-[var(--primary-soft)] font-mono text-[11px] text-primary">
+            <Badge variant="outline" className="border-primary/40 bg-[var(--primary-soft)] font-mono text-xs text-primary">
               Auto-Sync: Every {summary?.auto_refresh_hours || "3"}h &amp; Startup
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-[15px] text-muted-foreground">
             Google Daily Trends + categorized news ranked by viral velocity. Choose a priority category for daily automated Reels or launch any story in 1 click.
           </p>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
+          <p className="mt-1.5 font-mono text-[13px] text-muted-foreground">
             Last Auto-Sync: <span className="text-foreground/85">{formatSyncTime(summary?.last_sync_at || "")}</span>
             {" • "}
             Active Auto Priority:{" "}
-            <span className="text-[var(--status-ok-text)]">
+            <span className="font-medium text-[var(--status-ok-text)]">
               {categoryLabelMap[activePriority] || activePriority}
             </span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-nowrap">
           <Button
             type="button"
             variant="outline"
@@ -375,17 +375,17 @@ export default function TrendsPage() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {categories.map((cat) => {
             const isFiltered = selectedFilter === cat.key;
             const isPriority = activePriority === cat.key;
             return (
               <div
                 key={cat.key}
-                className={`flex flex-col justify-between rounded-md border p-3.5 transition-colors ${
+                className={`flex flex-col justify-between rounded-xl border p-4 transition-all ${
                   isFiltered
-                    ? "border-primary bg-secondary"
-                    : "border-border bg-card hover:border-[var(--border-strong)]"
+                    ? "border-primary bg-[var(--primary-soft)]/35 shadow-xs"
+                    : "border-border bg-card hover:border-[var(--border-strong)] hover:shadow-xs"
                 }`}
               >
                 <button
@@ -394,15 +394,15 @@ export default function TrendsPage() {
                   className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-semibold text-foreground">
+                    <span className="text-[15px] font-semibold text-foreground">
                       {cat.label}
                     </span>
-                    <span className="shrink-0 rounded border border-border bg-background px-2 py-0.5 font-mono text-xs tabular-nums text-foreground/85">
+                    <span className="shrink-0 rounded-md border border-border bg-background px-2.5 py-0.5 font-mono text-[13px] tabular-nums text-foreground/90">
                       {cat.total_count}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs font-medium text-primary">{cat.label_bn}</p>
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-1 text-[13px] font-medium text-primary">{cat.label_bn}</p>
+                  <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
                     {cat.description}
                   </p>
                 </button>

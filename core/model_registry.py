@@ -35,6 +35,7 @@ class ModelSpec:
 # Role -> (SQLite/.env key, settings fallback attr, alias names)
 _MODEL_ROLE_MAP: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "script": ("GEMINI_SCRIPT_MODEL", settings.gemini_script_model, ("gemini-3.7-flash", "gemini-4-hydrogen", "gemini-3.5-flash")),
+    "director": ("GEMINI_DIRECTOR_MODEL", settings.gemini_director_model, ("gemini-3.5-flash", "gemini-3.5-flash-lite")),
     "fast": ("GEMINI_FAST_MODEL", settings.gemini_fast_model, ("gemini-3.7-flash", "gemini-3.5-flash")),
     "vision": ("GEMINI_VISION_MODEL", settings.gemini_vision_model, ("gemini-3.7-flash", "gemini-3.5-flash-lite")),
     "decision": ("GEMINI_DECISION_MODEL", settings.gemini_decision_model, ("gemini-2.5-pro",)),

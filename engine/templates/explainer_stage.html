@@ -755,6 +755,92 @@
     pointer-events: none; z-index: 20;
   }
   .holo-morph-panel.is-morphed-in { opacity: 1; transform: translateY(0) scale(1); }
+
+  /* ===== DEEP VFX ENGINE: Noto Animated Emoji + Host PiP + Light Leak ===== */
+  @keyframes lightLeakSweep {
+    0%   { transform: translateX(-110%) rotate(-14deg); opacity: 0; }
+    24%  { opacity: 0.42; }
+    52%  { opacity: 0.18; }
+    100% { transform: translateX(140%) rotate(-14deg); opacity: 0; }
+  }
+  @keyframes emojiBouncePop {
+    0%   { transform: scale(0.35) rotate(-14deg); opacity: 0; }
+    45%  { transform: scale(1.16) rotate(6deg); opacity: 1; }
+    72%  { transform: scale(0.95) rotate(-3deg); opacity: 1; }
+    100% { transform: scale(1.0) rotate(0deg); opacity: 1; }
+  }
+  @keyframes hostFloatBob {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-10px); }
+  }
+  @keyframes hostPulseRing {
+    0%, 100% { box-shadow: 0 0 0 0 var(--accent-soft), 0 18px 42px rgba(0,0,0,0.68); }
+    50%      { box-shadow: 0 0 0 16px rgba(255,255,255,0), 0 18px 42px rgba(0,0,0,0.68); }
+  }
+  .light-leak-overlay {
+    position: absolute; top: -180px; left: 0; width: 460px; height: 2280px;
+    background: linear-gradient(90deg, transparent 0%, var(--accent-soft) 45%, rgba(255,255,255,0.22) 52%, transparent 100%);
+    filter: blur(42px); pointer-events: none; z-index: 6;
+    animation: lightLeakSweep 5.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .scanline-veil {
+    position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0.10;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.0) 0px,
+      rgba(255,255,255,0.0) 3px,
+      rgba(0,0,0,0.35) 4px
+    );
+  }
+  .noto-emoji-dock {
+    position: absolute; top: 430px; right: 54px; z-index: 26;
+    width: 146px; height: 146px; border-radius: 32px;
+    background: rgba(8, 12, 24, 0.56); border: 1.5px solid var(--accent-border);
+    backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.52), 0 0 28px var(--accent-soft);
+    animation: emojiBouncePop 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) forwards, hostFloatBob 3.6s ease-in-out 0.75s infinite;
+    pointer-events: none;
+  }
+  .noto-emoji-dock.side-left { right: auto; left: 54px; }
+  .noto-emoji-img { width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.55)); }
+  .noto-emoji-inline { width: 34px; height: 34px; object-fit: contain; vertical-align: middle; }
+  .noto-emoji-hero { width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65)); }
+
+  .host-pip-dock {
+    position: absolute; bottom: 52px; right: 44px; z-index: 27;
+    width: 178px; height: 178px; border-radius: 999px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 34%, var(--bg-top) 0%, rgba(7, 11, 20, 0.94) 76%);
+    border: 3.5px solid var(--accent);
+    animation: hostPulseRing 2.6s ease-in-out infinite, hostFloatBob 3.4s ease-in-out infinite;
+    display: flex; align-items: flex-start; justify-content: center;
+    pointer-events: none;
+  }
+  .host-pip-dock.side-left { right: auto; left: 44px; }
+  .host-pip-dock .char-wrapper { transform: scale(0.56) translateY(-10px); transform-origin: top center; }
+  .host-pip-dock .char-floor-shadow { display: none; }
+  .host-pip-badge {
+    position: absolute; bottom: 38px; right: 44px; z-index: 28;
+    padding: 4px 12px; border-radius: 999px;
+    background: var(--accent); color: #05070B;
+    font-size: 16px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+  }
+  .host-pip-badge.side-left { right: auto; left: 44px; }
+
+  /* 6 expressive host facial moods */
+  .mood-shocked .rig-brow { transform: translateY(-7px) scaleY(1.2); }
+  .mood-shocked .rig-eye  { transform: scale(1.28); }
+  .mood-shocked .rig-arm-r-pose { transform: rotate(-108deg) translate(-6px, -12px); }
+  .mood-warning .rig-brow { transform: translateY(3px) rotate(10deg); }
+  .mood-warning .rig-arm-l-pose { transform: rotate(98deg) translate(6px, -6px); }
+  .mood-celebrating .rig-arm-l-pose { transform: rotate(128deg) translate(8px, -10px); }
+  .mood-celebrating .rig-arm-r-pose { transform: rotate(-128deg) translate(-8px, -10px); }
+  .mood-thinking .rig-head-pose { transform: rotate(-8deg) translateY(2px); }
+  .mood-thinking .rig-arm-r-pose { transform: rotate(-76deg) translate(-8px, -12px); }
+  .mood-pointing_up .rig-arm-r-pose { transform: rotate(-118deg) translate(-4px, -16px); }
+  .mood-explaining .rig-arm-r-pose { transform: rotate(-58deg) translate(2px, -6px); }
 </style>
 
 {% macro character_svg(variant='gold', char_style='tech_creator', elem_id='hero-actor', extra_cls='') %}
@@ -831,8 +917,22 @@
     {% endif %}
   {% endif %}
   <div class="cinema-scrim"></div>
-  {% if stage.alt_emoji %}
+  <div class="scanline-veil"></div>
+  <div class="light-leak-overlay"></div>
+  {% if stage.hero_emoji_gif %}
+    <div class="noto-emoji-dock {{ 'side-left' if (stage.host_side or 'right') == 'right' else '' }}">
+      {% if not transparent_hud %}
+        <img class="noto-emoji-img" src="file://{{ stage.hero_emoji_gif }}" alt="" />
+      {% endif %}
+    </div>
+  {% elif stage.alt_emoji %}
     <div class="emoji-float-corner">{{ stage.alt_emoji }}</div>
+  {% endif %}
+  {% if stage.show_host_pip and stage.stage_mode != 'shield_summary' %}
+    <div class="host-pip-dock {{ 'side-left' if (stage.host_side or 'right') == 'left' else '' }} mood-{{ stage.host_mood or 'explaining' }}">
+      {{ character_svg('gold', stage.character_style, 'hero-actor') }}
+    </div>
+    <div class="host-pip-badge {{ 'side-left' if (stage.host_side or 'right') == 'left' else '' }}">{{ stage.host_mood or 'live' }}</div>
   {% endif %}
 
   <div class="bokeh-layer">
@@ -1257,39 +1357,149 @@
     requestAnimationFrame(tick);
   });
 
-  // Procedural 60fps volumetric light motes canvas layer (prevents static frames)
+  // Deep VFX Procedural Canvas 2D Shader Layer (8 topic-matched live effects, zero static frames!)
+  const VFX_PRESET = {{ (stage.vfx_preset or 'aurora_beams') | tojson }};
   const fxCanvas = document.createElement("canvas");
   fxCanvas.width = 1080;
   fxCanvas.height = 1920;
-  fxCanvas.style.cssText = "position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:4;opacity:0.42;";
+  fxCanvas.style.cssText = "position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none;z-index:4;opacity:0.56;";
   const rootStage = document.querySelector(".stage-canvas");
   if (rootStage) {
     rootStage.appendChild(fxCanvas);
     const ctx = fxCanvas.getContext("2d");
     if (ctx) {
       const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#06B6D4";
-      const motes = Array.from({ length: 26 }, (_, i) => ({
+      const orbB = getComputedStyle(document.documentElement).getPropertyValue("--orb-b").trim() || "#22C55E";
+      let frameNo = 0;
+
+      const particles = Array.from({ length: 42 }, (_, i) => ({
         x: ((i * 193) % 1040) + 20,
-        y: ((i * 271) % 1860) + 30,
-        r: 1.5 + (i % 4) * 1.1,
-        vy: -(0.35 + (i % 5) * 0.18),
-        vx: ((i % 3) - 1) * 0.18,
-        a: 0.22 + (i % 4) * 0.14,
+        y: ((i * 271) % 1880) + 20,
+        r: 1.8 + (i % 5) * 1.4,
+        vy: VFX_PRESET === "matrix_rain" ? (3.5 + (i % 5) * 1.6) : -(0.75 + (i % 6) * 0.45),
+        vx: VFX_PRESET === "confetti_burst" ? (((i % 7) - 3) * 0.85) : (((i % 5) - 2) * 0.35),
+        a: 0.28 + (i % 4) * 0.16,
+        hue: i % 3 === 0 ? accent : (i % 3 === 1 ? "#F8FAFC" : "#22C55E"),
       }));
+      const drops = Array.from({ length: 24 }, (_, i) => ({
+        x: 24 + i * 44,
+        y: ((i * 173) % 1920),
+        spd: 7 + (i % 5) * 3.2,
+        len: 100 + (i % 4) * 58,
+      }));
+      const nodes = Array.from({ length: 18 }, (_, i) => ({
+        x: 90 + ((i * 197) % 900),
+        y: 180 + ((i * 317) % 1560),
+        vx: (((i % 3) - 1) || 1) * 0.65,
+        vy: (((i % 2) * 2 - 1)) * 0.45,
+      }));
+
       function drawFx() {
+        frameNo += 1;
         ctx.clearRect(0, 0, 1080, 1920);
-        for (const m of motes) {
-          m.y += m.vy;
-          m.x += m.vx;
-          if (m.y < -10) m.y = 1930;
-          if (m.x < -10) m.x = 1090;
-          if (m.x > 1090) m.x = -10;
-          ctx.globalAlpha = m.a;
-          ctx.fillStyle = accent;
+
+        if (VFX_PRESET === "matrix_rain") {
+          ctx.font = "bold 20px monospace";
+          for (const d of drops) {
+            d.y += d.spd;
+            if (d.y - d.len > 1940) d.y = -d.len;
+            const g = ctx.createLinearGradient(d.x, d.y - d.len, d.x, d.y);
+            g.addColorStop(0, "transparent");
+            g.addColorStop(1, accent);
+            ctx.fillStyle = g;
+            ctx.fillRect(d.x, d.y - d.len, 3, d.len);
+            ctx.fillStyle = "#F8FAFC";
+            ctx.globalAlpha = 0.72;
+            ctx.fillText((frameNo + d.x) % 2 === 0 ? "1" : "0", d.x - 5, d.y + 18);
+            ctx.globalAlpha = 1;
+          }
+        } else if (VFX_PRESET === "radar_scan") {
+          const cx = 540, cy = 960;
+          const ang = (frameNo * 0.032) % (Math.PI * 2);
+          ctx.strokeStyle = accent;
+          for (let r = 180; r <= 720; r += 180) {
+            ctx.globalAlpha = 0.16;
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.globalAlpha = 0.36;
           ctx.beginPath();
-          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, 740, ang - 0.35, ang);
+          ctx.closePath();
+          ctx.fillStyle = accent;
           ctx.fill();
+          ctx.globalAlpha = 1;
+        } else if (VFX_PRESET === "hud_telemetry") {
+          ctx.strokeStyle = accent;
+          for (const nd of nodes) {
+            nd.x += nd.vx; nd.y += nd.vy;
+            if (nd.x < 40 || nd.x > 1040) nd.vx *= -1;
+            if (nd.y < 120 || nd.y > 1800) nd.vy *= -1;
+          }
+          for (let i = 0; i < nodes.length; i++) {
+            for (let j = i + 1; j < nodes.length; j++) {
+              const dist = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+              if (dist < 280) {
+                ctx.globalAlpha = (1 - dist / 280) * 0.34;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(nodes[i].x, nodes[i].y);
+                ctx.lineTo(nodes[j].x, nodes[j].y);
+                ctx.stroke();
+              }
+            }
+            ctx.globalAlpha = 0.72;
+            ctx.fillStyle = accent;
+            ctx.beginPath(); ctx.arc(nodes[i].x, nodes[i].y, 4.5, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        } else if (VFX_PRESET === "aurora_beams" || VFX_PRESET === "light_leak") {
+          for (let b = 0; b < 3; b++) {
+            const x = 180 + b * 360 + Math.sin(frameNo * 0.018 + b * 1.9) * 140;
+            const grd = ctx.createRadialGradient(x, 620 + b * 240, 20, x, 620 + b * 240, 420);
+            grd.addColorStop(0, b % 2 === 0 ? accent : orbB);
+            grd.addColorStop(1, "transparent");
+            ctx.globalAlpha = 0.22;
+            ctx.fillStyle = grd;
+            ctx.fillRect(0, 0, 1080, 1920);
+          }
+          ctx.globalAlpha = 1;
+        } else if (VFX_PRESET === "shockwave_pulse") {
+          const rad = ((frameNo * 9) % 820) + 40;
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = Math.max(1, 6 - rad / 160);
+          ctx.globalAlpha = Math.max(0, 0.52 - rad / 900);
+          ctx.beginPath(); ctx.arc(540, 980, rad, 0, Math.PI * 2); ctx.stroke();
+          const rad2 = (((frameNo * 9) + 410) % 820) + 40;
+          ctx.globalAlpha = Math.max(0, 0.42 - rad2 / 900);
+          ctx.beginPath(); ctx.arc(540, 980, rad2, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
         }
+
+        // Universal glowing embers / starfield / confetti layer on top
+        for (const m of particles) {
+          m.y += m.vy;
+          m.x += m.vx + Math.sin(frameNo * 0.04 + m.r) * 0.35;
+          if (m.y < -18) m.y = 1938;
+          if (m.y > 1938) m.y = -18;
+          if (m.x < -18) m.x = 1098;
+          if (m.x > 1098) m.x = -18;
+          ctx.globalAlpha = m.a;
+          ctx.fillStyle = VFX_PRESET === "confetti_burst" ? m.hue : accent;
+          if (VFX_PRESET === "confetti_burst") {
+            ctx.save();
+            ctx.translate(m.x, m.y);
+            ctx.rotate(frameNo * 0.06 + m.r);
+            ctx.fillRect(-m.r * 1.4, -m.r * 0.7, m.r * 2.8, m.r * 1.4);
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
         requestAnimationFrame(drawFx);
       }
       requestAnimationFrame(drawFx);

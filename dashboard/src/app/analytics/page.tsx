@@ -76,22 +76,22 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-3 sm:max-w-xl">
-        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
-          <div className="text-xs text-muted-foreground">Subtitle Corpus</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Subtitle Corpus</div>
+          <div className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-foreground">
             {data?.corpus?.subtitles ?? 0}
           </div>
         </div>
-        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
-          <div className="text-xs text-muted-foreground">Word Candidates</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-primary">
+        <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Word Candidates</div>
+          <div className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-primary">
             {data?.corpus?.word_candidates ?? 0}
           </div>
         </div>
-        <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card px-4 py-3">
-          <div className="text-xs text-muted-foreground">Reach Records</div>
-          <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--status-ok-text)]">
+        <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
+          <div className="text-sm font-medium text-muted-foreground">Reach Records</div>
+          <div className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[var(--status-ok-text)]">
             {data?.corpus?.reach_metrics ?? 0}
           </div>
         </div>

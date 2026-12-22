@@ -164,6 +164,26 @@ def favicon():
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    enable_omni = get_runtime_setting(
+        "ENABLE_GEMINI_OMNI", "true" if settings.enable_gemini_omni else "false"
+    ).lower() in {"1", "true", "yes", "on"}
+    video_tier = get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier)
+    pexels_ok = bool(get_runtime_setting("PEXELS_API_KEY", settings.pexels_api_key).strip())
+    pixabay_ok = bool(get_runtime_setting("PIXABAY_API_KEY", settings.pixabay_api_key).strip())
+    warnings: list[str] = []
+    if video_tier in {"hybrid_cinema_hook", "full_omni_ai"} and not enable_omni:
+        warnings.append(
+            f"VIDEO_REALISM_TIER={video_tier} but ENABLE_GEMINI_OMNI=false (requires Google Cloud Paid Billing)."
+        )
+    if not pexels_ok and not pixabay_ok:
+        warnings.append(
+            "PEXELS_API_KEY and PIXABAY_API_KEY are unset; falling back to Wikimedia Commons live video + Deep VFX."
+        )
+    active_source_mode = (
+        "hybrid_omni_plus_stock"
+        if (enable_omni and video_tier != "stock_free")
+        else ("live_stock_plus_vfx" if (pexels_ok or pixabay_ok) else "wikimedia_plus_deep_vfx")
+    )
     return {
         "status": "ok",
         "studio_name": get_studio_name(),
@@ -172,9 +192,16 @@ def health() -> dict[str, Any]:
         "ollama": ai_router.ollama_status(),
         "models": {
             "script": get_model("script"),
+            "director": get_model("director"),
             "fast": get_model("fast"),
             "vision": get_model("vision"),
             "ollama": get_model("ollama"),
+        },
+        "video_readiness": {
+            "active_source_mode": active_source_mode,
+            "animated_emoji_count": len(list((settings.assets_dir / "vfx" / "emoji").glob("*.gif"))),
+            "sfx_count": len(list((settings.assets_dir / "sfx").glob("*.wav"))),
+            "warnings": warnings,
         },
         "defaults": {
             "studio_name": get_studio_name(),

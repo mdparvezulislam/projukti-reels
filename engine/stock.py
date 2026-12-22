@@ -61,79 +61,86 @@ def _fetch_wikimedia_video(
     search_q = _extract_stock_query(query)
     seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
     is_moon_query = any(k in search_q.lower() for k in ("moon", "lunar", "eclipse"))
+    is_campus_query = any(k in search_q.lower() for k in ("university", "school", "college", "student", "classroom", "campus", "library"))
     vid_bad_titles = (
         "icon", "logo", "diagram", "chart", "flag", "jupiter", "saturn", "venus",
         "lecture", "conference", "talk", "interview", "speech", "parliament",
-        "meeting", "panel", "campus", "university", "group", "tour", "visitor",
-        "building", "tower", "facade", "plaza", "headquarters", "sony", "office",
-        "cartoon", "anime", "meme", "slideshow",
+        "meeting", "panel", "tour", "visitor",
+        "office", "cartoon", "anime", "meme", "slideshow",
     )
+    if not is_campus_query:
+        vid_bad_titles = (*vid_bad_titles, "campus", "university", "group", "building", "tower", "facade", "plaza", "headquarters", "sony")
     if is_moon_query:
         vid_bad_titles = (*vid_bad_titles, "mars", "mercury", "neptune", "uranus", "pluto")
+    fallback_vid_queries = (
+        [search_q, "timelapse clouds sky", "city night timelapse"]
+        if any(k in search_q.lower() for k in ("school", "college", "holiday", "calendar", "government", "weather", "notice", "student"))
+        else [search_q, "technology abstract motion", "timelapse city night"]
+    )
     headers = {"User-Agent": "ProjuktiReels/1.0 (https://github.com/projukti-reels; local-studio)"}
     try:
         with httpx.Client(timeout=6.0, headers=headers, follow_redirects=True) as client:
-            resp = client.get(
-                "https://commons.wikimedia.org/w/api.php",
-                params={
-                    "action": "query",
-                    "generator": "search",
-                    "gsrsearch": f"{search_q} filetype:video",
-                    "gsrnamespace": 6,
-                    "gsrlimit": 12,
-                    "prop": "imageinfo",
-                    "iiprop": "url|size|mime",
-                    "format": "json",
-                },
-            )
-            if resp.status_code != 200:
-                return None
-            pages = (resp.json().get("query") or {}).get("pages") or {}
-            for page in pages.values():
-                title_low = str(page.get("title") or "").lower()
-                if any(bad in title_low for bad in vid_bad_titles):
-                    continue
-                info = (page.get("imageinfo") or [{}])[0]
-                mime = str(info.get("mime") or "").lower()
-                dl_url = str(info.get("url") or "")
-                size_bytes = int(info.get("size") or 0)
-                if not dl_url.startswith("http"):
-                    continue
-                if "video" not in mime and not dl_url.lower().endswith((".mp4", ".webm")):
-                    continue
-                if size_bytes > 18_000_000:
-                    continue
-                if not _try_reserve_url(seen_urls, dl_url):
-                    continue
-                raw_vid = out_dir / f"wiki_raw_{scene_id}.webm"
-                out_mp4 = out_dir / f"wiki_broll_{scene_id}.mp4"
-                dl = client.get(dl_url)
-                if dl.status_code != 200 or len(dl.content) < 20_000:
-                    continue
-                raw_vid.write_bytes(dl.content)
-                res = subprocess.run(
-                    [
-                        "ffmpeg", "-y", "-t", "8", "-i", str(raw_vid),
-                        "-an", "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
-                        "-c:v", "h264_videotoolbox", "-b:v", "6M",
-                        str(out_mp4),
-                    ],
-                    capture_output=True,
+            for q_try in fallback_vid_queries:
+                resp = client.get(
+                    "https://commons.wikimedia.org/w/api.php",
+                    params={
+                        "action": "query",
+                        "generator": "search",
+                        "gsrsearch": f"{q_try} filetype:video",
+                        "gsrnamespace": 6,
+                        "gsrlimit": 12,
+                        "prop": "imageinfo",
+                        "iiprop": "url|size|mime",
+                        "format": "json",
+                    },
                 )
-                raw_vid.unlink(missing_ok=True)
-                if res.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 20_000:
-                    _record_asset(
-                        scene_id=scene_id,
-                        asset_type="video",
-                        path=out_mp4,
-                        license_type="wikimedia_commons_video",
-                        source_url=dl_url,
-                    )
-                    return {
-                        "path": str(out_mp4),
-                        "kind": "video",
-                        "license": "wikimedia_commons_video",
-                    }
+                if resp.status_code != 200:
+                    continue
+                pages = (resp.json().get("query") or {}).get("pages") or {}
+                for page in pages.values():
+                    title_low = str(page.get("title") or "").lower()
+                    if any(bad in title_low for bad in vid_bad_titles):
+                        continue
+                    info = (page.get("imageinfo") or [{}])[0]
+                    mime = str(info.get("mime") or "").lower()
+                    dl_url = str(info.get("url") or "")
+                    size_bytes = int(info.get("size") or 0)
+                    if not dl_url.startswith("http"):
+                        continue
+                    if "video" not in mime and not dl_url.lower().endswith((".mp4", ".webm")):
+                        continue
+                    if size_bytes > 18_000_000:
+                        continue
+                    if not _try_reserve_url(seen_urls, dl_url):
+                        continue
+                    raw_vid = out_dir / f"wiki_raw_{scene_id}.webm"
+                    out_mp4 = out_dir / f"wiki_broll_{scene_id}.mp4"
+                    dl = client.get(dl_url)
+                    if dl.status_code == 200 and len(dl.content) >= 20_000:
+                        raw_vid.write_bytes(dl.content)
+                        res = subprocess.run(
+                            [
+                                "ffmpeg", "-y", "-t", "10", "-i", str(raw_vid),
+                                "-an", "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p",
+                                "-c:v", "h264_videotoolbox", "-b:v", "6M",
+                                str(out_mp4),
+                            ],
+                            capture_output=True,
+                        )
+                        raw_vid.unlink(missing_ok=True)
+                        if res.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 20_000:
+                            _record_asset(
+                                scene_id=scene_id,
+                                asset_type="video",
+                                path=out_mp4,
+                                license_type="wikimedia_commons_video",
+                                source_url=dl_url,
+                            )
+                            return {
+                                "path": str(out_mp4),
+                                "kind": "video",
+                                "license": "wikimedia_commons_video",
+                            }
     except Exception:
         return None
     return None
@@ -303,6 +310,14 @@ def _extract_stock_query(prompt: str) -> str:
         return "microchip circuit board macro"
     if any(k in low for k in ("parking", "garage", "gate", "car", "ev", "vehicle")):
         return "electric car technology"
+    if any(k in low for k in ("student", "college", "school", "campus", "university", "madrassa", "education", "exam", "classroom", "কলেজ", "স্কুল", "মাদ্রাসা", "শিক্ষা")):
+        return "university campus students"
+    if any(k in low for k in ("calendar", "holiday", "notice", "government", "weekend", "schedule", "ছুটি", "ক্যালেন্ডার", "প্রজ্ঞাপন")):
+        return "calendar clock timelapse"
+    if any(k in low for k in ("weather", "rain", "storm", "cyclone", "flood", "climate", "sky", "cloud", "বৃষ্টি", "আবহাওয়া", "ঝড়")):
+        return "dramatic clouds sky timelapse"
+    if any(k in low for k in ("bank", "money", "dollar", "stock", "market", "crypto", "bitcoin", "economy", "price", "টাকা", "দাম", "বাজার")):
+        return "stock market finance chart"
     stop = {
         "the", "a", "an", "in", "on", "at", "with", "of", "for", "and", "or", "to", "from",
         "vertical", "portrait", "cinematic", "dark", "studio", "shot", "scene", "lighting",

@@ -205,6 +205,14 @@ def render_scene_visuals(
                                 "compare_right_label",
                                 "hero_emoji",
                                 "alt_emoji",
+                                "hero_emoji_gif",
+                                "alt_emoji_gif",
+                                "vfx_preset",
+                                "host_mood",
+                                "show_host_pip",
+                                "host_side",
+                                "transition_fx",
+                                "punch_zoom",
                                 "sub_cues",
                             ):
                                 if fld in explainer_plan[ono]:
@@ -231,22 +239,8 @@ def render_scene_visuals(
         if is_blueprint_workbench and ono in blueprint_plan:
             continue
         if is_explainer_clone and ono in explainer_plan:
-            smode = str(explainer_plan[ono].get("stage_mode") or "")
-            wants_bg = (
-                int(scene.get("use_broll") or 0) == 1
-                or ono == 1
-                or smode
-                in {
-                    "hook_question",
-                    "cinema_fullbleed",
-                    "emblem_reveal",
-                    "spec_bento",
-                    "story_timeline",
-                    "step_checklist",
-                    "character_compare",
-                    "follow_cta",
-                }
-            )
+            # ALWAYS fetch real live video / multi-angle B-roll for every explainer scene (zero blank gradient-only slides)
+            wants_bg = True
             if wants_bg:
                 omni_ok = (
                     effective_realism_tier == "full_omni_ai"
@@ -360,7 +354,6 @@ def render_scene_visuals(
                         template_name = "blueprint_stage.html"
                     elif is_explainer_clone and order_no in explainer_plan:
                         template_name = "explainer_stage.html"
-                        stage_mode = str(explainer_plan[order_no].get("stage_mode") or "")
                         allow_omni_scene = (
                             effective_realism_tier == "full_omni_ai"
                             and (order_no == 1 or int(scene.get("use_broll") or 0) == 1 or order_no == climax_order)
@@ -368,21 +361,7 @@ def render_scene_visuals(
                             effective_realism_tier == "hybrid_cinema_hook"
                             and order_no in {1, climax_order}
                         )
-                        wants_real_backdrop = (
-                            int(scene.get("use_broll") or 0) == 1
-                            or order_no == 1
-                            or stage_mode
-                            in {
-                                "hook_question",
-                                "cinema_fullbleed",
-                                "emblem_reveal",
-                                "spec_bento",
-                                "story_timeline",
-                                "step_checklist",
-                                "character_compare",
-                                "follow_cta",
-                            }
-                        )
+                        wants_real_backdrop = True
                         if wants_real_backdrop:
                             pack = prefetched_packs.get(order_no)
                             if pack is None:

@@ -85,14 +85,17 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
         <Link
           href="/queue"
           onClick={() => setMobileOpen(false)}
-          className="mb-6 flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-[15px] font-semibold tracking-tight text-foreground transition-colors hover:bg-secondary"
+          className="mb-6 flex items-center gap-3 rounded-xl px-2.5 py-2 text-[17px] font-semibold tracking-tight text-foreground transition-colors hover:bg-secondary"
         >
           <BrandMark />
           <span className="truncate">{studioName}</span>
         </Link>
 
+        <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          Workspace
+        </div>
         <nav aria-label="Studio navigation" className="space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.slice(0, 5).map((item) => {
             const Icon = item.icon;
             const active =
               pathname === item.href ||
@@ -102,14 +105,42 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-sm transition-colors ${
+                className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-[15px] transition-colors ${
                   active
                     ? "bg-[var(--primary-soft)] font-semibold text-[var(--primary-soft-text)]"
                     : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
                 }`}
               >
                 <Icon
-                  className={`h-[18px] w-[18px] shrink-0 ${active ? "text-primary" : ""}`}
+                  className={`h-[19px] w-[19px] shrink-0 ${active ? "text-primary" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mt-6 mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          System
+        </div>
+        <nav aria-label="System navigation" className="space-y-1">
+          {NAV_ITEMS.slice(5).map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-[15px] transition-colors ${
+                  active
+                    ? "bg-[var(--primary-soft)] font-semibold text-[var(--primary-soft-text)]"
+                    : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
+              >
+                <Icon
+                  className={`h-[19px] w-[19px] shrink-0 ${active ? "text-primary" : ""}`}
                   aria-hidden="true"
                 />
                 <span>{item.label}</span>
@@ -123,27 +154,27 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={toggleColorTheme}
-          className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-border bg-secondary/60 px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+          className="flex min-h-[42px] w-full items-center justify-between rounded-xl border border-border bg-secondary/60 px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary"
         >
           <span className="flex items-center gap-2 dark:hidden">
-            <Moon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            Switch to Dark UI
+            <Moon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            Dark Appearance
           </span>
           <span className="hidden items-center gap-2 dark:flex">
-            <Sun className="h-3.5 w-3.5 text-[var(--status-warn-text)]" aria-hidden="true" />
-            Switch to Light UI
+            <Sun className="h-4 w-4 text-[var(--status-warn-text)]" aria-hidden="true" />
+            Light Appearance
           </span>
-          <span className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+          <span className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
             <span className="dark:hidden">Light</span>
             <span className="hidden dark:inline">Dark</span>
           </span>
         </button>
 
-        <div className="rounded-xl border border-border bg-secondary/50 px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+        <div className="rounded-xl border border-border bg-secondary/50 px-3.5 py-3 font-mono text-[12px] text-muted-foreground">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-medium text-foreground">
+            <span className="flex items-center gap-2 font-medium text-foreground">
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-2.5 w-2.5 rounded-full ${
                   health ? "bg-[var(--status-ok)]" : "bg-[var(--status-warn)]"
                 }`}
               />
@@ -153,7 +184,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
               {health?.counts?.queued_jobs ?? 0} jobs
             </span>
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[10px]">
+          <div className="mt-2 flex items-center justify-between text-[11px]">
             <span
               className={
                 health?.gemini_configured
@@ -175,7 +206,7 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       {/* Desktop Rail */}
-      <aside className="hidden w-60 shrink-0 border-r border-border bg-card lg:block">
+      <aside className="hidden w-[252px] shrink-0 border-r border-border bg-card lg:block xl:w-[268px]">
         <div className="sticky top-0 h-dvh">{navContent}</div>
       </aside>
 
@@ -225,9 +256,9 @@ export function StudioShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-        <div className="mx-auto max-w-6xl">{children}</div>
+      {/* Main Content — Full-Width Desktop Workspace */}
+      <main className="min-w-0 flex-1 px-5 py-5 lg:px-7 lg:py-6 xl:px-9 xl:py-7">
+        <div className="w-full">{children}</div>
       </main>
     </div>
   );
