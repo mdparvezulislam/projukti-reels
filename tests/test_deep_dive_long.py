@@ -27,13 +27,19 @@ def test_deep_dive_long_director_and_template_all_modes():
     assert plan[7]["stage_mode"] == "save_follow_cta"
 
     prev = ""
+    prev_accent = ""
     chips: set[str] = set()
+    emojis: set[str] = set()
     for ono in sorted(plan):
         assert plan[ono]["stage_mode"] != prev
         prev = plan[ono]["stage_mode"]
         assert plan[ono]["visual_query"]
         assert plan[ono]["secret_chip"] not in chips
         chips.add(plan[ono]["secret_chip"])
+        assert plan[ono]["hero_emoji"] not in emojis
+        emojis.add(plan[ono]["hero_emoji"])
+        assert plan[ono]["accent_hex"] != prev_accent
+        prev_accent = plan[ono]["accent_hex"]
         cues = build_deep_dive_cue_timeline(9.0, plan[ono])
         assert len(cues) >= 2
 
@@ -85,3 +91,15 @@ def test_deep_dive_long_extracts_real_slash_commands():
     plan = direct_deep_dive_long_scenes(scenes, "AI কমান্ড গাইড", genre="tutorial", language="bn")
     assert plan[2]["secret_chip"] == "/human"
     assert plan[2]["prompt_example"] != plan[2]["reply_preview"]
+
+
+def test_tts_slash_commands_spoken_naturally_never_ba():
+    from engine.tts import _humanize_gemini_text
+
+    spoken = _humanize_gemini_text("প্রথমে লেখো /truth তারপর /human অথবা /eli10 এবং office/home", language="bn")
+    assert "বা truth" not in spoken
+    assert "বা human" not in spoken
+    assert "স্ল্যাশ ট্রুথ" in spoken
+    assert "স্ল্যাশ হিউম্যান" in spoken
+    assert "স্ল্যাশ ই-এল-আই টেন" in spoken
+    assert "office বা home" in spoken

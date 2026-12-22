@@ -31,11 +31,11 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --red: #EF4444;
-    --red-bright: #F87171;
-    --red-glow: rgba(239, 68, 68, 0.34);
-    --red-border: rgba(239, 68, 68, 0.48);
-    --card-bg: rgba(18, 10, 12, 0.86);
+    --red: {{ stage.accent_hex or '#EF4444' }};
+    --red-bright: {{ stage.accent_bright or '#F87171' }};
+    --red-glow: {{ stage.accent_glow or 'rgba(239, 68, 68, 0.36)' }};
+    --red-border: {{ stage.accent_border or 'rgba(239, 68, 68, 0.50)' }};
+    --card-bg: rgba(14, 12, 18, 0.88);
     --from-pct: {{ stage.prev_progress_pct }}%;
     --to-pct: {{ stage.progress_pct }}%;
   }
@@ -81,7 +81,7 @@
   }
   .top-rail-fill {
     height: 100%; width: var(--from-pct);
-    background: linear-gradient(90deg, #DC2626, #EF4444, #FCA5A5);
+    background: linear-gradient(90deg, var(--red), var(--red-bright));
     box-shadow: 0 0 18px var(--red-glow);
     transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -96,9 +96,9 @@
     color: rgba(248, 250, 252, 0.72);
   }
   .step-counter {
-    font-size: 20px; font-weight: 700; color: #FCA5A5;
+    font-size: 20px; font-weight: 700; color: var(--red-bright);
     padding: 6px 16px; border-radius: 999px;
-    background: rgba(127, 29, 29, 0.28); border: 1px solid var(--red-border);
+    background: rgba(15, 15, 22, 0.68); border: 1px solid var(--red-border);
   }
 
   /* Atmospheric radial pulse + light leak */
@@ -194,10 +194,11 @@
   .secret-pill {
     flex-shrink: 0;
     padding: 12px 26px; border-radius: 999px;
-    background: linear-gradient(135deg, #EF4444, #DC2626);
+    background: linear-gradient(135deg, var(--red), var(--red-bright));
     color: #FFFFFF; font-size: 31px; font-weight: 800;
-    font-family: 'DDSans', 'DDBengali', monospace;
-    box-shadow: 0 0 28px rgba(239, 68, 68, 0.65);
+    font-family: ui-monospace, 'SF Mono', 'DDSans', 'DDBengali', monospace;
+    box-shadow: 0 0 28px var(--red-glow);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   }
   .mini-emoji-chip {
     position: absolute; top: 118px; right: 68px; z-index: 25;
@@ -220,10 +221,10 @@
   .send-btn {
     flex-shrink: 0;
     width: 78px; height: 78px; border-radius: 999px;
-    background: #EF4444; color: #FFFFFF;
+    background: var(--red); color: #FFFFFF;
     display: flex; align-items: center; justify-content: center;
     font-size: 40px; font-weight: 900;
-    box-shadow: 0 0 32px rgba(239, 68, 68, 0.72);
+    box-shadow: 0 0 32px var(--red-glow);
   }
 
   /* Flow Transform (White Pill -> Red Arrow -> Glowing Crimson Verdict Pill) */
@@ -234,12 +235,13 @@
     box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
     text-align: center;
   }
-  .flow-arrow { font-size: 86px; font-weight: 900; color: #EF4444; line-height: 1; text-shadow: 0 0 28px var(--red-glow); }
+  .flow-arrow { font-size: 86px; font-weight: 900; color: var(--red); line-height: 1; text-shadow: 0 0 28px var(--red-glow); }
   .flow-to-pill {
     padding: 26px 56px; border-radius: 999px;
-    background: linear-gradient(135deg, #EF4444, #DC2626);
+    background: linear-gradient(135deg, var(--red), var(--red-bright));
     color: #FFFFFF; font-size: 54px; font-weight: 900;
-    box-shadow: 0 0 58px rgba(239, 68, 68, 0.62);
+    box-shadow: 0 0 58px var(--red-glow);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
     text-align: center;
   }
 
@@ -275,8 +277,8 @@
   }
   .meter-fill-red {
     height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, #DC2626, #EF4444);
-    box-shadow: 0 0 32px rgba(239, 68, 68, 0.65);
+    background: linear-gradient(90deg, var(--red), var(--red-bright));
+    box-shadow: 0 0 32px var(--red-glow);
     width: var(--mw, 58%);
     animation: meterGrow 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
@@ -294,8 +296,8 @@
 
   /* Chapter Number Hero */
   .chapter-num-big {
-    font-size: 210px; font-weight: 900; line-height: 0.92; color: #EF4444;
-    text-shadow: 0 0 76px rgba(239, 68, 68, 0.62);
+    font-size: 210px; font-weight: 900; line-height: 0.92; color: var(--red);
+    text-shadow: 0 0 76px var(--red-glow);
     letter-spacing: -0.04em;
   }
   .chapter-title-big {
@@ -325,7 +327,7 @@
     vertical-align: baseline;
   }
   /* Subtle cinema HUD corner brackets */
-  .hud-corner { position: absolute; width: 42px; height: 42px; border: 3px solid rgba(239, 68, 68, 0.55); z-index: 20; pointer-events: none; }
+  .hud-corner { position: absolute; width: 42px; height: 42px; border: 3px solid var(--red-border); z-index: 20; pointer-events: none; }
   .hud-tl { top: 28px; left: 28px; border-right: none; border-bottom: none; border-top-left-radius: 10px; }
   .hud-tr { top: 28px; right: 28px; border-left: none; border-bottom: none; border-top-right-radius: 10px; }
   .hud-bl { bottom: 28px; left: 28px; border-right: none; border-top: none; border-bottom-left-radius: 10px; }
@@ -340,8 +342,8 @@
   }
   .cta-follow {
     flex: 1; text-align: center; padding: 26px 20px; border-radius: 22px;
-    background: linear-gradient(135deg, #EF4444, #DC2626);
-    box-shadow: 0 0 42px rgba(239, 68, 68, 0.58);
+    background: linear-gradient(135deg, var(--red), var(--red-bright));
+    box-shadow: 0 0 42px var(--red-glow);
     font-size: 36px; font-weight: 900; color: #FFFFFF;
   }
 </style>
@@ -491,8 +493,10 @@
   }
   document.fonts.ready.then(() => { applyAt(0); requestAnimationFrame(tick); });
 
-  // Multi-shader crimson VFX canvas matched to stage.vfx_preset (zero static empty background!)
+  // Multi-shader VFX canvas matched to stage.vfx_preset + semantic stage.accent_hex (zero static empty background!)
   const VFX_PRESET = {{ (stage.vfx_preset or 'embers') | tojson }};
+  const ACCENT = {{ (stage.accent_hex or '#EF4444') | tojson }};
+  const ACCENT_BRIGHT = {{ (stage.accent_bright or '#FCA5A5') | tojson }};
   const cv = document.getElementById("fx-canvas");
   if (cv && cv.getContext) {
     const ctx = cv.getContext("2d");
@@ -504,7 +508,7 @@
       vy: -(0.7 + (i % 5) * 0.35),
       vx: (((i % 5) - 2) * 0.25),
       a: 0.25 + (i % 4) * 0.16,
-      col: i % 3 === 0 ? "#EF4444" : (i % 3 === 1 ? "#FCA5A5" : "#F8FAFC"),
+      col: i % 3 === 0 ? ACCENT : (i % 3 === 1 ? ACCENT_BRIGHT : "#F8FAFC"),
     }));
     const nodes = Array.from({ length: 14 }, (_, i) => ({
       x: 80 + ((i * 211) % 920),
@@ -517,15 +521,15 @@
       ctx.clearRect(0, 0, 1080, 1920);
       if (VFX_PRESET === "radar_scan") {
         const ang = (fno * 0.03) % (Math.PI * 2);
-        ctx.strokeStyle = "#EF4444";
+        ctx.strokeStyle = ACCENT;
         for (let r = 180; r <= 700; r += 170) {
           ctx.globalAlpha = 0.14; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(540, 620, r, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.globalAlpha = 0.28; ctx.fillStyle = "#EF4444";
+        ctx.globalAlpha = 0.28; ctx.fillStyle = ACCENT;
         ctx.beginPath(); ctx.moveTo(540, 620); ctx.arc(540, 620, 700, ang - 0.32, ang); ctx.closePath(); ctx.fill();
       } else if (VFX_PRESET === "hud_telemetry") {
-        ctx.strokeStyle = "#EF4444";
+        ctx.strokeStyle = ACCENT;
         for (const nd of nodes) {
           nd.x += nd.vx; nd.y += nd.vy;
           if (nd.x < 40 || nd.x > 1040) nd.vx *= -1;
@@ -539,18 +543,18 @@
               ctx.beginPath(); ctx.moveTo(nodes[i].x, nodes[i].y); ctx.lineTo(nodes[j].x, nodes[j].y); ctx.stroke();
             }
           }
-          ctx.globalAlpha = 0.7; ctx.fillStyle = "#FCA5A5";
+          ctx.globalAlpha = 0.7; ctx.fillStyle = ACCENT_BRIGHT;
           ctx.beginPath(); ctx.arc(nodes[i].x, nodes[i].y, 4, 0, Math.PI * 2); ctx.fill();
         }
       } else if (VFX_PRESET === "shockwave_pulse") {
         const rad = ((fno * 9) % 760) + 40;
-        ctx.strokeStyle = "#EF4444"; ctx.lineWidth = Math.max(1, 6 - rad / 150);
+        ctx.strokeStyle = ACCENT; ctx.lineWidth = Math.max(1, 6 - rad / 150);
         ctx.globalAlpha = Math.max(0, 0.45 - rad / 820);
         ctx.beginPath(); ctx.arc(540, 640, rad, 0, Math.PI * 2); ctx.stroke();
       } else if (VFX_PRESET === "light_leak") {
         const x = 180 + Math.sin(fno * 0.025) * 320 + 360;
         const g = ctx.createRadialGradient(x, 540, 20, x, 540, 480);
-        g.addColorStop(0, "rgba(239,68,68,0.28)"); g.addColorStop(1, "transparent");
+        g.addColorStop(0, ACCENT + "48"); g.addColorStop(1, "transparent");
         ctx.globalAlpha = 0.6; ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
       }
       for (const m of pts) {
@@ -559,7 +563,7 @@
         if (m.x < -12) m.x = 1092;
         if (m.x > 1092) m.x = -12;
         ctx.globalAlpha = m.a;
-        ctx.fillStyle = VFX_PRESET === "confetti_burst" ? m.col : "#EF4444";
+        ctx.fillStyle = VFX_PRESET === "confetti_burst" ? m.col : ACCENT;
         if (VFX_PRESET === "confetti_burst") {
           ctx.fillRect(m.x, m.y, m.r * 2.4, m.r * 1.2);
         } else {

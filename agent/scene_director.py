@@ -1856,16 +1856,31 @@ def direct_deep_dive_long_scenes(
         "chapter_title",
         "dual_meter_bars",
     )
-    fallback_emojis = ("🤯", "🎯", "✍️", "🛡️", "💡", "⚡", "📈", "⏳", "🚀", "🎉")
+    fallback_emojis = ("🤯", "🎯", "✍️", "🛡️", "💡", "⚡", "📈", "⏳", "🚀", "🎉", "🔥", "🧠", "📌", "🔍", "💎")
     fallback_sfx_cycle = ("camera_flash", "typing", "whip", "ping", "page_flip", "data_beep", "coin_drop", "heartbeat", "electric_spark", "sparkle")
     transition_pool = ("zoomin", "fadewhite", "smoothup", "wiperight", "circleopen", "slidedown", "wipeleft")
     vfx_pool = ("embers", "light_leak", "radar_scan", "shockwave_pulse", "hud_telemetry")
+
+    # Semantic studio accent palette (zero monotone videos — every main point pops in its own color!)
+    accent_palettes: dict[str, tuple[str, str, str, str]] = {
+        "crimson": ("#EF4444", "#F87171", "rgba(239, 68, 68, 0.38)", "rgba(239, 68, 68, 0.56)"),
+        "cyan": ("#06B6D4", "#67E8F9", "rgba(6, 182, 212, 0.36)", "rgba(34, 211, 238, 0.54)"),
+        "emerald": ("#10B981", "#6EE7B7", "rgba(16, 185, 129, 0.36)", "rgba(52, 211, 153, 0.54)"),
+        "amber": ("#F59E0B", "#FDE68A", "rgba(245, 158, 11, 0.38)", "rgba(251, 191, 36, 0.56)"),
+        "sky": ("#0EA5E9", "#7DD3FC", "rgba(14, 165, 233, 0.36)", "rgba(56, 189, 248, 0.54)"),
+        "rose": ("#F43F5E", "#FDA4AF", "rgba(244, 63, 94, 0.38)", "rgba(251, 113, 133, 0.56)"),
+    }
+    palette_order = ("crimson", "cyan", "emerald", "amber", "sky", "rose")
 
     n = len(scenes)
     out: dict[int, dict[str, Any]] = {}
     prev_mode = ""
     prev_sfx = ""
+    prev_accent = ""
     used_chips: set[str] = set()
+    used_emojis: set[str] = set()
+    used_emoji_gifs: set[str] = set()
+    mode_counts: dict[str, int] = {}
     chapter_counter = 0
 
     for idx, sc in enumerate(scenes):
@@ -1876,31 +1891,23 @@ def direct_deep_dive_long_scenes(
         narr = str(sc.get("narration_text") or "").strip()
         sc_txt = f"{headline} {subtext} {narr}"
 
-        # Pick mode matching scene semantics without repeating consecutive modes
+        # Pick mode matching scene semantics — NEVER repeat consecutive & NEVER overuse the same body mode
         if idx == 0:
             mode: DeepDiveStageMode = "hook_chat_intro"
         elif idx == n - 1:
             mode = "save_follow_cta"
-        elif ai_s and ai_s.stage_mode not in {"hook_chat_intro", "save_follow_cta"} and ai_s.stage_mode != prev_mode:
-            mode = ai_s.stage_mode
         else:
-            low = sc_txt.lower()
-            if any(k in low for k in ("প্রম্পট", "লেখো", "secret", "prompt", "টাইপ", "/human", "/truth", "/redteam", "/eli10")):
-                cand: DeepDiveStageMode = "prompt_input_demo"
-            elif any(k in low for k in ("কীভাবে", "কেন", "?", "কি হবে", "ভুল", "ঝুঁকি", "প্রশ্ন")):
-                cand = "question_stack"
-            elif any(k in low for k in ("তুলনা", "আগে", "পরে", "বনাম", "সাধারণ", "কড়া", "vs", "বদলে")):
-                cand = "flow_transform"
-            elif any(k in low for k in ("%", "টাকা", "ডলার", "দাম", "ঘণ্টা", "মিনিট", "গুণ", "কম", "বেশি")):
-                cand = "dual_meter_bars"
-            elif re.search(r"^(?:[১-৯0-9]+[.)]|এক|দুই|তিন|চার|পাঁচ)", headline):
-                cand = "chapter_title"
-            else:
-                cand = body_cycle[(idx - 1) % len(body_cycle)]
-            if cand == prev_mode:
-                cand = next((m for m in body_cycle if m != prev_mode), "icon_spotlight")
+            cand: DeepDiveStageMode | None = None
+            if ai_s and ai_s.stage_mode not in {"hook_chat_intro", "save_follow_cta"}:
+                cand = ai_s.stage_mode
+            if not cand or cand == prev_mode or mode_counts.get(cand, 0) >= 2:
+                # Pick least-used body mode distinct from previous scene
+                eligible = [m for m in body_cycle if m != prev_mode]
+                eligible.sort(key=lambda m: (mode_counts.get(m, 0), body_cycle.index(m)))
+                cand = eligible[0]
             mode = cand
         prev_mode = mode
+        mode_counts[mode] = mode_counts.get(mode, 0) + 1
 
         if mode in {"chapter_title", "prompt_input_demo"}:
             chapter_counter = min(9, chapter_counter + 1)
@@ -1910,17 +1917,24 @@ def direct_deep_dive_long_scenes(
         if not pills:
             pills = [headline or ("মূল বিষয়" if language == "bn" else "Key Insight")]
 
-        # Extract real copy-paste /command (e.g., /human, /truth, /redteam, /eli10) or unique scene keyword
+        # Extract real copy-paste /command or unique scene keyword (STRICT zero duplicate chips!)
         cmd_match = re.search(r"(?<!\w)(/[a-zA-Z][a-zA-Z0-9_-]{2,18})\b", f"{subtext} {headline} {narr}")
-        if cmd_match:
+        if cmd_match and cmd_match.group(1) not in used_chips:
             secret_chip = cmd_match.group(1)
         elif ai_s and ai_s.secret_chip.strip() and ai_s.secret_chip.strip() not in used_chips:
             secret_chip = ai_s.secret_chip.strip()[:22]
-        elif ":" in headline:
+        elif ":" in headline and headline.split(":", 1)[0][:20] not in used_chips:
             secret_chip = headline.split(":", 1)[0][:20]
         else:
             words_h = [w for w in headline.split() if len(w) >= 2]
-            secret_chip = " ".join(words_h[:2])[:20] if words_h else (f"ধাপ {format_locale_digits(idx + 1, language)}" if language == "bn" else f"Step {idx + 1}")
+            cand_chip = " ".join(words_h[:2])[:20] if words_h else ""
+            if not cand_chip or cand_chip in used_chips:
+                cand_chip = (
+                    f"ধাপ {format_locale_digits(idx + 1, language)}"
+                    if language == "bn"
+                    else f"Step {idx + 1}"
+                )
+            secret_chip = cand_chip
         used_chips.add(secret_chip)
 
         m_num = re.search(r"[\d০-৯]+", headline)
@@ -1931,13 +1945,53 @@ def direct_deep_dive_long_scenes(
         else:
             chapter_num = format_locale_digits(raw_num, language) if raw_num.isdigit() else raw_num
 
-        raw_emoji = (ai_s.emoji_char.strip() if (ai_s and ai_s.emoji_char.strip()) else "") or _pick_scene_emoji(
-            f"{title} {sc_txt}", "hook_question", str(sc.get("emotion") or "neutral")
-        )[0]
-        if idx > 0 and raw_emoji == "🤖" and not any(k in sc_txt.lower() for k in ("robot", "রোবট", "ai")):
-            raw_emoji = fallback_emojis[idx % len(fallback_emojis)]
-        hero_emoji = raw_emoji or fallback_emojis[idx % len(fallback_emojis)]
-        hero_emoji_gif = ensure_noto_emoji_gif(hero_emoji, fallback_cp="1f525")
+        # Pick UNIQUE emoji sticker + GIF file across the ENTIRE video (zero duplicate stickers!)
+        emoji_candidates: list[str] = []
+        if ai_s and ai_s.emoji_char.strip():
+            emoji_candidates.append(ai_s.emoji_char.strip())
+        emoji_candidates.append(_pick_scene_emoji(f"{title} {sc_txt}", "hook_question", str(sc.get("emotion") or "neutral"))[0])
+        emoji_candidates.extend(fallback_emojis)
+
+        hero_emoji = emoji_candidates[0]
+        hero_emoji_gif = ""
+        for em in emoji_candidates:
+            if em in used_emojis:
+                continue
+            if idx > 0 and em == "🤖" and not any(k in sc_txt.lower() for k in ("robot", "রোবট", "ai")):
+                continue
+            gif_path = ensure_noto_emoji_gif(em, fallback_cp="1f525")
+            if gif_path and gif_path not in used_emoji_gifs:
+                hero_emoji = em
+                hero_emoji_gif = gif_path
+                break
+        if not hero_emoji_gif:
+            hero_emoji_gif = ensure_noto_emoji_gif(hero_emoji, fallback_cp="1f525")
+        used_emojis.add(hero_emoji)
+        if hero_emoji_gif:
+            used_emoji_gifs.add(hero_emoji_gif)
+
+        # Pick semantic per-scene accent color (distinct from previous scene!)
+        low_sc = sc_txt.lower()
+        if idx == 0:
+            accent_key = "crimson"
+        elif idx == n - 1:
+            accent_key = "rose"
+        elif "/truth" in low_sc or any(k in low_sc for k in ("সত্যি", "fact", "truth", "science")):
+            accent_key = "cyan"
+        elif "/human" in low_sc or any(k in low_sc for k in ("হিউম্যান", "মানুষ", "মেইল", "email", "human")):
+            accent_key = "emerald"
+        elif "/redteam" in low_sc or any(k in low_sc for k in ("রেড", "ঝুঁকি", "লস", "ফাঁদ", "ভুল", "সতর্ক")):
+            accent_key = "crimson"
+        elif "/eli10" in low_sc or any(k in low_sc for k in ("সহজ", "শিশু", "api", "json", "python", "কোড")):
+            accent_key = "amber"
+        elif "/futureyou" in low_sc or any(k in low_sc for k in ("ভবিষ্যৎ", "১ বছর", "অভ্যাস", "future", "growth")):
+            accent_key = "sky"
+        else:
+            accent_key = palette_order[idx % len(palette_order)]
+        if accent_key == prev_accent:
+            accent_key = palette_order[(palette_order.index(accent_key) + 1) % len(palette_order)]
+        prev_accent = accent_key
+        accent_hex, accent_bright, accent_glow, accent_border = accent_palettes[accent_key]
 
         sfx_cand = (ai_s.sfx_key.strip().lower() if (ai_s and ai_s.sfx_key.strip()) else "") or resolve_content_sfx_key(
             f"{headline} {narr}", mode, fallback=fallback_sfx_cycle[idx % len(fallback_sfx_cycle)]
@@ -2026,6 +2080,11 @@ def direct_deep_dive_long_scenes(
             "hero_emoji": hero_emoji,
             "alt_emoji": hero_emoji,
             "hero_emoji_gif": hero_emoji_gif,
+            "accent_key": accent_key,
+            "accent_hex": accent_hex,
+            "accent_bright": accent_bright,
+            "accent_glow": accent_glow,
+            "accent_border": accent_border,
             "vfx_preset": "confetti_burst" if idx == n - 1 else vfx_pool[idx % len(vfx_pool)],
             "transition_fx": "zoomin" if idx == 0 else transition_pool[idx % len(transition_pool)],
             "punch_zoom": idx in {0, n - 1} or mode in {"chapter_title", "flow_transform"},

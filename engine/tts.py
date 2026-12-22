@@ -395,8 +395,16 @@ def _humanize_gemini_text(
         cleaned = re.sub(r"\bUSB-C\b", "ইউ এস বি সি", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*°\s*C\b", r"\1 ডিগ্রি সেলসিয়াস", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "১২০ হার্জ", cleaned)
-        cleaned = re.sub(r"(?:Projukti\s*Reels|প্রো?জুক্তি\s*রিভ?লস|টেকটিউব(?:\s*বাংলা)?)", "প্রযুক্তি রিলস", cleaned, flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*/\s*", " বা ", cleaned)
+        cleaned = re.sub(r"(?:Projukti\s*Reels|প্রো?জুক্তি\s*রিভ?লস|প্রজেক্টি\s*রিলস|টেকটিউব(?:\s*বাংলা)?)", "প্রযুক্তি রিলস", cleaned, flags=re.IGNORECASE)
+        # Pronounce leading `/command` tokens naturally as 'slash ...' (NEVER turn `/truth` into 'বা truth'!)
+        cleaned = re.sub(r"(?<!\w)/eli10\b", "স্ল্যাশ ই-এল-আই টেন", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"(?<!\w)/redteam\b", "স্ল্যাশ রেড টিম", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"(?<!\w)/futureyou\b", "স্ল্যাশ ফিউচার ইউ", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"(?<!\w)/truth\b", "স্ল্যাশ ট্রুথ", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"(?<!\w)/human\b", "স্ল্যাশ হিউম্যান", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"(?<!\w)/([a-zA-Z][a-zA-Z0-9_-]{1,20})\b", r"slash \1", cleaned)
+        # Only convert inline 'optionA/optionB' slashes into 'বা'
+        cleaned = re.sub(r"(?<=\S)\s*/\s*(?=\S)", " বা ", cleaned)
 
     for key, tag in tokens.items():
         cleaned = cleaned.replace(key, tag)
