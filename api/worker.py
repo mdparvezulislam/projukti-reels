@@ -17,6 +17,7 @@ from agent.publisher import (
     compute_slot_with_jitter,
     publish_render,
     run_autopilot_rule,
+    sync_facebook_insights,
 )
 from agent.qc_agent import run_qc_for_render
 from agent.ranker import rank_pending_topics
@@ -104,10 +105,20 @@ class PipelineWorker:
         if not self.scheduler.running:
             self.scheduler.add_job(self._check_scheduled_publications, "interval", seconds=30, id="pub_tick", replace_existing=True)
             self.scheduler.add_job(self._check_autopilot_rules, "interval", seconds=60, id="autopilot_tick", replace_existing=True)
+            self.scheduler.add_job(self._sync_live_insights, "interval", hours=6, id="insights_tick", replace_existing=True)
             self.scheduler.start()
         # Automatically refresh Google Trends & viral category news on startup if stale
         if not os.environ.get("PYTEST_CURRENT_TEST"):
             self._maybe_enqueue_trends_sync()
+
+    async def _sync_live_insights(self) -> None:
+        """Periodic 6h Facebook Reels + YouTube Analytics sync so Ranker learns from real performance."""
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            return
+        try:
+            await asyncio.to_thread(sync_facebook_insights, 25)
+        except Exception:
+            pass
 
     def _maybe_enqueue_trends_sync(self) -> None:
         """Auto-enqueue light Google Trends + News refresh on startup and periodic interval."""

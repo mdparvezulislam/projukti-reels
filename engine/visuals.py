@@ -478,6 +478,24 @@ def render_scene_visuals(
                         hud_page.evaluate("() => { if (window.__setStageTime) window.__setStageTime(99); }")
                         hud_page.wait_for_timeout(650)
                         hud_page.screenshot(path=str(png_path), full_page=False, omit_background=True)
+                        # Capture tiny open-mouth host sprite so live HD video scenes show talking lip-sync
+                        stage_obj = explainer_plan.get(order_no) if is_explainer_clone else None
+                        if stage_obj and stage_obj.get("show_host_pip") and stage_obj.get("stage_mode") != "shield_summary":
+                            try:
+                                talk_png = out_dir / f"host_talk_{order_no:02d}.png"
+                                dock_x = 44 if str(stage_obj.get("host_side") or "right") == "left" else 858
+                                hud_page.evaluate(
+                                    "() => { const m = document.getElementById('hero-actor_mouth'); "
+                                    "if (m) { m.setAttribute('ry', '9.2'); m.setAttribute('rx', '13.0'); } }"
+                                )
+                                hud_page.wait_for_timeout(90)
+                                hud_page.screenshot(
+                                    path=str(talk_png),
+                                    clip={"x": dock_x, "y": 1690, "width": 178, "height": 178},
+                                    omit_background=True,
+                                )
+                            except Exception:
+                                pass
                         final_visual = broll_video_path
                     else:
                         with tempfile.TemporaryDirectory() as rec_dir:

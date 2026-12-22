@@ -565,19 +565,129 @@ def _normalize_video_to_portrait(
     return out_mp4
 
 
+_OFFTOPIC_PIXABAY_TAGS = {
+    "flower", "flowers", "dandelion", "blossom", "petal", "rose", "tulip", "garden",
+    "butterfly", "insect", "bee", "cat", "kitten", "dog", "puppy", "pet", "bird",
+    "food", "recipe", "cooking", "cake", "baking", "coffee", "tea", "wine",
+    "wedding", "bride", "couple", "kiss", "romance", "valentines", "christmas", "santa",
+    "halloween", "baby", "newborn", "yoga", "makeup", "nail", "haircut", "fashion",
+}
+
+
+def _score_pixabay_hit(hit: dict[str, Any], search_q: str, topic_hint: str = "") -> int:
+    """Rank Pixabay video candidates by tag relevance, avoiding off-topic clips like flowers on tech news."""
+    tags_raw = str(hit.get("tags") or "").lower()
+    tags_words = {w for w in re.findall(r"[a-z]{3,}", tags_raw)}
+    hay = f"{search_q} {topic_hint}".lower()
+    q_words = {w for w in re.findall(r"[a-z]{3,}", hay)}
+    if not (q_words & _OFFTOPIC_PIXABAY_TAGS) and (tags_words & _OFFTOPIC_PIXABAY_TAGS):
+        return -100
+    score = len(tags_words & q_words) * 20
+    # Slight bonus for portrait/vertical clips & longer smooth clips
+    videos_map = hit.get("videos") or {}
+    cand = videos_map.get("large") or videos_map.get("medium") or {}
+    w = int(cand.get("width") or 0)
+    h = int(cand.get("height") or 0)
+    if h > w > 0:
+        score += 12
+    elif w >= 1280:
+        score += 6
+    dur = int(hit.get("duration") or 0)
+    if 6 <= dur <= 45:
+        score += 5
+    return score
+
+
+def _fetch_nasa_video(
+    query: str,
+    out_dir: Path,
+    scene_id: int,
+    exclude_urls: set[str] | None = None,
+) -> dict[str, Any] | None:
+    """Fetch public-domain HD space/science/earth videos from NASA Image & Video Library (FREE, zero API key)."""
+    low = query.lower()
+    space_triggers = (
+        "space", "moon", "lunar", "supermoon", "eclipse", "rocket", "starship", "spacex",
+        "nasa", "mars", "orbit", "satellite", "telescope", "galaxy", "nebula", "planet",
+        "earth", "asteroid", "comet", "solar", "astronaut", "cosmos", "launch",
+    )
+    if not any(k in low for k in space_triggers):
+        return None
+
+    search_q = _extract_stock_query(query)
+    seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
+    try:
+        with httpx.Client(timeout=12.0, follow_redirects=True) as client:
+            resp = client.get(
+                "https://images-api.nasa.gov/search",
+                params={"q": search_q, "media_type": "video", "page_size": 10},
+            )
+            if resp.status_code != 200:
+                return None
+            items = ((resp.json().get("collection") or {}).get("items")) or []
+            for item in items:
+                data_obj = (item.get("data") or [{}])[0]
+                nasa_id = str(data_obj.get("nasa_id") or "").strip()
+                if not nasa_id:
+                    continue
+                src_key = f"nasa://{nasa_id}"
+                if not _try_reserve_url(seen_urls, src_key):
+                    continue
+                coll_href = str(item.get("href") or "")
+                if not coll_href.startswith("http"):
+                    continue
+                assets_r = client.get(coll_href)
+                if assets_r.status_code != 200:
+                    continue
+                mp4_urls = [
+                    str(u) for u in assets_r.json()
+                    if isinstance(u, str) and u.lower().endswith(".mp4") and ("~small" in u or "~medium" in u or "~mobile" in u or "~orig" in u)
+                ]
+                # Prefer medium (~720p) for fast M1 download & crisp 1080x1920 upscale
+                mp4_urls.sort(key=lambda u: 0 if "~medium" in u else (1 if "~small" in u else (2 if "~mobile" in u else 3)))
+                if not mp4_urls:
+                    continue
+                dl_url = mp4_urls[0]
+                raw_path = out_dir / f"nasa_{nasa_id}_raw.mp4"
+                out_path = out_dir / f"nasa_{nasa_id}.mp4"
+                dl = client.get(dl_url)
+                if dl.status_code != 200 or len(dl.content) < 30_000 or len(dl.content) > 28_000_000:
+                    continue
+                raw_path.write_bytes(dl.content)
+                _normalize_video_to_portrait(raw_path, out_path, duration_limit=12.0)
+                if out_path.exists() and out_path.stat().st_size > 20_000:
+                    _record_asset(
+                        scene_id=scene_id,
+                        asset_type="video",
+                        path=out_path,
+                        license_type="nasa_public_domain",
+                        source_url=src_key,
+                    )
+                    return {
+                        "path": str(out_path),
+                        "kind": "video",
+                        "license": "nasa_public_domain",
+                        "source": "nasa",
+                    }
+    except Exception:
+        return None
+    return None
+
+
 def _fetch_pixabay_vertical(
     query: str,
     out_dir: Path,
     scene_id: int,
     exclude_urls: set[str] | None = None,
 ) -> dict[str, Any] | None:
-    """Fetch free HD video from Pixabay API when PIXABAY_API_KEY is configured."""
+    """Fetch free HD video from Pixabay API using tag-relevance scoring (no Pexels key required)."""
     api_key = get_runtime_setting("PIXABAY_API_KEY", settings.pixabay_api_key).strip()
     if not api_key:
         return None
 
     seen_urls: set[str] = exclude_urls if exclude_urls is not None else set()
-    queries = [_extract_stock_query(query), *FALLBACK_VIDEO_QUERIES[:2]]
+    primary_q = _extract_stock_query(query)
+    queries = [primary_q, *FALLBACK_VIDEO_QUERIES[:2]]
     try:
         with httpx.Client(timeout=35.0, follow_redirects=True) as client:
             for q in queries:
@@ -588,12 +698,19 @@ def _fetch_pixabay_vertical(
                     params={
                         "key": api_key,
                         "q": q,
-                        "per_page": 15,
+                        "per_page": 20,
                         "safesearch": "true",
                     },
                 )
                 resp.raise_for_status()
-                for hit in resp.json().get("hits", []):
+                raw_hits = list(resp.json().get("hits", []))
+                scored_hits = [
+                    (_score_pixabay_hit(h, q, query), h) for h in raw_hits
+                ]
+                # Drop blatantly off-topic clips (e.g. flowers/cats on tech/holiday news)
+                scored_hits = [pair for pair in scored_hits if pair[0] >= 0]
+                scored_hits.sort(key=lambda pair: pair[0], reverse=True)
+                for _sc, hit in scored_hits:
                     vid_page = str(hit.get("pageURL") or f"pixabay://{hit.get('id')}")
                     if not _try_reserve_url(seen_urls, vid_page):
                         continue
@@ -715,6 +832,20 @@ def fetch_scene_broll_pack(
             items.append(omni_vid)
             return items
 
+    nasa_vid = _fetch_nasa_video(
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+    )
+    if nasa_vid:
+        items.append(nasa_vid)
+        return items
+
+    pixabay = _fetch_pixabay_vertical(
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+    )
+    if pixabay:
+        items.append(pixabay)
+        return items
+
     pexels = _fetch_pexels_vertical(
         scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
     )
@@ -726,13 +857,6 @@ def fetch_scene_broll_pack(
             pexels["path"] = str(norm_p)
         pexels.setdefault("source", "pexels")
         items.append(pexels)
-        return items
-
-    pixabay = _fetch_pixabay_vertical(
-        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
-    )
-    if pixabay:
-        items.append(pixabay)
         return items
 
     wiki_vid = _fetch_wikimedia_video(

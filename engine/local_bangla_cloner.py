@@ -445,6 +445,72 @@ def _prepare_bangla_cloner_text(raw_text: str) -> str:
     return cleaned
 
 
+def resolve_emotion_ref_wav(emotion: str = "neutral", voice_override: str | None = None) -> Path:
+    """Select optional emotion-specific reference WAV (hook/calm/news), falling back cleanly to default ref."""
+    voices_dir = CLONER_KIT_DIR / "voices"
+    emo_low = (emotion or "neutral").strip().lower()
+    emo_map = {
+        "shock": "ref_hook.wav",
+        "urgent": "ref_news.wav",
+        "excited": "ref_hook.wav",
+        "celebrate": "ref_hook.wav",
+        "warning": "ref_news.wav",
+        "neutral": "ref_calm.wav",
+        "curious": "ref_calm.wav",
+    }
+    preferred = emo_map.get(emo_low)
+    if preferred:
+        cand = voices_dir / preferred
+        if cand.exists() and cand.stat().st_size > 4000:
+            return cand
+    return resolve_reference_wav(voice_override=voice_override)
+
+
+def apply_prosody_pacing_guard(wav_path: Path, text: str) -> float:
+    """Detect overly slow/dragged Bangla speech and apply subtle natural atempo (1.04-1.10) only when needed."""
+    import wave
+
+    if not wav_path.exists() or wav_path.stat().st_size < 4000:
+        return 1.0
+    clean_chars = len(re.sub(r"[\s।,!?;:'\"\-–—]+", "", text or ""))
+    if clean_chars < 14:
+        return 1.0
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            frames = wf.getnframes()
+            sr = wf.getframerate()
+        dur = frames / float(max(1, sr))
+    except Exception:
+        return 1.0
+    if dur < 2.2:
+        return 1.0
+    cps = clean_chars / dur
+    # Natural Bangladeshi Bangla narration runs ~11.5-15.5 chars/sec; gently nudge only if sluggish (< 9.8 chars/sec)
+    if cps >= 9.8:
+        return 1.0
+    factor = min(1.10, max(1.04, 11.2 / max(6.5, cps)))
+    tmp_wav = wav_path.with_suffix(".pace.tmp.wav")
+    try:
+        res = subprocess.run(
+            [
+                "ffmpeg", "-y", "-loglevel", "error", "-i", str(wav_path),
+                "-af", f"atempo={factor:.3f}",
+                "-c:a", "pcm_s16le",
+                str(tmp_wav),
+            ],
+            capture_output=True,
+            timeout=15,
+        )
+        if res.returncode == 0 and tmp_wav.exists() and tmp_wav.stat().st_size > 4000:
+            os.replace(tmp_wav, wav_path)
+            return round(factor, 3)
+    except Exception:
+        pass
+    finally:
+        tmp_wav.unlink(missing_ok=True)
+    return 1.0
+
+
 def synthesize_banglabox_batch(
     items: list[dict[str, Any]],
     work_dir: Path,
@@ -458,7 +524,8 @@ def synthesize_banglabox_batch(
     if not is_banglabox_available():
         raise RuntimeError("Banglabox local voice cloner is not installed yet.")
 
-    ref_wav = resolve_reference_wav(voice_override=voice_override)
+    lead_emo = str(items[0].get("emotion") or "neutral")
+    ref_wav = resolve_emotion_ref_wav(emotion=lead_emo, voice_override=voice_override)
     script_py = ensure_worker_script()
     exag_val = (
         exaggeration
@@ -559,9 +626,10 @@ def synthesize_banglabox_batch(
             manifest_path.unlink(missing_ok=True)
             time.sleep(0.05)
 
-    for p in out_paths:
+    for p, prep in zip(out_paths, prep_items, strict=True):
         if not p.exists() or p.stat().st_size < 2000:
             raise RuntimeError(f"Banglabox produced missing or empty audio: {p}")
+        apply_prosody_pacing_guard(p, str(prep.get("text") or ""))
     return out_paths
 
 

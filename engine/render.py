@@ -327,6 +327,9 @@ def render_script_video(
         emoji_gif_path = Path(str(stage_meta.get("hero_emoji_gif") or "")) if stage_meta.get("hero_emoji_gif") else None
         has_anim_emoji = bool(emoji_gif_path and emoji_gif_path.exists() and emoji_gif_path.suffix.lower() == ".gif")
         emoji_x = 68 if str(stage_meta.get("host_side") or "right") == "right" else 894
+        host_x = 44 if str(stage_meta.get("host_side") or "right") == "left" else 858
+        host_talk_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"host_talk_{order_no:02d}.png"
+        has_talk_sprite = bool(host_talk_png.exists() and stage_meta.get("show_host_pip") and not is_source_clip)
 
         if use_punch and not is_source_clip:
             # Beat-hit kinetic punch-zoom (1.0 -> 1.11 -> 1.04) for energetic live-video feel
@@ -370,21 +373,27 @@ def render_script_video(
                 "-stream_loop", "-1", "-i", str(visual_src),
                 "-loop", "1", "-i", str(hud_png),
             ]
+            f_parts = [f"[0:v]{bg_chain}[bg]", hud_chain, "[bg][hud]overlay=0:0:shortest=1[bh]"]
+            last_lbl = "[bh]"
+            next_idx = 2
             if has_anim_emoji and emoji_gif_path is not None:
                 ff_cmd.extend(["-ignore_loop", "0", "-i", str(emoji_gif_path)])
-                f_cx = (
-                    f"[0:v]{bg_chain}[bg];"
-                    f"{hud_chain};"
-                    f"[2:v]fps=30,scale=118:118:force_original_aspect_ratio=decrease,format=rgba[emo];"
-                    f"[bg][hud]overlay=0:0:shortest=1[bh];"
-                    f"[bh][emo]overlay={emoji_x}:444:shortest=1,format=yuv420p[vout]"
+                f_parts.append(
+                    f"[{next_idx}:v]fps=30,scale=118:118:force_original_aspect_ratio=decrease,format=rgba[emo]"
                 )
-            else:
-                f_cx = (
-                    f"[0:v]{bg_chain}[bg];"
-                    f"{hud_chain};"
-                    f"[bg][hud]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                f_parts.append(f"{last_lbl}[emo]overlay={emoji_x}:444:shortest=1[bhe]")
+                last_lbl = "[bhe]"
+                next_idx += 1
+            if has_talk_sprite:
+                ff_cmd.extend(["-loop", "1", "-i", str(host_talk_png)])
+                f_parts.append(f"[{next_idx}:v]format=rgba[talk]")
+                f_parts.append(
+                    f"{last_lbl}[talk]overlay={host_x}:1690:shortest=1:enable='gt(sin(t*13.5),0.12)'[bht]"
                 )
+                last_lbl = "[bht]"
+                next_idx += 1
+            f_parts.append(f"{last_lbl}format=yuv420p[vout]")
+            f_cx = ";".join(f_parts)
             ff_cmd.extend(
                 [
                     "-t", f"{clip_dur:.3f}",

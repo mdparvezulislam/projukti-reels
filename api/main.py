@@ -177,12 +177,12 @@ def health() -> dict[str, Any]:
         )
     if not pexels_ok and not pixabay_ok:
         warnings.append(
-            "PEXELS_API_KEY and PIXABAY_API_KEY are unset; falling back to Wikimedia Commons live video + Deep VFX."
+            "PIXABAY_API_KEY is unset; falling back to NASA public-domain + Wikimedia Commons video + Deep VFX."
         )
     active_source_mode = (
         "hybrid_omni_plus_stock"
         if (enable_omni and video_tier != "stock_free")
-        else ("live_stock_plus_vfx" if (pexels_ok or pixabay_ok) else "wikimedia_plus_deep_vfx")
+        else ("pixabay_nasa_plus_vfx" if pixabay_ok else ("live_stock_plus_vfx" if pexels_ok else "nasa_wikimedia_plus_vfx"))
     )
     return {
         "status": "ok",
