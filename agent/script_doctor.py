@@ -29,6 +29,7 @@ NarrativeFramework = Literal[
     "cleo_wonder",
     "pas_problem_fix",
     "bab_before_after",
+    "step_by_step_tutorial",
     "story_turn",
 ]
 
@@ -106,6 +107,11 @@ FRAMEWORK_GUIDES: dict[NarrativeFramework, str] = {
     "bab_before_after": (
         "BAB (Before -> After -> Bridge): Show the messy slow 'Before', flash the fast clean 'After' with real numbers, "
         "walk through the concrete 'Bridge' (exact steps/mechanism + caveat), end with a crisp comparison question."
+    ),
+    "step_by_step_tutorial": (
+        "STEP-BY-STEP TUTORIAL (Goal -> Mistake -> Exact Steps -> Caveat -> Action): "
+        "Open with the concrete result viewers will get, expose the #1 beginner mistake, walk through crisp numbered actionable steps "
+        "with real commands/settings/specs strictly from this topic, flag the honest caveat or requirement, end with a quick recap + 'লিংক প্রথম কমেন্টে' cue if a tool/repo exists."
     ),
     "story_turn": (
         "STORY TURN: Open mid-action with stakes, build tension using BUT (obstacle) -> THEREFORE (clever choice), "
@@ -204,7 +210,7 @@ def extract_fact_sheet(
         f"Title: {title}\nGenre: {genre}\nTarget Language: {language}\n"
         f"Source Text:\n{src}\n\n"
         "Extract ONLY verified, concrete information from the source (never invent fake specs or unrelated examples!):\n"
-        "- framework: pick best fit from but_therefore_tech, fireship_breakdown, mkbhd_verdict, cleo_wonder, pas_problem_fix, bab_before_after, story_turn.\n"
+        "- framework: pick best fit from but_therefore_tech, fireship_breakdown, mkbhd_verdict, cleo_wonder, pas_problem_fix, bab_before_after, step_by_step_tutorial, story_turn.\n"
         "- core_hook_angle: the #1 scroll-stopping surprising truth or pain point.\n"
         "- pain_or_problem: what real problem or cost viewers face right now.\n"
         "- how_it_works_simply: 1-2 crisp sentences explaining HOW it actually works in plain words.\n"

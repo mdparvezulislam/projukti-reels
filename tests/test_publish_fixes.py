@@ -101,3 +101,42 @@ def test_autopilot_publishes_all_destinations_before_cleanup(tmp_path: Path, mon
     row = sqlite_store.query_one("SELECT status, final_mp4 FROM renders WHERE id = ?", (rid,))
     assert row["status"] == "published_cleaned"
     assert row["final_mp4"] == ""
+
+
+def test_first_comment_includes_verified_tool_link_and_skips_rss_redirects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sqlite_store, "db_path", tmp_path / "cmt_fix.db")
+    sqlite_store.init_schema()
+    monkeypatch.setattr(publisher.ai_router, "has_gemini", lambda: False)
+
+    t_gh = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) "
+        "VALUES ('github_trending', 'debpalash/VoiceStudio (Python): Local voice studio', 'https://github.com/debpalash/VoiceStudio', 'voice cloning', 'ranked', '2026-01-01')"
+    )
+    s_gh = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, created_at, updated_at) "
+        "VALUES (?, 'VoiceStudio Local AI Voice', 'bn', 'Free local ElevenLabs', '{}', 'desc', '[]', 'tutorial', '2026-01-01', '2026-01-01')",
+        (t_gh,),
+    )
+    cmt_gh = publisher._build_default_first_comment(
+        sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (s_gh,))
+    )
+    assert "debpalash/VoiceStudio" in cmt_gh
+    assert "https://github.com/debpalash/VoiceStudio" in cmt_gh
+    assert "uniquestorebd" not in cmt_gh.lower()
+
+    t_rss = sqlite_store.execute(
+        "INSERT INTO topics (source, title, url, raw_text, status, created_at) "
+        "VALUES ('gnews_ai', 'OpenAI New Update - The Verge', 'https://news.google.com/rss/articles/CBMi123456', 'news', 'ranked', '2026-01-01')"
+    )
+    s_rss = sqlite_store.execute(
+        "INSERT INTO scripts (topic_id, title, language, hook, body_json, seo_description, hashtags_json, genre, created_at, updated_at) "
+        "VALUES (?, 'OpenAI New Update', 'bn', 'Update', '{}', 'desc', '[]', 'news', '2026-01-01', '2026-01-01')",
+        (t_rss,),
+    )
+    cmt_rss = publisher._build_default_first_comment(
+        sqlite_store.query_one("SELECT * FROM scripts WHERE id = ?", (s_rss,))
+    )
+    assert "news.google.com/rss" not in cmt_rss
+    assert "OpenAI New Update" in cmt_rss

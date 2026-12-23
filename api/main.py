@@ -1881,6 +1881,11 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
         else f"Shop: {shop_name} | Website: {shop_url}"
     )
 
+    from agent.publisher import extract_verified_resource_info, format_resource_comment_line
+
+    res_info = extract_verified_resource_info(script) if (script and not prod) else {"name": "", "url": "", "kind": ""}
+    res_comment_line = format_resource_comment_line(res_info, lang=req.language) if not prod else ""
+
     if ai_router.has_gemini():
         lang_txt = "natural Bangladeshi Dhaka Bangla (bn-BD)" if req.language == "bn" else "punchy English"
         if prod:
@@ -1905,9 +1910,9 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
                 f"Spoken Content: {spoken}\n\n"
                 f"Rules:\n"
                 f"1. Provide 3 scroll-stopping title_options.\n"
-                f"2. page_caption MUST be concise, engaging, spark curiosity, and contain ZERO external URLs and ZERO 'order/buy/stock' claims.\n"
+                f"2. page_caption MUST be concise, engaging, spark curiosity, mention that the tool/link is in the first comment if helpful, and contain ZERO external URLs and ZERO 'order/buy/stock' claims.\n"
                 f"3. group_caption should feel like a helpful tech creator sharing an insight in a Facebook community.\n"
-                f"4. first_comment_cta MUST be a dynamic, thought-provoking 1-sentence question about this specific topic to spark viewer comments (NO website links, NO prices, NO 'we sell/stock this' claims).\n"
+                f"4. first_comment_cta MUST be a dynamic, thought-provoking 1-sentence question about this specific topic (do NOT add URLs yourself — our system appends the verified link cleanly).\n"
                 f"5. Return 5-8 relevant tech/creator hashtags including #ProjuktiReels #TechBangla #Reels."
             )
         try:
@@ -1916,12 +1921,16 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
                 schema_cls=GeneratedSocialCopy,
                 model=get_model("fast"),
             )
-            return res.model_dump()
+            data = res.model_dump()
+            if res_comment_line and res_comment_line not in data["first_comment_cta"]:
+                data["first_comment_cta"] = f"{res_comment_line}\n\n{data['first_comment_cta']}"
+            return data
         except Exception:
             pass
 
     if not prod:
         if req.language == "bn":
+            q_fb = f"👇 '{title_txt[:45]}' — আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান!"
             return GeneratedSocialCopy(
                 title_options=[
                     f"🔥 {title_txt[:65]}",
@@ -1930,14 +1939,15 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
                 ],
                 page_caption=(
                     f"⚡ {hook_txt or title_txt}\n\n"
-                    f"পুরো বিষয়টা সহজভাবে বুঝতে ভিডিওটি শেষ পর্যন্ত দেখুন! পরের পর্বে কোন টপিক চান কমেন্টে জানান 👇"
+                    f"পুরো বিষয়টা সহজভাবে বুঝতে ভিডিওটি শেষ পর্যন্ত দেখুন! টুল/সোর্স লিংক প্রথম কমেন্টে 👇"
                 ),
                 group_caption=(
                     f"টেক ও নতুন প্রজেক্ট নিয়ে যারা আগ্রহী, তাদের জন্য দারুণ একটি ভিডিও — '{title_txt[:55]}'। দেখে মতামত জানাবেন!"
                 ),
-                first_comment_cta=f"👇 '{title_txt[:45]}' — আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান!",
+                first_comment_cta=f"{res_comment_line}\n\n{q_fb}" if res_comment_line else q_fb,
                 hashtags=["#ProjuktiReels", "#TechBangla", "#Bangladesh", "#Reels", "#AI", "#TechNews"],
             ).model_dump()
+        q_en = f"👇 What part of '{title_txt[:45]}' surprised you most? Let us know below!"
         return GeneratedSocialCopy(
             title_options=[
                 f"🔥 {title_txt[:65]}",
@@ -1946,10 +1956,10 @@ def api_generate_social_copy(req: GenerateCopyRequest) -> dict[str, Any]:
             ],
             page_caption=(
                 f"⚡ {hook_txt or title_txt}\n\n"
-                f"Watch till the end for the full breakdown — what topic should we cover next?"
+                f"Watch till the end for the full breakdown — tool/source link is in the first comment!"
             ),
             group_caption=f"Sharing a quick tech breakdown on '{title_txt[:55]}' — curious what everyone thinks!",
-            first_comment_cta=f"👇 What part of '{title_txt[:45]}' surprised you most? Let us know below!",
+            first_comment_cta=f"{res_comment_line}\n\n{q_en}" if res_comment_line else q_en,
             hashtags=["#ProjuktiReels", "#TechReels", "#AI", "#Engineering", "#Shorts"],
         ).model_dump()
 

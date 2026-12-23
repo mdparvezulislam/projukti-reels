@@ -34,38 +34,125 @@ def mask_token(token: str) -> str:
     return f"{clean[:4]}...{clean[-4:]}"
 
 
+def extract_verified_resource_info(script: dict[str, Any]) -> dict[str, str]:
+    """Extract a clean, safe tool/source name & official public URL (GitHub/docs/article) from a script's topic."""
+    if not script:
+        return {"name": "", "url": "", "kind": ""}
+    topic_id = script.get("topic_id")
+    topic = (
+        sqlite_store.query_one("SELECT source, title, url, raw_text FROM topics WHERE id = ?", (int(topic_id),))
+        if topic_id
+        else None
+    )
+    raw_url = str((topic or {}).get("url") or "").strip()
+    raw_title = str((topic or {}).get("title") or script.get("title") or "").strip()
+    source_name = str((topic or {}).get("source") or "").strip().lower()
+
+    # Never attach internal schemes, opaque RSS redirects, social reels, or unrelated e-commerce shop URLs
+    shop_host = ""
+    try:
+        from urllib.parse import urlparse
+
+        from core.shop import get_shop_url
+
+        shop_host = urlparse(get_shop_url() or "").netloc.lower()
+    except Exception:
+        shop_host = ""
+
+    clean_url = ""
+    kind = ""
+    if raw_url.startswith(("http://", "https://")):
+        low_u = raw_url.lower()
+        blocked_sub = (
+            "news.google.com/rss",
+            "news.google.com/read",
+            "127.0.0.1",
+            "localhost",
+            "facebook.com/reel",
+            "youtube.com/shorts",
+            "sandbox://",
+        )
+        if not any(b in low_u for b in blocked_sub) and (not shop_host or shop_host not in low_u):
+            clean_url = raw_url
+            if "github.com/" in low_u:
+                kind = "github"
+            else:
+                kind = "source"
+
+    # Derive crisp tool/project name
+    clean_name = ""
+    if kind == "github":
+        m = re.search(r"github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", clean_url)
+        if m:
+            clean_name = m.group(1).rstrip("/")
+    if not clean_name and raw_title:
+        head = raw_title.split(" - ")[0].split(" | ")[0].split(":")[0].strip()
+        head = re.sub(r"\s*\([^)]*\)\s*$", "", head).strip()
+        head = re.sub(r"#Shorts\b", "", head, flags=re.IGNORECASE).strip()
+        clean_name = head[:64]
+
+    if source_name == "custom_prompt" and not clean_url:
+        return {"name": clean_name, "url": "", "kind": "custom"}
+    return {"name": clean_name, "url": clean_url, "kind": kind}
+
+
+def format_resource_comment_line(resource: dict[str, str], lang: str = "bn") -> str:
+    """Format a viewer-helpful first-comment line naming the tool/update and verified link."""
+    name = (resource.get("name") or "").strip()
+    url = (resource.get("url") or "").strip()
+    kind = resource.get("kind") or ""
+    if url:
+        if kind == "github":
+            lbl = f"টুল / GitHub ({name})" if lang == "bn" else f"Tool / GitHub ({name})"
+        else:
+            lbl = f"সোর্স / বিস্তারিত ({name})" if lang == "bn" else f"Source / Details ({name})"
+        return f"🔗 {lbl}: {url}"
+    if name and kind != "custom":
+        lbl = "📌 টুল / টপিক" if lang == "bn" else "📌 Tool / Topic"
+        return f"{lbl}: {name}"
+    return ""
+
+
 def _build_default_first_comment(script: dict[str, Any]) -> str:
-    """Build a dynamic, engaging first comment (discussion question for reels, or product CTA only when explicitly linked)."""
+    """Build a helpful first comment with tool/source name + verified URL (tech reels) or product CTA (shop reels)."""
     lang = "en" if script.get("language") == "en" else "bn"
     pid = script.get("product_id")
     if not pid:
         title = str(script.get("title") or "").strip()
         hook = str(script.get("hook") or "").strip()
+        resource = extract_verified_resource_info(script)
+        resource_line = format_resource_comment_line(resource, lang=lang)
+        question_txt = ""
         if ai_router.has_gemini() and title:
             try:
                 from pydantic import BaseModel, Field
 
                 class DynamicFirstComment(BaseModel):
-                    comment: str = Field(min_length=8, max_length=220)
+                    comment: str = Field(min_length=8, max_length=200)
 
                 res = ai_router.gemini_structured(
                     prompt=(
-                        f"Write ONE short, friendly, engaging first comment (1-2 sentences) in {'Bangla' if lang == 'bn' else 'English'} "
+                        f"Write ONE short, friendly, engaging discussion question (1 sentence) in {'Bangla' if lang == 'bn' else 'English'} "
                         f"for a Facebook/YouTube tech Reel titled '{title}' (hook: '{hook[:120]}'). "
-                        "Ask viewers a thought-provoking question or which part they liked most to spark comments. "
-                        "STRICT RULES: NEVER include any website URL, store link, price, 'order now', or claim that we sell/stock parts."
+                        "STRICT RULES: NEVER include any URL, store link, price, 'order now', or claim we sell/stock parts."
                     ),
                     schema_cls=DynamicFirstComment,
                     model=get_model("fast"),
                 )
                 cleaned = res.comment.strip()
                 if cleaned and "http" not in cleaned.lower():
-                    return cleaned
+                    question_txt = cleaned
             except Exception:
                 pass
-        if lang == "bn":
-            return f"👇 '{title[:48]}' — আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান!"
-        return f"👇 What do you think about '{title[:48]}'? Drop your thoughts below!"
+        if not question_txt:
+            question_txt = (
+                f"👇 '{title[:48]}' — আপনার মতে এর কোন অংশটা সবচেয়ে কাজের মনে হলো? কমেন্টে জানান!"
+                if lang == "bn"
+                else f"👇 What do you think about '{title[:48]}'? Drop your thoughts below!"
+            )
+        if resource_line:
+            return f"{resource_line}\n\n{question_txt}"
+        return question_txt
 
     prod = sqlite_store.query_one("SELECT * FROM products WHERE id = ?", (int(pid),))
     if not prod:
