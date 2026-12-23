@@ -142,10 +142,20 @@
 
   .cue {
     opacity: 0;
-    transform: translateY(26px) scale(0.96);
-    transition: opacity 0.45s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateY(28px) scale(0.92);
+    transition: opacity 0.42s ease, transform 0.62s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   .cue.is-shown { opacity: 1; transform: translateY(0) scale(1); }
+
+  /* Self-drawing SVG accent line under top pill */
+  .svg-accent-rule { width: 220px; height: 10px; overflow: visible; }
+  .svg-accent-path {
+    fill: none; stroke: var(--red-bright); stroke-width: 4; stroke-linecap: round;
+    stroke-dasharray: 240; stroke-dashoffset: 240;
+    filter: drop-shadow(0 0 10px var(--red-glow));
+    transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cue.is-shown .svg-accent-path, .svg-accent-rule.is-shown .svg-accent-path { stroke-dashoffset: 0; }
 
   .top-pill {
     display: inline-flex; align-items: center; gap: 10px;
@@ -371,7 +381,12 @@
   {% endif %}
 
   <main id="hero-stage" class="hero-stage">
-    <div class="top-pill cue" data-step="1">{{ stage.top_pill }}</div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" class="cue" data-step="1">
+      <div class="top-pill">{{ stage.top_pill }}</div>
+      <svg class="svg-accent-rule" viewBox="0 0 220 10" aria-hidden="true">
+        <path class="svg-accent-path" d="M 10,5 L 210,5" />
+      </svg>
+    </div>
 
     {% if stage.stage_mode == 'hook_chat_intro' %}
       <div class="ui-window red-glow cue" data-step="1">

@@ -175,11 +175,12 @@ def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> 
     )
     mastering = (
         f"{sil_filter}"
-        "highpass=f=72,"
+        "highpass=f=78,"
+        "equalizer=f=300:t=q:w=1.0:g=-2.2,"
         "equalizer=f=135:t=q:w=1.05:g=1.8,"
-        "equalizer=f=2900:t=q:w=1.2:g=1.4,"
-        "equalizer=f=6800:t=q:w=1.6:g=-2.5,"
-        "acompressor=threshold=-21dB:ratio=1.9:attack=14:release=160,"
+        "equalizer=f=3100:t=q:w=1.2:g=1.5,"
+        "equalizer=f=6800:t=q:w=1.6:g=-2.8,"
+        "acompressor=threshold=-19dB:ratio=2.4:attack=18:release=200,"
         "alimiter=limit=0.95,aresample=44100"
     )
     res = subprocess.run(
@@ -392,6 +393,11 @@ def _humanize_gemini_text(
         cleaned = re.sub(r"([\d০-৯]+)\s*GB\b", r"\1 জিবি", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\bWi-Fi\b", "ওয়াই-ফাই", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\biOS\b", "আই ও এস", cleaned)
+        cleaned = re.sub(r"\bmacOS\b", "ম্যাক ও এস", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\bVRAM\b", "ভি-র‍্যাম", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\bCUDA\b", "কুডা", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\bMCP\b", "এম সি পি", cleaned)
+        cleaned = re.sub(r"\bCLI\b", "সি এল আই", cleaned)
         cleaned = re.sub(r"\bUSB-C\b", "ইউ এস বি সি", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"([\d০-৯]+(?:\.[\d০-৯]+)?)\s*°\s*C\b", r"\1 ডিগ্রি সেলসিয়াস", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "১২০ হার্জ", cleaned)

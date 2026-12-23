@@ -458,6 +458,9 @@ def _highlight_token_parts(tok: str, base_cls: str, cmd_cls: str, en_cls: str, i
     if not is_bilingual_bn:
         return f'<span class="{base_cls}">{html.escape(raw)}</span>' if base_cls else html.escape(raw)
 
+    # Avoid HarfBuzz orphan dotted-circle (◌ে) when a Bengali vowel sign follows '-' right after English text
+    raw = re.sub(r"([A-Za-z0-9])-(?=[\u09BE-\u09CC\u09D7])", r"\1-ত", raw)
+
     parts: list[str] = []
     pos = 0
     for m in _INLINE_MIXED_RE.finditer(raw):

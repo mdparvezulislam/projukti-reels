@@ -61,6 +61,9 @@ BANNED_BN_AI_CLICHES: tuple[str, ...] = (
     "গেম চেঞ্জার",
     "বিপ্লব ঘটিয়ে",
     "বিপ্লব ঘটিয়ে",
+    "তাই সমাধান হিসেবে",
+    "এর মানে দাঁড়ায়",
+    "এর মানে দাঁড়ায়",
 )
 
 BANNED_EN_AI_CLICHES: tuple[str, ...] = (
@@ -169,7 +172,9 @@ def human_spoken_rules_block(language: Literal["bn", "en"], studio: str = "প�
             "VOICE & STORYTELLING RULES (HUMAN DHAKA-BHAI CREATOR, ZERO AI-SLOP):\n"
             "- Speak like a smart, calm Bangladeshi friend explaining a genuinely useful discovery over tea — natural everyday spoken Dhaka Bangla, NEVER textbook news-reader prose or robotic translation.\n"
             "- BUT / THEREFORE SPINE (Trey Parker / Fireship / MKBHD): Connect every scene to the next with CONFLICT ('কিন্তু...', 'সমস্যাটা হলো...', 'আসল টুইস্ট হলো...') or CONSEQUENCE ('তাই...', 'ফলে...', 'এর মানে দাঁড়ায়...'). NEVER write an 'এবং তারপর...' feature list!\n"
-            "- VARY SENTENCE LENGTH (BURSTINESS): Mix crisp 3-6 word punch lines with natural 10-16 word explanations. Keep sentences tight for easy breathing & natural TTS cadence (use commas/periods, avoid '...' drag).\n"
+            "- VARIED HUMAN TRANSITIONS: Never repeat mechanical bridges ('সমস্যাটা হলো...', 'কিন্তু টুইস্ট হলো...', 'তাই সমাধান হিসেবে...', 'ফলে এটি...', 'এর মানে দাঁড়ায়...'). Use crisp natural shifts: direct contrast, rhetorical questions, 'তবে হ্যাঁ,', 'আসল ঝামেলাটা —', 'অর্থাৎ', 'সোজা কথায়'.\n"
+            "- HOOK DISCIPLINE (0-3s): Scene 1 MUST be <= 18 punchy words with a shocking number, contrast, or direct pain point — zero warm-up!\n"
+            "- VARY SENTENCE LENGTH (BURSTINESS): Mix crisp 3-6 word punch lines with natural 10-15 word explanations. Keep sentences tight for easy breathing & natural TTS cadence (use commas/periods, avoid '...' drag).\n"
             "- CONCRETE > VAGUE: Name exact numbers, specs, prices (USD -> 'ডলার', never 'টাকা'), OS/limits, real trade-offs, and who benefits vs who should skip! NEVER say vague fluff like 'ডিসেন্ট জিপিইউ', 'নির্দিষ্ট কনফিগারেশন', or 'বড় পরিবর্তন আনবে'.\n"
             "- STRICTLY BANNED AI CLICHÉS: NEVER use 'চলুন জেনে নেওয়া যাক', 'আজকের এই ভিডিওতে', 'আর দেরি না করে', 'দারুণ একটি আশীর্বাদ', 'দেখলে অবাক হবেন', 'এক ছাদের নিচে', 'নিমেষেই কমিয়ে দেবে', 'সংক্ষেপে বলতে গেলে', 'সব মিলিয়ে যারা নিয়মিত', 'কিন্তু এর পেছনের মূল রহস্য কী', 'গেম চেঞ্জার', 'বিপ্লব ঘটিয়ে'.\n"
             f"- BRANDING: Only mention '{studio}' naturally if needed — never invent third-party channels."
@@ -289,99 +294,111 @@ def critique_and_upgrade_script(
     source_text: str = "",
     genre: str = "tech",
     visual_style: str = "explainer_clone",
-    min_accept_score: int = 43,
+    min_accept_score: int = 45,
+    max_rounds: int = 2,
 ) -> tuple[GeneratedScript, dict[str, Any]]:
-    """Stage 2 (Critic -> Rewriter): Automatically rewrite weak drafts until human, sharp & deeply helpful."""
-    before_card, before_cliches = score_script_draft(script, fact_sheet=fact_sheet, source_text=source_text)
+    """Stage 2 (Iterative Critic -> Rewriter): Run up to 2 targeted passes chasing 45-50/50 quality."""
+    best_script = script
+    best_card, best_cliches = score_script_draft(script, fact_sheet=fact_sheet, source_text=source_text)
     audit: dict[str, Any] = {
-        "before_score": before_card.total if before_card else None,
-        "before_breakdown": before_card.model_dump() if before_card else None,
-        "before_cliches": before_cliches,
+        "before_score": best_card.total if best_card else None,
+        "before_breakdown": best_card.model_dump() if best_card else None,
+        "before_cliches": best_cliches,
         "rewritten": False,
-        "after_score": before_card.total if before_card else None,
-        "after_cliches": before_cliches,
+        "rounds": 0,
+        "after_score": best_card.total if best_card else None,
+        "after_cliches": best_cliches,
     }
 
     if not ai_router.has_gemini():
         return script, audit
 
-    needs_rewrite = (
-        bool(before_cliches)
-        or before_card is None
-        or before_card.total < min_accept_score
-        or min(
-            before_card.hook_power,
-            before_card.fact_depth,
-            before_card.but_therefore_flow,
-            before_card.human_spoken_flow,
-            before_card.payoff_and_cta,
+    def _is_good_enough(card: ScriptScorecard | None, cliches: list[str]) -> bool:
+        if cliches or card is None:
+            return False
+        return (
+            card.total >= min_accept_score
+            and min(
+                card.hook_power,
+                card.fact_depth,
+                card.but_therefore_flow,
+                card.human_spoken_flow,
+                card.payoff_and_cta,
+            )
+            >= 9
         )
-        < 8
-    )
-    if not needs_rewrite:
+
+    if _is_good_enough(best_card, best_cliches):
         return script, audit
 
     lang: Literal["bn", "en"] = "en" if script.language == "en" else "bn"
-    flaws_txt = "\n".join(f"- {w}" for w in (before_card.weak_lines if before_card else []))
-    cliche_txt = ", ".join(before_cliches) if before_cliches else "none"
-    notes_txt = before_card.editor_notes if before_card else "Replace vague phrasing with crisp concrete value."
     fact_block = format_fact_sheet_prompt_block(fact_sheet)
     is_long = visual_style == "deep_dive_long"
 
-    rewrite_prompt = (
-        f"You are an elite human scriptwriter & Script Doctor rewriting a weak AI draft into a 46+/50 viral, genuinely HELPFUL short-form video script!\n"
-        f"Genre: {genre} | Style: {visual_style} | Language: {lang} | Exact scene count: {len(script.scenes)}\n"
-        f"{human_spoken_rules_block(lang)}\n"
-        f"{fact_block}\n"
-        f"CRITICAL FLAWS TO FIX RIGHT NOW:\n"
-        f"- Detected AI clichés to DELETE completely: {cliche_txt}\n"
-        f"- Weak lines flagged by editor:\n{flaws_txt or '- Generic pacing & low fact density'}\n"
-        f"- Editor notes: {notes_txt}\n\n"
-        "REWRITE REQUIREMENTS:\n"
-        f"1. Keep EXACTLY {len(script.scenes)} scenes (order_no 1..{len(script.scenes)}). Preserve template_type='hook_title_card' on Scene 1 and 'cta_outro_card' on final scene.\n"
-        "2. Scene 1 MUST hit the viewer with an immediate surprising fact, contrast, or sharp pain point in the first sentence.\n"
-        "3. Every single scene MUST deliver a NEW concrete point (no repeating S01 in S06/S07!). Connect scenes smoothly via 'কিন্তু...', 'সমস্যাটা হলো...', 'তাই...', 'ফলে...' (BUT / THEREFORE flow!).\n"
-        "4. Include the REAL catch/limitation & exact specs/numbers/pricing (USD -> 'ডলার', never 'টাকা') — NEVER vague placeholders!\n"
-        "5. STRICT TOPIC-ONLY: Do NOT invent unrelated commands, emails, cake examples, or fake numbers not in the source/draft.\n"
-        "6. NEVER write internal template names (`hook_title_card`, `comparison_split_card`, etc.) in `on_screen_headline` or `on_screen_subtext`.\n"
-        "7. Keep on_screen_headline ultra-short (2-5 crisp words) and on_screen_subtext concise (2-3 real fact fragments).\n"
-        f"8. Target {'~24-34 words per scene (95-145s total)' if is_long else '~16-24 crisp words per scene (45-70s total)'} so voiceover feels effortless & punchy.\n"
-        "9. End with ONE honest verdict + ONE sharp debate question directly tied to this topic.\n\n"
-        f"SOURCE CONTEXT (for grounding facts):\n{source_text[:2800]}\n\n"
-        f"WEAK DRAFT TO UPGRADE:\n{json.dumps(script.model_dump(), ensure_ascii=False)}"
-    )
+    for round_no in range(1, max(1, max_rounds) + 1):
+        flaws_txt = "\n".join(f"- {w}" for w in (best_card.weak_lines if best_card else []))
+        cliche_txt = ", ".join(best_cliches) if best_cliches else "none"
+        notes_txt = best_card.editor_notes if best_card else "Replace vague phrasing with crisp concrete value."
+        score_line = f"{best_card.total}/50" if best_card else "unscored"
 
-    upgraded: GeneratedScript | None = None
-    for role in ("director", "script"):
-        try:
-            cand = ai_router.gemini_structured(
-                prompt=rewrite_prompt,
-                schema_cls=GeneratedScript,
-                model=get_model(role),
-            )
-            if cand and len(cand.scenes) >= max(2, len(script.scenes) - 1):
-                upgraded = cand
-                break
-        except Exception as exc:
-            logger.debug("Script Doctor rewrite (%s) failed: %s", role, exc)
+        rewrite_prompt = (
+            f"You are a perfectionist, top-1% human scriptwriter & Script Doctor (Fireship + MKBHD + Ali Abdaal + best Dhaka tech creator).\n"
+            f"ROUND {round_no}/{max_rounds} — Current score: {score_line}. Push this to 48-50/50!\n"
+            f"Genre: {genre} | Style: {visual_style} | Language: {lang} | Exact scene count: {len(best_script.scenes)}\n"
+            f"{human_spoken_rules_block(lang)}\n"
+            f"{fact_block}\n"
+            f"CRITICAL FLAWS TO ELIMINATE:\n"
+            f"- AI clichés / stiff crutches to DELETE completely: {cliche_txt}\n"
+            f"- Weak lines flagged by critic:\n{flaws_txt or '- Generic pacing & low fact density'}\n"
+            f"- Critic notes: {notes_txt}\n\n"
+            "PERFECTION CHECKLIST (HIT ALL 5 FOR 9-10/10 EACH):\n"
+            f"1. Keep EXACTLY {len(best_script.scenes)} scenes (order_no 1..{len(best_script.scenes)}). Scene 1='hook_title_card', Final='cta_outro_card'.\n"
+            "2. HOOK (<= 18 words): Hit a shocking contrast, dollar/number fact, or exact pain point at word 1. Zero intro throat-clearing!\n"
+            "3. FACT DENSITY: Pack every distinct real spec/number/feature from the Fact Sheet (OS, limits, VRAM, languages, API, MCP, license, pricing) — ZERO vague hype & ZERO repeating S01!\n"
+            "4. NATURAL SPOKEN FLOW: Sound effortless read aloud — mix 4-word punchlines with conversational clauses. NO formulaic 'সমস্যাটা হলো / তাই সমাধান হিসেবে / ফলে এটি / এর মানে দাঁড়ায়' chain!\n"
+            "5. HONEST PAYOFF + DEBATE: Clearly state who benefits vs who should skip, then ask ONE sharp topic-specific debate question.\n"
+            "6. STRICT TOPIC-ONLY: Zero invented commands, emails, cake businesses, or fake numbers. USD -> 'ডলার' (never 'টাকা'). Zero internal template names in headlines/subtexts.\n"
+            "7. Keep on_screen_headline ultra-short (2-5 crisp words) and on_screen_subtext tight (2-3 concrete fact fragments).\n"
+            f"8. Target {'~22-32 crisp words per scene (95-140s total)' if is_long else '~14-22 crisp words per scene (45-68s total)'}.\n\n"
+            f"SOURCE CONTEXT:\n{source_text[:3000]}\n\n"
+            f"DRAFT TO ELEVATE TO 50/50:\n{json.dumps(best_script.model_dump(), ensure_ascii=False)}"
+        )
 
-    if upgraded is None:
-        return script, audit
+        upgraded: GeneratedScript | None = None
+        for role in ("director", "script"):
+            try:
+                cand = ai_router.gemini_structured(
+                    prompt=rewrite_prompt,
+                    schema_cls=GeneratedScript,
+                    model=get_model(role),
+                )
+                if cand and len(cand.scenes) >= max(2, len(best_script.scenes) - 1):
+                    upgraded = cand
+                    break
+            except Exception as exc:
+                logger.debug("Script Doctor round %d (%s) failed: %s", round_no, role, exc)
 
-    after_card, after_cliches = score_script_draft(upgraded, fact_sheet=fact_sheet, source_text=source_text)
-    before_tot = before_card.total if before_card else 0
-    after_tot = after_card.total if after_card else before_tot
+        if upgraded is None:
+            break
 
-    # Accept rewrite if it improved score, removed clichés, or had no prior baseline score
-    if (
-        before_card is None
-        or after_tot >= before_tot
-        or len(after_cliches) < len(before_cliches)
-    ):
-        audit["rewritten"] = True
-        audit["after_score"] = after_tot
-        audit["after_breakdown"] = after_card.model_dump() if after_card else None
-        audit["after_cliches"] = after_cliches
-        return upgraded, audit
+        cand_card, cand_cliches = score_script_draft(upgraded, fact_sheet=fact_sheet, source_text=source_text)
+        best_tot = best_card.total if best_card else 0
+        cand_tot = cand_card.total if cand_card else best_tot
+        if (
+            best_card is None
+            or cand_tot > best_tot
+            or (cand_tot == best_tot and len(cand_cliches) < len(best_cliches))
+        ):
+            best_script = upgraded
+            best_card = cand_card
+            best_cliches = cand_cliches
+            audit["rewritten"] = True
+            audit["rounds"] = round_no
+            audit["after_score"] = best_card.total if best_card else best_tot
+            audit["after_breakdown"] = best_card.model_dump() if best_card else None
+            audit["after_cliches"] = best_cliches
 
-    return script, audit
+        if _is_good_enough(best_card, best_cliches):
+            break
+
+    return best_script, audit
