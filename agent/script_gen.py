@@ -545,6 +545,25 @@ def _enforce_safety_constraints(
     return script
 
 
+_INTERNAL_TEMPLATE_RE = re.compile(
+    r"\b(?:hook_title_card|news_headline_card|code_diff_card|metric_counter_card|comparison_split_card|cta_outro_card|product_showcase_card|viral_hook_banner|viral_hook_pill)\b\s*,?\s*",
+    re.IGNORECASE,
+)
+_KNOWN_PROMPT_COMMANDS = ("/human", "/truth", "/redteam", "/eli10", "/futureyou")
+
+
+def _sanitize_scene_leaks(text: str, source_text: str) -> str:
+    """Strip leaked internal template IDs & hallucinated slash commands absent from the source topic."""
+    out = _INTERNAL_TEMPLATE_RE.sub("", str(text or ""))
+    src_low = str(source_text or "").lower()
+    for cmd in _KNOWN_PROMPT_COMMANDS:
+        if cmd not in src_low:
+            out = re.sub(rf"(?<!\w){re.escape(cmd)}\b\s*(?:ও|,|এবং|বা)?\s*", "", out, flags=re.IGNORECASE)
+    out = re.sub(r"^[,;:\-\s•]+", "", out)
+    out = re.sub(r"\s{2,}", " ", out).strip(" ,")
+    return out
+
+
 def _persist_script(
     topic_id: int | None,
     script: GeneratedScript,
@@ -566,6 +585,8 @@ def _persist_script(
         or settings.default_visual_style
     )
     with sqlite_store.write_conn() as conn:
+        t_row = conn.execute("SELECT title, raw_text FROM topics WHERE id = ?", (topic_id,)).fetchone()
+        src_blob = f"{(t_row['title'] if t_row else '')} {(t_row['raw_text'] if t_row else '')}"
         cur = conn.execute(
             """
             INSERT INTO scripts (
@@ -598,6 +619,9 @@ def _persist_script(
         script_id = int(cur.lastrowid or 0)
         for scene in script.scenes:
             ex = extras.get(scene.order_no, {})
+            clean_narr = _sanitize_scene_leaks(scene.narration_text, src_blob) or scene.narration_text
+            clean_head = _sanitize_scene_leaks(scene.on_screen_headline, src_blob) or scene.on_screen_headline
+            clean_sub = _sanitize_scene_leaks(scene.on_screen_subtext, src_blob)
             cur_scene = conn.execute(
                 """
                 INSERT INTO scenes (
@@ -611,9 +635,9 @@ def _persist_script(
                 (
                     script_id,
                     scene.order_no,
-                    scene.narration_text,
-                    scene.on_screen_headline,
-                    scene.on_screen_subtext,
+                    clean_narr,
+                    clean_head,
+                    clean_sub,
                     scene.visual_prompt,
                     scene.template_type,
                     scene.motion,
@@ -760,20 +784,19 @@ def generate_script_for_topic(
         if resolved_style == "deep_dive_long":
             lang_instruction = (
                 "Write narration_text in warm, helpful, high-retention Bangladeshi Bangla storytelling style "
-                "(Spotlight-Revenue + Hormozi + Ali Abdaal synthesis: 0-3s provocative Pattern-Interrupt Hook, 3-5s Open Loop promising the #1 secret later, "
-                "5-7s micro re-hooks, real-life BD everyday examples like YouTube channel, office leave email, homemade cake business, chocolate price inflation, daily mobile habit!). "
+                "(Spotlight-Revenue + Hormozi + Ali Abdaal synthesis: 0-3s provocative Pattern-Interrupt Hook, 3-5s Open Loop promising the #1 insight later, "
+                "5-7s micro re-hooks, Contrast Pairs comparing old/wrong approach vs smart/better approach, Rule of Three, and real practical examples taken STRICTLY from THIS topic!). "
                 "Structure across 10-12 connected scenes (~95-145 seconds total): "
-                "Scene 1: provocative question hook + Open Loop promise of 5 practical numbered secrets/commands (e.g., '৩ নম্বরটা বেশিরভাগ মানুষ ভুল করে!'). "
-                "Scenes 2-9: Cover 4-5 numbered tips clearly using Contrast Pairs (সাধারণ ভুল বনাম স্মার্ট কমান্ড) + Rule of Three + real copy-paste command/prompt prefix in EVERY tip "
-                "(e.g., `/human`, `/truth`, `/redteam`, `/eli10`, `/futureyou`, CLI/Python command, or exact prompt formula) so viewers can actually type it in real work! "
-                "EXACT ENGLISH & COMMAND RULE: ALWAYS write `/commands`, CLI flags, AI tool names & key English tech words in EXACT literal English Latin letters "
-                "(e.g., `/truth`, `/human`, `/redteam`, `/eli10`, `/futureyou`, `ChatGPT`, `Gemini`, `API`, `JSON`, `Python`, `Git`, `Prompt`) inside BOTH `narration_text` AND `on_screen_subtext`! "
-                "NEVER transliterate commands into ugly Bangla phonetics like `স্ল্যাশ ট্রুথ`, `ইএলআইটেন`, or `ফিউচারইউ`! "
+                "Scene 1: provocative question hook + Open Loop promise specific to THIS topic. "
+                "Scenes 2-9: Cover 4-5 numbered takeaways clearly with (a) bold number & core point, (b) relatable scenario strictly matching THIS topic, "
+                "(c) wrong/common approach vs smart/better approach, and (d) concrete real-world result/number/spec from the source article. "
+                "Final tip: biggest-impact takeaway. Final Scene: crisp Save + Follow + specific choice question CTA strictly about THIS topic! "
+                "STRICT TOPIC-ONLY RULE: NEVER invent, inject, or copy unrelated slash commands, chat prompt hacks, email examples, cake businesses, or YouTube examples that are NOT genuinely in THIS source topic! "
+                "Only write a CLI command, code flag, or `/command` if it literally exists in the source topic itself. "
+                "EXACT ENGLISH & TECH RULE: When a real tool name, command, code identifier, or spec appears in THIS topic (e.g., `GitHub`, `API`, `JSON`, `Python`, `CLI`, `GPU`, `120Hz`), keep it in EXACT literal English Latin letters inside BOTH `narration_text` AND `on_screen_subtext`! "
                 "BANNED AI CLICHÉS: NEVER say 'চলুন জেনে নেওয়া যাক', 'আজকের এই ভিডিওতে', 'আর দেরি না করে', or generic fluff. "
-                "For each tip give (a) bold number, name & exact `/command` (put `/command` right in `on_screen_subtext` before the comma, e.g. `/human, আমার জ্বর দুই দিনের ছুটি চাই বসকে মেইল লিখে দাও`), "
-                "(b) relatable everyday BD scenario ('ধরো তুমি...'), (c) bad/normal approach vs smart secret command/method, and (d) real payoff or questions caught! "
-                "Final tip: emotional biggest-impact takeaway. Final Scene: crisp Save + Follow + specific choice question CTA ('কোনটা আজই ট্রাই করবে — /truth নাকি /human?'). "
-                "Keep on_screen_headline super short & punchy (2-5 Bangla words like '১. /truth মোড', 'সাধারণ উত্তর বনাম আসল') and on_screen_subtext with the exact short example/prompt/comparison separated by ', '. "
+                "NEVER write internal template names (like `hook_title_card`, `comparison_split_card`, `news_headline_card`, `code_diff_card`, `metric_counter_card`, `cta_outro_card`) inside `on_screen_headline` or `on_screen_subtext`! "
+                "Keep on_screen_headline super short & punchy (2-5 Bangla words) and on_screen_subtext concise separated by ', '. "
                 "FACTUAL CURRENCY RULE: Whenever source prices are in USD / `$`, ALWAYS say `ডলার` (e.g., `$30` -> `৩০ ডলার`) — NEVER mistranslate `$30` as `৩০ টাকা`! "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
             )
@@ -792,7 +815,8 @@ def generate_script_for_topic(
                 "CONTINUOUS STORYTELLING RULE: Every scene MUST connect directly to the previous scene using natural cause-and-effect bridges "
                 "('এরপরই ঘটে...', 'কিন্তু এর পেছনের কারণটা...', 'বাস্তবে এর মানে কী দাঁড়ায়?'). NEVER sound like disconnected bullet points, and NEVER repeat the same starter phrase across scenes! "
                 "100% BANGLA ON-SCREEN CARDS: Write EVERY `on_screen_headline` (3-6 punchy Bangla words) and `on_screen_subtext` (2-3 crisp Bangla fact fragments separated by ', ') in BANGLA "
-                "(keep exact `/commands`, CLI flags, and product/tech identifiers like `/truth`, `/human`, `ChatGPT`, `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP`, `API` intact in English Latin letters; NEVER transliterate commands into ugly Bangla phonetics or write all-English sentences under Bangla narration!). "
+                "(keep real product/tech identifiers like `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP`, `API`, and any real CLI command FROM THIS TOPIC intact in English Latin letters; "
+                "NEVER invent unrelated slash commands or write internal template names like `hook_title_card` in card text!). "
                 "FACTUAL CLARITY: Preserve numbers & units cleanly (`120Hz`, `233 গ্রাম`, `5000mAh`, `$449`) and NEVER mention obscure executive/engineer names without explaining who they are. "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed — NEVER invent third-party channels or misspell 'প্রযুক্তি রিলস'."
             )
@@ -1009,12 +1033,13 @@ def generate_custom_script(
     if resolved_style == "deep_dive_long" and not is_full_script:
         style_guide = (
             f"Write in a warm, helpful, high-retention Bangladeshi Bangla tutorial storytelling style "
-            f"(Hormozi + MrBeast + Ali Abdaal + Spotlight-Revenue frameworks: 0-3s Pattern-Interrupt Hook, 3-5s Open Loop, 5-7s re-hooks, Contrast Pairs, real-life BD examples like YouTube channel, office leave email, homemade cake business, daily phone habit, USD -> 'ডলার' NEVER 'টাকা'). "
-            f"EXACT ENGLISH & COMMAND RULE: ALWAYS keep `/commands`, CLI flags, and key English tech terms in EXACT literal English Latin letters "
-            f"(e.g. `/truth`, `/human`, `/redteam`, `/eli10`, `/futureyou`, `ChatGPT`, `Gemini`, `API`, `Python`) inside BOTH `narration_text` AND `on_screen_subtext` — NEVER write phonetic Bangla like `স্ল্যাশ ট্রুথ`, `ইএলআইটেন`, or `ফিউচারইউ`! "
+            f"(Hormozi + MrBeast + Ali Abdaal + Spotlight-Revenue frameworks: 0-3s Pattern-Interrupt Hook, 3-5s Open Loop, 5-7s re-hooks, Contrast Pairs, USD -> 'ডলার' NEVER 'টাকা'). "
+            f"STRICT TOPIC-ONLY RULE: Use ONLY facts, examples, and commands that genuinely belong to THIS user title/details! NEVER invent unrelated slash commands, email examples, or cake businesses if they are not in the user brief. "
+            f"If the user brief explicitly mentions commands/tools/terms in English, keep them in exact literal English Latin letters inside BOTH `narration_text` AND `on_screen_subtext`. "
+            f"NEVER write internal template names (hook_title_card, comparison_split_card, etc.) inside card text. "
             f"BAN AI CLICHÉS ('চলুন জেনে নেওয়া যাক', 'আজকের এই ভিডিওতে', 'আর দেরি না করে'). Sign off ONLY as '{studio_brand}'."
             if language == "bn"
-            else f"Write in a warm, high-retention practical tutorial style (0-3s hook, open loop, micro re-hooks, contrast pairs) with exact copy-paste `/commands` and real everyday scenarios. Sign off ONLY as '{studio_brand}'."
+            else f"Write in a warm, high-retention practical tutorial style (0-3s hook, open loop, micro re-hooks, contrast pairs) strictly faithful to THIS topic only. Sign off ONLY as '{studio_brand}'."
         )
         template_hint = (
             "Write punchy 2-5 word headlines (e.g. '১. ট্রুথ মোড') and exact `/command, short real example` in on_screen_subtext. "

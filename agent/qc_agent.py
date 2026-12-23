@@ -156,21 +156,22 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
     v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
     a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
     dur = float(probe.get("format", {}).get("duration", 0.0))
+    visual_style = ((script or {}).get("visual_style") or "explainer_clone").strip()
+    max_allowed_dur = 175.0 if visual_style == "deep_dive_long" else 82.0
 
     tech_issues: list[str] = []
     if not v_stream or v_stream.get("width") != 1080 or v_stream.get("height") != 1920:
         tech_issues.append("Video resolution is not 1080x1920.")
     if not a_stream:
         tech_issues.append("Audio stream missing.")
-    if dur <= 1.0 or dur > 82.0:
-        tech_issues.append(f"Duration {dur:.1f}s outside 1-82s Reels safe range.")
+    if dur <= 1.0 or dur > max_allowed_dur:
+        tech_issues.append(f"Duration {dur:.1f}s outside 1-{int(max_allowed_dur)}s safe range.")
 
     # 2. Sample frames & pHash duplicate guard
     frames_dir = mp4_path.parent / "qc_frames"
     frames = extract_qc_frames(mp4_path, dur, frames_dir)
     phash_sig = compute_phash_signature(frames)
     configured_max = get_runtime_int("PHASH_MAX_DISTANCE", settings.phash_max_distance)
-    visual_style = ((script or {}).get("visual_style") or "explainer_clone").strip()
     # explainer_clone chapters share a persistent brand/caption framing envelope,
     # so cap distinct-episode duplicate sensitivity at 3 (exact/near copies remain <=2).
     style_max_dist = min(configured_max, 3) if visual_style in {"explainer_clone", "blueprint_workbench", "deep_dive_long"} else configured_max

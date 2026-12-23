@@ -103,3 +103,16 @@ def test_tts_slash_commands_spoken_naturally_never_ba():
     assert "স্ল্যাশ হিউম্যান" in spoken
     assert "স্ল্যাশ ই-এল-আই টেন" in spoken
     assert "office বা home" in spoken
+
+
+def test_sanitize_scene_leaks_strips_offtopic_commands_and_template_ids():
+    from agent.script_gen import _sanitize_scene_leaks
+
+    raw = "hook_title_card, ১. /human ও লোকাল ক্যাটালগ"
+    cleaned = _sanitize_scene_leaks(raw, "Agentic Awesome Skills Python CLI repository")
+    assert "hook_title_card" not in cleaned
+    assert "/human" not in cleaned
+    assert "লোকাল ক্যাটালগ" in cleaned
+
+    kept = _sanitize_scene_leaks("১. /human মোড", "Tutorial about /human and /truth prompt commands")
+    assert "/human" in kept

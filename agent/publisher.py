@@ -278,7 +278,7 @@ def _publish_facebook_live(
 
     base = f"https://graph.facebook.com/{version}/{eff_page_id}/video_reels"
     video_bytes = mp4_path.read_bytes()
-    http_timeout = httpx.Timeout(connect=25.0, read=120.0, write=120.0, pool=25.0)
+    http_timeout = httpx.Timeout(connect=30.0, read=180.0, write=180.0, pool=30.0)
 
     if progress_cb:
         progress_cb(20, "Initializing Meta Graph Reels upload session")

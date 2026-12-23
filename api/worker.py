@@ -120,6 +120,40 @@ class PipelineWorker:
         except Exception:
             pass
 
+    def _maybe_auto_publish_after_qc(
+        self, job_id: int, render_id: int, qc_res: dict[str, Any]
+    ) -> None:
+        auto_pub = get_runtime_setting("AUTO_PUBLISH_AFTER_QC", "false").strip().lower() in {
+            "1", "true", "yes", "on"
+        }
+        if not auto_pub or not qc_res.get("qc_passed") or os.environ.get("PYTEST_CURRENT_TEST"):
+            return
+        raw_defs = sqlite_store.get_setting("DEFAULT_PUBLISH_DEST_IDS", "[]")
+        try:
+            dest_ids = [int(x) for x in json.loads(raw_defs or "[]")]
+        except Exception:
+            dest_ids = []
+        if not dest_ids:
+            dest_rows = sqlite_store.query_all(
+                "SELECT id FROM destinations WHERE enabled = 1 AND dest_type IN ('facebook_page', 'youtube_channel')"
+            )
+            dest_ids = [int(d["id"]) for d in dest_rows]
+        if dest_ids:
+            pub_job_id = sqlite_store.create_job(
+                "publish_reel",
+                {
+                    "render_id": int(render_id),
+                    "destination_ids": dest_ids,
+                    "mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
+                    "spin_captions": True,
+                    "create_group_shares": True,
+                },
+            )
+            sqlite_store.append_job_log(
+                job_id,
+                f"Auto-Publish enabled → queued Publish Job #{pub_job_id} for {len(dest_ids)} destination(s)",
+            )
+
     def _maybe_enqueue_trends_sync(self) -> None:
         """Auto-enqueue light Google Trends + News refresh on startup and periodic interval."""
         raw_hrs = get_runtime_setting(
@@ -397,35 +431,7 @@ class PipelineWorker:
             f"QC {qc_res['status']} ({qc_res['qc_score']}) • Render #{r_res['render_id']}",
             f"QC finished: {qc_res['status']} ({qc_res['qc_score']})",
         )
-        auto_pub = get_runtime_setting("AUTO_PUBLISH_AFTER_QC", "false").strip().lower() in {
-            "1", "true", "yes", "on"
-        }
-        if auto_pub and qc_res.get("qc_passed") and not os.environ.get("PYTEST_CURRENT_TEST"):
-            raw_defs = sqlite_store.get_setting("DEFAULT_PUBLISH_DEST_IDS", "[]")
-            try:
-                dest_ids = [int(x) for x in json.loads(raw_defs or "[]")]
-            except Exception:
-                dest_ids = []
-            if not dest_ids:
-                dest_rows = sqlite_store.query_all(
-                    "SELECT id FROM destinations WHERE enabled = 1 AND dest_type IN ('facebook_page', 'youtube_channel')"
-                )
-                dest_ids = [int(d["id"]) for d in dest_rows]
-            if dest_ids:
-                pub_job_id = sqlite_store.create_job(
-                    "publish_reel",
-                    {
-                        "render_id": int(r_res["render_id"]),
-                        "destination_ids": dest_ids,
-                        "mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
-                        "spin_captions": True,
-                        "create_group_shares": True,
-                    },
-                )
-                sqlite_store.append_job_log(
-                    job_id,
-                    f"Auto-Publish enabled → queued Publish Job #{pub_job_id} for {len(dest_ids)} destination(s)",
-                )
+        self._maybe_auto_publish_after_qc(job_id, int(r_res["render_id"]), qc_res)
         return {"render": r_res, "qc": qc_res}
 
     def _execute_job(self, job: dict[str, Any]) -> None:
@@ -572,6 +578,7 @@ class PipelineWorker:
                     sqlite_store.set_job_progress(
                         job_id, 99, f"QC {qc_res['status']} ({qc_res['qc_score']})", f"QC finished: {qc_res['status']} ({qc_res['qc_score']})"
                     )
+                    self._maybe_auto_publish_after_qc(job_id, int(r_res["render_id"]), qc_res)
 
             elif jtype == "run_qc":
                 qc_res = run_qc_for_render(int(payload["render_id"]))
@@ -587,8 +594,9 @@ class PipelineWorker:
                     sqlite_store.append_job_log(job_id, f"Executed fix script: {fix_sh}")
                 else:
                     r_res = render_script_video(int(render["script_id"]), font_scale=0.90, margin_v=405)
-                    run_qc_for_render(int(r_res["render_id"]))
+                    qc_res = run_qc_for_render(int(r_res["render_id"]))
                     sqlite_store.append_job_log(job_id, f"Re-rendered script #{render['script_id']}")
+                    self._maybe_auto_publish_after_qc(job_id, int(r_res["render_id"]), qc_res)
 
             elif jtype == "publish_due":
                 pub_id = int(payload["publication_id"])
