@@ -792,6 +792,38 @@ def trigger_fix_rerender(render_id: int) -> dict[str, Any]:
     return {"status": "queued", "job_id": job_id, "render_id": render_id}
 
 
+@app.post("/api/renders/{render_id}/fix-failed-scenes")
+def trigger_fix_failed_scenes(render_id: int) -> dict[str, Any]:
+    from core.agent_contracts import fetch_agent_reports
+
+    rows = fetch_agent_reports(render_id=render_id, limit=200)
+    latest: dict[tuple[str, int], dict[str, Any]] = {}
+    for row in rows:
+        so = int(row.get("scene_order") or 0)
+        if so <= 0:
+            continue
+        key = (str(row["stage"]), so)
+        if key not in latest:
+            latest[key] = row
+    fail_vis = sorted(so for (st, so), r in latest.items() if st == "visual_stock" and not r["passed"])
+    fail_voi = sorted(so for (st, so), r in latest.items() if st == "voice" and not r["passed"])
+    job_id = sqlite_store.create_job(
+        "fix_failed_scenes",
+        {
+            "render_id": render_id,
+            "failing_visual_scenes": fail_vis,
+            "failing_voice_scenes": fail_voi,
+        },
+    )
+    return {
+        "status": "queued",
+        "job_id": job_id,
+        "render_id": render_id,
+        "failing_visual_scenes": fail_vis,
+        "failing_voice_scenes": fail_voi,
+    }
+
+
 def _safe_unlink(path_str: str) -> bool:
     if not path_str:
         return False

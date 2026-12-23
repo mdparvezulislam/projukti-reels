@@ -47,6 +47,7 @@ _ALL_JOB_TYPES: tuple[str, ...] = (
     "auto_perfect_script",
     "run_qc",
     "fix_rerender",
+    "fix_failed_scenes",
     "publish_due",
     "publish_reel",
     "ingest_video_link",
@@ -437,10 +438,11 @@ class PipelineWorker:
 
                     vis_verdicts = verify_script_visuals(script_id, job_id=job_id)
                     vis_ok = sum(1 for v in vis_verdicts if v.passed)
+                    vis_rep = sum(1 for v in vis_verdicts if v.repaired)
                     if vis_verdicts:
                         sqlite_store.append_job_log(
                             job_id,
-                            f"Visual VQA Agent: {vis_ok}/{len(vis_verdicts)} scenes passed",
+                            f"Visual VQA Agent: {vis_ok}/{len(vis_verdicts)} scenes passed ({vis_rep} auto-repaired)",
                         )
                 except Exception as exc:
                     sqlite_store.append_job_log(job_id, f"Visual VQA skipped: {exc}")
@@ -614,6 +616,68 @@ class PipelineWorker:
             elif jtype == "render_script":
                 script_id = int(payload["script_id"])
                 self._execute_render_stage(job_id, script_id, payload, voice_start=10)
+
+            elif jtype == "fix_failed_scenes":
+                render_id = int(payload["render_id"])
+                r_row = sqlite_store.query_one("SELECT * FROM renders WHERE id = ?", (render_id,))
+                if not r_row:
+                    raise ValueError(f"Render #{render_id} not found")
+                script_id = int(r_row["script_id"])
+                s_row = sqlite_store.query_one("SELECT language FROM scripts WHERE id = ?", (script_id,))
+                lang = str((s_row or {}).get("language") or "bn")
+                fail_vis = set(int(x) for x in (payload.get("failing_visual_scenes") or []))
+                fail_voi = set(int(x) for x in (payload.get("failing_voice_scenes") or []))
+                sqlite_store.set_job_progress(job_id, 18, f"Repairing {len(fail_vis) + len(fail_voi)} failing scene(s)")
+                if fail_voi:
+                    from agent.voice_qa_agent import verify_and_repair_script_audio
+
+                    verify_and_repair_script_audio(script_id, language=lang, job_id=job_id, max_retries=2)
+                if fail_vis:
+                    from agent.visual_qa_agent import verify_and_repair_script_visuals
+
+                    vv = verify_and_repair_script_visuals(
+                        script_id,
+                        job_id=job_id,
+                        max_retries=2,
+                        only_scene_orders=fail_vis,
+                    )
+                    sqlite_store.append_job_log(
+                        job_id,
+                        f"Repaired {sum(1 for v in vv if v.repaired)}/{len(vv)} visual scene(s): {sorted(fail_vis)}",
+                    )
+                sqlite_store.set_job_progress(job_id, 62, f"Re-rendering MP4 for Script #{script_id}")
+                new_r = render_script_video(
+                    script_id,
+                    use_mlx_whisper=False,
+                    quality="high",
+                    progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(
+                        job_id, 62 + int((pct / 100.0) * 28), lbl
+                    ),
+                )
+                from pathlib import Path as _Path
+
+                from agent.verifier_council import record_executive_qc_verdict, verify_render_mix
+
+                verify_render_mix(
+                    _Path(str(new_r.get("final_mp4") or "")),
+                    _Path(str(new_r.get("captions_ass_path") or "")) if new_r.get("captions_ass_path") else None,
+                    script_id=script_id,
+                    render_id=int(new_r["render_id"]),
+                    job_id=job_id,
+                )
+                qc_res = run_qc_for_render(int(new_r["render_id"]))
+                record_executive_qc_verdict(
+                    render_id=int(new_r["render_id"]),
+                    script_id=script_id,
+                    qc_res=qc_res,
+                    job_id=job_id,
+                )
+                sqlite_store.set_job_progress(
+                    job_id,
+                    99,
+                    f"Fixed failed scenes • Render #{new_r['render_id']} ({qc_res['qc_score']})",
+                    f"Completed selective scene repair -> Render #{new_r['render_id']}",
+                )
 
             elif jtype == "auto_perfect_script":
                 script_id = int(payload["script_id"])

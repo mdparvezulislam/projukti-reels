@@ -95,6 +95,26 @@ export default function RendersPage() {
     }
   }, []);
 
+  const handleFixFailedScenes = useCallback(async (renderId: number) => {
+    setBusyId(renderId);
+    try {
+      const res = await apiFetch<{
+        job_id: number;
+        failing_visual_scenes: number[];
+        failing_voice_scenes: number[];
+      }>(`/api/renders/${renderId}/fix-failed-scenes`, { method: "POST" });
+      const count = res.failing_visual_scenes.length + res.failing_voice_scenes.length;
+      setNotice(
+        `Queued selective repair (Job #${res.job_id}) for ${count || "all"} flagged scene(s) on Render #${renderId}.`
+      );
+      setAgentModal(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to queue scene repair");
+    } finally {
+      setBusyId(null);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const data = await apiFetch<RenderItem[]>("/api/renders");
@@ -778,7 +798,18 @@ export default function RendersPage() {
               ))}
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-2">
+            {agentData && !agentData.all_passed && agentModal ? (
+              <Button
+                type="button"
+                disabled={busyId !== null}
+                onClick={() => handleFixFailedScenes(agentModal.id)}
+                className="min-h-[40px] bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                <Wrench className="mr-1.5 h-3.5 w-3.5" />
+                Fix Failed Scenes
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"

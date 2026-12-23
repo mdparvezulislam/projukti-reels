@@ -176,3 +176,67 @@ def test_agent_reports_summary_aggregation() -> None:
     assert summary["stages_passed"] >= 2
     assert summary["all_passed"] is True
     assert summary["overall_score"] >= 85.0
+
+
+def test_audit_script_facts_catches_unverified_numbers() -> None:
+    from agent.script_doctor import audit_script_facts
+    from core.models import GeneratedScript, SceneDraft
+
+    fake_script = GeneratedScript(
+        title="VoiceStudio Review #Shorts",
+        language="bn",
+        hook="VoiceStudio supports 646 languages for free.",
+        seo_description="VoiceStudio open source review #Shorts #AI #Voice",
+        hashtags=["#Shorts", "#AI", "#Voice"],
+        scenes=[
+            SceneDraft(
+                order_no=1,
+                duration_sec=5.0,
+                narration_text="VoiceStudio supports 646 languages on local PC.",
+                on_screen_headline="646 Languages",
+                on_screen_subtext="Free open source",
+                template_type="hook_title_card",
+                visual_prompt="studio microphone",
+            ),
+            SceneDraft(
+                order_no=2,
+                duration_sec=5.0,
+                narration_text="It supposedly costs 9999 dollars per month.",
+                on_screen_headline="Price check",
+                on_screen_subtext="Fake spec",
+                template_type="cta_outro_card",
+                visual_prompt="dollar bill neon",
+            ),
+        ],
+    )
+    res = audit_script_facts(
+        fake_script,
+        source_text="VoiceStudio supports 646 languages locally for 0 USD on GitHub.",
+    )
+    assert not res["passed"]
+    assert "9999" in res["unverified_numbers"]
+    assert "646" not in res["unverified_numbers"]
+
+
+def test_visual_auto_repair_replaces_dark_clip(tmp_path: Path) -> None:
+    from agent.visual_qa_agent import repair_failing_scene_visual
+
+    dark_png = tmp_path / "dark_orig.png"
+    bright_png = tmp_path / "bright_fix.png"
+    Image.new("RGB", (540, 960), (2, 2, 2)).save(dark_png)
+    arr = np.zeros((960, 540, 3), dtype=np.uint8)
+    arr[:480, :, :] = (30, 140, 220)
+    arr[480:, :, :] = (230, 235, 245)
+    Image.fromarray(arr).save(bright_png)
+
+    with (
+        patch("engine.stock.fetch_scene_broll_pack", return_value=[{"path": str(bright_png), "asset_type": "image"}]),
+        patch("agent.visual_qa_agent.sqlite_store.execute"),
+    ):
+        repaired = repair_failing_scene_visual(
+            1,
+            {"id": 1, "order_no": 7, "visual_prompt": "windows mac", "visual_path": str(dark_png)},
+        )
+    assert repaired is not None
+    assert repaired["visual_path"] == str(bright_png)
+

@@ -5,15 +5,13 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
-
-T = TypeVar("T")
 
 VerificationMode = Literal["strict", "balanced", "off"]
 
@@ -81,7 +79,7 @@ def get_verification_mode() -> VerificationMode:
     return "strict"
 
 
-def timed_call(fn: Callable[[], T]) -> tuple[T, int]:
+def timed_call[T](fn: Callable[[], T]) -> tuple[T, int]:
     """Run fn and return (result, elapsed_ms)."""
     t0 = time.monotonic()
     res = fn()

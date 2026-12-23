@@ -928,6 +928,10 @@ def generate_script_for_topic(
             issues_sd.append("Fallback boilerplate script emitted (AI generation failed).")
         for cl in list(doctor_audit.get("after_cliches") or [])[:4]:
             issues_sd.append(f"Remaining cliché: {cl}")
+        fa = doctor_audit.get("fact_audit") or {}
+        if not fa.get("passed", True):
+            bad_nums = ", ".join(str(x) for x in fa.get("unverified_numbers") or [])
+            issues_sd.append(f"Possible hallucinated numbers not in FactSheet: {bad_nums}")
         record_script_doctor_verdict(
             script_id=int(persisted["script_id"]),
             score_out_of_50=float(raw_score),

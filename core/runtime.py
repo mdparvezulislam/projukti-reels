@@ -121,6 +121,7 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
     SettingFieldSpec("PUBLISH_MODE", "Publish Mode", "publish", options=("sandbox", "live")),
     SettingFieldSpec("AUTO_PUBLISH_AFTER_QC", "Auto-Publish Passed Reels to Default Pages & YT", "publish", options=("false", "true")),
     SettingFieldSpec("AUTO_CLEANUP_AFTER_PUBLISH", "Auto-Delete Video & Temp Files After Live Publish", "publish", options=("true", "false")),
+    SettingFieldSpec("AGENT_VERIFICATION_MODE", "AI Agent Verifier Council Mode", "ai", options=("strict", "balanced", "off")),
     SettingFieldSpec("TIMEZONE", "Studio Timezone", "publish", placeholder="Asia/Dhaka"),
     SettingFieldSpec("AUTO_PRODUCE_INTERVAL_HOURS", "Auto-Produce Interval (Hours, 0=Off)", "publish", placeholder="4.5"),
     SettingFieldSpec("AUTO_PRODUCE_DAILY_TARGET", "Daily Auto-Generate Cap", "publish", placeholder="5"),

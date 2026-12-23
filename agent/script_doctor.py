@@ -171,6 +171,47 @@ def find_ai_cliches(script: GeneratedScript) -> list[str]:
     return hits
 
 
+_BN_DIGITS_TR = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+_FACT_NUM_RE = re.compile(r"\b\d{2,6}(?:\.\d+)?\b")
+_IGNORE_NUMS = {"10", "15", "20", "30", "45", "60", "80", "90", "100", "2024", "2025", "2026", "2027"}
+
+
+def audit_script_facts(
+    script: GeneratedScript,
+    *,
+    fact_sheet: FactSheet | None = None,
+    source_text: str = "",
+) -> dict[str, Any]:
+    """Deterministically verify concrete multi-digit numbers in narration exist in source/FactSheet."""
+    ref_parts = [source_text or ""]
+    if fact_sheet:
+        ref_parts.extend(fact_sheet.concrete_facts)
+        ref_parts.append(fact_sheet.how_it_works_simply)
+        ref_parts.append(fact_sheet.real_catch_or_limit)
+    ref_norm = " ".join(ref_parts).translate(_BN_DIGITS_TR).replace(",", "")
+    ref_nums = set(_FACT_NUM_RE.findall(ref_norm))
+
+    script_blob = " ".join(
+        f"{s.narration_text} {s.on_screen_headline} {s.on_screen_subtext}" for s in script.scenes
+    ).translate(_BN_DIGITS_TR).replace(",", "")
+    script_nums = sorted(set(_FACT_NUM_RE.findall(script_blob)))
+
+    unverified: list[str] = []
+    for n in script_nums:
+        if n in _IGNORE_NUMS or n in ref_nums:
+            continue
+        if any(n in rn for rn in ref_nums) or n in ref_norm:
+            continue
+        unverified.append(n)
+
+    passed = len(unverified) == 0 or not ref_nums
+    return {
+        "passed": passed,
+        "verified_count": len(script_nums) - len(unverified),
+        "unverified_numbers": unverified[:8],
+    }
+
+
 def human_spoken_rules_block(language: Literal["bn", "en"], studio: str = "প্রযুক্তি রিলস") -> str:
     """Return universal De-AI human storyteller instructions for all video formats."""
     if language == "bn":
@@ -408,4 +449,5 @@ def critique_and_upgrade_script(
         if _is_good_enough(best_card, best_cliches):
             break
 
+    audit["fact_audit"] = audit_script_facts(best_script, fact_sheet=fact_sheet, source_text=source_text)
     return best_script, audit
