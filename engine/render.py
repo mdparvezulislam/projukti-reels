@@ -21,7 +21,7 @@ from engine.tts import probe_duration_sec, synthesize_script_audio
 from engine.vfx_assets import ensure_mood_bgm_wav, ensure_sfx_wav
 
 XFADE_SEC = 0.45
-XFADE_TYPES = ["zoomin", "wiperight", "smoothup", "circleopen", "fadewhite", "hlslice", "slidedown", "wipeleft"]
+XFADE_TYPES = ["zoomin", "wiperight", "smoothup", "circleopen", "fadewhite", "smoothleft", "slidedown", "wipeleft"]
 
 QUALITY_PRESETS: dict[str, dict[str, str]] = {
     "standard": {"clip": "5M", "concat": "5M", "final": "5M", "grade": ""},
@@ -145,7 +145,7 @@ def _concat_with_xfade(
 
     valid_trans = {
         "zoomin", "wiperight", "wipeleft", "smoothup", "smoothdown", "smoothleft",
-        "smoothright", "circleopen", "fadewhite", "fadefast", "dissolve", "hlslice",
+        "smoothright", "circleopen", "fadewhite", "fadefast", "dissolve",
         "slidedown", "slideup", "pixelize",
     }
     cmd: list[str] = ["ffmpeg", "-y"]

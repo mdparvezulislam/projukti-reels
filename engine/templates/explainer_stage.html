@@ -435,8 +435,21 @@
   .media-window {
     position: relative; width: 100%; height: 590px; border-radius: 30px; overflow: hidden;
     border: 2px solid var(--accent-border);
-    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65), 0 0 40px var(--accent-soft);
-    background: #070B12;
+    box-shadow: {% if transparent_hud %}inset 0 0 60px rgba(255, 255, 255, 0.06), 0 0 36px var(--accent-soft){% else %}0 30px 70px rgba(0, 0, 0, 0.65), 0 0 40px var(--accent-soft){% endif %};
+    background: {% if transparent_hud %}rgba(8, 13, 24, 0.14){% else %}#070B12{% endif %};
+  }
+  .media-viewfinder-center {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 3;
+  }
+  .media-viewfinder-ring {
+    width: 196px; height: 196px; border-radius: 999px;
+    border: 2px solid var(--accent-border);
+    background: radial-gradient(circle, rgba(8, 13, 24, 0.45) 0%, rgba(8, 13, 24, 0.0) 70%);
+    box-shadow: 0 0 48px var(--accent-soft), inset 0 0 28px var(--accent-soft);
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px;
+    animation: orbFloatA 4.5s ease-in-out infinite;
   }
   .media-window img {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
@@ -1064,11 +1077,17 @@
             <img class="shot-b" src="{{ broll_image_uris[1] }}" alt="" />
           {% elif broll_image_uri %}
             <img src="{{ broll_image_uri }}" alt="" />
+          {% else %}
+            <div class="media-viewfinder-center">
+              <div class="media-viewfinder-ring">{{ stage.emblem_svg | safe }}</div>
+            </div>
           {% endif %}
           <div class="media-window-hud">
             <span class="kicker-pill"><span class="live-dot"></span>{{ stage.kicker_label }}</span>
           </div>
-          <div class="media-corner-emblem">{{ stage.emblem_svg | safe }}</div>
+          {% if broll_image_uri or (broll_image_uris and broll_image_uris|length > 0) %}
+            <div class="media-corner-emblem">{{ stage.emblem_svg | safe }}</div>
+          {% endif %}
         </div>
         <div class="glass-panel showcase-brief cue-item" data-cue="1">
           <div class="stage-heading" style="font-size:46px;">{{ stage.stage_title }}</div>

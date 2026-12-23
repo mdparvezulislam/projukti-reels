@@ -240,3 +240,10 @@ def test_visual_auto_repair_replaces_dark_clip(tmp_path: Path) -> None:
     assert repaired is not None
     assert repaired["visual_path"] == str(bright_png)
 
+
+def test_explainer_media_window_transparent_in_hud_mode() -> None:
+    tpl = Path("engine/templates/explainer_stage.html").read_text(encoding="utf-8")
+    assert "background: {% if transparent_hud %}rgba(8, 13, 24, 0.14){% else %}#070B12{% endif %};" in tpl
+    assert "media-viewfinder-ring" in tpl
+
+

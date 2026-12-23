@@ -1360,7 +1360,7 @@ def direct_explainer_clone_scenes(
             "smoothup",
             "circleopen",
             "fadewhite",
-            "hlslice",
+            "smoothleft",
             "slidedown",
             "wipeleft",
         )

@@ -221,6 +221,7 @@ def human_spoken_rules_block(language: Literal["bn", "en"], studio: str = "প�
             "- BUT / THEREFORE SPINE (Trey Parker / Fireship / MKBHD): Connect every scene to the next with CONFLICT ('কিন্তু...', 'সমস্যাটা হলো...', 'আসল টুইস্ট হলো...') or CONSEQUENCE ('তাই...', 'ফলে...', 'এর মানে দাঁড়ায়...'). NEVER write an 'এবং তারপর...' feature list!\n"
             "- REAL LEARNING & ENGAGEMENT (LIKE / SAVE / FOLLOW / COMMENT): Every video must genuinely TEACH something useful so viewers feel 'আরে এটা তো কাজে লাগবে!': (1) explain WHY it matters in daily BD life, (2) give 1 concrete step/setting/fact worth saving, (3) warn honestly about 1 catch so they trust you, (4) close with a 2-word A-vs-B debate question anyone can answer in comments!\n"
             "- VARIED HUMAN TRANSITIONS: Never repeat mechanical bridges ('সমস্যাটা হলো...', 'কিন্তু টুইস্ট হলো...', 'তাই সমাধান হিসেবে...', 'ফলে এটি...', 'এর মানে দাঁড়ায়...'). Use crisp natural shifts: direct contrast, rhetorical questions, 'তবে হ্যাঁ,', 'আসল ঝামেলাটা —', 'অর্থাৎ', 'সোজা কথায়'.\n"
+            "- CRISP SPELLING: Zero typos in Bangla or English (e.g., always 'ডেস্কটপ' not 'ডেসটপ', 'সিকিউরিটি', 'প্ল্যাটফর্ম', 'ব্যবহার').\n"
             "- HOOK DISCIPLINE (0-3s): Scene 1 MUST be <= 18 punchy words with a shocking number, contrast, or direct pain point — zero warm-up!\n"
             "- VARY SENTENCE LENGTH (BURSTINESS): Mix crisp 3-6 word punch lines with natural 10-15 word explanations. Keep sentences tight for easy breathing & natural TTS cadence (use commas/periods, avoid '...' drag).\n"
             "- CONCRETE > VAGUE: Name exact numbers, specs, prices (USD -> 'ডলার', never 'টাকা'), OS/limits, real trade-offs, and who benefits vs who should skip! NEVER say vague fluff like 'ডিসেন্ট জিপিইউ', 'নির্দিষ্ট কনফিগারেশন', or 'বড় পরিবর্তন আনবে'.\n"
@@ -343,9 +344,9 @@ def critique_and_upgrade_script(
     genre: str = "tech",
     visual_style: str = "explainer_clone",
     min_accept_score: int = 45,
-    max_rounds: int = 2,
+    max_rounds: int = 3,
 ) -> tuple[GeneratedScript, dict[str, Any]]:
-    """Stage 2 (Iterative Critic -> Rewriter): Run up to 2 targeted passes chasing 45-50/50 quality."""
+    """Stage 2 (Iterative Critic -> Rewriter): Run up to 3 targeted passes chasing 45-50/50 quality."""
     best_script = script
     best_card, best_cliches = score_script_draft(script, fact_sheet=fact_sheet, source_text=source_text)
     audit: dict[str, Any] = {

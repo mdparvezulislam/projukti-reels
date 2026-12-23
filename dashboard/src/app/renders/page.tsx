@@ -686,14 +686,14 @@ export default function RendersPage() {
 
       {/* Fullscreen Theater Video Preview */}
       <Dialog open={fullscreenItem !== null} onOpenChange={(open) => !open && setFullscreenItem(null)}>
-        <DialogContent className="max-w-lg border-border bg-card p-4 text-foreground">
-          <DialogHeader>
-            <DialogTitle className="text-sm">
+        <DialogContent className="w-[92vw] max-w-md overflow-hidden border-border bg-card p-4 text-foreground">
+          <DialogHeader className="pr-6">
+            <DialogTitle className="line-clamp-2 text-sm">
               #{fullscreenItem?.id} — {fullscreenItem?.script_title || `Script #${fullscreenItem?.script_id}`}
             </DialogTitle>
           </DialogHeader>
           {fullscreenItem && isPlayable(fullscreenItem) && (
-            <div className="mx-auto aspect-[9/16] h-[78dvh] max-h-[820px] overflow-hidden rounded-lg border border-border bg-[#0F172A]">
+            <div className="mx-auto aspect-[9/16] max-h-[76dvh] w-auto max-w-full overflow-hidden rounded-lg border border-border bg-[#0F172A]">
               <video
                 controls
                 autoPlay
