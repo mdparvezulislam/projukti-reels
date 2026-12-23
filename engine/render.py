@@ -358,9 +358,9 @@ def render_script_video(
                     f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
                     f"{ae_motion},fps=30,"
                     + (
-                        "eq=brightness=-0.08:contrast=1.10:saturation=0.95,"
+                        "eq=brightness=-0.02:contrast=1.08:saturation=1.04,"
                         if is_deepdive
-                        else "eq=brightness=-0.04:contrast=1.08:saturation=1.08,"
+                        else "eq=brightness=0.00:contrast=1.08:saturation=1.10,"
                     )
                     + "noise=alls=4:allf=t+u"
                 )
@@ -397,6 +397,18 @@ def render_script_video(
                     f"{last_lbl}[talk]overlay={host_x}:1690:shortest=1:enable='gt(sin(t*13.5),0.12)'[bht]"
                 )
                 last_lbl = "[bht]"
+                next_idx += 1
+            # Real-time voice-synced audio waveform VFX over live HD stock video scenes
+            sc_audio_p = Path(scene["audio_path"]) if scene.get("audio_path") else None
+            if (is_deepdive or is_explainer) and not is_source_clip and sc_audio_p and sc_audio_p.exists():
+                wave_hex = str(stage_meta.get("accent_hex") or "#EF4444").lstrip("#")
+                wave_y = 1758 if is_deepdive else 1810
+                ff_cmd.extend(["-i", str(sc_audio_p)])
+                f_parts.append(
+                    f"[{next_idx}:a]aresample=44100,showwaves=s=460x48:mode=cline:rate=30:colors=0x{wave_hex}@0.82,format=rgba[wavfx]"
+                )
+                f_parts.append(f"{last_lbl}[wavfx]overlay=(W-w)/2:{wave_y}:shortest=0[bhw]")
+                last_lbl = "[bhw]"
                 next_idx += 1
             f_parts.append(f"{last_lbl}format=yuv420p[vout]")
             f_cx = ";".join(f_parts)

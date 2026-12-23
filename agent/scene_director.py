@@ -1370,7 +1370,13 @@ def direct_explainer_clone_scenes(
         elif emotion_low in {"urgent", "shock"}:
             transition_fx = "fadewhite"
 
+        from engine.brand_icons import detect_scene_brands
         from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
+
+        brand_icons = detect_scene_brands(
+            f"{sc.get('on_screen_headline') or ''} {sc.get('on_screen_subtext') or ''} {sc.get('narration_text') or ''}",
+            max_icons=3,
+        )
 
         if "used_exp_emojis" not in locals():
             used_exp_emojis: set[str] = set()
@@ -1412,6 +1418,7 @@ def direct_explainer_clone_scenes(
             "alt_emoji": alt_emoji,
             "hero_emoji_gif": hero_emoji_gif,
             "alt_emoji_gif": alt_emoji_gif,
+            "brand_icons": brand_icons,
             "content_sfx": content_sfx,
             "vfx_preset": vfx_preset,
             "host_mood": host_mood,
@@ -1854,6 +1861,7 @@ def direct_deep_dive_long_scenes(
     if not scenes:
         return {}
 
+    from engine.brand_icons import detect_scene_brands
     from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
 
     # Ask Gemini 3.7 Flash Director to choreograph EVERY scene so on-screen visuals match spoken words 1:1
@@ -2103,6 +2111,10 @@ def direct_deep_dive_long_scenes(
         progress_pct = 0 if idx == 0 else (100 if idx == n - 1 else int(round((idx / max(1, n - 1)) * 100)))
         prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
 
+        brand_icons_dd = detect_scene_brands(
+            f"{headline} {subtext} {narr}",
+            max_icons=3,
+        )
         stage_payload: dict[str, Any] = {
             "stage_mode": mode,
             "visual_pack": "breaking_incident",
@@ -2125,6 +2137,7 @@ def direct_deep_dive_long_scenes(
             "hero_emoji": hero_emoji,
             "alt_emoji": hero_emoji,
             "hero_emoji_gif": hero_emoji_gif,
+            "brand_icons": brand_icons_dd,
             "accent_key": accent_key,
             "accent_hex": accent_hex,
             "accent_bright": accent_bright,

@@ -305,6 +305,20 @@
     color: var(--accent); text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
     text-transform: uppercase;
   }
+  .brand-sync-dock {
+    position: absolute; top: 432px; left: 64px; z-index: 26;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 720px;
+  }
+  .brand-badge {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 9px 16px; border-radius: 16px;
+    background: rgba(10, 14, 22, 0.84);
+    border: 1.5px solid var(--bc, rgba(255,255,255,0.28));
+    box-shadow: 0 10px 26px rgba(0,0,0,0.50), 0 0 20px var(--bglow, rgba(255,255,255,0.16));
+    font-size: 22px; font-weight: 800; color: #FFFFFF;
+    font-family: 'ProjuktiSans', 'ProjuktiBengali', sans-serif;
+  }
+  .brand-badge img { width: 30px; height: 30px; object-fit: contain; display: block; }
   .scene-chip {
     display: inline-flex; align-items: center; gap: 10px;
     padding: 8px 18px; border-radius: 999px;
@@ -919,6 +933,16 @@
   <div class="cinema-scrim"></div>
   <div class="scanline-veil"></div>
   <div class="light-leak-overlay"></div>
+  {% if stage.brand_icons %}
+    <div class="brand-sync-dock">
+      {% for b in stage.brand_icons %}
+        <div class="brand-badge" style="--bc: {{ b.color }}88; --bglow: {{ b.color }}40;">
+          {% if b.data_uri %}<img src="{{ b.data_uri }}" alt="{{ b.label }}" />{% endif %}
+          <span>{{ b.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
   {% if stage.hero_emoji_gif %}
     <div class="noto-emoji-dock {{ 'side-left' if (stage.host_side or 'right') == 'right' else '' }}">
       {% if not transparent_hud %}

@@ -66,13 +66,29 @@
   }
   .dd-bg-media {
     position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px);
-    object-fit: cover; opacity: 0.44; filter: saturate(0.95) contrast(1.08) brightness(0.72);
+    object-fit: cover; opacity: 0.56; filter: saturate(1.04) contrast(1.08) brightness(0.84);
     z-index: 0; animation: bgZoomSlow 12s ease-out forwards; pointer-events: none;
   }
   .dd-scrim {
     position: absolute; inset: 0; z-index: 1; pointer-events: none;
-    background: linear-gradient(180deg, rgba(12, 4, 6, 0.72) 0%, rgba(22, 6, 10, 0.42) 34%, rgba(10, 4, 6, 0.62) 66%, rgba(7, 4, 5, 0.90) 100%);
+    background: linear-gradient(180deg, rgba(10, 6, 10, 0.58) 0%, rgba(18, 10, 16, 0.30) 35%, rgba(10, 6, 10, 0.52) 66%, rgba(7, 4, 7, 0.86) 100%);
   }
+  /* Voice-synced official Brand/Tool Icon Dock (ChatGPT, Gemini, GitHub, Python, etc.) */
+  .brand-sync-dock {
+    position: absolute; top: 112px; left: 68px; z-index: 26;
+    display: flex; align-items: center; gap: 14px; flex-wrap: nowrap;
+  }
+  .brand-badge {
+    display: inline-flex; align-items: center; gap: 11px;
+    padding: 10px 18px; border-radius: 18px;
+    background: rgba(14, 14, 22, 0.82);
+    border: 1.5px solid var(--bc, rgba(255,255,255,0.28));
+    box-shadow: 0 12px 28px rgba(0,0,0,0.52), 0 0 22px var(--bglow, rgba(255,255,255,0.16));
+    font-size: 24px; font-weight: 800; color: #FFFFFF;
+    letter-spacing: 0.01em;
+    font-family: 'DDSans', 'DDBengali', sans-serif;
+  }
+  .brand-badge img { width: 34px; height: 34px; object-fit: contain; display: block; }
 
   /* Subtle top edge chapter progress rail */
   .top-rail {
@@ -376,6 +392,16 @@
     <span class="brand-tag">{{ studio_name }}</span>
     <span class="step-counter">{{ stage.scene_index }} / {{ stage.total_scenes }}</span>
   </header>
+  {% if stage.brand_icons %}
+    <div class="brand-sync-dock">
+      {% for b in stage.brand_icons %}
+        <div class="brand-badge" style="--bc: {{ b.color }}88; --bglow: {{ b.color }}40;">
+          {% if b.data_uri %}<img src="{{ b.data_uri }}" alt="{{ b.label }}" />{% endif %}
+          <span>{{ b.label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
   {% if stage.hero_emoji_gif and stage.stage_mode not in ['icon_spotlight', 'save_follow_cta'] %}
     <div class="mini-emoji-chip"><img src="file://{{ stage.hero_emoji_gif }}" alt="" /></div>
   {% endif %}

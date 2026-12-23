@@ -17,7 +17,6 @@ from core.model_registry import get_model
 from core.models import QCVisualInspection
 from core.runtime import get_runtime_int
 
-
 _FALLBACK_BOILERPLATE_MARKERS: tuple[str, ...] = (
     "এতদিন ব্যবহারকারীরা যে সমস্যার মুখে পড়তেন",
     "ভেতরের মূল প্রযুক্তি আর কার্যপদ্ধতি এমনভাবে সাজানো হয়েছে",
