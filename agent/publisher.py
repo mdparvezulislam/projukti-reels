@@ -633,6 +633,21 @@ def publish_render(
     auto_cmt = _strip_foreign_leaks(
         first_comment if first_comment is not None else _build_default_first_comment(script)
     )
+    try:
+        import os
+
+        from agent.publish_verifier import verify_and_clean_publish_payload
+
+        auto_cmt, _pub_verdict = verify_and_clean_publish_payload(
+            title=title,
+            caption=base_description,
+            first_comment=auto_cmt,
+            render_id=render_id,
+            script_id=int(script["id"]),
+            check_live_urls=not bool(os.environ.get("PYTEST_CURRENT_TEST")),
+        )
+    except Exception:
+        pass
 
     targets: list[dict[str, Any]] = []
     if destination_ids:

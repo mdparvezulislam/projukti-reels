@@ -1,0 +1,178 @@
+"""Unit tests for the 8-Agent Producer-Verifier Council."""
+
+from __future__ import annotations
+
+import wave
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+from PIL import Image
+
+from agent.mix_verifier import verify_mix_and_captions
+from agent.publish_verifier import verify_and_clean_publish_payload
+from agent.research_verifier import verify_topic_facts
+from agent.scene_verifier import verify_and_repair_scene_directions
+from agent.visual_qa_agent import verify_scene_visual
+from agent.voice_qa_agent import _word_match_ratio, verify_scene_audio
+from core.agent_contracts import AgentVerdict, record_agent_verdict, summarize_agent_reports
+
+
+def _make_sine_wav(path: Path, seconds: float = 3.0, amp: float = 0.4, sr: int = 16000) -> Path:
+    t = np.linspace(0, seconds, int(sr * seconds), endpoint=False)
+    samples = (np.sin(2 * np.pi * 240.0 * t) * amp * 32767.0).astype(np.int16)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(samples.tobytes())
+    return path
+
+
+def test_word_match_ratio_bangla_and_slash_commands() -> None:
+    expected = "চ্যাটজিপিটিতে /truth কমান্ডটা লিখুন আর উত্তর দেখুন"
+    transcript = "চ্যাটজিপিটিতে স্ল্যাশ ট্রুথ কমান্ড লিখুন আর উত্তর দেখুন"
+    assert _word_match_ratio(expected, transcript) >= 0.8
+
+
+def test_voice_qa_detects_missing_and_silent_audio(tmp_path: Path) -> None:
+    missing = verify_scene_audio(
+        {"order_no": 1, "audio_path": str(tmp_path / "nope.wav"), "narration_text": "hello world"},
+        use_stt=False,
+    )
+    assert not missing.passed
+    assert missing.score == 0.0
+
+    silent_wav = _make_sine_wav(tmp_path / "silent.wav", seconds=2.5, amp=0.001)
+    silent = verify_scene_audio(
+        {"order_no": 2, "audio_path": str(silent_wav), "narration_text": "one two three four five six"},
+        use_stt=False,
+    )
+    assert not silent.passed
+    assert any("silent" in i.lower() for i in silent.issues)
+
+    good_wav = _make_sine_wav(tmp_path / "good.wav", seconds=3.0, amp=0.35)
+    with patch("agent.voice_qa_agent.ai_router.has_gemini", return_value=False):
+        ok = verify_scene_audio(
+            {"order_no": 3, "audio_path": str(good_wav), "narration_text": "one two three four five six seven"},
+            use_stt=False,
+        )
+    assert ok.passed
+    assert ok.score >= 75.0
+
+
+def test_visual_qa_flags_dark_frame_and_template_leak(tmp_path: Path) -> None:
+    dark_png = tmp_path / "dark.png"
+    Image.new("RGB", (540, 960), (4, 4, 4)).save(dark_png)
+    dark_v = verify_scene_visual(
+        {
+            "order_no": 1,
+            "visual_path": str(dark_png),
+            "on_screen_headline": "hook_title_card leak",
+            "on_screen_subtext": "",
+            "narration_text": "test scene",
+        },
+        use_vision=False,
+    )
+    assert not dark_v.passed
+    assert any("token leak" in i.lower() for i in dark_v.issues)
+    assert any("dark" in i.lower() for i in dark_v.issues)
+
+    bright_png = tmp_path / "bright.png"
+    arr = np.zeros((960, 540, 3), dtype=np.uint8)
+    arr[:480, :, :] = (40, 120, 200)
+    arr[480:, :, :] = (220, 230, 240)
+    Image.fromarray(arr).save(bright_png)
+    ok_v = verify_scene_visual(
+        {
+            "order_no": 2,
+            "visual_path": str(bright_png),
+            "on_screen_headline": "VoiceStudio",
+            "on_screen_subtext": "Open source AI",
+            "narration_text": "Free local voice cloning",
+        },
+        use_vision=False,
+    )
+    assert ok_v.passed
+    assert ok_v.score >= 90.0
+
+
+def test_scene_verifier_injects_missing_brand_icon_and_strips_leak() -> None:
+    scenes = [
+        {
+            "order_no": 1,
+            "narration_text": "ChatGPT আর Python দিয়ে সহজে অটোমেশন তৈরি করুন।",
+            "on_screen_headline": "ChatGPT অটোমেশন",
+            "on_screen_subtext": "Python script",
+            "visual_prompt": "developer coding desk",
+        }
+    ]
+    stages = [
+        {
+            "stage_mode": "hook_question",
+            "hero_emoji": "🚀",
+            "visual_query": "coding laptop desk",
+            "brand_icons": [],
+            "headline": "hook_title_card ChatGPT",
+            "subtext": "Python tips",
+        }
+    ]
+    fixed, verdict = verify_and_repair_scene_directions(scenes, stages, script_id=None)
+    assert verdict.repaired
+    slugs = [b["slug"] for b in fixed[0]["brand_icons"]]
+    assert "openai" in slugs or "python" in slugs
+    assert "hook_title_card" not in fixed[0]["headline"]
+
+
+def test_research_verifier_and_publish_verifier(tmp_path: Path) -> None:
+    thin = verify_topic_facts({"id": 1, "title": "Hi", "raw_text": "short", "url": "custom://1"})
+    assert not thin.passed
+
+    rich = verify_topic_facts(
+        {
+            "id": 2,
+            "title": "VoiceStudio Open Source TTS Hits 646 Languages",
+            "raw_text": (
+                "VoiceStudio released v2.4 on GitHub with support for 646 languages, "
+                "local Python inference on Windows and macOS, and 0 USD license fees "
+                "compared to ElevenLabs paid tiers."
+            ),
+            "url": "https://github.com/debpalash/VoiceStudio",
+        }
+    )
+    assert rich.passed
+    assert rich.score >= 85.0
+
+    cleaned, pub_v = verify_and_clean_publish_payload(
+        title="VoiceStudio Free AI Voice Tool",
+        caption="Test caption #AI #Tech #OpenSource",
+        first_comment="Check tool: https://news.google.com/rss/articles/abc and https://uniquestorebd.top/x",
+        check_live_urls=False,
+    )
+    assert pub_v.repaired
+    assert "news.google.com/rss" not in cleaned
+    assert "uniquestorebd.top" not in cleaned
+
+    # Mix caption dotted-circle detection
+    cap_file = tmp_path / "cap.ass"
+    cap_file.write_text("Dialogue: ElevenLabs-◌েই থাকবেন?", encoding="utf-8")
+    mix_v = verify_mix_and_captions(tmp_path / "missing.mp4", cap_file)
+    assert not mix_v.passed
+
+
+def test_agent_reports_summary_aggregation() -> None:
+    record_agent_verdict(
+        AgentVerdict(stage="voice", agent_name="Voice QA Agent", score=92.0, passed=True),
+        script_id=999991,
+        scene_order=1,
+    )
+    record_agent_verdict(
+        AgentVerdict(stage="visual_stock", agent_name="Visual & Stock VQA Agent", score=88.0, passed=True),
+        script_id=999991,
+        scene_order=1,
+    )
+    summary = summarize_agent_reports(script_id=999991)
+    assert summary["stages_reported"] >= 2
+    assert summary["stages_passed"] >= 2
+    assert summary["all_passed"] is True
+    assert summary["overall_score"] >= 85.0

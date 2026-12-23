@@ -109,6 +109,7 @@ class Settings(BaseSettings):
     auto_long_daily_target: str = "1"
     auto_long_interval_hours: str = "12"
     auto_cleanup_after_publish: bool = True
+    agent_verification_mode: Literal["strict", "balanced", "off"] = "strict"
     max_reel_seconds: int = 78
     phash_max_distance: int = 6
 

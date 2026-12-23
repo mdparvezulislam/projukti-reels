@@ -405,7 +405,7 @@ def render_script_video(
                 wave_y = 1758 if is_deepdive else 1810
                 ff_cmd.extend(["-i", str(sc_audio_p)])
                 f_parts.append(
-                    f"[{next_idx}:a]aresample=44100,showwaves=s=460x48:mode=cline:rate=30:colors=0x{wave_hex}@0.82,format=rgba[wavfx]"
+                    f"[{next_idx}:a]aresample=44100,volume=1.35,showwaves=s=560x64:mode=p2p:rate=30:scale=cbrt:draw=full:colors=0x{wave_hex}@0.92,format=rgba[wavfx]"
                 )
                 f_parts.append(f"{last_lbl}[wavfx]overlay=(W-w)/2:{wave_y}:shortest=0[bhw]")
                 last_lbl = "[bhw]"

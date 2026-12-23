@@ -125,6 +125,38 @@ export interface RenderItem {
   has_local_video?: boolean;
   has_thumbnail?: boolean;
   publications?: RenderPublicationSummary[];
+  agent_summary?: {
+    stages_reported: number;
+    stages_passed: number;
+    overall_score: number;
+    all_passed: boolean;
+    total_repairs: number;
+  } | null;
+}
+
+export interface AgentStageSummary {
+  stage: string;
+  agent_name: string;
+  score: number;
+  passed: boolean;
+  checks: number;
+  repairs: number;
+  issues: string[];
+  model_used: string;
+  updated_at: string;
+}
+
+export interface AgentReportsResponse {
+  script_id: number | null;
+  render_id: number | null;
+  mode: string;
+  total_stages: number;
+  stages_reported: number;
+  stages_passed: number;
+  overall_score: number;
+  all_passed: boolean;
+  total_repairs: number;
+  stages: AgentStageSummary[];
 }
 
 export interface PublicationItem {

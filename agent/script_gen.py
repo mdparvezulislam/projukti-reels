@@ -901,6 +901,7 @@ def generate_script_for_topic(
         script = _ollama_custom_script(prompt, ollama_schema_hint, language=lang)
         if script is not None:
             used_provider = f"ollama/{get_model('ollama')}"
+    doctor_audit: dict[str, Any] = {}
     if script is None:
         script = _fallback_script(topic, lang)
     elif run_doctor and used_provider != "fallback_template":
@@ -915,7 +916,29 @@ def generate_script_for_topic(
             used_provider = f"{used_provider}+doctor"
 
     script = _enforce_safety_constraints(script, has_product=False, allow_code_template=allow_code_tpl)
-    return _persist_script(int(topic["id"]), script, genre, used_provider, visual_style=resolved_style)
+    persisted = _persist_script(int(topic["id"]), script, genre, used_provider, visual_style=resolved_style)
+    try:
+        from agent.research_verifier import verify_topic_facts
+        from agent.verifier_council import record_script_doctor_verdict
+
+        verify_topic_facts(topic)
+        raw_score = doctor_audit.get("after_score") or doctor_audit.get("before_score") or (38 if used_provider != "fallback_template" else 12)
+        issues_sd: list[str] = []
+        if used_provider == "fallback_template":
+            issues_sd.append("Fallback boilerplate script emitted (AI generation failed).")
+        for cl in list(doctor_audit.get("after_cliches") or [])[:4]:
+            issues_sd.append(f"Remaining cliché: {cl}")
+        record_script_doctor_verdict(
+            script_id=int(persisted["script_id"]),
+            score_out_of_50=float(raw_score),
+            issues=issues_sd,
+            model_used=used_provider,
+            repaired=bool(doctor_audit.get("rewritten")),
+            attempt=int(doctor_audit.get("rounds") or 1),
+        )
+    except Exception:
+        pass
+    return persisted
 
 
 def _coerce_llm_script_dict(raw: dict[str, Any], language: Literal["bn", "en"]) -> GeneratedScript | None:

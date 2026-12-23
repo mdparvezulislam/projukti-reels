@@ -679,7 +679,36 @@ def list_renders(limit: int = 40) -> list[dict[str, Any]]:
         r["has_local_video"] = bool(mp4_p and Path(mp4_p).exists())
         r["has_thumbnail"] = bool(th_p and Path(th_p).exists())
         r["publications"] = pubs_by_render.get(int(r["id"]), [])
+        try:
+            from core.agent_contracts import summarize_agent_reports
+
+            s_rep = summarize_agent_reports(
+                script_id=int(r["script_id"]), render_id=int(r["id"])
+            )
+            r["agent_summary"] = {
+                "stages_reported": s_rep["stages_reported"],
+                "stages_passed": s_rep["stages_passed"],
+                "overall_score": s_rep["overall_score"],
+                "all_passed": s_rep["all_passed"],
+                "total_repairs": s_rep["total_repairs"],
+            }
+        except Exception:
+            r["agent_summary"] = None
     return rows
+
+
+@app.get("/api/scripts/{script_id}/agent-reports")
+def get_script_agent_reports(script_id: int) -> dict[str, Any]:
+    from core.agent_contracts import summarize_agent_reports
+
+    return summarize_agent_reports(script_id=script_id)
+
+
+@app.get("/api/renders/{render_id}/agent-reports")
+def get_render_agent_reports(render_id: int) -> dict[str, Any]:
+    from core.agent_contracts import summarize_agent_reports
+
+    return summarize_agent_reports(render_id=render_id)
 
 
 @app.post("/api/renders/start/{script_id}")

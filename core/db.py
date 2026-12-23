@@ -226,6 +226,30 @@ CREATE TABLE IF NOT EXISTS group_share_tasks (
     shared_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS agent_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    stage TEXT NOT NULL,
+    agent_name TEXT NOT NULL,
+    topic_id INTEGER,
+    script_id INTEGER,
+    scene_order INTEGER,
+    render_id INTEGER,
+    job_id INTEGER,
+    target_id TEXT NOT NULL DEFAULT '',
+    score REAL NOT NULL DEFAULT 0.0,
+    passed INTEGER NOT NULL DEFAULT 0,
+    issues_json TEXT NOT NULL DEFAULT '[]',
+    repair_hint TEXT NOT NULL DEFAULT '',
+    repaired INTEGER NOT NULL DEFAULT 0,
+    attempt INTEGER NOT NULL DEFAULT 1,
+    latency_ms INTEGER NOT NULL DEFAULT 0,
+    model_used TEXT NOT NULL DEFAULT 'deterministic',
+    cost_tier TEXT NOT NULL DEFAULT 'free_local',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_reports_script_stage ON agent_reports(script_id, stage);
+CREATE INDEX IF NOT EXISTS idx_agent_reports_render_stage ON agent_reports(render_id, stage);
 """
 
 

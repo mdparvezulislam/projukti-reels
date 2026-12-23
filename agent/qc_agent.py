@@ -47,12 +47,14 @@ def _probe_video_streams(mp4_path: Path) -> dict[str, Any]:
 
 
 def extract_qc_frames(mp4_path: Path, duration_sec: float, out_dir: Path) -> list[Path]:
-    """Extract 3 representative frames (12%, 50%, 85%) for visual QC and pHash computation."""
+    """Extract 5 representative frames (10%, 30%, 50%, 70%, 88%) for visual QC and pHash computation."""
     out_dir.mkdir(parents=True, exist_ok=True)
     timestamps = [
-        max(0.4, round(duration_sec * 0.12, 2)),
-        max(0.8, round(duration_sec * 0.50, 2)),
-        max(1.2, round(duration_sec * 0.85, 2)),
+        max(0.3, round(duration_sec * 0.10, 2)),
+        max(0.6, round(duration_sec * 0.30, 2)),
+        max(0.9, round(duration_sec * 0.50, 2)),
+        max(1.2, round(duration_sec * 0.70, 2)),
+        max(1.5, round(duration_sec * 0.88, 2)),
     ]
     frames: list[Path] = []
     for idx, ts in enumerate(timestamps, start=1):

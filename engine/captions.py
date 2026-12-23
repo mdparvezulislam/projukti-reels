@@ -458,6 +458,8 @@ def _highlight_token_parts(tok: str, base_cls: str, cmd_cls: str, en_cls: str, i
     if not is_bilingual_bn:
         return f'<span class="{base_cls}">{html.escape(raw)}</span>' if base_cls else html.escape(raw)
 
+    # Tighten stray space before hyphenated Bangla suffix (e.g. "ElevenLabs -এ" -> "ElevenLabs-এ")
+    raw = re.sub(r"([A-Za-z0-9])\s+-([\u0980-\u09FF])", r"\1-\2", raw)
     # Avoid HarfBuzz orphan dotted-circle (◌ে) when a Bengali vowel sign follows '-' right after English text
     raw = re.sub(r"([A-Za-z0-9])-(?=[\u09BE-\u09CC\u09D7])", r"\1-ত", raw)
 
@@ -492,6 +494,7 @@ def highlight_inline_keywords_html(text: str, is_bilingual_bn: bool = True) -> s
     norm = normalize_spoken_commands_in_text(str(text or ""))
     if not norm:
         return ""
+    norm = re.sub(r"([A-Za-z0-9])\s+-([\u0980-\u09FF])", r"\1-\2", norm)
     return " ".join(
         _highlight_token_parts(tok, "", "inline-cmd", "inline-en", is_bilingual_bn)
         for tok in norm.split(" ")

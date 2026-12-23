@@ -382,6 +382,29 @@ class PipelineWorker:
             ),
             voice_realism_tier=payload.get("voice_realism_tier"),
         )
+        # Agent 3: Voice & Audio QA Verifier (DSP + STT word-match + single-scene repair)
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            try:
+                from agent.voice_qa_agent import verify_and_repair_script_audio
+
+                s_row = sqlite_store.query_one("SELECT language FROM scripts WHERE id = ?", (script_id,))
+                v_verdicts = verify_and_repair_script_audio(
+                    script_id,
+                    language=str((s_row or {}).get("language") or "bn"),
+                    tts_provider=payload.get("tts_provider"),
+                    voice_override=payload.get("voice"),
+                    voice_realism_tier=payload.get("voice_realism_tier"),
+                    job_id=job_id,
+                )
+                v_ok = sum(1 for v in v_verdicts if v.passed)
+                v_rep = sum(1 for v in v_verdicts if v.repaired)
+                if v_verdicts:
+                    sqlite_store.append_job_log(
+                        job_id,
+                        f"Voice QA Agent: {v_ok}/{len(v_verdicts)} passed ({v_rep} repaired)",
+                    )
+            except Exception as exc:
+                sqlite_store.append_job_log(job_id, f"Voice QA skipped: {exc}")
         sqlite_store.set_job_progress(
             job_id,
             42,
@@ -407,6 +430,20 @@ class PipelineWorker:
                 job_id,
                 f"Playwright + Real Stock visuals rendered for script #{script_id} (tier={realism_tier or 'default'})",
             )
+            # Agent 5: Visual, Stock & VFX VQA (brightness/motion/leak + Vision VQA)
+            if not os.environ.get("PYTEST_CURRENT_TEST"):
+                try:
+                    from agent.visual_qa_agent import verify_script_visuals
+
+                    vis_verdicts = verify_script_visuals(script_id, job_id=job_id)
+                    vis_ok = sum(1 for v in vis_verdicts if v.passed)
+                    if vis_verdicts:
+                        sqlite_store.append_job_log(
+                            job_id,
+                            f"Visual VQA Agent: {vis_ok}/{len(vis_verdicts)} scenes passed",
+                        )
+                except Exception as exc:
+                    sqlite_store.append_job_log(job_id, f"Visual VQA skipped: {exc}")
         quality = str(payload.get("quality") or "high")
         sqlite_store.set_job_progress(job_id, 74, f"Assembling VideoToolbox ({quality}) clips")
         r_res = render_script_video(
@@ -418,6 +455,26 @@ class PipelineWorker:
             burn_captions=payload.get("burn_captions"),
             progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
         )
+        # Agent 6: Mix & Caption Gate (LUFS/peak/conjunct hygiene)
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            try:
+                from pathlib import Path as _Path
+
+                from agent.verifier_council import verify_render_mix
+
+                mv = verify_render_mix(
+                    _Path(str(r_res.get("final_mp4") or "")),
+                    _Path(str(r_res.get("captions_ass_path") or "")) if r_res.get("captions_ass_path") else None,
+                    script_id=script_id,
+                    render_id=int(r_res["render_id"]),
+                    job_id=job_id,
+                )
+                sqlite_store.append_job_log(
+                    job_id,
+                    f"Mix & Caption Gate: {mv.score}/100 ({'passed' if mv.passed else 'warning'})",
+                )
+            except Exception as exc:
+                sqlite_store.append_job_log(job_id, f"Mix gate skipped: {exc}")
         sqlite_store.set_job_progress(
             job_id,
             94,
@@ -425,6 +482,19 @@ class PipelineWorker:
             f"FFmpeg VideoToolbox ({quality}) render #{r_res['render_id']} complete",
         )
         qc_res = run_qc_for_render(int(r_res["render_id"]))
+        # Agent 7: Executive Producer QC ledger record
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            try:
+                from agent.verifier_council import record_executive_qc_verdict
+
+                record_executive_qc_verdict(
+                    render_id=int(r_res["render_id"]),
+                    script_id=script_id,
+                    qc_res=qc_res,
+                    job_id=job_id,
+                )
+            except Exception:
+                pass
         sqlite_store.set_job_progress(
             job_id,
             99,

@@ -1463,6 +1463,17 @@ def direct_explainer_clone_scenes(
             word_events=None,
         )
         out[order_no] = stage_payload
+    try:
+        from agent.scene_verifier import verify_and_repair_scene_directions
+
+        ordered_stages = [out[int(sc["order_no"])] for sc in scenes if int(sc["order_no"]) in out]
+        verify_and_repair_scene_directions(
+            scenes,
+            ordered_stages,
+            script_id=int(scenes[0].get("script_id") or 0) if scenes else None,
+        )
+    except Exception:
+        pass
     return out
 
 
@@ -2160,6 +2171,17 @@ def direct_deep_dive_long_scenes(
             word_events=None,
         )
         out[order_no] = stage_payload
+    try:
+        from agent.scene_verifier import verify_and_repair_scene_directions
+
+        ordered_stages = [out[int(sc["order_no"])] for sc in scenes if int(sc["order_no"]) in out]
+        verify_and_repair_scene_directions(
+            scenes,
+            ordered_stages,
+            script_id=int(scenes[0].get("script_id") or 0) if scenes else None,
+        )
+    except Exception:
+        pass
     return out
 
 

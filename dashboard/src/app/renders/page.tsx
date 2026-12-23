@@ -18,7 +18,12 @@ import {
   Trash2,
   Wrench,
 } from "lucide-react";
-import { apiFetch, outMediaUrl, type RenderItem } from "@/lib/api";
+import {
+  apiFetch,
+  outMediaUrl,
+  type AgentReportsResponse,
+  type RenderItem,
+} from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,8 +73,27 @@ export default function RendersPage() {
   const [search, setSearch] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<RenderItem | null>(null);
   const [fullscreenItem, setFullscreenItem] = useState<RenderItem | null>(null);
+  const [agentModal, setAgentModal] = useState<RenderItem | null>(null);
+  const [agentData, setAgentData] = useState<AgentReportsResponse | null>(null);
+  const [agentLoading, setAgentLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  const openAgentModal = useCallback(async (item: RenderItem) => {
+    setAgentModal(item);
+    setAgentData(null);
+    setAgentLoading(true);
+    try {
+      const res = await apiFetch<AgentReportsResponse>(
+        `/api/renders/${item.id}/agent-reports`
+      );
+      setAgentData(res);
+    } catch {
+      setAgentData(null);
+    } finally {
+      setAgentLoading(false);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -384,6 +408,20 @@ export default function RendersPage() {
                       >
                         QC {r.qc_score}
                       </Badge>
+                      {r.agent_summary && r.agent_summary.stages_reported > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => openAgentModal(r)}
+                          aria-label={`Inspect AI agent verdicts for render #${r.id}`}
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            r.agent_summary.all_passed
+                              ? "border-[var(--status-ok)]/30 bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] hover:opacity-85"
+                              : "border-[var(--status-warn)]/30 bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] hover:opacity-85"
+                          }`}
+                        >
+                          Agents {r.agent_summary.stages_passed}/{r.agent_summary.stages_reported}
+                        </button>
+                      ) : null}
                       {playable ? (
                         <Badge
                           variant="outline"
@@ -673,6 +711,81 @@ export default function RendersPage() {
               className="min-h-[40px] bg-[var(--status-danger)] font-semibold text-white hover:bg-[var(--status-danger)]/90"
             >
               Delete Permanently
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={agentModal !== null} onOpenChange={(open) => !open && setAgentModal(null)}>
+        <DialogContent className="max-w-lg border-border bg-card text-foreground">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              AI Agent Verifier Council — Render #{agentModal?.id}
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              {agentData
+                ? `${agentData.stages_passed}/${agentData.stages_reported} stages passed • Overall ${agentData.overall_score}/100 • Mode: ${agentData.mode}`
+                : "Loading per-stage verification verdicts..."}
+            </DialogDescription>
+          </DialogHeader>
+          {agentLoading ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">
+              Loading agent reports...
+            </div>
+          ) : !agentData || agentData.stages.length === 0 ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">
+              No agent verdicts recorded yet for this render.
+            </div>
+          ) : (
+            <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+              {agentData.stages.map((st) => (
+                <div
+                  key={st.stage}
+                  className="rounded-lg border border-border bg-secondary/40 p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">{st.agent_name}</span>
+                    <div className="flex items-center gap-1.5">
+                      {st.repairs > 0 ? (
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {st.repairs} repaired
+                        </Badge>
+                      ) : null}
+                      <Badge
+                        variant="outline"
+                        className={`font-mono text-[10px] ${
+                          st.passed
+                            ? "border-[var(--status-ok)]/30 bg-[var(--status-ok-bg)] text-[var(--status-ok-text)]"
+                            : "border-[var(--status-warn)]/30 bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]"
+                        }`}
+                      >
+                        {st.score.toFixed(0)}/100
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    {st.checks} check(s) • {st.model_used}
+                  </div>
+                  {st.issues.length > 0 ? (
+                    <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-muted-foreground">
+                      {st.issues.map((iss, idx) => (
+                        <li key={`${st.stage}-${idx}`}>{iss}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAgentModal(null)}
+              className="min-h-[40px] border-[var(--border-strong)] bg-secondary"
+            >
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
