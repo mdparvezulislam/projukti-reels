@@ -352,6 +352,10 @@ def _extract_stock_query(prompt: str) -> str:
         return "calendar clock timelapse"
     if any(k in low for k in ("weather", "rain", "storm", "cyclone", "flood", "climate", "sky", "cloud", "বৃষ্টি", "আবহাওয়া", "ঝড়")):
         return "dramatic clouds sky timelapse"
+    if any(k in low for k in ("lawsuit", "sue", "sued", "court", "judge", "gavel", "ftc", "legal", "fine", "penalty", "মামলা", "আদালত")):
+        return "courtroom gavel law"
+    if any(k in low for k in ("child", "kid", "parent", "family", "parental", "roblox", "শিশু", "অভিভাবক")):
+        return "parent child tablet home"
     if any(k in low for k in ("bank", "money", "dollar", "stock", "market", "crypto", "bitcoin", "economy", "price", "টাকা", "দাম", "বাজার")):
         return "stock market finance chart"
     stop = {

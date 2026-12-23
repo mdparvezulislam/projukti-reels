@@ -18,6 +18,25 @@ from core.models import QCVisualInspection
 from core.runtime import get_runtime_int
 
 
+_FALLBACK_BOILERPLATE_MARKERS: tuple[str, ...] = (
+    "এতদিন ব্যবহারকারীরা যে সমস্যার মুখে পড়তেন",
+    "ভেতরের মূল প্রযুক্তি আর কার্যপদ্ধতি এমনভাবে সাজানো হয়েছে",
+    "যারা নিয়মিত নতুন টেক ও গ্যাজেট ব্যবহার করেন",
+    "আগের তুলনায় ইফিসিয়েন্সি আর রেসপন্স দুটোই পরিষ্কারভাবে বেড়েছে",
+)
+
+
+def _detect_boilerplate_script(script_id: int) -> str:
+    rows = sqlite_store.query_all(
+        "SELECT narration_text FROM scenes WHERE script_id = ?", (script_id,)
+    )
+    blob = " ".join(str(r.get("narration_text") or "") for r in rows)
+    for marker in _FALLBACK_BOILERPLATE_MARKERS:
+        if marker in blob:
+            return marker
+    return ""
+
+
 def _probe_video_streams(mp4_path: Path) -> dict[str, Any]:
     cmd = [
         "ffprobe", "-v", "error", "-show_entries",
@@ -166,6 +185,9 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
         tech_issues.append("Audio stream missing.")
     if dur <= 1.0 or dur > max_allowed_dur:
         tech_issues.append(f"Duration {dur:.1f}s outside 1-{int(max_allowed_dur)}s safe range.")
+    bp_hit = _detect_boilerplate_script(int(render["script_id"]))
+    if bp_hit:
+        tech_issues.append(f"Generic fallback boilerplate detected ('{bp_hit[:36]}…'); regenerate script with AI before publishing.")
 
     # 2. Sample frames & pHash duplicate guard
     frames_dir = mp4_path.parent / "qc_frames"

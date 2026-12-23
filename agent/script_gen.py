@@ -818,7 +818,7 @@ def generate_script_for_topic(
                 "100% BANGLA ON-SCREEN CARDS: Write EVERY `on_screen_headline` (3-6 punchy Bangla words) and `on_screen_subtext` (2-3 crisp Bangla fact fragments separated by ', ') in BANGLA "
                 "(keep real product/tech identifiers like `120Hz OLED`, `233 গ্রাম`, `12GB RAM`, `0°C`, `GCP`, `API`, and any real CLI command FROM THIS TOPIC intact in English Latin letters; "
                 "NEVER invent unrelated slash commands or write internal template names like `hook_title_card` in card text!). "
-                "FACTUAL CLARITY: Preserve numbers & units cleanly (`120Hz`, `233 গ্রাম`, `5000mAh`, `$449`) and NEVER mention obscure executive/engineer names without explaining who they are. "
+                "FACTUAL CLARITY: Preserve numbers, units, and official legal/tech acronyms cleanly in EXACT English letters (`COPPA`, `FTC`, `GDPR`, `FCC`, `SEC`, `120Hz`, `233 গ্রাম`, `5000mAh`, `$449`) — NEVER mistranslate acronyms (e.g. NEVER write `COPPA` as `কপার`), and NEVER mention obscure executive/engineer names without explaining who they are. "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed — NEVER invent third-party channels or misspell 'প্রযুক্তি রিলস'."
             )
     else:
@@ -885,15 +885,18 @@ def generate_script_for_topic(
     used_provider = "fallback_template"
     script: GeneratedScript | None = None
     if ai_router.has_gemini():
-        try:
-            script = ai_router.gemini_structured(
-                prompt=prompt,
-                schema_cls=GeneratedScript,
-                model=get_model("script"),
-            )
-            used_provider = get_model("script")
-        except Exception:
-            script = None
+        for model_role in ("script", "director", "fast"):
+            try:
+                script = ai_router.gemini_structured(
+                    prompt=prompt,
+                    schema_cls=GeneratedScript,
+                    model=get_model(model_role),
+                )
+                if script is not None and len(script.scenes) >= 3:
+                    used_provider = get_model(model_role)
+                    break
+            except Exception:
+                script = None
     if script is None:
         script = _ollama_custom_script(prompt, ollama_schema_hint, language=lang)
         if script is not None:

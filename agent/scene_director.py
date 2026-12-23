@@ -990,8 +990,21 @@ def direct_explainer_clone_scenes(
         title_fallback = _clean_stage_text(bn_parts[0] if bn_parts else raw_title_clean, 28, language)
     else:
         title_fallback = _clean_stage_text(raw_title_clean, 28, language)
+    # Never end a topic badge mid-phrase on a dangling preposition/article (e.g. 'Roblox Sued By FTC Over')
+    title_fallback = re.sub(
+        r"\s+\b(?:over|about|with|for|by|of|in|on|to|and|the|or|a|an|at|from)\b\s*$",
+        "",
+        title_fallback,
+        flags=re.IGNORECASE,
+    ).strip()
 
     ai_badge = _clean_stage_text(plan_obj.topic_badge, 32, language) if plan_obj and plan_obj.topic_badge.strip() else ""
+    ai_badge = re.sub(
+        r"\s+\b(?:over|about|with|for|by|of|in|on|to|and|the|or|a|an|at|from)\b\s*$",
+        "",
+        ai_badge,
+        flags=re.IGNORECASE,
+    ).strip()
     if language == "bn" and ai_badge and not re.search(r"[\u0980-\u09FF]", ai_badge) and re.search(r"[\u0980-\u09FF]", title_fallback):
         ai_badge = title_fallback
 
@@ -1166,10 +1179,16 @@ def direct_explainer_clone_scenes(
             raw_stage_title = headline or ai_title or subtext
         stage_title = _clean_stage_text(raw_stage_title, 68, language)
 
+        _connector_stops = {
+            "অর্থাৎ", "তবে", "কিন্তু", "তাই", "ফলে", "আর", "এবং", "সোজা কথায়", "সোজা কথায়",
+            "আসল", "এখানে", "এবার", "কারণ", "মূলত", "তবে হ্যাঁ", "অথচ", "তাছাড়া", "তাছাড়া",
+        }
         pills: list[str] = []
         stage_title_low = stage_title.lower().strip(" .!?।")
         for raw_p in (ai_s.pills if ai_s else []):
             usable = _usable_stage_clause(raw_p, 56, language)
+            if usable and (usable.strip(" .!?।,:") in _connector_stops or len(usable.strip(" .!?।,:")) < 6):
+                usable = ""
             if language == "bn" and usable and not re.search(r"[\u0980-\u09FF\d]", usable):
                 usable = ""
             if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
@@ -1178,7 +1197,7 @@ def direct_explainer_clone_scenes(
         if language == "bn":
             pills = [re.sub(r"\bরিজিনাল\b", "অরিজিনাল", p) for p in pills]
         if len(pills) < 2:
-            factual_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", f"{subtext}। {headline}") if len(p.strip()) >= 4]
+            factual_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", f"{subtext}। {headline}") if len(p.strip()) >= 6]
             factual_candidates = (
                 [p for p in factual_src if re.search(r"[\u0980-\u09FF]", p)] + factual_src
                 if language == "bn"
@@ -1186,14 +1205,18 @@ def direct_explainer_clone_scenes(
             )
             for part in factual_candidates:
                 usable = _usable_stage_clause(part, 54, language)
+                if usable and (usable.strip(" .!?।,:") in _connector_stops or len(usable.strip(" .!?।,:")) < 6):
+                    continue
                 if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
                     pills.append(usable)
                 if len(pills) >= 3:
                     break
             if len(pills) < 2:
-                narration_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", str(sc.get("narration_text", ""))) if len(p.strip()) >= 4]
+                narration_src = [p.strip() for p in re.split(r"[।,;?•!\n]+", str(sc.get("narration_text", ""))) if len(p.strip()) >= 6]
                 for part in narration_src:
                     usable = _usable_stage_clause(part, 54, language)
+                    if usable and (usable.strip(" .!?।,:") in _connector_stops or len(usable.strip(" .!?।,:")) < 6):
+                        continue
                     if usable and usable.lower().strip(" .!?।") != stage_title_low and usable not in pills:
                         pills.append(usable)
                     if len(pills) >= 2:
@@ -1349,10 +1372,32 @@ def direct_explainer_clone_scenes(
 
         from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
 
-        hero_emoji_gif = ensure_noto_emoji_gif(hero_emoji, fallback_cp="1f525")
+        if "used_exp_emojis" not in locals():
+            used_exp_emojis: set[str] = set()
+            used_exp_gifs: set[str] = set()
+        _exp_fb_emojis = ("🚨", "⚖️", "⚠️", "💡", "📊", "🛡️", "🎯", "💬", "🚀", "🔥", "🔍", "📌")
+        hero_emoji_gif = ""
+        for _cand_em in (hero_emoji, *_exp_fb_emojis):
+            if _cand_em in used_exp_emojis:
+                continue
+            _g = ensure_noto_emoji_gif(_cand_em, fallback_cp="1f525")
+            if _g and _g not in used_exp_gifs:
+                hero_emoji = _cand_em
+                hero_emoji_gif = _g
+                break
+        if not hero_emoji_gif:
+            hero_emoji_gif = ensure_noto_emoji_gif(hero_emoji, fallback_cp="1f525")
+        used_exp_emojis.add(hero_emoji)
+        if hero_emoji_gif:
+            used_exp_gifs.add(hero_emoji_gif)
+
         alt_emoji_gif = ensure_noto_emoji_gif(alt_emoji, fallback_cp="2728")
         content_sfx = resolve_content_sfx_key(f"{title} {sc_txt}", resolved_mode, fallback="pop")
-        show_host_pip = resolved_mode not in {"shield_summary", "cinema_fullbleed"} or idx in {0, n - 1}
+        is_serious_news = visual_pack == "breaking_incident" or any(
+            k in f"{title} {sc_txt}".lower()
+            for k in ("lawsuit", "sue", "sued", "child", "safety", "scam", "breach", "hack", "মামলা", "শিশু", "ঝুঁকি", "প্রতারণা", "হ্যাক")
+        )
+        show_host_pip = (not is_serious_news) and (resolved_mode not in {"shield_summary", "cinema_fullbleed"} or idx in {0, n - 1})
         host_side = "right" if (idx % 2 == 0) else "left"
         punch_zoom = idx == 0 or resolved_mode in {"metric_surge", "character_compare", "follow_cta"} or host_mood in {"shocked", "warning"}
 

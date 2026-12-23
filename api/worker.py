@@ -502,6 +502,10 @@ class PipelineWorker:
                     f"Generated script #{res['script_id']} via {res['provider']}",
                 )
                 if payload.get("auto_render", True):
+                    if res.get("provider") == "fallback_template":
+                        raise RuntimeError(
+                            f"AI script generation returned fallback boilerplate for script #{res['script_id']} — auto-render & publish skipped to protect quality."
+                        )
                     self._execute_render_stage(
                         job_id, int(res["script_id"]), payload, voice_start=16
                     )
@@ -529,6 +533,10 @@ class PipelineWorker:
                     f"Generated custom {res['genre']} script #{res['script_id']} via {res['provider']}",
                 )
                 if payload.get("auto_render", True):
+                    if res.get("provider") == "fallback_template":
+                        raise RuntimeError(
+                            f"AI script generation returned fallback boilerplate for script #{res['script_id']} — auto-render & publish skipped to protect quality."
+                        )
                     self._execute_render_stage(
                         job_id, int(res["script_id"]), payload, voice_start=16
                     )
