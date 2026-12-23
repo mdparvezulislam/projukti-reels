@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import uuid
 from pathlib import Path
@@ -832,6 +833,23 @@ def generate_script_for_topic(
     target_scenes = scene_count or (10 if is_long_mode else (7 if raw_len < 120 else 8))
     length_label = "95-145 second" if is_long_mode else "45-72 second"
     words_label = "~260-360 crisp spoken words" if is_long_mode else "~130-185 brisk spoken words"
+
+    from agent.script_doctor import (
+        critique_and_upgrade_script,
+        extract_fact_sheet,
+        format_fact_sheet_prompt_block,
+        human_spoken_rules_block,
+    )
+
+    run_doctor = not bool(os.environ.get("PYTEST_CURRENT_TEST"))
+    fact_sheet = (
+        extract_fact_sheet(str(topic.get("title") or ""), raw_text_full, genre=genre, language=lang)
+        if run_doctor
+        else None
+    )
+    doctor_brief = format_fact_sheet_prompt_block(fact_sheet)
+    human_rules = human_spoken_rules_block(lang, studio)
+
     tpl_choices = (
         "hook_title_card, news_headline_card, code_diff_card, metric_counter_card, comparison_split_card, cta_outro_card"
         if (allow_code_tpl or is_long_mode)
@@ -841,6 +859,8 @@ def generate_script_for_topic(
         f"Create a deeply meaningful, tightly connected {length_label} ({target_scenes}-scene) vertical Reel covering the complete core news & practical takeaway.\n"
         f"Genre: {genre} | Topic Narrative Arc: {arc_key}\n"
         f"{arc_guide}\n"
+        f"{human_rules}\n"
+        f"{doctor_brief}\n"
         f"Source: {topic['source']}\n"
         f"Title: {topic['title']}\n"
         f"Full Article Context & Specs:\n{raw_text_full[:3600]}\n"
@@ -880,6 +900,16 @@ def generate_script_for_topic(
             used_provider = f"ollama/{get_model('ollama')}"
     if script is None:
         script = _fallback_script(topic, lang)
+    elif run_doctor and used_provider != "fallback_template":
+        script, doctor_audit = critique_and_upgrade_script(
+            script,
+            fact_sheet=fact_sheet,
+            source_text=raw_text_full,
+            genre=genre,
+            visual_style=resolved_style,
+        )
+        if doctor_audit.get("rewritten"):
+            used_provider = f"{used_provider}+doctor"
 
     script = _enforce_safety_constraints(script, has_product=False, allow_code_template=allow_code_tpl)
     return _persist_script(int(topic["id"]), script, genre, used_provider, visual_style=resolved_style)
@@ -1098,11 +1128,29 @@ def generate_custom_script(
         else "2. Strictly follow the characters, plot points, facts, and details provided by the user.\n"
     )
 
+    from agent.script_doctor import (
+        critique_and_upgrade_script,
+        extract_fact_sheet,
+        format_fact_sheet_prompt_block,
+        human_spoken_rules_block,
+    )
+
+    run_doctor_custom = (not is_full_script) and (not bool(os.environ.get("PYTEST_CURRENT_TEST")))
+    custom_fact_sheet = (
+        extract_fact_sheet(title, details, genre=genre, language=language)
+        if run_doctor_custom
+        else None
+    )
+    custom_doctor_brief = format_fact_sheet_prompt_block(custom_fact_sheet)
+    custom_human_rules = human_spoken_rules_block(language, studio_brand)
+
     prompt = (
         f"Create a {target_scenes}-scene vertical Reel/Short storyboard from the user's {'full pasted script' if is_full_script else 'custom brief'}.\n"
         f"Genre: {genre}\n"
         f"Language: {language}\n"
         f"Title: {title}\n"
+        f"{custom_human_rules}\n"
+        f"{custom_doctor_brief}\n"
         f"User Script / Details:\n{details[:10000]}\n\n"
         f"Requirements:\n"
         f"0. SINGLE FOCAL ATTRACTION & DIRECT HOOK: Keep the entire Reel laser-focused on ONE main topic & ONE magnetic attraction/feature. Scene 1 MUST jump straight into the main topic + its #1 attraction in the very first sentence — ZERO slow warm-up.\n"
@@ -1158,6 +1206,16 @@ def generate_custom_script(
                 language,
             )
         )
+    elif run_doctor_custom:
+        script, doctor_audit = critique_and_upgrade_script(
+            script,
+            fact_sheet=custom_fact_sheet,
+            source_text=details,
+            genre=genre,
+            visual_style=resolved_style,
+        )
+        if doctor_audit.get("rewritten"):
+            used_provider = f"{used_provider}+doctor"
 
     script = _enforce_safety_constraints(script, has_product=False)
     return _persist_script(topic_id, script, genre, used_provider, visual_style=resolved_style)
@@ -1478,13 +1536,15 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
         f"{s['order_no']}. [{s['template_type']}] {s['on_screen_headline']} | {s['narration_text']}"
         for s in scenes
     )
-    target_count = max(4, min(8, len(scenes) or 6))
+    target_count = max(4, min(12 if str(script.get("visual_style") or "") == "deep_dive_long" else 8, len(scenes) or 6))
+
+    from agent.script_doctor import human_spoken_rules_block
 
     upgraded: GeneratedScript | None = None
     has_product = bool(script.get("product_id"))
     if ai_router.has_gemini():
         lang_txt = (
-            "Authentic Bangladeshi Bangla podcast/storytelling cadence (warm, conversational, clear English tech words only where natural)."
+            "Authentic Bangladeshi Bangla spoken creator style (warm, crisp Dhaka Bangla, zero robotic clichés, exact English tech words only where natural)."
             if lang == "bn"
             else "Crisp, high-retention creator English."
         )
@@ -1494,16 +1554,18 @@ def ai_auto_perfect_script(script_id: int) -> dict[str, Any]:
             else f"4. Vary templates across scenes (hook_title_card, news_headline_card, comparison_split_card, {'code_diff_card, metric_counter_card, ' if genre != 'story' else ''}cta_outro_card) and mix motions; NEVER use product_showcase_card or say 'Order Now'."
         )
         prompt = (
-            f"Auto-perfect this existing {target_count}-scene {genre} Reel for maximum viewer retention and audio/visual harmony.\n"
+            f"Auto-perfect this existing {target_count}-scene {genre} Reel for maximum viewer retention, concrete helpfulness, and natural human flow.\n"
+            f"{human_spoken_rules_block(lang)}\n"
             f"Current Title: {script['title']}\n"
             f"Current Hook: {script['hook']}\n"
             f"Current Scenes:\n{current_summary}\n\n"
             f"Rules:\n"
-            f"1. Preserve the core topic/storyline cleanly while elevating emotional pacing and clarity.\n"
+            f"1. Preserve the core topic/storyline cleanly while replacing vague hype with concrete facts, BUT/THEREFORE tension, and natural human cadence.\n"
             f"2. Language: {lang_txt}\n"
-            f"3. Return strictly {target_count} scenes (total 35-52s). Scene 1 must be hook_title_card (use_broll=false); final scene must be cta_outro_card.\n"
+            f"3. Return strictly {target_count} scenes. Scene 1 must be hook_title_card (use_broll=false); final scene must be cta_outro_card.\n"
             f"{promo_rule}\n"
-            f"5. Ensure every scene's narration_text ends cleanly with proper punctuation and natural pause cadence for TTS.\n"
+            f"5. NEVER write internal template names (`hook_title_card`, etc.) inside on_screen_headline or on_screen_subtext.\n"
+            f"6. Ensure every scene's narration_text ends cleanly with proper punctuation and natural pause cadence for TTS.\n"
         )
         try:
             upgraded = ai_router.gemini_structured(
