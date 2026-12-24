@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8" />
+<style>
+  {% if fonts.display %}
+  @font-face {
+    font-family: 'GeoDisplay';
+    src: url('file://{{ fonts.display }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.bengali %}
+  @font-face {
+    font-family: 'GeoBengali';
+    src: url('file://{{ fonts.bengali }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.inter %}
+  @font-face {
+    font-family: 'GeoSans';
+    src: url('file://{{ fonts.inter }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #07192D;
+    color: #F8FAFC;
+    font-family: 'GeoBengali', 'GeoDisplay', 'GeoSans', 'Bangla MN', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .stage {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: radial-gradient(ellipse 90% 70% at 50% 42%, #0C3559 0%, #071F3A 58%, #040F1F 100%);
+  }
+
+  /* Main high-DPI Map & 3D Globe Canvas */
+  #mapCanvas {
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    display: block;
+    z-index: 1;
+  }
+
+  /* Cinematic subtle vignette for focus & contrast */
+  .vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: radial-gradient(ellipse 88% 76% at 50% 48%, rgba(0,0,0,0) 46%, rgba(2,8,18,0.62) 100%);
+  }
+
+  /* Subtle top & bottom gradient scrims so HUD & captions pop cleanly */
+  .top-scrim {
+    position: absolute; top: 0; left: 0; right: 0; height: 290px; z-index: 5; pointer-events: none;
+    background: linear-gradient(180deg, rgba(3, 10, 22, 0.72) 0%, rgba(3, 10, 22, 0.0) 100%);
+  }
+  .bot-scrim {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 420px; z-index: 5; pointer-events: none;
+    background: linear-gradient(0deg, rgba(3, 8, 18, 0.88) 0%, rgba(3, 8, 18, 0.42) 55%, rgba(3, 8, 18, 0) 100%);
+  }
+
+  /* === TOP HUD (What-If Simulation Counters + Clock) === */
+  .hud-row {
+    position: absolute;
+    top: 48px;
+    left: 44px;
+    right: 44px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .hud-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 24px;
+    min-width: 170px;
+    border-radius: 18px;
+    background: rgba(10, 14, 24, 0.86);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+  .hud-pill-label {
+    font-size: 20px;
+    font-weight: 700;
+    color: rgba(226, 232, 240, 0.82);
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+  }
+  .hud-pill-val {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-top: 2px;
+    color: #F97316;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 12px rgba(249, 115, 22, 0.35);
+  }
+  .hud-day-pill {
+    padding: 12px 26px;
+    border-radius: 16px;
+    background: rgba(10, 14, 24, 0.86);
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    font-size: 30px;
+    font-weight: 800;
+    color: #FFFFFF;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+
+  /* === SPEAKER PILL (Country-as-Character Mode, Reel 1 Style) === */
+  .speaker-wrap {
+    position: absolute;
+    top: 118px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 26;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+  .speaker-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 30px;
+    border-radius: 999px;
+    background: var(--speaker-bg, #006A4E);
+    border: 2.5px solid rgba(255, 255, 255, 0.42);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), 0 0 24px rgba(255,255,255,0.14);
+    font-size: 32px;
+    font-weight: 800;
+    color: #FFFFFF;
+    white-space: nowrap;
+  }
+  .speaker-dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #EF4444; border: 2px solid #FFFFFF;
+    box-shadow: 0 0 12px rgba(239,68,68,0.85);
+  }
+  .character-emoji {
+    width: 178px;
+    height: 178px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 18px 28px rgba(0,0,0,0.58));
+    transform-origin: 50% 80%;
+  }
+  .character-emoji img {
+    width: 172px;
+    height: 172px;
+    object-fit: contain;
+  }
+  .character-emoji .em-fallback {
+    font-size: 132px;
+    line-height: 1;
+  }
+
+  /* === DATA DASHBOARD PANEL (Reel 2 Style: Resource / Power / Military Bars) === */
+  .dash-panel {
+    position: absolute;
+    top: 196px;
+    left: 60px;
+    right: 60px;
+    z-index: 24;
+    padding: 24px 28px;
+    border-radius: 26px;
+    background: rgba(11, 16, 26, 0.88);
+    border: 1.5px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
+  }
+  .dash-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: #E2E8F0;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dash-badge {
+    font-size: 22px;
+    font-weight: 800;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.92);
+    color: #FFFFFF;
+  }
+  .bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 25px;
+    font-weight: 700;
+    color: #F8FAFC;
+  }
+  .bar-track {
+    width: 100%;
+    height: 18px;
+    border-radius: 999px;
+    background: rgba(51, 65, 85, 0.72);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    width: 0%;
+    background: linear-gradient(90deg, #10B981, #34D399);
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+  }
+
+  /* === FACT / INFO CARD (Reel 1 Style rounded pop-up card) === */
+  .fact-card {
+    position: absolute;
+    left: 50%;
+    top: 56%;
+    transform: translate(-50%, -50%) scale(0.92);
+    z-index: 23;
+    min-width: 560px;
+    max-width: 820px;
+    border-radius: 28px;
+    overflow: hidden;
+    background: #FFFFFF;
+    color: #0F172A;
+    box-shadow: 0 26px 64px rgba(0, 0, 0, 0.65);
+    border: 3px solid rgba(255,255,255,0.9);
+    opacity: 0;
+  }
+  .fact-card-hdr {
+    padding: 16px 28px;
+    background: var(--fact-color, #006A4E);
+    color: #FFFFFF;
+    font-size: 32px;
+    font-weight: 800;
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+  .fact-card-body {
+    padding: 26px 32px 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+  .fact-card-emoji {
+    font-size: 92px;
+    line-height: 1.05;
+  }
+  .fact-card-val {
+    font-size: 46px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.22;
+  }
+
+  /* === HEADLINE HERO CALLOUT (When no fact card covers center) === */
+  .headline-pill {
+    position: absolute;
+    top: 196px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 920px;
+    z-index: 22;
+    padding: 16px 34px;
+    border-radius: 22px;
+    background: rgba(8, 15, 28, 0.84);
+    border: 1.5px solid rgba(251, 191, 36, 0.55);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.52);
+    font-size: 40px;
+    font-weight: 800;
+    color: #FEF3C7;
+    text-align: center;
+    line-height: 1.28;
+  }
+
+  /* === LAUNCH / ALERT BADGE === */
+  .launch-badge {
+    position: absolute;
+    bottom: 430px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 20px;
+    padding: 16px 34px 16px 18px;
+    border-radius: 999px;
+    background: rgba(12, 16, 26, 0.90);
+    border: 2px solid rgba(239, 68, 68, 0.72);
+    box-shadow: 0 18px 42px rgba(0,0,0,0.6), 0 0 28px rgba(239,68,68,0.45);
+  }
+  .launch-btn {
+    width: 96px; height: 96px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #FF6B6B, #DC2626 65%, #7F1D1D);
+    border: 4px solid #FCA5A5;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.04em;
+    box-shadow: 0 0 26px rgba(239,68,68,0.85);
+  }
+  .launch-text {
+    font-size: 38px;
+    font-weight: 800;
+    color: #FFFFFF;
+  }
+
+  /* === KARAOKE SUBTITLE CAPTION BAR (Bottom Safe Zone) === */
+  .caption-zone {
+    position: absolute;
+    left: 54px;
+    right: 54px;
+    bottom: 215px;
+    z-index: 30;
+    text-align: center;
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1.32;
+    color: #FFFFFF;
+    text-shadow:
+      -3px -3px 0 #000000,
+       3px -3px 0 #000000,
+      -3px  3px 0 #000000,
+       3px  3px 0 #000000,
+       0px  6px 18px rgba(0,0,0,0.92);
+  }
+  .caption-zone .kw {
+    color: #FDE047;
+  }
+
+  /* === BRAND WATERMARK === */
+  .watermark {
+    position: absolute;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(248, 250, 252, 0.48);
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stageRoot">
+  <canvas id="mapCanvas" width="1080" height="1920"></canvas>
+  <div class="vignette"></div>
+  <div class="top-scrim"></div>
+  <div class="bot-scrim"></div>
+
+  {% if stage.sub_mode == 'what_if_war_map' %}
+  <div class="hud-row">
+    <div class="hud-pill" id="leftHud">
+      <div class="hud-pill-label">{{ stage.counter_label or 'দেশ বাকি' }}</div>
+      <div class="hud-pill-val" id="counterVal">{{ stage.counter_start_bn or '১৯৫' }}</div>
+    </div>
+    <div class="hud-day-pill" id="dayBadge">{{ stage.time_label or 'দিন ১' }}</div>
+  </div>
+  {% endif %}
+
+  {% if stage.sub_mode == 'country_skit' %}
+  <div class="speaker-wrap">
+    <div class="speaker-pill" style="--speaker-bg: {{ stage.speaker_bg or '#006A4E' }};">
+      <span class="speaker-dot"></span>
+      <span>{{ stage.speaker_emoji or '🇧🇩' }} {{ stage.speaker_name or 'বাংলাদেশ' }}</span>
+    </div>
+    <div class="character-emoji" id="charEmoji">
+      {% if stage.hero_emoji_gif %}
+        <img src="file://{{ stage.hero_emoji_gif }}" alt="" />
+      {% else %}
+        <span class="em-fallback">{{ stage.hero_emoji or '🤔' }}</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if stage.show_headline and not stage.dashboard and stage.sub_mode != 'country_skit' %}
+  <div class="headline-pill" id="headlinePill">{{ headline }}</div>
+  {% endif %}
+
+  {% if stage.dashboard %}
+  <div class="dash-panel" id="dashPanel">
+    <div class="dash-title">
+      <span>{{ stage.dashboard.title }}</span>
+      {% if stage.dashboard.badge %}
+      <span class="dash-badge">{{ stage.dashboard.badge }}</span>
+      {% endif %}
+    </div>
+    {% for bar in stage.dashboard.bars %}
+    <div class="bar-row">
+      <div class="bar-meta">
+        <span>{{ bar.label }}</span>
+        <span id="barVal_{{ loop.index0 }}">{{ bar.value_text }}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="barFill_{{ loop.index0 }}"
+             data-from="{{ bar.from_pct }}" data-to="{{ bar.to_pct }}"
+             style="background: {{ bar.color or 'linear-gradient(90deg, #10B981, #34D399)' }};"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if stage.fact_card %}
+  <div class="fact-card" id="factCard" style="--fact-color: {{ stage.fact_card.color or '#006A4E' }};">
+    <div class="fact-card-hdr">{{ stage.fact_card.title }}</div>
+    <div class="fact-card-body">
+      {% if stage.fact_card.emoji %}
+      <div class="fact-card-emoji">{{ stage.fact_card.emoji }}</div>
+      {% endif %}
+      <div class="fact-card-val">{{ stage.fact_card.value }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if stage.launch_badge %}
+  <div class="launch-badge" id="launchBadge">
+    <div class="launch-btn">{{ stage.launch_badge.btn or 'ALERT' }}</div>
+    <div class="launch-text">{{ stage.launch_badge.text }}</div>
+  </div>
+  {% endif %}
+
+  <div class="caption-zone" id="captionZone">
+    {% if stage.caption_html %}{{ stage.caption_html | safe }}{% else %}{{ headline }}{% endif %}
+  </div>
+
+  <div class="watermark">{{ studio_name or 'PROJUKTI REELS' }}</div>
+</div>
+
+<script>
+(() => {
+  const ATLAS = {{ stage.atlas_json | safe }};
+  const CFG = {{ stage.config_json | safe }};
+  const canvas = document.getElementById('mapCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = 1080, H = 1920;
+
+  // Map country lookup
+  const byId = {};
+  ATLAS.countries.forEach(c => { byId[c.id] = c; });
+
+  // Build reusable offscreen flag patterns
+  const flagCache = {};
+  function getFlagPattern(country) {
+    if (flagCache[country.id]) return flagCache[country.id];
+    const fc = document.createElement('canvas');
+    fc.width = 160; fc.height = 104;
+    const g = fc.getContext('2d');
+    const f = country.f || { type: 'solid', bg: '#334155' };
+
+    if (f.type === 'bd_circle') {
+      g.fillStyle = f.bg; g.fillRect(0, 0, 160, 104);
+      g.fillStyle = f.fg; g.beginPath(); g.arc(72, 52, 31, 0, Math.PI * 2); g.fill();
+    } else if (f.type === 'jpn') {
+      g.fillStyle = f.bg; g.fillRect(0, 0, 160, 104);
+      g.fillStyle = f.fg; g.beginPath(); g.arc(80, 52, 30, 0, Math.PI * 2); g.fill();
+    } else if (f.type === 'h_tri') {
+      const cols = f.c || ['#1D4ED8', '#FFF', '#DC2626'];
+      g.fillStyle = cols[0]; g.fillRect(0, 0, 160, 35);
+      g.fillStyle = cols[1]; g.fillRect(0, 35, 160, 34);
+      g.fillStyle = cols[2]; g.fillRect(0, 69, 160, 35);
+    } else if (f.type === 'ind') {
+      g.fillStyle = '#FF9933'; g.fillRect(0, 0, 160, 35);
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 35, 160, 34);
+      g.fillStyle = '#138808'; g.fillRect(0, 69, 160, 35);
+      g.strokeStyle = '#000080'; g.lineWidth = 3;
+      g.beginPath(); g.arc(80, 52, 13, 0, Math.PI * 2); g.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        g.beginPath(); g.moveTo(80, 52); g.lineTo(80 + Math.cos(a) * 13, 52 + Math.sin(a) * 13); g.stroke();
+      }
+    } else if (f.type === 'h_two') {
+      const cols = f.c || ['#005BBB', '#FFD500'];
+      g.fillStyle = cols[0]; g.fillRect(0, 0, 160, 52);
+      g.fillStyle = cols[1]; g.fillRect(0, 52, 160, 52);
+    } else if (f.type === 'v_tri') {
+      const cols = f.c || ['#002395', '#FFF', '#ED2939'];
+      g.fillStyle = cols[0]; g.fillRect(0, 0, 53, 104);
+      g.fillStyle = cols[1]; g.fillRect(53, 0, 54, 104);
+      g.fillStyle = cols[2]; g.fillRect(107, 0, 53, 104);
+    } else if (f.type === 'chn') {
+      g.fillStyle = f.bg; g.fillRect(0, 0, 160, 104);
+      g.fillStyle = f.fg;
+      drawStar(g, 34, 30, 14); drawStar(g, 62, 14, 5);
+      drawStar(g, 72, 28, 5); drawStar(g, 72, 46, 5); drawStar(g, 60, 58, 5);
+    } else if (f.type === 'usa') {
+      g.fillStyle = f.fg; g.fillRect(0, 0, 160, 104);
+      g.fillStyle = f.bg;
+      for (let i = 0; i < 7; i++) g.fillRect(0, i * 16, 160, 8);
+      g.fillStyle = f.canton || '#3C3B6E'; g.fillRect(0, 0, 72, 56);
+    } else if (f.type === 'pak') {
+      g.fillStyle = f.fg; g.fillRect(0, 0, 42, 104);
+      g.fillStyle = f.bg; g.fillRect(42, 0, 118, 104);
+      g.fillStyle = f.fg; g.beginPath(); g.arc(102, 52, 22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = f.bg; g.beginPath(); g.arc(110, 48, 18, 0, Math.PI * 2); g.fill();
+    } else if (f.type === 'bra') {
+      g.fillStyle = f.bg; g.fillRect(0, 0, 160, 104);
+      g.fillStyle = f.fg; g.beginPath();
+      g.moveTo(80, 14); g.lineTo(142, 52); g.lineTo(80, 90); g.lineTo(18, 52); g.closePath(); g.fill();
+      g.fillStyle = f.orb || '#002776'; g.beginPath(); g.arc(80, 52, 22, 0, Math.PI * 2); g.fill();
+    } else if (f.type === 'gbr') {
+      g.fillStyle = f.bg; g.fillRect(0, 0, 160, 104);
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = 22;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(160, 104); g.moveTo(160, 0); g.lineTo(0, 104); g.stroke();
+      g.strokeStyle = f.fg; g.lineWidth = 10;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(160, 104); g.moveTo(160, 0); g.lineTo(0, 104); g.stroke();
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 38, 160, 28); g.fillRect(66, 0, 28, 104);
+      g.fillStyle = f.fg; g.fillRect(0, 44, 160, 16); g.fillRect(72, 0, 16, 104);
+    } else {
+      g.fillStyle = f.bg || '#334155'; g.fillRect(0, 0, 160, 104);
+      if (f.fg) { g.fillStyle = f.fg; g.beginPath(); g.arc(80, 52, 20, 0, Math.PI * 2); g.fill(); }
+    }
+    flagCache[country.id] = fc;
+    return fc;
+  }
+
+  function drawStar(g, cx, cy, r) {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = (i * Math.PI) / 5 - Math.PI / 2;
+      const rad = i % 2 === 0 ? r : r * 0.42;
+      const x = cx + Math.cos(ang) * rad;
+      const y = cy + Math.sin(ang) * rad;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath(); g.fill();
+  }
+
+  function easeInOut(u) {
+    u = Math.max(0, Math.min(1, u));
+    return 0.5 - 0.5 * Math.cos(Math.PI * u);
+  }
+  function toBn(n) {
+    const map = '০১২৩৪৫৬৭৮৯';
+    return String(Math.round(n)).replace(/\d/g, d => map[+d]);
+  }
+
+  // Mercator projection helper
+  function project(lon, lat, cam) {
+    const scale = 3.1 * cam.zoom;
+    const x = W / 2 + (lon - cam.lon) * scale;
+    const radLat = Math.max(-78, Math.min(78, lat)) * Math.PI / 180;
+    const radCam = Math.max(-78, Math.min(78, cam.lat)) * Math.PI / 180;
+    const yLat = Math.log(Math.tan(Math.PI / 4 + radLat / 2));
+    const yCam = Math.log(Math.tan(Math.PI / 4 + radCam / 2));
+    const y = H * 0.50 - (yLat - yCam) * (180 / Math.PI) * scale;
+    return [x, y];
+  }
+
+  // Pre-seed stars & rain droplets
+  const STARS = Array.from({ length: 130 }, (_, i) => ({
+    x: (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * W,
+    y: (Math.sin(i * 78.233) * 43758.5453 % 1 + 1) % 1 * H,
+    r: 1.0 + (i % 3) * 0.9,
+    a: 0.35 + (i % 5) * 0.14,
+  }));
+  const RAINDROPS = Array.from({ length: 90 }, (_, i) => ({
+    x: ((i * 137.5) % W),
+    y: ((i * 213.7) % H),
+    len: 36 + (i % 4) * 18,
+    spd: 950 + (i % 5) * 180,
+  }));
+
+  function renderFlatMap(t, dur) {
+    const p = easeInOut(t / dur);
+    const c0 = CFG.cam_start || { lon: 84, lat: 23, zoom: 4.0 };
+    const c1 = CFG.cam_end || c0;
+    const cam = {
+      lon: c0.lon + (c1.lon - c0.lon) * p,
+      lat: c0.lat + (c1.lat - c0.lat) * p,
+      zoom: c0.zoom + (c1.zoom - c0.zoom) * p,
+    };
+
+    // Deep bathymetric ocean background
+    const oceanGrad = ctx.createRadialGradient(W * 0.5, H * 0.48, 80, W * 0.5, H * 0.5, 1150);
+    if (CFG.sub_mode === 'country_skit') {
+      oceanGrad.addColorStop(0, '#0E3A63');
+      oceanGrad.addColorStop(0.55, '#082545');
+      oceanGrad.addColorStop(1, '#041226');
+    } else {
+      oceanGrad.addColorStop(0, '#103D64');
+      oceanGrad.addColorStop(0.6, '#0A2744');
+      oceanGrad.addColorStop(1, '#051526');
+    }
+    ctx.fillStyle = oceanGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle ocean texture / graticule lines
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.08)';
+    ctx.lineWidth = 1.2;
+    for (let lon = -180; lon <= 180; lon += 15) {
+      const [gx] = project(lon, 0, cam);
+      if (gx >= -20 && gx <= W + 20) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+    }
+    for (let lat = -60; lat <= 75; lat += 15) {
+      const [, gy] = project(0, lat, cam);
+      if (gy >= -20 && gy <= H + 20) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+      }
+    }
+
+    const activeIds = new Set(CFG.highlight_countries || []);
+    const conqueredBy = CFG.conquered_by || {};
+    const annexProg = Math.min(1, Math.max(0, (t - dur * 0.16) / (dur * 0.58)));
+
+    // Draw all country polygons
+    for (const country of ATLAS.countries) {
+      let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+      ctx.beginPath();
+      let hasPt = false;
+      for (const ring of country.r) {
+        for (let i = 0; i < ring.length; i++) {
+          const [px, py] = project(ring[i][0], ring[i][1], cam);
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          hasPt = true;
+        }
+        ctx.closePath();
+      }
+      if (!hasPt || maxX < -40 || minX > W + 40 || maxY < -40 || minY > H + 40) continue;
+
+      const isActive = activeIds.has(country.id);
+      const conquerorId = conqueredBy[country.id];
+      const useConqueror = conquerorId && byId[conquerorId] && annexProg > 0.2;
+
+      ctx.save();
+      ctx.clip();
+      if (useConqueror) {
+        const flagImg = getFlagPattern(byId[conquerorId]);
+        ctx.drawImage(flagImg, minX, minY, Math.max(20, maxX - minX), Math.max(20, maxY - minY));
+        ctx.fillStyle = `rgba(16, 185, 129, ${0.14 * annexProg})`;
+        ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+      } else if (isActive || CFG.sub_mode === 'what_if_war_map') {
+        const flagImg = getFlagPattern(country);
+        ctx.drawImage(flagImg, minX, minY, Math.max(12, maxX - minX), Math.max(12, maxY - minY));
+        if (!isActive && CFG.sub_mode === 'what_if_war_map') {
+          ctx.fillStyle = 'rgba(5, 18, 36, 0.22)';
+          ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+        }
+      } else {
+        // Rich dark satellite landmass tone for non-focus countries
+        ctx.fillStyle = '#24342D';
+        ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+      }
+      ctx.restore();
+
+      // Crisp Glowing Country Border
+      ctx.strokeStyle = isActive
+        ? 'rgba(255, 255, 255, 0.96)'
+        : (CFG.sub_mode === 'what_if_war_map' ? 'rgba(241, 245, 249, 0.56)' : 'rgba(148, 163, 184, 0.34)');
+      ctx.lineWidth = isActive ? 4.2 : 1.5;
+      if (isActive) {
+        ctx.shadowColor = country.a || '#38BDF8';
+        ctx.shadowBlur = 18;
+      } else {
+        ctx.shadowBlur = 0;
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // Glowing Bangladesh River Network overlay during monsoon/delta scenes
+    if (CFG.show_rivers && ATLAS.rivers_bd) {
+      ctx.save();
+      ctx.strokeStyle = '#38BDF8';
+      ctx.shadowColor = '#0EA5E9';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = Math.max(3.5, cam.zoom * 0.48);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const rv of ATLAS.rivers_bd) {
+        ctx.beginPath();
+        rv.forEach((pt, idx) => {
+          const [rx, ry] = project(pt[0], pt[1], cam);
+          if (idx === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+        });
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Glowing Curved Attack / Trajectory Arcs (Reel 2 style)
+    const arcs = CFG.arcs || [];
+    for (let i = 0; i < arcs.length; i++) {
+      const arc = arcs[i];
+      const orig = byId[arc.from];
+      const dest = byId[arc.to];
+      if (!orig || !dest) continue;
+      const [x1, y1] = project(orig.c[0], orig.c[1], cam);
+      const [x2, y2] = project(dest.c[0], dest.c[1], cam);
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * 0.28;
+      const prog = easeInOut((t - i * 0.22) / Math.max(1.2, dur * 0.55));
+      if (prog <= 0.01) continue;
+
+      ctx.save();
+      ctx.strokeStyle = arc.color || '#FACC15';
+      ctx.lineWidth = 5;
+      ctx.shadowColor = arc.color || '#FACC15';
+      ctx.shadowBlur = 14;
+      ctx.setLineDash([16, 10]);
+      ctx.lineDashOffset = -t * 90;
+      ctx.beginPath();
+      const steps = 32;
+      const maxS = Math.floor(steps * prog);
+      for (let s = 0; s <= maxS; s++) {
+        const u = s / steps;
+        const bx = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * mx + u * u * x2;
+        const by = (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * my + u * u * y2;
+        if (s === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving unit icon (jet / missile / tank) at arc tip
+      const u = prog;
+      const tx = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * mx + u * u * x2;
+      const ty = (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * my + u * u * y2;
+      ctx.font = '38px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(arc.icon || '✈️', tx, ty);
+
+      // Explosion shockwave when arc arrives
+      if (prog > 0.88) {
+        const rp = (prog - 0.88) / 0.12;
+        ctx.beginPath();
+        ctx.arc(x2, y2, 16 + rp * 54, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(251, 146, 60, ${1 - rp * 0.8})`;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.45 * (1 - rp)})`;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Floating Map Country Name Tags (Reel 2 clean dark pills with collision avoidance)
+    const tags = CFG.map_tags || [];
+    const placedTags = [];
+    for (const id of tags) {
+      const c = byId[id];
+      if (!c) continue;
+      let [px, py0] = project(c.c[0], c.c[1], cam);
+      let py = py0 + (CFG.pin_country === id ? 112 : 0);
+      if (px < 40 || px > W - 40 || py < 120 || py > H - 280) continue;
+      const label = `${c.em} ${c.n}`;
+      ctx.save();
+      ctx.font = 'bold 28px GeoBengali, GeoSans, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const pw = tw + 34, ph = 50;
+      for (const p of placedTags) {
+        if (Math.abs(px - p.x) < (pw + p.w) * 0.52 && Math.abs(py - p.y) < (ph + p.h) * 0.62) {
+          py = p.y + ph + 14;
+        }
+      }
+      placedTags.push({ x: px, y: py, w: pw, h: ph });
+      roundRect(ctx, px - pw / 2, py - ph / 2, pw, ph, 14);
+      ctx.fillStyle = 'rgba(10, 16, 28, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, px, py + 2);
+      ctx.restore();
+    }
+
+    // Animated Location Pin + Pulse (Reel 1 style)
+    if (CFG.pin_country && byId[CFG.pin_country]) {
+      const pc = byId[CFG.pin_country];
+      const [px, py] = project(pc.cap_ll[0], pc.cap_ll[1], cam);
+      const bounce = Math.abs(Math.sin(t * 4.5)) * 18;
+      const pulse = (t * 1.4) % 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, 14 + pulse * 62, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(248, 113, 113, ${1 - pulse})`;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.font = '76px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('📍', px, py - bounce + 8);
+      ctx.restore();
+    }
+
+    // Animated Speech Bubbles popping from countries (Reel 1 style)
+    const bubbles = CFG.speech_bubbles || [];
+    for (let i = 0; i < bubbles.length; i++) {
+      const b = bubbles[i];
+      const c = byId[b.country];
+      if (!c) continue;
+      const [bx0, by0] = project(c.c[0], c.c[1], cam);
+      const bx = bx0 + (b.dx || 0);
+      const by = by0 + (b.dy || -140);
+      const showU = Math.min(1, Math.max(0, (t - i * 0.45) / 0.32));
+      if (showU <= 0) continue;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.scale(0.6 + 0.4 * easeInOut(showU), 0.6 + 0.4 * easeInOut(showU));
+      ctx.font = 'bold 34px GeoBengali, sans-serif';
+      const tw = ctx.measureText(b.text).width;
+      const bw = tw + 46, bh = 68;
+      roundRect(ctx, -bw / 2, -bh / 2, bw, bh, 22);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0,0,0,0.42)';
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0F172A';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.text, 0, 2);
+      ctx.restore();
+    }
+
+    // Monsoon Rain Weather VFX Overlay
+    if (CFG.weather_fx === 'rain') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.34)';
+      ctx.lineWidth = 2.4;
+      for (const drop of RAINDROPS) {
+        const y = (drop.y + t * drop.spd) % (H + 80) - 40;
+        const x = (drop.x - t * 140 + W * 4) % W;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 10, y + drop.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Flashing Siren Alert Beacons (Reel 1 comedic climax)
+    if (CFG.alert_fx) {
+      const flash = (Math.sin(t * 14) + 1) / 2;
+      ctx.save();
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.08 + flash * 0.14})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.font = '86px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🚨', 170, 810);
+      ctx.fillText('🚨', W - 170, 810);
+      ctx.restore();
+    }
+  }
+
+  function renderGlobe(t, dur) {
+    // Starfield deep space background
+    ctx.fillStyle = '#030814';
+    ctx.fillRect(0, 0, W, H);
+    for (const s of STARS) {
+      const tw = 0.65 + 0.35 * Math.sin(t * 2.5 + s.x);
+      ctx.fillStyle = `rgba(226, 232, 240, ${s.a * tw})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    const cx = W / 2, cy = H * 0.46, R = 370;
+    const rotLon = (CFG.globe_lon || 80) + t * (CFG.globe_spin || 14);
+    const rotLat = (CFG.globe_lat || 20) * Math.PI / 180;
+
+    // Atmospheric Outer Halo Glow
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.24);
+    halo.addColorStop(0, 'rgba(56, 189, 248, 0.48)');
+    halo.addColorStop(0.5, 'rgba(14, 165, 233, 0.18)');
+    halo.addColorStop(1, 'rgba(2, 6, 23, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.24, 0, Math.PI * 2); ctx.fill();
+
+    // Globe Ocean Sphere
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+    const sg = ctx.createRadialGradient(cx - 120, cy - 120, 40, cx, cy, R);
+    sg.addColorStop(0, '#125488');
+    sg.addColorStop(0.65, '#092B4D');
+    sg.addColorStop(1, '#041225');
+    ctx.fillStyle = sg;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    // Orthographic projection of every country polygon
+    const highlightSet = new Set(CFG.highlight_countries || []);
+    const winnerId = CFG.winner_country || '';
+    for (const country of ATLAS.countries) {
+      for (const ring of country.r) {
+        ctx.beginPath();
+        let visible = 0;
+        for (let i = 0; i < ring.length; i++) {
+          const lon = (ring[i][0] - rotLon) * Math.PI / 180;
+          const lat = ring[i][1] * Math.PI / 180;
+          const cosc = Math.sin(rotLat) * Math.sin(lat) + Math.cos(rotLat) * Math.cos(lat) * Math.cos(lon);
+          if (cosc >= -0.05) visible++;
+          const x = cx + R * Math.cos(lat) * Math.sin(lon);
+          const y = cy - R * (Math.cos(rotLat) * Math.sin(lat) - Math.sin(rotLat) * Math.cos(lat) * Math.cos(lon));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        if (visible < 2) continue;
+        if (winnerId && country.id === winnerId) {
+          ctx.fillStyle = '#006A4E';
+        } else if (highlightSet.has(country.id)) {
+          ctx.fillStyle = country.a || '#F43F5E';
+        } else if (winnerId) {
+          // Climax takeover tint
+          ctx.fillStyle = (t / dur > 0.35) ? 'rgba(244, 42, 65, 0.72)' : '#1E3A5F';
+        } else {
+          ctx.fillStyle = '#2A5A4A';
+        }
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.42)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    // Subtle soft rotating cloud wisps
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    for (let i = 0; i < 6; i++) {
+      const ang = (i * 1.1 + t * 0.14);
+      const ex = cx + Math.sin(ang) * R * 0.65;
+      const ey = cy + Math.cos(i * 2.1) * R * 0.48;
+      ctx.beginPath(); ctx.ellipse(ex, ey, 110, 26, 0.15, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Crisp rim outline
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function updateDOM(t, dur) {
+    const p = Math.max(0, Math.min(1, t / Math.max(0.5, dur)));
+
+    // Animate top-left country countdown
+    const cEl = document.getElementById('counterVal');
+    if (cEl && typeof CFG.counter_from === 'number' && typeof CFG.counter_to === 'number') {
+      const v = CFG.counter_from + (CFG.counter_to - CFG.counter_from) * easeInOut(p);
+      cEl.textContent = toBn(v);
+    }
+
+    // Animate dashboard bars
+    const fills = document.querySelectorAll('.bar-fill');
+    fills.forEach(el => {
+      const f = parseFloat(el.getAttribute('data-from') || '0');
+      const to = parseFloat(el.getAttribute('data-to') || '100');
+      const w = f + (to - f) * easeInOut(Math.min(1, p * 1.35));
+      el.style.width = `${Math.max(4, Math.min(100, w)).toFixed(1)}%`;
+    });
+
+    // Bounce Fact Card in
+    const fc = document.getElementById('factCard');
+    if (fc) {
+      const u = Math.min(1, Math.max(0, (t - 0.25) / 0.38));
+      const sc = 0.85 + 0.15 * easeInOut(u);
+      fc.style.opacity = String(u);
+      fc.style.transform = `translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+    }
+
+    // Gentle breathing bob on Country Character Emoji
+    const em = document.getElementById('charEmoji');
+    if (em) {
+      const bob = Math.sin(t * 4.2) * 8;
+      const tilt = Math.sin(t * 2.1) * 4;
+      em.style.transform = `translateY(${bob.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+    }
+
+    // Pulse Launch Badge
+    const lb = document.getElementById('launchBadge');
+    if (lb) {
+      const sc = 1 + Math.sin(t * 7) * 0.04;
+      lb.style.transform = `translateX(-50%) scale(${sc.toFixed(3)})`;
+    }
+  }
+
+  const TOTAL_DUR = Number(CFG.duration_sec || 6.0);
+  function drawFrame(t) {
+    if (CFG.globe_mode) {
+      renderGlobe(t, TOTAL_DUR);
+    } else {
+      renderFlatMap(t, TOTAL_DUR);
+    }
+    updateDOM(t, TOTAL_DUR);
+  }
+
+  // Deterministic seek API for Playwright screenshots (pauses live RAF loop once sought)
+  let manualSeek = false;
+  window.__setStageTime = (sec) => {
+    manualSeek = true;
+    drawFrame(Math.max(0, Number(sec) || 0));
+  };
+
+  // Smooth real-time RAF loop for Chromium WebM recording
+  const t0 = performance.now();
+  function tick(now) {
+    if (manualSeek) return;
+    const elapsed = (now - t0) / 1000;
+    drawFrame(elapsed);
+    if (elapsed < TOTAL_DUR + 1.5) {
+      requestAnimationFrame(tick);
+    }
+  }
+  drawFrame(0.0);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

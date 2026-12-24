@@ -218,7 +218,8 @@ def render_script_video(
     is_explainer = visual_style == "explainer_clone" and not clean_cinema
     is_blueprint = visual_style == "blueprint_workbench" and not clean_cinema
     is_deepdive = visual_style == "deep_dive_long" and not clean_cinema
-    xfade_sec = 0.25 if is_blueprint else (0.30 if is_deepdive else (0.35 if is_explainer else XFADE_SEC))
+    is_geomap = visual_style == "geo_map_story" and not clean_cinema
+    xfade_sec = 0.25 if (is_blueprint or is_geomap) else (0.30 if is_deepdive else (0.35 if is_explainer else XFADE_SEC))
 
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)

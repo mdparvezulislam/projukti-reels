@@ -2236,5 +2236,287 @@ def build_deep_dive_cue_timeline(
     return cues
 
 
+def _infer_geo_sub_mode(title: str, full_text: str) -> Literal["country_skit", "what_if_war_map"]:
+    """Auto-select between talking-country skit (Reel 1) and What-If battle/simulation map (Reel 2)."""
+    hay = f"{title} {full_text}".lower()
+    if any(
+        k in hay
+        for k in (
+            "what if", "যদি", "যুদ্ধ", "১৯৫", "195", "দখল", "জিত", "পৃথিবী", "মজুত",
+            "সামরিক", "পারমাণবিক", "সকাল", "বিশ্বযুদ্ধ", "war", "battle", "globe", "simulation",
+        )
+    ):
+        return "what_if_war_map"
+    return "country_skit"
+
+
+def _highlight_caption_html(text: str) -> str:
+    """Wrap numbers/key punch words in yellow highlight spans matching viral map-reel captions."""
+    import html as _html
+
+    clean = _html.escape((text or "").strip())
+    if not clean:
+        return ""
+    tokens = clean.split()
+    out: list[str] = []
+    for idx, tok in enumerate(tokens):
+        is_num = any(ch.isdigit() or ch in "০১২৩৪৫৬৭৮৯%$" for ch in tok)
+        is_emphasis = idx in (1, len(tokens) - 1) and len(tok) >= 3 and len(tokens) >= 4
+        if is_num or is_emphasis:
+            out.append(f'<span class="kw">{tok}</span>')
+        else:
+            out.append(tok)
+    return " ".join(out)
+
+
+def _extract_geo_emoji(text: str, emotion: str, sub_mode: str, idx: int) -> str:
+    low = (text or "").lower()
+    if any(k in low for k in ("সাবধান", "বিপদ", "হুমকি", "panic", "alert", "ভয়", "সতর্ক")):
+        return "😱"
+    if any(k in low for k in ("হাসি", "মজা", "ফানি", "funny", "lol", "কমেডি")):
+        return "😎"
+    if any(k in low for k in ("জিত", "বিজয়", "সেরা", "এক নম্বর", "১ নম্বর", "win", "victory")):
+        return "🥳"
+    if any(k in low for k in ("যুদ্ধ", "আক্রমণ", "মিসাইল", "war", "attack")):
+        return "🤯"
+    if any(k in low for k in ("গোপন", "লুকানো", "secret", "রহস্য")):
+        return "🤫"
+    if emotion == "excited":
+        return "🤩"
+    if emotion == "suspense":
+        return "🤔"
+    if emotion == "angry":
+        return "😠"
+    if sub_mode == "what_if_war_map":
+        return ["🌍", "⚔️", "🚀", "🔥", "🏆"][idx % 5]
+    return ["🤔", "🤫", "😲", "😎", "🤓", "🧐", "🥳", "😰"][idx % 8]
+
+
+def direct_geo_map_scenes(
+    scenes: list[dict[str, Any]],
+    script_title: str,
+    genre: str = "tech",
+    language: str = "bn",
+) -> dict[int, dict[str, Any]]:
+    """Direct every scene of a `geo_map_story` Reel (supports both Country Skit & What-If Map Simulation)."""
+    from engine.geo_map import (
+        CAMERA_PRESETS,
+        COUNTRY_META,
+        camera_for_country,
+        extract_mentioned_countries,
+        get_country_emoji,
+        get_country_label,
+        load_compact_world_atlas,
+        to_bn_digits,
+    )
+    from engine.vfx_assets import ensure_noto_emoji_gif
+
+    full_text = " ".join(str(s.get("narration_text") or "") for s in scenes)
+    sub_mode = _infer_geo_sub_mode(script_title, full_text)
+    atlas = load_compact_world_atlas()
+    atlas_json = json.dumps(atlas, ensure_ascii=False, separators=(",", ":"))
+    total = max(1, len(scenes))
+
+    # Deterministic smooth countdown progression for `what_if_war_map`
+    countdown_stops = [195, 193, 157, 72, 33, 25, 12, 5, 1]
+    day_labels_bn = ["সকাল ০৬:০০", "দিন ১", "দিন ৭", "দিন ৩০", "দিন ১২০", "দিন ৩৬৫", "দিন ৩৬৫", "শেষ লড়াই"]
+
+    plan: dict[int, dict[str, Any]] = {}
+    prev_cam: dict[str, float] = dict(CAMERA_PRESETS["south_asia"] if sub_mode == "country_skit" else CAMERA_PRESETS["world"])
+
+    for idx, sc in enumerate(scenes):
+        order_no = int(sc["order_no"])
+        dur = float(sc.get("duration_sec") or 6.0)
+        narr = str(sc.get("narration_text") or "").strip()
+        head = str(sc.get("on_screen_headline") or script_title).strip()
+        sub = str(sc.get("on_screen_subtext") or "").strip()
+        emo = str(sc.get("emotion") or "neutral")
+        combined = f"{head} {sub} {narr}"
+
+        mentioned = extract_mentioned_countries(combined, limit=5)
+        if not mentioned:
+            mentioned = ["BGD", "IND"] if sub_mode == "country_skit" else ["BGD", "CHN", "IND", "USA"]
+        primary_iso = mentioned[0]
+        primary_meta = COUNTRY_META.get(primary_iso, COUNTRY_META["BGD"])
+
+        # Camera motion & 3D Globe triggers (opening & climax for What-If mode when >= 3 scenes)
+        is_first = idx == 0
+        is_last = idx == total - 1
+        globe_mode = sub_mode == "what_if_war_map" and (is_first or (is_last and total >= 3))
+
+        if globe_mode:
+            cam_start = dict(CAMERA_PRESETS["world"])
+            cam_end = dict(CAMERA_PRESETS["world"])
+        elif sub_mode == "country_skit":
+            cam_end = camera_for_country(primary_iso, default_zoom=6.0)
+            if primary_iso == "BGD":
+                cam_end = {"lon": 90.35, "lat": 23.68, "zoom": 8.6}
+            cam_start = prev_cam if idx > 0 else dict(CAMERA_PRESETS["south_asia"])
+        else:
+            if any(k in combined.lower() for k in ("ইউরোপ", "জার্মানি", "ফ্রান্স", "ব্রিটেন", "europe")):
+                cam_end = dict(CAMERA_PRESETS["europe"])
+            elif any(k in combined.lower() for k in ("ব্রাজিল", "দক্ষিণ আমেরিকা", "brazil")):
+                cam_end = dict(CAMERA_PRESETS["south_america"])
+            elif any(k in combined.lower() for k in ("আমেরিকা", "যুক্তরাষ্ট্র", "usa")):
+                cam_end = dict(CAMERA_PRESETS["americas"])
+            elif any(k in combined.lower() for k in ("নদী", "বর্ষা", "কাদা", "ধান", "সেনা", "মজুত")):
+                cam_end = camera_for_country("BGD", default_zoom=10.5)
+            elif any(k in combined.lower() for k in ("ভারত", "পাকিস্তান", "দক্ষিণ এশিয়া", "চীন")):
+                cam_end = dict(CAMERA_PRESETS["south_asia"])
+            else:
+                cam_end = camera_for_country(primary_iso, default_zoom=3.6)
+            cam_start = prev_cam if idx > 0 else dict(CAMERA_PRESETS["world"])
+        prev_cam = dict(cam_end)
+
+        # Countdown & Day counter progression
+        stop_idx = min(len(countdown_stops) - 1, int(round((idx / max(1, total - 1)) * (len(countdown_stops) - 1))))
+        next_stop_idx = min(len(countdown_stops) - 1, stop_idx + 1)
+        c_from = countdown_stops[stop_idx]
+        c_to = countdown_stops[next_stop_idx] if not is_last else 1
+        time_label = day_labels_bn[min(len(day_labels_bn) - 1, idx)] if language == "bn" else f"DAY {max(1, idx * 7)}"
+
+        # Dynamic VFX elements per beat
+        hero_em = _extract_geo_emoji(combined, emo, sub_mode, idx)
+        hero_gif = ensure_noto_emoji_gif(hero_em, allow_download=True)
+        show_rivers = any(k in combined.lower() for k in ("নদী", "বর্ষা", "কাদা", "বদ্বীপ", "river", "monsoon", "delta"))
+        weather_fx = "rain" if show_rivers or "বৃষ্টি" in combined else ""
+        alert_fx = sub_mode == "country_skit" and is_last and any(k in combined.lower() for k in ("বিপদ", "হুমকি", "অ্যালার্ট", "সতর্ক", "সাবধান", "alert", "panic"))
+
+        # Attack / flow arcs for What-If mode
+        arcs: list[dict[str, Any]] = []
+        conquered_by: dict[str, str] = {}
+        if sub_mode == "what_if_war_map" and not globe_mode and len(mentioned) >= 2:
+            origin = mentioned[0]
+            for target in mentioned[1:4]:
+                if target != origin:
+                    arcs.append({
+                        "from": origin,
+                        "to": target,
+                        "color": "#FACC15" if origin == "BGD" else "#EF4444",
+                        "icon": "✈️" if origin == "BGD" else "🚀",
+                    })
+                    if is_last or idx >= total - 2 or any(k in combined.lower() for k in ("দখল", "জিত", "মুছে", "আগায়", "এগিয়ে")):
+                        conquered_by[target] = origin
+
+        # Speech bubbles & Fact Card for Country Skit mode
+        speech_bubbles: list[dict[str, Any]] = []
+        fact_card: dict[str, Any] | None = None
+        if sub_mode == "country_skit":
+            if 0 < idx < total - 1 and sub:
+                fact_card = {
+                    "title": head[:32],
+                    "emoji": hero_em,
+                    "value": sub[:44],
+                    "color": str(primary_meta.get("accent") or "#006A4E"),
+                }
+            elif idx in (1, total - 2):
+                speech_bubbles.append({
+                    "country": primary_iso,
+                    "text": head[:26],
+                    "dx": 0,
+                    "dy": -195,
+                })
+
+        # Data Dashboard bars for stat/resource beats in What-If mode
+        dashboard: dict[str, Any] | None = None
+        if sub_mode == "what_if_war_map" and not globe_mode and any(
+            k in combined.lower() for k in ("মজুত", "শক্তি", "ধান", "খাবার", "তেল", "জনবল", "লাখ", "কোটি", "power", "food", "army", "%")
+        ):
+            dashboard = {
+                "title": head[:34],
+                "badge": "বিশ্বে ১ নম্বর" if ("১ নম্বর" in combined or "70" in combined or "৭০" in combined) else "",
+                "bars": [
+                    {
+                        "label": f"{get_country_emoji('BGD')} বাংলাদেশ",
+                        "value_text": "১০০%" if "বাংলাদেশ" in combined else "৯২%",
+                        "from_pct": 18,
+                        "to_pct": 98 if "বাংলাদেশ" in combined else 88,
+                        "color": "linear-gradient(90deg, #10B981, #34D399)",
+                    },
+                    {
+                        "label": f"{get_country_emoji('CHN')} চীন",
+                        "value_text": "৪৫%",
+                        "from_pct": 75,
+                        "to_pct": 42,
+                        "color": "linear-gradient(90deg, #F59E0B, #EF4444)",
+                    },
+                    {
+                        "label": f"{get_country_emoji('USA')} আমেরিকা",
+                        "value_text": "৩৮%",
+                        "from_pct": 80,
+                        "to_pct": 35,
+                        "color": "linear-gradient(90deg, #3B82F6, #F97316)",
+                    },
+                ],
+            }
+
+        launch_badge: dict[str, str] | None = None
+        if sub_mode == "what_if_war_map" and any(k in combined.lower() for k in ("পারমাণবিক", "nuclear", "launch", "বোমা")):
+            launch_badge = {"btn": "LAUNCH", "text": "চাপলেই শেষ সবাই!"}
+
+        # Location pin on capital for Country Skit or spotlight beats
+        pin_country = primary_iso if (sub_mode == "country_skit" and any(k in combined.lower() for k in ("রাজধানী", "দিল্লি", "ঢাকা", "capital", "টুঙ্গিপাড়া"))) else ""
+
+        cfg_payload = {
+            "sub_mode": sub_mode,
+            "duration_sec": dur,
+            "globe_mode": globe_mode,
+            "globe_lon": 86.0 if is_last else 60.0,
+            "globe_lat": 22.0,
+            "globe_spin": 16.0,
+            "cam_start": cam_start,
+            "cam_end": cam_end,
+            "highlight_countries": mentioned,
+            "conquered_by": conquered_by,
+            "map_tags": mentioned[:4],
+            "arcs": arcs,
+            "speech_bubbles": speech_bubbles,
+            "pin_country": pin_country,
+            "show_rivers": show_rivers,
+            "weather_fx": weather_fx,
+            "alert_fx": alert_fx,
+            "winner_country": "BGD" if (sub_mode == "what_if_war_map" and is_last) else "",
+            "counter_from": c_from,
+            "counter_to": c_to,
+        }
+
+        sfx_cue = (
+            "boom" if is_first
+            else "heartbeat" if (alert_fx or launch_badge)
+            else "space_whoosh" if (arcs or globe_mode)
+            else "whoosh"
+        )
+
+        # Truncate caption cleanly on word boundaries so Bangla words never split mid-glyph
+        cap_raw = (narr if narr else head).strip()
+        if len(cap_raw) > 84:
+            cap_cut = cap_raw[:84].rsplit(" ", 1)[0].rstrip(",;:")
+            cap_raw = (cap_cut or cap_raw[:84]) + "…"
+
+        plan[order_no] = {
+            "sub_mode": sub_mode,
+            "speaker_name": get_country_label(primary_iso, language),
+            "speaker_emoji": get_country_emoji(primary_iso),
+            "speaker_bg": str(primary_meta.get("accent") or "#006A4E"),
+            "hero_emoji": hero_em,
+            "hero_emoji_gif": hero_gif,
+            "counter_label": "দেশ বাকি" if language == "bn" else "LEFT",
+            "counter_start_bn": to_bn_digits(c_from) if language == "bn" else str(c_from),
+            "time_label": time_label,
+            "show_headline": is_first or (not dashboard and not fact_card),
+            "dashboard": dashboard,
+            "fact_card": fact_card,
+            "launch_badge": launch_badge,
+            "caption_html": _highlight_caption_html(cap_raw),
+            "atlas_json": atlas_json,
+            "config_json": json.dumps(cfg_payload, ensure_ascii=False),
+            "sfx_cue": sfx_cue,
+            "transition_fx": "zoomin" if is_first else ("smoothleft" if idx % 2 == 0 else "fadefast"),
+        }
+
+    return plan
+
+
+
 
 

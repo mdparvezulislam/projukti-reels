@@ -119,6 +119,18 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             "breaking", "million", "record", "update",
         ),
     ),
+    CategorySpec(
+        key="geo_map_whatif",
+        label="Map Animation & What-If Stories",
+        label_bn="ম্যাপ অ্যানিমেশন ও What-If গল্প",
+        description="Animated flag-clipped world maps, country-as-character skits, 3D globes & What-If simulations.",
+        recommended_style="geo_map_story",
+        keywords=(
+            "what if", "যদি", "মানচিত্র", "ম্যাপ", "দেশ", "বাংলাদেশ", "ভারত", "চীন", "রাশিয়া",
+            "আমেরিকা", "বিশ্ব", "সীমান্ত", "রাজধানী", "মহাদেশ", "ভৌগোলিক", "geopolitic",
+            "world map", "country", "flag", "atlas", "globe", "battle royale",
+        ),
+    ),
 )
 
 VALID_CATEGORY_KEYS: tuple[str, ...] = tuple(c.key for c in CONTENT_CATEGORIES)

@@ -99,6 +99,12 @@ _SEMANTIC_SFX_ALIASES: dict[str, str] = {
     "photo": "camera_flash",
     "news": "page_flip",
     "celebrate": "crowd_cheer",
+    "explosion": "boom",
+    "missile": "space_whoosh",
+    "siren": "heartbeat",
+    "radar": "data_beep",
+    "map_zoom": "whoosh",
+    "flag_pop": "pop",
 }
 
 
