@@ -178,7 +178,7 @@ export default function QueuePage() {
   const [customInputMode, setCustomInputMode] = useState<"brief" | "full_script">("brief");
   const [customAiEngine, setCustomAiEngine] = useState<"auto" | "ollama" | "gemini">("auto");
   const [customVisualStyle, setCustomVisualStyle] = useState<
-    "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "cinematic_cards"
+    "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "geo_map_story" | "cinematic_cards"
   >("explainer_clone");
   const [customRealismTier, setCustomRealismTier] = useState<
     "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
@@ -1549,12 +1549,15 @@ export default function QueuePage() {
                           ? "blueprint_workbench"
                           : v === "deep_dive_long"
                             ? "deep_dive_long"
-                            : "explainer_clone"
+                            : v === "geo_map_story"
+                              ? "geo_map_story"
+                              : "explainer_clone"
                     );
                   }}
                   className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
                   <option value="explainer_clone">Explainer Clone (Top Karaoke + Progress HUD)</option>
+                  <option value="geo_map_story">Map Animation & What-If (Globe / Flag Map)</option>
                   <option value="deep_dive_long">Deep-Dive Long Guide (90–150s Crimson VFX)</option>
                   <option value="blueprint_workbench">Blueprint Workbench (Zero Studio Tech VFX)</option>
                   <option value="cinematic_cards">Cinematic Cards (Classic B-Roll)</option>

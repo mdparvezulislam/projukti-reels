@@ -130,6 +130,16 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             "আমেরিকা", "বিশ্ব", "সীমান্ত", "রাজধানী", "মহাদেশ", "ভৌগোলিক", "geopolitic",
             "world map", "country", "flag", "atlas", "globe", "battle royale",
         ),
+        google_feeds=(
+            (
+                "gnews_geo_world",
+                "https://news.google.com/rss/search?q=world+geography+borders+countries+map+what+if+when:7d&hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_geo_bn",
+                "https://news.google.com/rss/search?q=বাংলাদেশ+বিশ্ব+সীমান্ত+মানচিত্র+ভূগোল+when:7d&hl=bn&gl=BD&ceid=BD:bn",
+            ),
+        ),
     ),
 )
 

@@ -697,13 +697,14 @@ def generate_script_for_topic(
     lang: Literal["bn", "en"] = language or (
         "en" if get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language) == "en" else "bn"
     )
-    resolved_style = str(
-        visual_style
-        or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
-        or settings.default_visual_style
-    )
     active_cat = normalize_category_key(
         category or get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+    )
+    resolved_style = str(
+        visual_style
+        or ("geo_map_story" if active_cat == "geo_map_whatif" else "")
+        or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
+        or settings.default_visual_style
     )
 
     if topic_id is not None:
