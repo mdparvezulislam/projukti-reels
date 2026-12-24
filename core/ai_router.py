@@ -731,7 +731,7 @@ class AIRouter:
         ]
         last_err: Exception | None = None
         for api_ver, model_name in candidates:
-            client = self._get_client(api_ver, timeout_ms=90_000)
+            client = self._get_client(api_ver, timeout_ms=18_000, fast_fail=True)
             uploaded_name: str | None = None
             try:
                 if size_mb <= 8.0:

@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+import pytest
 from PIL import Image
 
 from agent.mix_verifier import verify_mix_and_captions
@@ -16,6 +17,16 @@ from agent.scene_verifier import verify_and_repair_scene_directions
 from agent.visual_qa_agent import verify_scene_visual
 from agent.voice_qa_agent import _word_match_ratio, verify_scene_audio
 from core.agent_contracts import AgentVerdict, record_agent_verdict, summarize_agent_reports
+from core.db import SQLiteStore
+
+
+@pytest.fixture(autouse=True)
+def _isolated_agent_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevent unit tests from writing synthetic verdicts into production db/projukti.db."""
+    test_store = SQLiteStore(tmp_path / "test_agent_council.db")
+    monkeypatch.setattr("core.agent_contracts.sqlite_store", test_store)
+    monkeypatch.setattr("agent.voice_qa_agent.sqlite_store", test_store)
+    monkeypatch.setattr("agent.visual_qa_agent.sqlite_store", test_store)
 
 
 def _make_sine_wav(path: Path, seconds: float = 3.0, amp: float = 0.4, sr: int = 16000) -> Path:
@@ -245,5 +256,25 @@ def test_explainer_media_window_transparent_in_hud_mode() -> None:
     tpl = Path("engine/templates/explainer_stage.html").read_text(encoding="utf-8")
     assert "background: {% if transparent_hud %}rgba(8, 13, 24, 0.14){% else %}#070B12{% endif %};" in tpl
     assert "media-viewfinder-ring" in tpl
+
+
+def test_ranker_deprioritizes_phone_reviews_but_keeps_ai_security() -> None:
+    from agent.ranker import _heuristic_score, _is_phone_review
+
+    assert _is_phone_review("iPhone Duo 2 camera wobble design rumor", "New camera bump test", "9to5mac")
+    assert _is_phone_review("This $99 phone has no app store", "budget phone review", "theverge")
+    assert not _is_phone_review("Cognition brings AI coding agent Devin to iPhone", "AI coding agent update", "techcrunch")
+    assert not _is_phone_review("Critical iPhone zero-day vulnerability patched", "security update", "theverge")
+
+    phone_v, _, _ = _heuristic_score(
+        {"title": "iPhone Duo 2 camera wobble test", "raw_text": "camera bump design", "source": "gsmarena"},
+        set(),
+    )
+    ai_v, _, _ = _heuristic_score(
+        {"title": "OpenAI releases GPT-6.2 Cyber security AI agent", "raw_text": "open-source vulnerability scanner", "source": "techcrunch"},
+        set(),
+    )
+    assert phone_v <= 30.0
+    assert ai_v >= 70.0
 
 

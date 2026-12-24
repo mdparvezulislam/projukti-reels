@@ -1126,11 +1126,11 @@ def test_viral_gadget_ranker_enrichment_and_40_80s_pipeline(
 
     gadget_score, _, _ = _heuristic_score(
         {
-            "source": "gsmarena",
-            "title": "OnePlus Turbo 7 official with 10,000mAh battery and Snapdragon price specs",
-            "raw_text": "Flagship phone battery launch review specs",
+            "source": "gnews_ai",
+            "title": "OpenAI launches autonomous AI coding agent with open-source security scanner",
+            "raw_text": "Major AI release, vulnerability patch, free update on GitHub",
         },
-        {"ai", "battery", "snapdragon"},
+        {"ai", "openai", "security"},
     )
     boring_score, _, _ = _heuristic_score(
         {"source": "hackernews", "title": "Skydive", "raw_text": "Quarterly enterprise board member"},

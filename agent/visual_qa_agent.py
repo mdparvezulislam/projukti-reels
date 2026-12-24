@@ -159,7 +159,7 @@ def verify_scene_visual(
                 if probe_b and probe_b.exists():
                     motion = _frame_diff_score(probe_a, probe_b)
                     if motion < 0.8:
-                        score -= 15.0
+                        score -= 32.0
                         issues.append(f"Video clip appears static/frozen (motion={motion:.2f}).")
                         hints.append("Replace with moving HD stock video.")
 
