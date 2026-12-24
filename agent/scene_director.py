@@ -2395,6 +2395,7 @@ def direct_geo_map_scenes(
 
     plan: dict[int, dict[str, Any]] = {}
     prev_cam: dict[str, float] = dict(CAMERA_PRESETS["south_asia"] if sub_mode == "country_skit" else CAMERA_PRESETS["world"])
+    last_dash_idx = -99
 
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
@@ -2497,17 +2498,22 @@ def direct_geo_map_scenes(
                     "dy": -195,
                 })
 
-        # Data Dashboard bars matched to the REAL story theme!
+        # Data Dashboard bars matched to the REAL story theme — NEVER repeat on consecutive scenes!
         dashboard: dict[str, Any] | None = None
-        if sub_mode == "what_if_war_map" and not globe_mode and (
-            any(
+        wants_dash = (
+            sub_mode == "what_if_war_map"
+            and not globe_mode
+            and (idx - last_dash_idx) >= 3
+            and any(
                 k in low_comb
                 for k in (
                     "মজুত", "শক্তি", "ধান", "খাবার", "তেল", "জনবল", "লাখ", "কোটি",
-                    "power", "food", "army", "%", "৯৮", "ব্যাকআপ", "সক্ষমতা", "শেয়ার", "ব্যাংকিং",
+                    "power", "food", "army", "%", "৯৮", "ব্যাকআপ", "সক্ষমতা",
                 )
             )
-        ):
+        )
+        if wants_dash:
+            last_dash_idx = idx
             dashboard = {
                 "title": head[:36] if len(head) >= 6 else tc["dash_title"],
                 "badge": tc["dash_badge"] if (is_war_theme or idx in (2, 4)) else "",
@@ -2529,6 +2535,21 @@ def direct_geo_map_scenes(
                     }
                     for b_idx, (lbl, vtxt, fpct, tpct) in enumerate(tc["bar_labels"])
                 ],
+            }
+        # Alternate non-dashboard middle scenes with crisp Fact Card spotlight for strong visual variety
+        elif (
+            sub_mode == "what_if_war_map"
+            and not globe_mode
+            and fact_card is None
+            and 0 < idx < total - 1
+            and (idx % 2 == 0)
+            and sub
+        ):
+            fact_card = {
+                "title": head[:34],
+                "emoji": hero_em,
+                "value": sub[:46],
+                "color": "#0284C7" if geo_theme == "internet_cable" else str(primary_meta.get("accent") or "#006A4E"),
             }
 
         launch_badge: dict[str, str] | None = None
