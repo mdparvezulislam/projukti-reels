@@ -219,6 +219,9 @@ def render_script_video(
     is_blueprint = visual_style == "blueprint_workbench" and not clean_cinema
     is_deepdive = visual_style == "deep_dive_long" and not clean_cinema
     is_geomap = visual_style == "geo_map_story" and not clean_cinema
+    if is_geomap:
+        # geo_map_stage.html renders its own timed karaoke captions natively; skip duplicate overlay pass
+        effective_burn_captions = False
     xfade_sec = 0.25 if (is_blueprint or is_geomap) else (0.30 if is_deepdive else (0.35 if is_explainer else XFADE_SEC))
 
     scenes = sqlite_store.query_all(
@@ -639,15 +642,19 @@ def render_script_video(
         bgm_track = _select_bgm_track(
             visual_style="blueprint_workbench"
             if is_blueprint
-            else ("deep_dive_long" if is_deepdive else ("explainer_clone" if is_explainer else "cinematic_cards")),
+            else (
+                "geo_map_story"
+                if is_geomap
+                else ("deep_dive_long" if is_deepdive else ("explainer_clone" if is_explainer else "cinematic_cards"))
+            ),
             visual_pack=detected_visual_pack,
         )
-        sfx_key = "pop" if is_blueprint else ("woosh" if (is_explainer or is_deepdive) else "whoosh")
+        sfx_key = "pop" if is_blueprint else ("whoosh" if is_geomap else ("woosh" if (is_explainer or is_deepdive) else "whoosh"))
         whoosh_sfx, _ = ensure_sfx_wav(sfx_key)
         if whoosh_sfx is None:
             whoosh_sfx, _ = ensure_sfx_wav("whoosh")
-        bgm_vol = "0.10" if is_blueprint else ("0.11" if is_deepdive else ("0.14" if is_explainer else "0.26"))
-        sfx_vol = "0.22" if is_blueprint else ("0.16" if is_deepdive else ("0.14" if is_explainer else "0.35"))
+        bgm_vol = "0.10" if is_blueprint else ("0.12" if is_geomap else ("0.11" if is_deepdive else ("0.14" if is_explainer else "0.26")))
+        sfx_vol = "0.22" if is_blueprint else ("0.18" if is_geomap else ("0.16" if is_deepdive else ("0.14" if is_explainer else "0.35")))
         loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_explainer or is_blueprint or is_deepdive) else "loudnorm=I=-14:LRA=11:TP=-1.5"
         mixed_audio = work_dir / "audio_master.wav"
 

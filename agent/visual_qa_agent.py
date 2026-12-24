@@ -333,6 +333,9 @@ def verify_and_repair_script_visuals(
     if not scenes:
         return []
 
+    script_row = sqlite_store.query_one("SELECT visual_style FROM scripts WHERE id = ?", (script_id,))
+    is_bespoke_map = bool(script_row and str(script_row.get("visual_style") or "") == "geo_map_story")
+
     total = len(scenes)
     verdicts: list[AgentVerdict] = []
     for sc in scenes:
@@ -345,8 +348,8 @@ def verify_and_repair_script_visuals(
         retries_done = 0
         best_v = v
         cur_sc = sc
-        # Closed-loop localized repair for failing dark/static/low-relevance/watermarked clips
-        while not best_v.passed and retries_done < max_retries:
+        # Never overwrite bespoke animated map scenes with random stock B-roll clips
+        while not is_bespoke_map and not best_v.passed and retries_done < max_retries:
             retries_done += 1
             repaired_sc = repair_failing_scene_visual(
                 script_id, cur_sc, exclude_paths=excluded_paths, attempt=retries_done

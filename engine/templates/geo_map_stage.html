@@ -565,16 +565,31 @@
     return String(Math.round(n)).replace(/\d/g, d => map[+d]);
   }
 
-  // Mercator projection helper
+  // Pre-compute flat Mercator Y once at startup (eliminates Math.log/Math.tan inside 30fps loop)
+  const DEG = Math.PI / 180;
+  function latToMercY(lat) {
+    const rad = Math.max(-78, Math.min(78, lat)) * DEG;
+    return Math.log(Math.tan(Math.PI / 4 + rad / 2)) / DEG;
+  }
+  ATLAS.countries.forEach(c => {
+    c.mr = c.r.map(ring => ring.map(pt => [pt[0], latToMercY(pt[1])]));
+    c.mc = [c.c[0], latToMercY(c.c[1])];
+    c.mcap = [c.cap_ll[0], latToMercY(c.cap_ll[1])];
+  });
+  if (ATLAS.rivers_bd) {
+    ATLAS.mrivers_bd = ATLAS.rivers_bd.map(rv => rv.map(pt => [pt[0], latToMercY(pt[1])]));
+  }
+
+  // Fast linear projection from pre-computed Mercator coords
   function project(lon, lat, cam) {
     const scale = 3.1 * cam.zoom;
     const x = W / 2 + (lon - cam.lon) * scale;
-    const radLat = Math.max(-78, Math.min(78, lat)) * Math.PI / 180;
-    const radCam = Math.max(-78, Math.min(78, cam.lat)) * Math.PI / 180;
-    const yLat = Math.log(Math.tan(Math.PI / 4 + radLat / 2));
-    const yCam = Math.log(Math.tan(Math.PI / 4 + radCam / 2));
-    const y = H * 0.50 - (yLat - yCam) * (180 / Math.PI) * scale;
+    const y = H * 0.50 - (latToMercY(lat) - cam.my) * scale;
     return [x, y];
+  }
+  function projectM(lon, my, cam) {
+    const scale = 3.1 * cam.zoom;
+    return [W / 2 + (lon - cam.lon) * scale, H * 0.50 - (my - cam.my) * scale];
   }
 
   // Pre-seed stars & rain droplets
@@ -595,9 +610,11 @@
     const p = easeInOut(t / dur);
     const c0 = CFG.cam_start || { lon: 84, lat: 23, zoom: 4.0 };
     const c1 = CFG.cam_end || c0;
+    const camLat = c0.lat + (c1.lat - c0.lat) * p;
     const cam = {
       lon: c0.lon + (c1.lon - c0.lon) * p,
-      lat: c0.lat + (c1.lat - c0.lat) * p,
+      lat: camLat,
+      my: latToMercY(camLat),
       zoom: c0.zoom + (c1.zoom - c0.zoom) * p,
     };
 
@@ -640,9 +657,9 @@
       let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
       ctx.beginPath();
       let hasPt = false;
-      for (const ring of country.r) {
+      for (const ring of country.mr) {
         for (let i = 0; i < ring.length; i++) {
-          const [px, py] = project(ring[i][0], ring[i][1], cam);
+          const [px, py] = projectM(ring[i][0], ring[i][1], cam);
           if (px < minX) minX = px;
           if (px > maxX) maxX = px;
           if (py < minY) minY = py;
@@ -703,10 +720,10 @@
       ctx.lineWidth = Math.max(3.5, cam.zoom * 0.48);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      for (const rv of ATLAS.rivers_bd) {
+      for (const rv of ATLAS.mrivers_bd) {
         ctx.beginPath();
         rv.forEach((pt, idx) => {
-          const [rx, ry] = project(pt[0], pt[1], cam);
+          const [rx, ry] = projectM(pt[0], pt[1], cam);
           if (idx === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
         });
         ctx.stroke();
@@ -1014,6 +1031,17 @@
       const bob = Math.sin(t * 4.2) * 8;
       const tilt = Math.sin(t * 2.1) * 4;
       em.style.transform = `translateY(${bob.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+    }
+
+    // Cycle timed karaoke caption chunks cleanly (zero truncation!)
+    const capEl = document.getElementById('captionZone');
+    const chunks = CFG.caption_chunks;
+    if (capEl && Array.isArray(chunks) && chunks.length > 0) {
+      const cIdx = Math.min(chunks.length - 1, Math.floor(p * chunks.length));
+      if (capEl.dataset.cIdx !== String(cIdx)) {
+        capEl.dataset.cIdx = String(cIdx);
+        capEl.innerHTML = chunks[cIdx];
+      }
     }
 
     // Pulse Launch Badge

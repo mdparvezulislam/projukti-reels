@@ -802,6 +802,19 @@ def generate_script_for_topic(
                 "FACTUAL CURRENCY RULE: Whenever source prices are in USD / `$`, ALWAYS say `ডলার` (e.g., `$30` -> `৩০ ডলার`) — NEVER mistranslate `$30` as `৩০ টাকা`! "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
             )
+        elif resolved_style == "geo_map_story":
+            lang_instruction = (
+                "Write narration_text in thrilling, punchy Bangladeshi Bangla documentary/map-animation storytelling style "
+                "(like viral What-If World Map & Country-Character Reels). "
+                "STRICTLY BAN robotic filler phrases: NEVER write 'বাস্তব পরিস্থিতি হলো', 'কারণটা হলো', 'আসল ঝামেলাটা হলো', or 'সোজা কথায়'. "
+                "Use crisp active sentences (10-16 natural Bangla words per scene) with dramatic progression: "
+                "Hook (0-3s bold What-If premise) -> First shock/impact -> Global ripple effect -> Country comparison with concrete numbers -> "
+                "Bangladesh twist/perspective -> Climax outcome -> Specific comment question + short CTA. "
+                "IMPORTANT: Explicitly name the exact countries/regions in EVERY scene (e.g., বাংলাদেশ, ভারত, চীন, আমেরিকা, ইউরোপ, জাপান, রাশিয়া) "
+                "and include concrete stats/timeframes (e.g., ৯৮%, ১ ঘণ্টা, ৭ দিন) so the map camera, arcs & dashboards animate accurately. "
+                "Keep on_screen_headline super short & punchy (2-4 Bangla words) and on_screen_subtext concise (2-5 words). "
+                f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) in the final CTA."
+            )
         elif resolved_style == "blueprint_workbench":
             lang_instruction = (
                 "Write narration_text in fast-paced, energetic Bangladeshi tech-maker Banglish (Zero Studio style): "

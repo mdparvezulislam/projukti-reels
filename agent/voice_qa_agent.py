@@ -214,8 +214,9 @@ def verify_scene_audio(
             issues.append(f"Overly rushed delivery ({wps:.2f} wps).")
             hints.append("Re-synthesize with calmer pacing.")
 
-        # Tier 2: Gemini STT word-match check (only when enabled & Gemini configured)
-        if use_stt and dur >= 1.0 and words >= 4 and ai_router.has_gemini():
+        # Tier 2: Gemini STT word-match check (only on hook or when DSP flags a pacing/clip/silence issue — 8x faster)
+        should_stt = bool(issues) or score < 95.0 or (int(scene.get("order_no") or 1) == 1)
+        if use_stt and should_stt and dur >= 1.0 and words >= 4 and ai_router.has_gemini():
             try:
                 transcript = ai_router.gemini_transcribe_audio(audio_path, language_hint=language)
                 ratio = _word_match_ratio(expected_text, transcript)

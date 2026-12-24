@@ -2244,10 +2244,25 @@ def _infer_geo_sub_mode(title: str, full_text: str) -> Literal["country_skit", "
         for k in (
             "what if", "যদি", "যুদ্ধ", "১৯৫", "195", "দখল", "জিত", "পৃথিবী", "মজুত",
             "সামরিক", "পারমাণবিক", "সকাল", "বিশ্বযুদ্ধ", "war", "battle", "globe", "simulation",
+            "ইন্টারনেট", "ক্যাবল", "সাবমেরিন", "ব্ল্যাকআউট", "সমুদ্র", "রকেট", "সুপারকম্পিউটার",
         )
     ):
         return "what_if_war_map"
     return "country_skit"
+
+
+def _infer_geo_theme(title: str, full_text: str) -> str:
+    """Detect the REAL visual theme of a geo-map story so we never put war missiles on tech/internet reels."""
+    hay = f"{title} {full_text}".lower()
+    if any(k in hay for k in ("ইন্টারনেট", "ক্যাবল", "সাবমেরিন", "ব্ল্যাকআউট", "ওয়াইফাই", "internet", "cable", "blackout")):
+        return "internet_cable"
+    if any(k in hay for k in ("ai", "সুপারকম্পিউটার", "gpu", "চিপ", "রোবট", "ডেটা সেন্টার", "software")):
+        return "ai_tech_race"
+    if any(k in hay for k in ("সমুদ্রপৃষ্ঠ", "বরফ", "বন্যা", "জলবায়ু", "sea level", "climate", "flood")):
+        return "climate_sea"
+    if any(k in hay for k in ("রকেট", "চাঁদ", "মঙ্গল", "nasa", "spacex", "space race", "মহাকাশ")):
+        return "space_race"
+    return "war_battle"
 
 
 def _highlight_caption_html(text: str) -> str:
@@ -2313,13 +2328,70 @@ def direct_geo_map_scenes(
 
     full_text = " ".join(str(s.get("narration_text") or "") for s in scenes)
     sub_mode = _infer_geo_sub_mode(script_title, full_text)
+    geo_theme = _infer_geo_theme(script_title, full_text)
     atlas = load_compact_world_atlas()
     atlas_json = json.dumps(atlas, ensure_ascii=False, separators=(",", ":"))
     total = max(1, len(scenes))
 
+    # Theme-matched HUD labels & icon sets (NO war missiles on internet/AI/climate videos!)
+    theme_cfg: dict[str, dict[str, Any]] = {
+        "internet_cable": {
+            "counter_label_bn": "সংযোগ বাকি",
+            "arc_icon": "📡",
+            "arc_color": "#38BDF8",
+            "alt_color": "#F43F5E",
+            "day_labels": ["সকাল ০৬:০০", "১০ মিনিট", "১ ঘণ্টা", "৬ ঘণ্টা", "দিন ১", "দিন ৩", "সপ্তাহ ১", "ফলাফল"],
+            "dash_title": "ইন্টারনেট বিচ্ছিন্ন হলে টিকে থাকার সক্ষমতা",
+            "dash_badge": "বিকল্প ব্যাকআপ",
+            "bar_labels": [("বাংলাদেশ (ক্যাশ+লোকাল)", "৭২%", 25, 72), ("চীন (অভ্যন্তরীণ নেট)", "৮৬%", 40, 86), ("আমেরিকা (ক্লাউড নির্ভর)", "৩৪%", 85, 34)],
+        },
+        "ai_tech_race": {
+            "counter_label_bn": "শীর্ষ দেশ",
+            "arc_icon": "⚡",
+            "arc_color": "#A855F7",
+            "alt_color": "#38BDF8",
+            "day_labels": ["২০২৫", "২০২৬", "২০২৭", "২০২৮", "২০২৯", "২০৩০", "২০৩২", "চূড়ান্ত"],
+            "dash_title": "AI ও সুপারকম্পিউটিং শক্তি",
+            "dash_badge": "টেক রেস",
+            "bar_labels": [("আমেরিকা (GPU)", "৯২%", 45, 92), ("চীন (ডেটা)", "৮৫%", 40, 85), ("বাংলাদেশ (ট্যালেন্ট)", "৬৮%", 15, 68)],
+        },
+        "climate_sea": {
+            "counter_label_bn": "ঝুঁকির দেশ",
+            "arc_icon": "🌊",
+            "arc_color": "#0EA5E9",
+            "alt_color": "#F59E0B",
+            "day_labels": ["ধাপ ১", "+১ মি.", "+২ মি.", "+৪ মি.", "+৬ মি.", "+৮ মি.", "+১০ মি.", "ফলাফল"],
+            "dash_title": "উপকূলীয় ঝুঁকি ও প্রস্তুতি",
+            "dash_badge": "সতর্কতা",
+            "bar_labels": [("বাংলাদেশ", "৮৪%", 25, 84), ("জাপান", "৬৮%", 30, 68), ("আমেরিকা", "৫৫%", 20, 55)],
+        },
+        "space_race": {
+            "counter_label_bn": "মিশন দেশ",
+            "arc_icon": "🚀",
+            "arc_color": "#FACC15",
+            "alt_color": "#38BDF8",
+            "day_labels": ["২০২৬", "২০২৭", "২০২৮", "২০২৯", "২০৩০", "২০৩২", "২০৩৫", "চূড়ান্ত"],
+            "dash_title": "স্পেস ও স্যাটেলাইট রেস",
+            "dash_badge": "মিশন স্কোর",
+            "bar_labels": [("আমেরিকা", "৯৪%", 40, 94), ("চীন", "৮২%", 35, 82), ("ভারত", "৭০%", 25, 70)],
+        },
+        "war_battle": {
+            "counter_label_bn": "দেশ বাকি",
+            "arc_icon": "✈️",
+            "arc_color": "#FACC15",
+            "alt_color": "#EF4444",
+            "day_labels": ["সকাল ০৬:০০", "দিন ১", "দিন ৭", "দিন ৩০", "দিন ১২০", "দিন ৩৬৫", "দিন ৩৬৫", "শেষ লড়াই"],
+            "dash_title": "সামরিক ও খাদ্য মজুত",
+            "dash_badge": "বিশ্বে ১ নম্বর",
+            "bar_labels": [("বাংলাদেশ", "১০০%", 18, 98), ("চীন", "৪৫%", 75, 42), ("আমেরিকা", "৩৮%", 80, 35)],
+        },
+    }
+    tc = theme_cfg[geo_theme]
+    is_war_theme = geo_theme == "war_battle"
+
     # Deterministic smooth countdown progression for `what_if_war_map`
-    countdown_stops = [195, 193, 157, 72, 33, 25, 12, 5, 1]
-    day_labels_bn = ["সকাল ০৬:০০", "দিন ১", "দিন ৭", "দিন ৩০", "দিন ১২০", "দিন ৩৬৫", "দিন ৩৬৫", "শেষ লড়াই"]
+    countdown_stops = [195, 193, 157, 72, 33, 25, 12, 5, 1] if is_war_theme else [195, 160, 112, 68, 42, 24, 15]
+    day_labels_bn = tc["day_labels"]
 
     plan: dict[int, dict[str, Any]] = {}
     prev_cam: dict[str, float] = dict(CAMERA_PRESETS["south_asia"] if sub_mode == "country_skit" else CAMERA_PRESETS["world"])
@@ -2334,6 +2406,11 @@ def direct_geo_map_scenes(
         combined = f"{head} {sub} {narr}"
 
         mentioned = extract_mentioned_countries(combined, limit=5)
+        low_comb = combined.lower()
+        if any(k in low_comb for k in ("ইউরোপ", "europe")):
+            for eu_iso in ("GBR", "DEU", "FRA"):
+                if eu_iso not in mentioned:
+                    mentioned.append(eu_iso)
         if not mentioned:
             mentioned = ["BGD", "IND"] if sub_mode == "country_skit" else ["BGD", "CHN", "IND", "USA"]
         primary_iso = mentioned[0]
@@ -2382,20 +2459,23 @@ def direct_geo_map_scenes(
         weather_fx = "rain" if show_rivers or "বৃষ্টি" in combined else ""
         alert_fx = sub_mode == "country_skit" and is_last and any(k in combined.lower() for k in ("বিপদ", "হুমকি", "অ্যালার্ট", "সতর্ক", "সাবধান", "alert", "panic"))
 
-        # Attack / flow arcs for What-If mode
+        # Theme-matched flow / cable / attack arcs (never show war annexation on non-war topics!)
         arcs: list[dict[str, Any]] = []
         conquered_by: dict[str, str] = {}
         if sub_mode == "what_if_war_map" and not globe_mode and len(mentioned) >= 2:
             origin = mentioned[0]
             for target in mentioned[1:4]:
                 if target != origin:
+                    is_blackout = geo_theme == "internet_cable" and any(
+                        k in low_comb for k in ("বন্ধ", "কেটে", "থমকে", "বিচ্ছিন্ন", "পতন", "সংকট", "ফেল")
+                    )
                     arcs.append({
                         "from": origin,
                         "to": target,
-                        "color": "#FACC15" if origin == "BGD" else "#EF4444",
-                        "icon": "✈️" if origin == "BGD" else "🚀",
+                        "color": tc["alt_color"] if (is_blackout or (is_war_theme and origin != "BGD")) else tc["arc_color"],
+                        "icon": "✂️" if is_blackout else ("🛰️" if ("স্যাটেলাইট" in low_comb or "satellite" in low_comb) else tc["arc_icon"]),
                     })
-                    if is_last or idx >= total - 2 or any(k in combined.lower() for k in ("দখল", "জিত", "মুছে", "আগায়", "এগিয়ে")):
+                    if is_war_theme and (is_last or idx >= total - 2 or any(k in low_comb for k in ("দখল", "জিত", "মুছে", "আগায়", "এগিয়ে"))):
                         conquered_by[target] = origin
 
         # Speech bubbles & Fact Card for Country Skit mode
@@ -2417,36 +2497,37 @@ def direct_geo_map_scenes(
                     "dy": -195,
                 })
 
-        # Data Dashboard bars for stat/resource beats in What-If mode
+        # Data Dashboard bars matched to the REAL story theme!
         dashboard: dict[str, Any] | None = None
-        if sub_mode == "what_if_war_map" and not globe_mode and any(
-            k in combined.lower() for k in ("মজুত", "শক্তি", "ধান", "খাবার", "তেল", "জনবল", "লাখ", "কোটি", "power", "food", "army", "%")
+        if sub_mode == "what_if_war_map" and not globe_mode and (
+            any(
+                k in low_comb
+                for k in (
+                    "মজুত", "শক্তি", "ধান", "খাবার", "তেল", "জনবল", "লাখ", "কোটি",
+                    "power", "food", "army", "%", "৯৮", "ব্যাকআপ", "সক্ষমতা", "শেয়ার", "ব্যাংকিং",
+                )
+            )
         ):
             dashboard = {
-                "title": head[:34],
-                "badge": "বিশ্বে ১ নম্বর" if ("১ নম্বর" in combined or "70" in combined or "৭০" in combined) else "",
+                "title": head[:36] if len(head) >= 6 else tc["dash_title"],
+                "badge": tc["dash_badge"] if (is_war_theme or idx in (2, 4)) else "",
                 "bars": [
                     {
-                        "label": f"{get_country_emoji('BGD')} বাংলাদেশ",
-                        "value_text": "১০০%" if "বাংলাদেশ" in combined else "৯২%",
-                        "from_pct": 18,
-                        "to_pct": 98 if "বাংলাদেশ" in combined else 88,
-                        "color": "linear-gradient(90deg, #10B981, #34D399)",
-                    },
-                    {
-                        "label": f"{get_country_emoji('CHN')} চীন",
-                        "value_text": "৪৫%",
-                        "from_pct": 75,
-                        "to_pct": 42,
-                        "color": "linear-gradient(90deg, #F59E0B, #EF4444)",
-                    },
-                    {
-                        "label": f"{get_country_emoji('USA')} আমেরিকা",
-                        "value_text": "৩৮%",
-                        "from_pct": 80,
-                        "to_pct": 35,
-                        "color": "linear-gradient(90deg, #3B82F6, #F97316)",
-                    },
+                        "label": lbl,
+                        "value_text": vtxt,
+                        "from_pct": fpct,
+                        "to_pct": tpct,
+                        "color": (
+                            "linear-gradient(90deg, #10B981, #34D399)"
+                            if b_idx == 0
+                            else (
+                                "linear-gradient(90deg, #38BDF8, #818CF8)"
+                                if b_idx == 1
+                                else "linear-gradient(90deg, #F59E0B, #EF4444)"
+                            )
+                        ),
+                    }
+                    for b_idx, (lbl, vtxt, fpct, tpct) in enumerate(tc["bar_labels"])
                 ],
             }
 
@@ -2474,8 +2555,8 @@ def direct_geo_map_scenes(
             "pin_country": pin_country,
             "show_rivers": show_rivers,
             "weather_fx": weather_fx,
-            "alert_fx": alert_fx,
-            "winner_country": "BGD" if (sub_mode == "what_if_war_map" and is_last) else "",
+            "alert_fx": alert_fx or (geo_theme == "internet_cable" and "ব্ল্যাকআউট" in low_comb),
+            "winner_country": "BGD" if (is_war_theme and is_last) else "",
             "counter_from": c_from,
             "counter_to": c_to,
         }
@@ -2487,11 +2568,15 @@ def direct_geo_map_scenes(
             else "whoosh"
         )
 
-        # Truncate caption cleanly on word boundaries so Bangla words never split mid-glyph
+        # Split full narration into timed 5-6 word karaoke chunks (ZERO truncation or '…' clipping)
         cap_raw = (narr if narr else head).strip()
-        if len(cap_raw) > 84:
-            cap_cut = cap_raw[:84].rsplit(" ", 1)[0].rstrip(",;:")
-            cap_raw = (cap_cut or cap_raw[:84]) + "…"
+        words = cap_raw.split()
+        chunk_size = 6
+        raw_chunks = [
+            " ".join(words[i : i + chunk_size]) for i in range(0, len(words), chunk_size)
+        ] or [cap_raw]
+        caption_chunks_html = [_highlight_caption_html(ch) for ch in raw_chunks]
+        cfg_payload["caption_chunks"] = caption_chunks_html
 
         plan[order_no] = {
             "sub_mode": sub_mode,
@@ -2500,14 +2585,14 @@ def direct_geo_map_scenes(
             "speaker_bg": str(primary_meta.get("accent") or "#006A4E"),
             "hero_emoji": hero_em,
             "hero_emoji_gif": hero_gif,
-            "counter_label": "দেশ বাকি" if language == "bn" else "LEFT",
+            "counter_label": tc["counter_label_bn"] if language == "bn" else "LEFT",
             "counter_start_bn": to_bn_digits(c_from) if language == "bn" else str(c_from),
             "time_label": time_label,
             "show_headline": is_first or (not dashboard and not fact_card),
             "dashboard": dashboard,
             "fact_card": fact_card,
             "launch_badge": launch_badge,
-            "caption_html": _highlight_caption_html(cap_raw),
+            "caption_html": caption_chunks_html[0],
             "atlas_json": atlas_json,
             "config_json": json.dumps(cfg_payload, ensure_ascii=False),
             "sfx_cue": sfx_cue,
