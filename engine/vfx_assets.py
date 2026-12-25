@@ -294,3 +294,29 @@ def asset_bank_stats() -> dict[str, Any]:
         "bgm_count": bgm_cnt,
         "auto_generate_enabled": True,
     }
+
+
+def cleanup_script_temp_assets(script_id: int, *, remove_html: bool = True, remove_previews: bool = True) -> dict[str, int]:
+    """Safely purge intermediate HTML/PNG preview dumps after a Reel renders to keep M1 storage lean.
+
+    Never touches final rendered MP4 files, published database records, or cached reusable assets.
+    """
+    vis_dir = settings.out_dir / "visuals" / f"script_{int(script_id)}"
+    removed = 0
+    freed_bytes = 0
+    if vis_dir.exists():
+        patterns: list[str] = []
+        if remove_html:
+            patterns.append("scene_*.html")
+        if remove_previews:
+            patterns.append("scene_*.png")
+        for pat in patterns:
+            for p in vis_dir.glob(pat):
+                try:
+                    sz = p.stat().st_size
+                    p.unlink(missing_ok=True)
+                    removed += 1
+                    freed_bytes += sz
+                except OSError:
+                    pass
+    return {"script_id": int(script_id), "files_removed": removed, "freed_bytes": freed_bytes}
