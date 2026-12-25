@@ -1,0 +1,39 @@
+# Daily Content Resource Bank (Auto-Harvested)
+
+This file automatically collects high-value reusable resources from every daily Reel/script
+created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keywords, and missing
+3D icon ideas — so we can review and plan future upgrades together.
+
+| Date | Type | Resource / Idea | Source Script |
+|---|---|---|---|
+| 2026-12-25 | Hook Idea | ধ্বংসস্তূপে বেঁচে থাকা মানুষকে খুঁজতে এবার ব্যবহার করা হবে সাইবর্গ তেলাপোকা! | Script #121 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: সাইবর্গ তেলাপোকা | Script #121 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: রিমোট কন্ট্রোল মেকানিজম | Script #121 |
+| 2026-12-25 | Hook Idea | বিশটা এআই টুল ওপেন করে বসে আছেন? কোনটা ছেড়ে কোনটা রাখবেন? | Script #120 |
+| 2026-12-25 | Hook Idea | রাত ২টায় AI-কে দিয়ে ৯০ দিনের মিলিটারি রুটিন তৈরি করিয়ে নিজেকে বদলে ফেলার Ghost Mode! | Script #117 |
+| 2026-12-25 | Hook Idea | মহাকাশের গভীর থেকে হারিয়ে যাওয়ার পথে থাকা ৪৫ বছরের পুরনো ভয়েজার ১ প্রোবটি আবার সায়েন্স ডাটা পাঠানো শুরু করেছে! | Script #116 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: পুরোনো ঘড়ি ঠিক করার মতো | Script #116 |
+| 2026-12-25 | Tool / Source URL | earendil-works/pi (TypeScript): AI agent toolkit: unified LL — https://github.com/earendil-works/pi | Script #115 |
+| 2026-12-25 | Hook Idea | Pi একটি minimal TypeScript AI agent toolkit যা আপনার ওয়ার্কফ্লোর সাথে নিজে খাপ খাইয়ে নেয়! | Script #115 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: সিস্টেম রিকোয়ারমেন্টস | Script #115 |
+| 2026-12-25 | Tool / Source URL | f/prompts.chat (MDX): f.k.a. Awesome ChatGPT Prompts. Share, — https://github.com/f/prompts.chat | Script #114 |
+| 2026-12-25 | Hook Idea | খারাপ প্রম্পটের কারণে জিপিটি থেকে সঠিক উত্তর পাচ্ছেন না? বিশ্বের সবচেয়ে বড় ওপেন-সোর্স প্রম্পট লাইব্রেরি prompts.chat এখন সেলফ-হোস্ট করা যায় সম্পূর্ণ গ | Script #114 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: GitHub-এ ১৪৩k+ স্টার | Script #114 |
+| 2026-12-25 | Tool / Source URL | Backdoor in upstream anacron since Dec 2025 — https://www.openwall.com/lists/oss-security/2026/12/24/12 | Script #113 |
+| 2026-12-25 | Hook Idea | আপনার সার্ভারের মূল দরজায় তালা আছে, কিন্তু কেউ গোপনে মাস্টার কি রেখে দিয়েছে! | Script #113 |
+| 2026-12-25 | Tool / Source URL | রাজধানীসহ দেশের বিভিন্ন স্থানে ভূমিকম্প অনুভূত — https://www.ittefaq.com.bd/827986/%E0%A6%B0%E0%A6%BE%E0%A6%9C%E0%A6%A7%E0%A6%BE%E0%A6%A8%E0%A7%80%E0% | Script #112 |
+| 2026-12-25 | Hook Idea | হঠাৎ করেই কেঁপে উঠল রাজধানীসহ দেশ, উৎপত্তিস্থল কোথায় আর মাত্রা কত? | Script #112 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: রিখটার স্কেলে মাত্রা ৫.১ | Script #112 |
+| 2026-12-25 | Tool / Source URL | 5.1 magnitude earthquake strikes Bangladesh, tremors felt in — https://www.hindustantimes.com/india-news/51-magnitude-earthquake-strikes-bangladesh-tr | Script #111 |
+| 2026-12-25 | Hook Idea | মাত্র ৫.১ মাত্রার ভূমিকম্পে কেঁপে উঠল বাংলাদেশ, আসাম ও মেঘালয়! | Script #111 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: ঝাঁকুনির অ্যানোলজি | Script #111 |
+| 2026-12-25 | Tool / Source URL | The Kobo Libra Colour is a great Kindle alternative that’s $ — https://www.theverge.com/gadgets/1062176/kobo-libra-colour-e-reader-holiday-2026-deal-s | Script #110 |
+| 2026-12-25 | Hook Idea | ৩০ ডলার ছাড়ে কোবো লাইব্রা কালার কি কিন্ডলের একচ্ছত্র আধিপত্য শেষ করে দিতে পারে? | Script #110 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: কোবো লাইব্রা কালার | Script #110 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: গুরুত্বপূর্ণ সীমাবদ্ধতা | Script #110 |
+| 2026-12-25 | Tool / Source URL | vllm-project/vllm (Python): A high-throughput and memory-eff — https://github.com/vllm-project/vllm | Script #108 |
+| 2026-12-25 | Hook Idea | ভি-র্যাম ফুরিয়ে যাচ্ছে? vLLM দিয়ে LLM সার্ভিং স্পিড কয়েকগুণ বাড়িয়ে নিন! | Script #108 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: কারখানার সহজ analogy | Script #108 |
+| 2026-12-25 | Tool / Source URL | What Claude 3D Builds produces — https://compilecad.com/claude-3d-builds | Script #106 |
+| 2026-12-25 | Hook Idea | Claude এখন শুধু টেক্সট লিখছে না, সরাসরি থ্রি-ডি অবজেক্ট ডিজাইন করে প্রডিউস করছে! | Script #106 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: কারা স্কিপ করবেন? | Script #106 |

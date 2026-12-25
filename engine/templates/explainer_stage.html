@@ -306,9 +306,28 @@
     text-transform: uppercase;
   }
   .brand-sync-dock {
-    position: absolute; top: 432px; left: 64px; z-index: 26;
+    position: absolute; top: 122px; left: 64px; z-index: 26;
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 720px;
   }
+  @keyframes float3dIcon {
+    0%, 100% { transform: perspective(600px) translateY(0px) rotateY(-8deg) scale(1); }
+    50%      { transform: perspective(600px) translateY(-14px) rotateY(8deg) scale(1.06); }
+  }
+  .icons-3d-dock {
+    position: absolute; top: 132px; right: 64px; z-index: 27;
+    display: flex; align-items: center; gap: 16px; pointer-events: none;
+  }
+  .icon-3d-tile {
+    width: 118px; height: 118px; border-radius: 28px; padding: 12px;
+    background: rgba(12, 18, 30, 0.62);
+    border: 1.5px solid var(--i3d-border, rgba(255,255,255,0.28));
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.56), 0 0 34px var(--i3d-glow, rgba(56,189,248,0.30));
+    backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center;
+    animation: float3dIcon 3.2s ease-in-out infinite;
+  }
+  .icon-3d-tile:nth-child(2) { width: 92px; height: 92px; animation-delay: 0.7s; }
+  .icon-3d-tile img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.45)); }
   .brand-badge {
     display: inline-flex; align-items: center; gap: 10px;
     padding: 9px 16px; border-radius: 16px;
@@ -348,10 +367,10 @@
   .spotlight-right { right: -30px; background: conic-gradient(from 165deg at 50% 0%, transparent 0deg, var(--orb-b) 18deg, transparent 36deg); }
   .spotlight.is-hot { opacity: 0.88; transform: scale(1.06); }
 
-  /* Main Full-Height Dynamic Motion Stage (below Zone 2 karaoke overlay y=112..402) */
+  /* Main Dynamic Motion Stage (cleanly above bottom karaoke overlay y=1480) */
   .lower-stage {
     position: absolute;
-    left: 60px; right: 60px; top: 430px; height: 1260px;
+    left: 60px; right: 60px; top: 205px; height: 1210px;
     z-index: 14;
   }
   .stage-camera-rig {
@@ -835,8 +854,8 @@
   .noto-emoji-hero { width: 88px; height: 88px; object-fit: contain; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65)); }
 
   .host-pip-dock {
-    position: absolute; bottom: 52px; right: 44px; z-index: 27;
-    width: 178px; height: 178px; border-radius: 999px;
+    position: absolute; bottom: 472px; right: 44px; z-index: 27;
+    width: 158px; height: 158px; border-radius: 999px;
     overflow: hidden;
     background: radial-gradient(circle at 50% 34%, var(--bg-top) 0%, rgba(7, 11, 20, 0.94) 76%);
     border: 3.5px solid var(--accent);
@@ -845,10 +864,10 @@
     pointer-events: none;
   }
   .host-pip-dock.side-left { right: auto; left: 44px; }
-  .host-pip-dock .char-wrapper { transform: scale(0.56) translateY(-10px); transform-origin: top center; }
+  .host-pip-dock .char-wrapper { transform: scale(0.50) translateY(-10px); transform-origin: top center; }
   .host-pip-dock .char-floor-shadow { display: none; }
   .host-pip-badge {
-    position: absolute; bottom: 38px; right: 44px; z-index: 28;
+    position: absolute; bottom: 458px; right: 44px; z-index: 28;
     padding: 4px 12px; border-radius: 999px;
     background: var(--accent); color: #05070B;
     font-size: 16px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
@@ -956,7 +975,16 @@
       {% endfor %}
     </div>
   {% endif %}
-  {% if stage.hero_emoji_gif %}
+  {% if stage.icons_3d %}
+    <div class="icons-3d-dock" aria-hidden="true">
+      {% for ic in stage.icons_3d[:2] %}
+        <div class="icon-3d-tile" style="--i3d-border: {{ ic.color }}99; --i3d-glow: {{ ic.color }}55;">
+          <img src="file://{{ ic.path }}" alt="" />
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% if stage.hero_emoji_gif and not stage.icons_3d %}
     <div class="noto-emoji-dock {{ 'side-left' if (stage.host_side or 'right') == 'right' else '' }}">
       {% if not transparent_hud %}
         <img class="noto-emoji-img" src="file://{{ stage.hero_emoji_gif }}" alt="" />

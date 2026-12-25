@@ -484,9 +484,10 @@ class PipelineWorker:
             f"FFmpeg VideoToolbox ({quality}) render #{r_res['render_id']} complete",
         )
         qc_res = run_qc_for_render(int(r_res["render_id"]))
-        # Agent 7: Executive Producer QC ledger record
+        # Agent 7: Executive Producer QC ledger record + Daily Resource Bank Harvester
         if not os.environ.get("PYTEST_CURRENT_TEST"):
             try:
+                from agent.resource_harvester import harvest_resources_from_script
                 from agent.verifier_council import record_executive_qc_verdict
 
                 record_executive_qc_verdict(
@@ -495,6 +496,12 @@ class PipelineWorker:
                     qc_res=qc_res,
                     job_id=job_id,
                 )
+                h_res = harvest_resources_from_script(script_id)
+                if h_res.get("added"):
+                    sqlite_store.append_job_log(
+                        job_id,
+                        f"Resource Bank updated (+{h_res['added']} ideas -> docs/DAILY_RESOURCE_BANK.md)",
+                    )
             except Exception:
                 pass
         sqlite_store.set_job_progress(

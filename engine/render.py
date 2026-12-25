@@ -407,7 +407,7 @@ def render_script_video(
             sc_audio_p = Path(scene["audio_path"]) if scene.get("audio_path") else None
             if (is_deepdive or is_explainer) and not is_source_clip and sc_audio_p and sc_audio_p.exists():
                 wave_hex = str(stage_meta.get("accent_hex") or "#EF4444").lstrip("#")
-                wave_y = 1758 if is_deepdive else 1810
+                wave_y = 1838 if (is_deepdive or is_explainer) else 1810
                 ff_cmd.extend(["-i", str(sc_audio_p)])
                 f_parts.append(
                     f"[{next_idx}:a]aresample=44100,volume=1.35,showwaves=s=560x64:mode=p2p:rate=30:scale=cbrt:draw=full:colors=0x{wave_hex}@0.92,format=rgba[wavfx]"
@@ -724,14 +724,14 @@ def render_script_video(
                 use_mlx_whisper=effective_whisper,
                 style_mode=(
                     "crimson_deepdive_bottom"
-                    if is_deepdive
-                    else ("explainer_top" if is_explainer else "classic_bottom")
+                    if (is_deepdive or is_explainer)
+                    else "classic_bottom"
                 ),
             )
             overlay_y = (
-                1180
+                1425
                 if is_deepdive
-                else (112 if is_explainer else (1380 if is_blueprint else max(1260, 1920 - margin_v - 210)))
+                else (1480 if is_explainer else (1420 if is_blueprint else max(1260, 1920 - margin_v - 210)))
             )
             post_grade = (
                 "unsharp=3:3:0.20:3:3:0.0,eq=contrast=1.02:saturation=1.04,"
@@ -808,6 +808,13 @@ def render_script_video(
         "captions_concat.txt",
     ):
         (work_dir / tmp_file_name).unlink(missing_ok=True)
+    # Reclaim disposable per-script HTML/PNG visual intermediates while keeping global 3D/emoji/brand/SFX caches
+    try:
+        from engine.vfx_assets import cleanup_script_temp_assets
+
+        cleanup_script_temp_assets(script_id, remove_html=True, remove_previews=True)
+    except Exception:
+        pass
     render_id = sqlite_store.execute(
         """
         INSERT INTO renders (

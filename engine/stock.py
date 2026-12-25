@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import random
 import re
 import threading
@@ -872,9 +873,33 @@ def fetch_scene_broll_pack(
 ) -> list[dict[str, Any]]:
     """Resolve real HD video (Gemini Omni 1.2 Flash -> Pexels -> Pixabay -> Wikimedia) or stock photos."""
     scene_id = int(scene["id"])
+    order_no = int(scene.get("order_no") or 1)
     stock_dir = settings.assets_dir / "stock" / f"script_{scene['script_id']}"
     stock_dir.mkdir(parents=True, exist_ok=True)
     items: list[dict[str, Any]] = []
+
+    # Never repeat the same opening hook image/clip across consecutive Reels
+    hook_hist_path = settings.assets_dir / "stock" / "_recent_hooks.json"
+    merged_exclude: set[str] = set(exclude_urls or set())
+    recent_hooks: list[str] = []
+    if order_no == 1 and hook_hist_path.exists():
+        try:
+            recent_hooks = [str(x) for x in json.loads(hook_hist_path.read_text(encoding="utf-8")) if x]
+            merged_exclude.update(recent_hooks[-20:])
+        except Exception:
+            recent_hooks = []
+
+    def _record_hook_item(chosen: dict[str, Any]) -> None:
+        if order_no != 1:
+            return
+        sig = str(chosen.get("source_url") or Path(str(chosen.get("path") or "")).name).strip()
+        if not sig:
+            return
+        try:
+            updated = [x for x in recent_hooks if x != sig][-19:] + [sig]
+            hook_hist_path.write_text(json.dumps(updated), encoding="utf-8")
+        except Exception:
+            pass
 
     effective_tier = (
         realism_tier
@@ -885,25 +910,28 @@ def fetch_scene_broll_pack(
     if allow_omni and effective_tier != "stock_free":
         omni_vid = _fetch_gemini_omni_clip(scene, stock_dir)
         if omni_vid:
+            _record_hook_item(omni_vid)
             items.append(omni_vid)
             return items
 
     nasa_vid = _fetch_nasa_video(
-        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=merged_exclude
     )
     if nasa_vid:
+        _record_hook_item(nasa_vid)
         items.append(nasa_vid)
         return items
 
     pixabay = _fetch_pixabay_vertical(
-        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=merged_exclude
     )
     if pixabay:
+        _record_hook_item(pixabay)
         items.append(pixabay)
         return items
 
     pexels = _fetch_pexels_vertical(
-        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=merged_exclude
     )
     if pexels:
         p_path = Path(pexels["path"])
@@ -912,11 +940,12 @@ def fetch_scene_broll_pack(
             _normalize_video_to_portrait(p_path, norm_p, duration_limit=12.0)
             pexels["path"] = str(norm_p)
         pexels.setdefault("source", "pexels")
+        _record_hook_item(pexels)
         items.append(pexels)
         return items
 
     wiki_vid = _fetch_wikimedia_video(
-        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=exclude_urls
+        scene["visual_prompt"], stock_dir, scene_id, exclude_urls=merged_exclude
     )
     if wiki_vid:
         wiki_vid.setdefault("source", "wikimedia")
