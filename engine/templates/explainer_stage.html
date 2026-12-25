@@ -327,6 +327,78 @@
     animation: float3dIcon 3.2s ease-in-out infinite;
   }
   .icon-3d-tile:nth-child(2) { width: 126px; height: 126px; border-radius: 30px; padding: 14px; animation-delay: 0.7s; }
+  /* === 90/10 PURE FULL-SIZE 3D ICON STAGE (ZERO TEXT WALLS, ZERO CARDS) === */
+  @keyframes heroFloatMain {
+    0%, 100% { transform: perspective(900px) translateY(0px) rotateY(-7deg) rotateX(2deg) scale(1); }
+    50%      { transform: perspective(900px) translateY(-20px) rotateY(7deg) rotateX(-2deg) scale(1.045); }
+  }
+  .pure-90-stage {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 34px; padding: 20px 24px 60px; text-align: center;
+  }
+  .pure-90-icons {
+    position: relative; width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 38px;
+  }
+  .pure-90-orb {
+    position: relative;
+    width: 440px; height: 440px; border-radius: 999px; padding: 36px;
+    background: radial-gradient(circle at 38% 30%, var(--i3d-glow, var(--accent-soft)) 0%, rgba(10, 16, 28, 0.22) 62%, transparent 74%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    animation: heroFloatMain 3.8s ease-in-out infinite;
+  }
+  .pure-90-orb::before {
+    content: ""; position: absolute; inset: -14px; border-radius: 999px;
+    border: 2.5px dashed var(--i3d-border, var(--accent-border));
+    opacity: 0.50; animation: orbitSpinSlow 22s linear infinite; pointer-events: none;
+  }
+  .pure-90-orb::after {
+    content: ""; position: absolute; inset: 26px; border-radius: 999px;
+    border: 1.5px solid var(--i3d-border, var(--accent-border));
+    opacity: 0.30; pointer-events: none;
+  }
+  .pure-90-orb.is-pair { width: 340px; height: 340px; padding: 26px; }
+  .pure-90-orb.is-pair::before { inset: -10px; }
+  .pure-90-orb.is-second { animation-delay: 0.9s; }
+  .pure-90-orb img {
+    width: 100%; height: 100%; max-width: 340px; max-height: 340px;
+    object-fit: contain;
+    filter: drop-shadow(0 30px 48px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 38px var(--i3d-glow, var(--accent-soft)));
+  }
+  .pure-90-orb.is-pair img { max-width: 240px; max-height: 240px; }
+  .pure-90-brand-lbl {
+    font-family: "ProjuktiSans", "ProjuktiBengali", sans-serif;
+    font-size: 30px; font-weight: 900; color: #FFFFFF;
+    text-shadow: 0 6px 20px rgba(0, 0, 0, 0.92);
+  }
+  .pure-90-connector {
+    width: 82px; height: 82px; border-radius: 999px; flex-shrink: 0;
+    background: var(--accent); color: #05070B;
+    font-family: "ProjuktiMono", monospace; font-size: 30px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 46px var(--accent-soft), 0 14px 28px rgba(0, 0, 0, 0.65);
+    z-index: 6;
+  }
+  .pure-90-micro-label {
+    display: inline-flex; align-items: center; gap: 14px;
+    padding: 16px 38px; border-radius: 999px;
+    background: rgba(6, 10, 18, 0.72);
+    border: 2px solid var(--accent-border);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), 0 0 30px var(--accent-soft);
+    backdrop-filter: blur(14px);
+    font-size: 54px; line-height: 1.15; font-weight: 800; color: #FFFFFF;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.9);
+    max-width: 920px;
+  }
+  .pure-90-cta-row {
+    display: flex; align-items: center; justify-content: center; gap: 20px;
+    margin-top: 8px;
+  }
+  .pure-90-cta-row .cta-share-btn,
+  .pure-90-cta-row .cta-follow-btn {
+    padding: 18px 42px; font-size: 32px; border-radius: 999px;
+  }
   .icon-3d-tile img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.45)); }
 
   /* Giant Centerpiece Animated 3D Visual Hero (visual-first, zero text clutter) */
@@ -902,7 +974,7 @@
 
   .host-pip-dock {
     position: absolute; bottom: 472px; right: 44px; z-index: 27;
-    width: 158px; height: 158px; border-radius: 999px;
+    width: 130px; height: 130px; border-radius: 999px;
     overflow: hidden;
     background: radial-gradient(circle at 50% 34%, var(--bg-top) 0%, rgba(7, 11, 20, 0.94) 76%);
     border: 3.5px solid var(--accent);
@@ -911,7 +983,7 @@
     pointer-events: none;
   }
   .host-pip-dock.side-left { right: auto; left: 44px; }
-  .host-pip-dock .char-wrapper { transform: scale(0.50) translateY(-10px); transform-origin: top center; }
+  .host-pip-dock .char-wrapper { transform: scale(0.41) translateY(-10px); transform-origin: top center; }
   .host-pip-dock .char-floor-shadow { display: none; }
   .host-pip-badge {
     position: absolute; bottom: 458px; right: 44px; z-index: 28;
@@ -1022,24 +1094,6 @@
       {% endfor %}
     </div>
   {% endif %}
-  {% if stage.icons_3d and stage.stage_mode not in ['hook_question', 'follow_cta'] %}
-    <div class="icons-3d-dock" aria-hidden="true">
-      {% for ic in stage.icons_3d[:2] %}
-        <div class="icon-3d-tile" style="--i3d-border: {{ ic.color }}99; --i3d-glow: {{ ic.color }}55;">
-          <img src="file://{{ ic.path }}" alt="" />
-        </div>
-      {% endfor %}
-    </div>
-  {% endif %}
-  {% if stage.hero_emoji_gif and not stage.icons_3d %}
-    <div class="noto-emoji-dock {{ 'side-left' if (stage.host_side or 'right') == 'right' else '' }}">
-      {% if not transparent_hud %}
-        <img class="noto-emoji-img" src="file://{{ stage.hero_emoji_gif }}" alt="" />
-      {% endif %}
-    </div>
-  {% elif stage.alt_emoji and not stage.icons_3d %}
-    <div class="emoji-float-corner">{{ stage.alt_emoji }}</div>
-  {% endif %}
   {% if stage.show_host_pip and stage.stage_mode != 'shield_summary' %}
     {% set mood_bn = {'shocked': 'অবাক!', 'warning': 'সতর্ক!', 'celebrating': 'সাবাশ!', 'thinking': 'ভাবুন', 'pointing_up': 'দেখুন', 'explaining': 'ব্যাখ্যা'} %}
     <div class="host-pip-dock {{ 'side-left' if (stage.host_side or 'right') == 'left' else '' }} mood-{{ stage.host_mood or 'explaining' }}">
@@ -1075,333 +1129,50 @@
 
   <main class="lower-stage">
     <div id="stage-camera-rig" class="stage-camera-rig">
-    {% if stage.stage_mode == 'cinema_fullbleed' %}
-      <div class="cinema-fullbleed-wrap">
-        <div class="fullbleed-eyebrow cue-item" data-cue="0"><span class="live-dot"></span>{{ stage.kicker_label }}</div>
-        <h1 class="fullbleed-title cue-item" data-cue="0">{{ stage.stage_title }}</h1>
-        <div class="accent-underline cue-item" data-cue="1"></div>
-        {% if stage.stage_subtext and stage.stage_subtext|lower != stage.stage_title|lower %}
-          <div class="fullbleed-sub cue-item" data-cue="1">{{ stage.stage_subtext }}</div>
-        {% elif stage.pills %}
-          <div class="fullbleed-tags primary-right-layer" id="primary-right-layer">
-            {% for p in stage.pills[:2] %}
-              <div class="fullbleed-tag cue-item" data-cue="{{ loop.index }}">{{ p }}</div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      </div>
-
-    {% elif stage.stage_mode == 'spec_bento' %}
-      <div class="spec-bento-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill"><span class="live-dot"></span>{{ stage.kicker_label }}</span></div>
-        <div class="stage-heading cue-item" data-cue="0" style="font-size:52px;">{{ stage.stage_title }}</div>
-        <div class="bento-grid">
-          {% for p in stage.pills[:3] %}
-            <div class="bento-tile cue-item {{ 'is-wide' if loop.first and stage.pills[:3]|length == 3 else '' }}" data-cue="{{ loop.index0 }}">
-              <span class="bento-idx">0{{ loop.index }}</span>
-              <span class="bento-txt">{{ p }}</span>
+      <div class="pure-90-stage">
+        <div class="pure-90-icons cue-item" data-cue="0">
+          {% if stage.brand_icons and stage.brand_icons|length >= 2 and stage.stage_mode in ["character_compare", "follow_cta"] %}
+            <div class="pure-90-orb is-pair" style="--i3d-border: {{ stage.brand_icons[0].color }}CC; --i3d-glow: {{ stage.brand_icons[0].color }}55;">
+              {% if stage.brand_icons[0].data_uri %}<img src="{{ stage.brand_icons[0].data_uri }}" alt="{{ stage.brand_icons[0].label }}" style="max-width:150px;max-height:150px;" />{% endif %}
+              <span class="pure-90-brand-lbl">{{ stage.brand_icons[0].label }}</span>
             </div>
-          {% endfor %}
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'story_timeline' %}
-      <div class="circles-wrap story-timeline-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill"><span class="live-dot"></span>{{ stage.kicker_label }}</span></div>
-        <div class="stage-heading cue-item" data-cue="0" style="font-size:50px;">{{ stage.stage_title }}</div>
-        <div class="circles-bar-stage">
-          <div id="circles-beam" class="circles-beam"></div>
-          {% for p in stage.pills[:3] %}
-            <div class="c-node cue-item" data-cue="{{ loop.index0 }}" data-node="{{ loop.index }}">
-              <div class="c-num">{{ stage.circle_labels[loop.index0] if loop.index0 < (stage.circle_labels|length) else loop.index }}</div>
-              <div class="glass-panel c-pill">{{ p }}</div>
+            <div class="pure-90-connector">VS</div>
+            <div class="pure-90-orb is-pair is-second" style="--i3d-border: {{ stage.brand_icons[1].color }}CC; --i3d-glow: {{ stage.brand_icons[1].color }}55;">
+              {% if stage.brand_icons[1].data_uri %}<img src="{{ stage.brand_icons[1].data_uri }}" alt="{{ stage.brand_icons[1].label }}" style="max-width:150px;max-height:150px;" />{% endif %}
+              <span class="pure-90-brand-lbl">{{ stage.brand_icons[1].label }}</span>
             </div>
-          {% endfor %}
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'hook_question' %}
-      <div class="cinema-hook-wrap" style="align-items:center;text-align:center;">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill"><span class="live-dot"></span>{{ stage.topic_badge }}</span></div>
-        <div class="hero-3d-stage cue-item" data-cue="0">
-          {% if stage.icons_3d and stage.icons_3d|length >= 2 %}
-            <div class="hero-3d-orb is-pair" style="--i3d-border: {{ stage.icons_3d[0].color }}AA; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
+          {% elif stage.icons_3d and stage.icons_3d|length >= 2 %}
+            <div class="pure-90-orb is-pair" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}55;">
               <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
             </div>
-            <div class="hero-3d-connector">→</div>
-            <div class="hero-3d-orb is-pair is-second" style="--i3d-border: {{ stage.icons_3d[1].color }}AA; --i3d-glow: {{ stage.icons_3d[1].color }}66;">
+            <div class="pure-90-connector">{{ "VS" if stage.stage_mode in ["character_compare", "follow_cta"] else "→" }}</div>
+            <div class="pure-90-orb is-pair is-second" style="--i3d-border: {{ stage.icons_3d[1].color }}CC; --i3d-glow: {{ stage.icons_3d[1].color }}55;">
               <img src="file://{{ stage.icons_3d[1].path }}" alt="" />
             </div>
           {% elif stage.icons_3d and stage.icons_3d|length == 1 %}
-            <div class="hero-3d-orb" style="--i3d-border: {{ stage.icons_3d[0].color }}AA; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
+            <div class="pure-90-orb" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
               <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
             </div>
           {% elif stage.hero_emoji_gif %}
-            <div class="hero-3d-orb">
+            <div class="pure-90-orb">
               <img src="file://{{ stage.hero_emoji_gif }}" alt="" />
             </div>
           {% else %}
-            <div class="hero-3d-orb">{{ stage.emblem_svg | safe }}</div>
+            <div class="pure-90-orb">{{ stage.emblem_svg | safe }}</div>
           {% endif %}
         </div>
-        <h1 class="hook-hero-title cue-item" data-cue="0" style="font-size:74px;text-align:center;max-width:900px;">{{ stage.stage_title }}</h1>
-        <div class="accent-underline cue-item" data-cue="1" style="margin:6px auto 14px;"></div>
-        <div class="wave-row" style="justify-content:center;">
-          {% for idx in range(14) %}
-            <div class="w-bar" style="animation-delay: {{ (idx * 0.08)|round(2) }}s; height: {{ 16 + ((idx * 17) % 28) }}px;"></div>
-          {% endfor %}
+
+        <div class="pure-90-micro-label cue-item" data-cue="0">
+          {{ stage.short_label or stage.stage_title }}
         </div>
-        <div id="holo-morph-panel" class="holo-morph-panel">
-          <div style="width:120px;height:120px;">{{ stage.emblem_svg | safe }}</div>
-          <div style="font-size:24px;font-weight:800;color:var(--accent);">{{ stage.stage_title }}</div>
-        </div>
-      </div>
 
-    {% elif stage.stage_mode == 'emblem_reveal' %}
-      <div class="cinema-showcase-wrap">
-        <div class="media-window cue-item" data-cue="0">
-          {% if broll_image_uris and broll_image_uris|length > 1 %}
-            <img class="shot-a" src="{{ broll_image_uris[0] }}" alt="" />
-            <img class="shot-b" src="{{ broll_image_uris[1] }}" alt="" />
-          {% elif broll_image_uri %}
-            <img src="{{ broll_image_uri }}" alt="" />
-          {% else %}
-            <div class="media-viewfinder-center">
-              <div class="media-viewfinder-ring">{{ stage.emblem_svg | safe }}</div>
-            </div>
-          {% endif %}
-          <div class="media-window-hud">
-            <span class="kicker-pill"><span class="live-dot"></span>{{ stage.kicker_label }}</span>
-          </div>
-          {% if broll_image_uri or (broll_image_uris and broll_image_uris|length > 0) %}
-            <div class="media-corner-emblem">{{ stage.emblem_svg | safe }}</div>
-          {% endif %}
-        </div>
-        <div class="glass-panel showcase-brief cue-item" data-cue="1">
-          <div class="stage-heading" style="font-size:46px;">{{ stage.stage_title }}</div>
-          {% if stage.pills %}
-            <div class="brief-pills">
-              {% for p in stage.pills[:2] %}
-                <div class="gold-pill cue-item" data-cue="{{ loop.index }}" style="font-size:27px;">{{ p }}</div>
-              {% endfor %}
-            </div>
-          {% endif %}
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'code_terminal' %}
-      <div class="terminal-stage-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
-        <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
-        <div class="ide-window cue-item" data-cue="0">
-          <div class="ide-topbar">
-            <div class="ide-dots"><span style="background:#EF4444;"></span><span style="background:#F59E0B;"></span><span style="background:#22C55E;"></span></div>
-            <span style="font-family:'ProjuktiMono',monospace;font-size:22px;color:#94A3B8;">{{ stage.terminal_title | default('system_trace.log') }}</span>
-          </div>
-          <div class="ide-body">
-            {% for ln in stage.code_lines[:4] %}
-              <div class="code-line cue-item" data-cue="{{ loop.index0 }}">
-                <span class="code-num">0{{ loop.index }}</span>
-                <span>{{ ln }}{% if loop.last %}<span class="code-cursor"></span>{% endif %}</span>
-              </div>
-            {% endfor %}
-          </div>
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'metric_surge' %}
-      <div id="metric-stage" class="metric-stage-wrap is-active">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
-        <div class="glass-panel metric-hero-box cue-item" data-cue="0">
-          <div class="metric-top-row">
-            <div class="gauge-ring">
-              <svg viewBox="0 0 220 220" width="250" height="250" style="position:absolute;inset:0;transform:rotate(-90deg);">
-                <circle cx="110" cy="110" r="92" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="18"/>
-                <circle cx="110" cy="110" r="92" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="110"/>
-              </svg>
-              <span class="gauge-num">{{ stage.metric_value }}</span>
-            </div>
-            <div style="flex:1;display:flex;flex-direction:column;gap:14px;">
-              <div class="stage-heading" style="font-size:46px;">{{ stage.stage_title }}</div>
-              {% if stage.stage_subtext and stage.stage_subtext|lower != stage.stage_title|lower %}
-                <div style="font-size:27px;color:#CBD5E1;line-height:1.35;">{{ stage.stage_subtext }}</div>
-              {% endif %}
-            </div>
-          </div>
-          {% if stage.pills %}
-            <div class="bar-race">
-              <div class="cue-item" data-cue="1">
-                <div style="display:flex;justify-content:space-between;font-size:25px;color:#F8FAFC;font-weight:700;margin-bottom:8px;">
-                  <span>{{ stage.pills[0] }}</span><span style="color:var(--accent);">{{ stage.metric_value }}</span>
-                </div>
-                <div class="bar-track"><div class="bar-fill fast"></div></div>
-              </div>
-              {% if stage.pills|length > 1 and stage.pills[1] != stage.pills[0] %}
-                <div class="cue-item" data-cue="2">
-                  <div style="display:flex;justify-content:space-between;font-size:24px;color:#94A3B8;font-weight:600;margin-bottom:8px;">
-                    <span>{{ stage.pills[1] }}</span><span>{{ stage.compare_left_label }}</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill slow"></div></div>
-                </div>
-              {% endif %}
-            </div>
-          {% endif %}
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'character_compare' %}
-      <div class="compare-wrap">
-        <div class="cue-item" data-cue="0" style="display:flex;align-items:center;gap:14px;">
-          <span class="kicker-pill"><span class="emoji-inline">{{ stage.hero_emoji or '⚖️' }}</span>{{ stage.kicker_label }}</span>
-        </div>
-        <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
-
-        {% if stage.compare_variant == 'side_by_side' %}
-          <div class="compare-side-grid">
-            <div class="compare-side-card left cue-item" data-cue="0">
-              <div style="font-size:48px;">⚠️</div>
-              <div style="font-size:21px;font-weight:800;color:#FDA4AF;letter-spacing:0.04em;">{{ stage.compare_left_label }}</div>
-              <div style="font-size:31px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
-            </div>
-            <div id="primary-right-layer" class="compare-side-card right primary-right-layer cue-item" data-cue="1">
-              <div style="font-size:48px;">{{ stage.hero_emoji or '🚀' }}</div>
-              <div style="font-size:21px;font-weight:800;color:#4ADE80;letter-spacing:0.04em;">{{ stage.compare_right_label }}</div>
-              <div style="font-size:32px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
-            </div>
-          </div>
-
-        {% elif stage.compare_variant == 'verdict_bar' %}
-          <div class="compare-meter-wrap">
-            <div class="compare-meter-card cue-item" data-cue="0">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:22px;font-weight:800;color:#FDA4AF;">⚠️ {{ stage.compare_left_label }}</span>
-                <span style="font-size:22px;font-weight:800;color:#FDA4AF;">42%</span>
-              </div>
-              <div style="font-size:32px;font-weight:700;color:#F1F5F9;line-height:1.3;">{{ stage.compare_left }}</div>
-              <div class="compare-meter-track"><div class="compare-meter-fill-old"></div></div>
-            </div>
-            <div id="primary-right-layer" class="compare-meter-card primary-right-layer cue-item" data-cue="1" style="border-color:rgba(52,211,153,0.62);">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:22px;font-weight:800;color:#4ADE80;">{{ stage.hero_emoji or '🔥' }} {{ stage.compare_right_label }}</span>
-                <span style="font-size:22px;font-weight:800;color:#4ADE80;">88%</span>
-              </div>
-              <div style="font-size:34px;font-weight:800;color:#FFFFFF;line-height:1.3;">{{ stage.compare_right }}</div>
-              <div class="compare-meter-track"><div class="compare-meter-fill-new"></div></div>
-            </div>
-          </div>
-
-        {% elif stage.compare_variant == 'diagonal_duel' %}
-          <div class="compare-diag-old cue-item" data-cue="0">
-            <div style="font-size:22px;font-weight:800;color:#FDA4AF;margin-bottom:8px;">⚠️ {{ stage.compare_left_label }}</div>
-            <div style="font-size:34px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
-          </div>
-          <div id="primary-right-layer" class="compare-diag-new primary-right-layer cue-item" data-cue="1">
-            <div style="font-size:22px;font-weight:800;color:#4ADE80;margin-bottom:8px;">{{ stage.hero_emoji or '✨' }} {{ stage.compare_right_label }}</div>
-            <div style="font-size:36px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
-          </div>
-
-        {% else %}
-          <div class="compare-panel is-old cue-item" data-cue="0" style="padding:26px 32px;">
-            <div style="font-size:22px;font-weight:800;color:#FDA4AF;letter-spacing:0.04em;">{{ stage.compare_left_label }}</div>
-            <div style="font-size:32px;font-weight:700;color:#F1F5F9;line-height:1.35;">{{ stage.compare_left }}</div>
-          </div>
-          <div class="compare-shift-arrow">{{ stage.alt_emoji or '⚡' }} ⬇️</div>
-          <div id="primary-right-layer" class="compare-panel is-new primary-right-layer cue-item" data-cue="1">
-            <div style="font-size:22px;font-weight:800;color:#4ADE80;letter-spacing:0.04em;">{{ stage.hero_emoji or '🚀' }} {{ stage.compare_right_label }}</div>
-            <div style="font-size:36px;font-weight:800;color:#FFFFFF;line-height:1.35;">{{ stage.compare_right }}</div>
-          </div>
-        {% endif %}
-
-        <div id="holo-morph-panel" class="holo-morph-panel">
-          <div class="emoji-hero-badge">{{ stage.hero_emoji or '⚡' }}</div>
-          <div style="font-size:24px;font-weight:800;color:var(--accent);">{{ stage.stage_title }}</div>
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'step_checklist' %}
-      <div class="checklist-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
-        <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
-        {% for p in stage.pills[:4] %}
-          <div class="check-row cue-item" data-cue="{{ loop.index0 }}" data-check-idx="{{ loop.index }}">
-            <div class="check-dot">✓</div>
-            <span>{{ p }}</span>
-          </div>
-        {% endfor %}
-      </div>
-
-    {% elif stage.stage_mode == 'numbered_circles' %}
-      <div class="circles-wrap">
-        <div class="cue-item" data-cue="0"><span class="kicker-pill">{{ stage.kicker_label }}</span></div>
-        <div class="stage-heading cue-item" data-cue="0">{{ stage.stage_title }}</div>
-        <div class="circles-bar-stage">
-          <div id="circles-beam" class="circles-beam"></div>
-          {% for p in stage.pills[:3] %}
-            <div class="c-node cue-item" data-cue="{{ loop.index0 }}" data-node="{{ loop.index }}">
-              <div class="c-num">{{ stage.circle_labels[loop.index0] if loop.index0 < (stage.circle_labels|length) else loop.index }}</div>
-              <div class="glass-panel c-pill">{{ p }}</div>
-            </div>
-          {% endfor %}
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'shield_summary' %}
-      <div class="spotlight-actor-wrap">
-        <div style="width:280px;display:flex;flex-direction:column;align-items:center;">
-          {{ character_svg('gold', stage.character_style, 'hero-actor') }}
-        </div>
-        <div class="holo-right-col">
-          <div class="emblem-halo cue-item" data-cue="0">
-            <div class="emblem-ring"></div>
-            {{ stage.emblem_svg | safe }}
-          </div>
-          <div class="stage-heading cue-item" data-cue="1" style="font-size:44px;">{{ stage.stage_title }}</div>
-          {% for p in stage.pills[:2] %}
-            <div class="gold-pill cue-item" data-cue="{{ loop.index + 1 }}" style="font-size:26px;">{{ p }}</div>
-          {% endfor %}
-        </div>
-      </div>
-
-    {% else %}
-      <div class="cta-wrap">
-        <div class="glass-panel cta-panel cue-item" data-cue="0" style="align-items:center;text-align:center;padding:46px 40px;gap:28px;">
-          <div class="hero-3d-stage cue-item" data-cue="0" style="min-height:220px;margin-bottom:0;">
-            {% if stage.brand_icons and stage.brand_icons|length >= 2 %}
-              <div class="hero-3d-orb is-pair" style="--i3d-border: {{ stage.brand_icons[0].color }}AA; --i3d-glow: {{ stage.brand_icons[0].color }}66;">
-                {% if stage.brand_icons[0].data_uri %}<img src="{{ stage.brand_icons[0].data_uri }}" alt="{{ stage.brand_icons[0].label }}" style="max-width:104px;max-height:104px;" />{% endif %}
-                <span class="hero-3d-brand-lbl">{{ stage.brand_icons[0].label }}</span>
-              </div>
-              <div class="hero-3d-connector">VS</div>
-              <div class="hero-3d-orb is-pair is-second" style="--i3d-border: {{ stage.brand_icons[1].color }}AA; --i3d-glow: {{ stage.brand_icons[1].color }}66;">
-                {% if stage.brand_icons[1].data_uri %}<img src="{{ stage.brand_icons[1].data_uri }}" alt="{{ stage.brand_icons[1].label }}" style="max-width:104px;max-height:104px;" />{% endif %}
-                <span class="hero-3d-brand-lbl">{{ stage.brand_icons[1].label }}</span>
-              </div>
-            {% elif stage.icons_3d and stage.icons_3d|length >= 2 %}
-              <div class="hero-3d-orb is-pair" style="--i3d-border: {{ stage.icons_3d[0].color }}AA; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
-                <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
-              </div>
-              <div class="hero-3d-connector">VS</div>
-              <div class="hero-3d-orb is-pair is-second" style="--i3d-border: {{ stage.icons_3d[1].color }}AA; --i3d-glow: {{ stage.icons_3d[1].color }}66;">
-                <img src="file://{{ stage.icons_3d[1].path }}" alt="" />
-              </div>
-            {% elif stage.icons_3d and stage.icons_3d|length == 1 %}
-              <div class="hero-3d-orb" style="--i3d-border: {{ stage.icons_3d[0].color }}AA; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
-                <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
-              </div>
-            {% elif stage.hero_emoji_gif %}
-              <div class="hero-3d-orb">
-                <img src="file://{{ stage.hero_emoji_gif }}" alt="" />
-              </div>
-            {% endif %}
-          </div>
-          <div class="stage-heading" style="font-size:58px;">{{ stage.stage_title }}</div>
-          <div class="cta-btn-row cue-item" data-cue="1" style="width:100%;">
+        {% if stage.stage_mode == "follow_cta" %}
+          <div class="pure-90-cta-row cue-item" data-cue="1">
             <div class="cta-share-btn">{{ stage.cta_share }}</div>
             <div class="cta-follow-btn">{{ stage.cta_follow }}</div>
           </div>
-        </div>
+        {% endif %}
       </div>
-    {% endif %}
     </div>
   </main>
 </div>
@@ -1409,6 +1180,7 @@
 <script>
 (function() {
   const CUES = {{ (stage.sub_cues or []) | tojson }};
+  const ICON_TIMELINE = {{ (stage.icon_timeline or []) | tojson }};
   const MOUTH_FRAMES = {{ (stage.mouth_frames or []) | tojson }};
   const FINAL_PCT = {{ stage.progress_pct }};
   const ACTOR = document.getElementById("hero-actor");
@@ -1424,8 +1196,37 @@
   const VS_EL = document.getElementById("compare-vs");
   const BEAM = document.getElementById("circles-beam");
 
+  let lastIconKey = "";
+  function syncIconTimeline(tSec) {
+    if (!ICON_TIMELINE || ICON_TIMELINE.length < 3) return;
+    const primaryImg = document.querySelector(".pure-90-orb img");
+    const primaryOrb = document.querySelector(".pure-90-orb");
+    if (!primaryImg || !primaryOrb) return;
+    let chosen = ICON_TIMELINE[0];
+    for (let i = 0; i < ICON_TIMELINE.length; i++) {
+      if (tSec >= (ICON_TIMELINE[i].at_sec || 0)) chosen = ICON_TIMELINE[i];
+    }
+    if (chosen && chosen.key && chosen.key !== lastIconKey && chosen.path) {
+      lastIconKey = chosen.key;
+      primaryImg.src = "file://" + chosen.path;
+      if (chosen.color) {
+        primaryOrb.style.setProperty("--i3d-border", chosen.color + "CC");
+        primaryOrb.style.setProperty("--i3d-glow", chosen.color + "66");
+      }
+      primaryOrb.animate(
+        [
+          { transform: "scale(0.84) rotateY(-18deg)", opacity: 0.55 },
+          { transform: "scale(1.08) rotateY(6deg)", opacity: 1 },
+          { transform: "scale(1) rotateY(0deg)", opacity: 1 }
+        ],
+        { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+    }
+  }
+
   let lastShockCue = -1;
   function applyStageAtTime(tSec) {
+    syncIconTimeline(tSec);
     if (MOUTH && MOUTH_FRAMES.length) {
       const mIdx = Math.min(MOUTH_FRAMES.length - 1, Math.max(0, Math.floor(tSec * 12)));
       const amp = MOUTH_FRAMES[mIdx] || 0;

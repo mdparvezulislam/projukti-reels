@@ -502,6 +502,15 @@ class PipelineWorker:
                         job_id,
                         f"Resource Bank updated (+{h_res['added']} ideas -> docs/DAILY_RESOURCE_BANK.md)",
                     )
+                from engine.vfx_assets import cleanup_stale_media_cache
+
+                c_res = cleanup_stale_media_cache()
+                if c_res.get("dirs_removed") or c_res.get("files_removed"):
+                    mb = round(c_res["bytes_freed"] / (1024 * 1024), 1)
+                    sqlite_store.append_job_log(
+                        job_id,
+                        f"Auto cache cleanup: removed {c_res['dirs_removed']} old stock dir(s), {c_res['files_removed']} temp icon(s) ({mb} MB freed)",
+                    )
             except Exception:
                 pass
         sqlite_store.set_job_progress(

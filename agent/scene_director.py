@@ -1371,14 +1371,22 @@ def direct_explainer_clone_scenes(
             transition_fx = "fadewhite"
 
         from engine.brand_icons import detect_scene_brands
-        from engine.fluent_3d_icons import ensure_scene_3d_icons
+        from engine.fluent_3d_icons import build_icon_timeline, ensure_scene_3d_icons
         from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
 
         brand_icons = detect_scene_brands(
             f"{sc.get('on_screen_headline') or ''} {sc.get('on_screen_subtext') or ''} {sc.get('narration_text') or ''}",
             max_icons=3,
         )
-        icons_3d = ensure_scene_3d_icons(
+        sc_dur_f = float(sc.get("duration_sec") or 6.0)
+        icon_timeline = build_icon_timeline(
+            f"{sc.get('narration_text') or ''} {sc.get('on_screen_headline') or ''}",
+            duration_sec=sc_dur_f,
+            stage_mode=resolved_mode,
+            scene_index=order_no,
+            max_icons=4,
+        )
+        icons_3d = icon_timeline[:2] if icon_timeline else ensure_scene_3d_icons(
             f"{sc.get('on_screen_headline') or ''} {sc.get('narration_text') or ''}",
             stage_mode=resolved_mode,
             scene_index=order_no,
@@ -1427,6 +1435,7 @@ def direct_explainer_clone_scenes(
             "alt_emoji_gif": alt_emoji_gif,
             "brand_icons": brand_icons,
             "icons_3d": icons_3d,
+            "icon_timeline": icon_timeline,
             "content_sfx": content_sfx,
             "vfx_preset": vfx_preset,
             "host_mood": host_mood,
@@ -1435,7 +1444,7 @@ def direct_explainer_clone_scenes(
             "transition_fx": transition_fx,
             "punch_zoom": punch_zoom,
             "hide_header_pill": idx == 0,
-            "topic_badge": clean_badge,
+            "topic_badge": clean_badge.rstrip(":-–—।").strip(),
             "character_style": resolved_char,
             "terminal_title": str(persisted.get("terminal_title") or terminal_title),
             "milestones": milestones_out,
@@ -1450,6 +1459,7 @@ def direct_explainer_clone_scenes(
             "completed_steps": int(persisted.get("completed_steps", completed)),
             "active_step": int(persisted.get("active_step", active_step)),
             "stage_title": str(persisted.get("stage_title") or stage_title),
+            "short_label": " ".join(str(persisted.get("stage_title") or stage_title).rstrip(":-–—।").split()[:4]),
             "stage_subtext": _clean_stage_text(subtext, 44, language),
             "pills": [
                 p for p in (persisted.get("pills") or pills)
@@ -2134,13 +2144,21 @@ def direct_deep_dive_long_scenes(
         progress_pct = 0 if idx == 0 else (100 if idx == n - 1 else int(round((idx / max(1, n - 1)) * 100)))
         prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
 
-        from engine.fluent_3d_icons import ensure_scene_3d_icons
+        from engine.fluent_3d_icons import build_icon_timeline, ensure_scene_3d_icons
 
         brand_icons_dd = detect_scene_brands(
             f"{headline} {subtext} {narr}",
             max_icons=3,
         )
-        icons_3d_dd = ensure_scene_3d_icons(
+        dd_dur = float(sc.get("duration_sec") or 6.0)
+        icon_timeline_dd = build_icon_timeline(
+            f"{narr} {headline}",
+            duration_sec=dd_dur,
+            stage_mode=mode,
+            scene_index=order_no,
+            max_icons=4,
+        )
+        icons_3d_dd = icon_timeline_dd[:2] if icon_timeline_dd else ensure_scene_3d_icons(
             f"{headline} {narr}",
             stage_mode=mode,
             scene_index=order_no,
@@ -2153,6 +2171,7 @@ def direct_deep_dive_long_scenes(
             "chapter_num": chapter_num,
             "secret_chip": secret_chip,
             "stage_title": headline or _clean_stage_text(narr, 44, language),
+            "short_label": " ".join((headline or _clean_stage_text(narr, 36, language)).rstrip(":-–—।").split()[:4]),
             "stage_subtext": subtext,
             "window_title": ("AI চ্যাট" if (idx == 0 and language == "bn") else ("প্রো রেজাল্ট" if (mode == "prompt_input_demo" and language == "bn") else ("AI উত্তর" if language == "bn" else "AI Output"))),
             "prompt_example": prompt_example,
@@ -2170,6 +2189,7 @@ def direct_deep_dive_long_scenes(
             "hero_emoji_gif": hero_emoji_gif,
             "brand_icons": brand_icons_dd,
             "icons_3d": icons_3d_dd,
+            "icon_timeline": icon_timeline_dd,
             "accent_key": accent_key,
             "accent_hex": accent_hex,
             "accent_bright": accent_bright,

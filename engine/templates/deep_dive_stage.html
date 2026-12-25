@@ -165,19 +165,32 @@
   .icon-3d-tile:nth-child(2) { width: 88px; height: 88px; animation-delay: 0.7s; }
   .icon-3d-tile img { width: 100%; height: 100%; object-fit: contain; }
   .dd-3d-hero-stage {
-    display: flex; align-items: center; justify-content: center; gap: 28px;
-    margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: center; gap: 36px;
+    margin: 10px 0 26px;
   }
   .dd-3d-hero-orb {
-    width: 186px; height: 186px; border-radius: 44px; padding: 22px;
-    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.16) 0%, rgba(10,16,28,0.74) 70%);
-    border: 2px solid var(--i3d-border, rgba(255,255,255,0.34));
-    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.64), 0 0 54px var(--i3d-glow, rgba(56,189,248,0.42));
+    position: relative;
+    width: 390px; height: 390px; border-radius: 999px; padding: 34px;
+    background: radial-gradient(circle at 38% 30%, var(--i3d-glow, var(--accent-soft)) 0%, rgba(10, 16, 28, 0.22) 62%, transparent 74%);
     display: flex; align-items: center; justify-content: center;
-    animation: float3dIconDD 3.3s ease-in-out infinite;
+    animation: float3dIconDD 3.6s ease-in-out infinite;
   }
-  .dd-3d-hero-orb:nth-child(2) { width: 146px; height: 146px; border-radius: 36px; animation-delay: 0.75s; }
-  .dd-3d-hero-orb img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 14px 20px rgba(0,0,0,0.55)); }
+  .dd-3d-hero-orb::before {
+    content: ""; position: absolute; inset: -12px; border-radius: 999px;
+    border: 2.5px dashed var(--i3d-border, var(--accent-border));
+    opacity: 0.48;
+  }
+  .dd-3d-hero-orb.is-pair { width: 300px; height: 300px; padding: 26px; }
+  .dd-3d-hero-orb:nth-child(2) { animation-delay: 0.8s; }
+  .dd-3d-hero-orb img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 26px 40px rgba(0,0,0,0.68)); }
+  .dd-90-label {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 14px 36px; border-radius: 999px;
+    background: rgba(6, 10, 18, 0.72); border: 2px solid var(--accent-border);
+    font-size: 52px; font-weight: 800; color: #FFFFFF; text-align: center;
+    box-shadow: 0 16px 38px rgba(0,0,0,0.62);
+    max-width: 900px;
+  }
   .hero-stage {
     position: absolute;
     left: 68px; right: 68px; top: 150px; height: 960px;
@@ -422,7 +435,7 @@
 
   <header class="brand-row">
     <span class="brand-tag">{{ studio_name }}</span>
-    <span class="step-counter">{{ stage.scene_index }} / {{ stage.total_scenes }}</span>
+    <span class="step-counter">{{ stage.top_pill }} · {{ stage.scene_index }} / {{ stage.total_scenes }}</span>
   </header>
   {% if stage.brand_icons %}
     <div class="brand-sync-dock">
@@ -439,100 +452,33 @@
   {% endif %}
 
   <main id="hero-stage" class="hero-stage">
-    {% if stage.icons_3d %}
-      <div class="dd-3d-hero-stage cue" data-step="1" aria-hidden="true">
-        {% for ic in stage.icons_3d[:2] %}
-          <div class="dd-3d-hero-orb" style="--i3d-border: {{ ic.color }}AA; --i3d-glow: {{ ic.color }}66;">
-            <img src="file://{{ ic.path }}" alt="" />
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" class="cue" data-step="1">
-      <div class="top-pill">{{ stage.top_pill }}</div>
-      <svg class="svg-accent-rule" viewBox="0 0 220 10" aria-hidden="true">
-        <path class="svg-accent-path" d="M 10,5 L 210,5" />
-      </svg>
-    </div>
-
-    {% if stage.stage_mode == 'hook_chat_intro' %}
-      <div class="ui-window red-glow cue" data-step="1">
-        <div class="win-bar"><span class="dot r"></span><span class="dot"></span><span class="dot"></span><span class="win-title">{{ stage.window_title }}</span></div>
-        <div class="win-body">{{ stage.stage_title | highlight_keywords }}</div>
-        {% if stage.stage_subtext %}<div class="win-sub">{{ stage.stage_subtext | highlight_keywords }}</div>{% endif %}
-      </div>
-
-    {% elif stage.stage_mode == 'prompt_input_demo' %}
-      <div class="prompt-bar cue" data-step="1">
-        <div class="prompt-left">
-          <span class="secret-pill">{{ stage.secret_chip }}</span>
-          <span class="prompt-cursor"></span>
-          <span class="prompt-typed">{{ stage.prompt_example | highlight_keywords }}</span>
+    <div class="dd-3d-hero-stage cue" data-step="1" aria-hidden="true">
+      {% if stage.icons_3d and stage.icons_3d|length >= 2 %}
+        <div class="dd-3d-hero-orb is-pair" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
+          <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
         </div>
-        <div class="send-btn">↑</div>
-      </div>
-      <div class="ui-window cue" data-step="2">
-        <div class="win-bar"><span class="dot r"></span><span class="dot"></span><span class="dot"></span><span class="win-title">{{ stage.window_title }}</span></div>
-        <div class="win-sub" style="margin-top:0;font-size:36px;color:#F8FAFC;">{{ stage.reply_preview | highlight_keywords }}</div>
-      </div>
-
-    {% elif stage.stage_mode == 'flow_transform' %}
-      <div class="flow-from-pill cue" data-step="1">{{ stage.flow_from | highlight_keywords }}</div>
-      <div class="flow-arrow cue" data-step="2">↓</div>
-      <div class="flow-to-pill cue" data-step="2">{{ stage.flow_to | highlight_keywords }}</div>
-
-    {% elif stage.stage_mode == 'question_stack' %}
-      {% for q in stage.questions[:3] %}
-        <div class="q-card cue" data-step="{{ loop.index }}">
-          <span class="q-mark">?</span>
-          <span class="q-text">{{ q | highlight_keywords }}</span>
+        <div class="dd-3d-hero-orb is-pair" style="--i3d-border: {{ stage.icons_3d[1].color }}CC; --i3d-glow: {{ stage.icons_3d[1].color }}66;">
+          <img src="file://{{ stage.icons_3d[1].path }}" alt="" />
         </div>
-      {% endfor %}
-
-    {% elif stage.stage_mode == 'dual_meter_bars' %}
-      <div class="meter-wrap">
-        <div class="cue" data-step="1">
-          <div class="meter-label">{{ stage.meter_top_label | highlight_keywords }}</div>
-          <div class="meter-track"><div class="meter-fill-white" style="--mw: {{ stage.meter_top_pct }}%;"></div></div>
+      {% elif stage.icons_3d and stage.icons_3d|length == 1 %}
+        <div class="dd-3d-hero-orb" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
+          <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
         </div>
-        <div class="cue" data-step="2">
-          <div class="meter-label">{{ stage.meter_bot_label | highlight_keywords }}</div>
-          <div class="meter-track"><div class="meter-fill-red" style="--mw: {{ stage.meter_bot_pct }}%;"></div></div>
-        </div>
-      </div>
-
-    {% elif stage.stage_mode == 'chapter_title' %}
-      <div class="chapter-num-big cue" data-step="1">{{ stage.chapter_num }}</div>
-      <div class="chapter-title-big cue" data-step="2">{{ stage.stage_title | highlight_keywords }}</div>
-      {% if stage.stage_subtext %}
-        <div class="ui-window cue" data-step="3" style="text-align:center;">
-          <div class="win-sub" style="margin-top:0;font-size:34px;color:#E2E8F0;">{{ stage.stage_subtext | highlight_keywords }}</div>
+      {% elif stage.hero_emoji_gif %}
+        <div class="dd-3d-hero-orb">
+          <img src="file://{{ stage.hero_emoji_gif }}" alt="" />
         </div>
       {% endif %}
-
-    {% elif stage.stage_mode == 'save_follow_cta' %}
-      <div class="spotlight-hero cue" data-step="1" style="width:220px;height:220px;border-radius:56px;">
-        {% if stage.hero_emoji_gif %}
-          <img class="spotlight-emoji" style="width:144px;height:144px;" src="file://{{ stage.hero_emoji_gif }}" alt="" />
-        {% else %}
-          <span style="font-size:120px;">{{ stage.hero_emoji }}</span>
-        {% endif %}
-      </div>
-      <div class="chapter-title-big cue" data-step="1" style="font-size:58px;">{{ stage.stage_title | highlight_keywords }}</div>
-      <div class="cta-row cue" data-step="1">
+    </div>
+    <div class="dd-90-label cue" data-step="1">{{ (stage.short_label or stage.stage_title) | highlight_keywords }}</div>
+    {% if stage.secret_chip and stage.secret_chip.startswith("/") %}
+      <div class="secret-pill cue" data-step="2" style="font-size:38px;padding:12px 28px;">{{ stage.secret_chip }}</div>
+    {% endif %}
+    {% if stage.stage_mode == "save_follow_cta" %}
+      <div class="cta-row cue" data-step="2">
         <div class="cta-save">{{ stage.cta_save }}</div>
         <div class="cta-follow">{{ stage.cta_follow }}</div>
       </div>
-
-    {% else %}
-      <div class="spotlight-hero cue" data-step="1">
-        {% if stage.hero_emoji_gif %}
-          <img class="spotlight-emoji" src="file://{{ stage.hero_emoji_gif }}" alt="" />
-        {% else %}
-          <span style="font-size:150px;">{{ stage.hero_emoji }}</span>
-        {% endif %}
-      </div>
-      <div class="chapter-title-big cue" data-step="2" style="font-size:54px;">{{ stage.stage_title | highlight_keywords }}</div>
     {% endif %}
   </main>
 </div>
@@ -540,11 +486,33 @@
 <script>
 (function() {
   const CUES = {{ (stage.sub_cues or []) | tojson }};
+  const ICON_TIMELINE = {{ (stage.icon_timeline or []) | tojson }};
   const FINAL_PCT = {{ stage.progress_pct }};
   const FILL_EL = document.getElementById("progress-fill");
   const STAGE = document.getElementById("hero-stage");
+  let _lastDdIconKey = "";
+
+  function syncDdIconTimeline(tSec) {
+    if (!ICON_TIMELINE || ICON_TIMELINE.length < 3) return;
+    let active = ICON_TIMELINE[0];
+    for (let i = 0; i < ICON_TIMELINE.length; i++) {
+      if (tSec >= (ICON_TIMELINE[i].at_sec || 0)) active = ICON_TIMELINE[i];
+    }
+    if (!active || active.key === _lastDdIconKey) return;
+    const primaryImg = document.querySelector(".dd-3d-hero-orb img");
+    const primaryOrb = document.querySelector(".dd-3d-hero-orb");
+    if (primaryImg && active.path) {
+      _lastDdIconKey = active.key;
+      primaryImg.src = "file://" + active.path;
+      if (primaryOrb && active.color) {
+        primaryOrb.style.setProperty("--i3d-border", active.color + "CC");
+        primaryOrb.style.setProperty("--i3d-glow", active.color + "66");
+      }
+    }
+  }
 
   function applyAt(tSec) {
+    syncDdIconTimeline(tSec);
     if (!CUES.length) {
       document.querySelectorAll(".cue").forEach(el => el.classList.add("is-shown"));
       if (FILL_EL) FILL_EL.style.width = FINAL_PCT + "%";

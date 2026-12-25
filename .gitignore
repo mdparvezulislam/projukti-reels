@@ -71,6 +71,12 @@ assets/sfx/*.wav
 assets/vfx/emoji/*.gif
 assets/vfx/emoji/*.webp
 assets/vfx/emoji/_missing.json
+assets/vfx/3d_icons/*.png
+assets/vfx/3d_icons/*.svg
+assets/vfx/brands/*.svg
+assets/vfx/brands/*.png
+assets/vfx/maps/*.png
+assets/vfx/maps/*.svg
 *.mp4
 *.webm
 *.mov

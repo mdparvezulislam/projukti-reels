@@ -1095,7 +1095,7 @@ def test_explainer_clone_director_captions_and_template(
     stage_tpl = (Path(__file__).resolve().parent.parent / "engine" / "templates" / "explainer_stage.html").read_text(encoding="utf-8")
     assert "tracker-card" not in stage_tpl
     assert "milestone-grid" not in stage_tpl
-    assert "code_terminal" in stage_tpl and "metric_surge" in stage_tpl
+    assert "pure-90-stage" in stage_tpl and "pure-90-micro-label" in stage_tpl
 
     themes_seq = [plan[int(s["order_no"])]["theme_key"] for s in scenes]
     modes_seq = [plan[int(s["order_no"])]["stage_mode"] for s in scenes]

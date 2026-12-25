@@ -320,3 +320,57 @@ def cleanup_script_temp_assets(script_id: int, *, remove_html: bool = True, remo
                 except OSError:
                     pass
     return {"script_id": int(script_id), "files_removed": removed, "freed_bytes": freed_bytes}
+
+
+def cleanup_stale_media_cache(
+    *,
+    stock_max_days: int = 7,
+    proc_svg_max_days: int = 14,
+) -> dict[str, int]:
+    """Automatically prune expired stock clip caches and stale procedural SVGs.
+
+    Keeps reusable Fluent 3D PNG library icons intact so rendering stays instant,
+    while deleting old per-script stock directories (> stock_max_days) and
+    temporary procedural `proc_*.svg` icons (> proc_svg_max_days).
+    """
+    import shutil
+    import time
+
+    now = time.time()
+    stock_cutoff = now - max(1, int(stock_max_days)) * 86400
+    svg_cutoff = now - max(1, int(proc_svg_max_days)) * 86400
+    dirs_removed = 0
+    files_removed = 0
+    freed_bytes = 0
+
+    stock_root = settings.assets_dir / "stock"
+    if stock_root.exists():
+        for d in stock_root.glob("script_*"):
+            if not d.is_dir():
+                continue
+            try:
+                if d.stat().st_mtime < stock_cutoff:
+                    sz = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+                    shutil.rmtree(d, ignore_errors=True)
+                    dirs_removed += 1
+                    freed_bytes += sz
+            except OSError:
+                pass
+
+    icons_dir = settings.assets_dir / "vfx" / "3d_icons"
+    if icons_dir.exists():
+        for p in icons_dir.glob("proc_*.svg"):
+            try:
+                if p.stat().st_mtime < svg_cutoff:
+                    sz = p.stat().st_size
+                    p.unlink(missing_ok=True)
+                    files_removed += 1
+                    freed_bytes += sz
+            except OSError:
+                pass
+
+    return {
+        "dirs_removed": dirs_removed,
+        "files_removed": files_removed,
+        "freed_bytes": freed_bytes,
+    }

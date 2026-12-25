@@ -57,6 +57,22 @@ _CONCEPT_3D_MAP: dict[str, tuple[str, str, tuple[str, ...], str]] = {
     "bookmark": ("Bookmark", "bookmark_3d", ("save", "সেভ", "bookmark", "রাখুন", "মনে রাখুন", "follow", "ফলো", "comment", "কমেন্ট", "share", "শেয়ার"), "#10B981"),
     "bank": ("Bank", "bank_3d", ("bank", "ব্যাংক", "পেমেন্ট", "payment", "ফিন্যান্স", "finance", "বিকাশ", "নগদ", "ক্রেডিট", "ক্রিপ্টো", "crypto"), "#22C55E"),
     "megaphone": ("Megaphone", "megaphone_3d", ("news", "নিউজ", "আপডেট", "update", "ঘোষণা", "announcement", "নোটিফিকেশন", "notification", "সাবস্ক্রাইব"), "#F59E0B"),
+    "satellite": ("Satellite", "satellite_3d", ("satellite", "স্যাটেলাইট", "অরবিট", "orbit", "অরবিটাল", "orbital", "স্টারলিংক", "starlink", "starship", "স্টারশিপ", "fcc"), "#38BDF8"),
+    "pollution": ("Cloud with lightning and rain", "cloud_with_lightning_and_rain_3d", ("pollution", "দূষণ", "আবর্জনা", "debris", "ধোঁয়া", "পরিবেশ", "climate", "জলবায়ু"), "#94A3B8"),
+    "camera": ("Camera", "camera_3d", ("camera", "ক্যামেরা", "ফটো", "photo", "ছবি", "ইমেজ", "image", "টেলিস্কোপ", "telescope", "james webb", "দর্শন"), "#A855F7"),
+    "car": ("Automobile", "automobile_3d", ("car", "গাড়ি", "গাড়ি", "ev", "tesla", "টেসলা", "ড্রাইভ", "অটো", "ট্রাফিক", "যানবাহন"), "#3B82F6"),
+    "court": ("Balance scale", "balance_scale_3d", ("court", "আদালত", "আইন", "law", "lawsuit", "মামলা", "ftc", "সুপ্রিম", "জরিমানা", "fine", "coppa", "নিষেধাজ্ঞা", "ban"), "#F59E0B"),
+    "game": ("Video game", "video_game_3d", ("game", "গেম", "গেমিং", "gaming", "roblox", "রোবলক্স", "শিশু", "child", "বাচ্চা", "play", "প্লেয়ার"), "#EC4899"),
+    "water": ("Droplet", "droplet_3d", ("water", "পানি", "জল", "সমুদ্র", "ocean", "বৃষ্টি", "rain", "বন্যা", "flood"), "#0EA5E9"),
+    "energy": ("Battery", "battery_3d", ("solar", "সোলার", "সৌর", "চুল্লি", "fusion", "nuclear", "নিউক্লিয়ার", "ফিউশন", "পাওয়ার", "জ্বালানি"), "#22C55E"),
+    "medicine": ("Microbe", "microbe_3d", ("medicine", "চিকিৎসা", "ওষুধ", "রোগ", "ক্যান্সার", "cancer", "ভ্যাকসিন", "dna", "ডিএনএ", "বায়োটেক", "biotech", "ভাইরাস", "virus"), "#14B8A6"),
+    "weather": ("Volcano", "volcano_3d", ("earthquake", "ভূমিকম্প", "ঝড়", "storm", "সাইক্লোন", "আবহাওয়া", "weather", "ঘূর্ণিঝড়", "বিপর্যয়"), "#F97316"),
+    "star": ("Milky way", "milky_way_3d", ("star", "তারা", "রাতের আকাশ", "নক্ষত্র", "গ্যালাক্সি", "galaxy", "universe", "মহাবিশ্ব", "চাঁদ", "moon", "মঙ্গল", "mars"), "#818CF8"),
+    "music": ("Musical notes", "musical_notes_3d", ("music", "মিউজিক", "গান", "song", "বিট", "melody", "স্পটিফাই", "spotify"), "#EC4899"),
+    "message": ("Speech balloon", "speech_balloon_3d", ("chat", "চ্যাট", "মেসেজ", "message", "whatsapp", "হোয়াটসঅ্যাপ", "সোশ্যাল", "social media", "প্রশ্ন", "মতামত"), "#38BDF8"),
+    "stop": ("No entry", "no_entry_3d", ("stop", "বন্ধ", "নিষিদ্ধ", "ব্যান", "বয়স", "১৮ বছর", "সতর্কবার্তা", "বর্জন", "বাদ"), "#EF4444"),
+    "key": ("Key", "key_3d", ("key", "চাবি", "অ্যাক্সেস", "access", "লগইন", "login", "টোকেন", "token", "অনুমতি", "ওপেন সোর্স", "open-source", "open source"), "#FACC15"),
+    "gift": ("Wrapped gift", "wrapped_gift_3d", ("gift", "উপহার", "অফার", "offer", "বোনাস", "bonus", "ডিসকাউন্ট", "ছাড়", "সাশ্রয়"), "#F43F5E"),
 }
 
 
@@ -65,31 +81,64 @@ def _safe_ascii_word(word: str) -> bool:
 
 
 def detect_3d_concepts(text: str, max_icons: int = 2) -> list[dict[str, Any]]:
-    """Detect spoken concept keywords from narration/headline for dynamic 3D animated icons."""
+    """Detect spoken concept keywords in chronological order with Bangla/English boundary guards."""
+    return [
+        {k: v for k, v in item.items() if k not in {"pos_ratio", "at_sec"}}
+        for item in build_icon_timeline(text, duration_sec=6.0, max_icons=max_icons)
+    ]
+
+
+def build_icon_timeline(
+    text: str,
+    *,
+    duration_sec: float = 6.0,
+    stage_mode: str = "",
+    scene_index: int = 1,
+    max_icons: int = 4,
+) -> list[dict[str, Any]]:
+    """Return chronologically synced 3D icons timed to exact spoken concept positions."""
     raw = str(text or "").strip()
     if not raw:
         return []
     low = raw.lower()
-    hits: list[tuple[int, str]] = []
+    total_len = max(1, len(low))
+    dur = max(1.8, float(duration_sec))
+    hits: list[tuple[int, str, str]] = []
     for key, (_folder, _fname, triggers, _color) in _CONCEPT_3D_MAP.items():
-        first_pos: int | None = None
+        best_pos: int | None = None
+        best_trig = ""
         for trig in triggers:
             tl = trig.lower()
-            if _safe_ascii_word(tl) and len(tl) <= 4:
-                m = re.search(rf"(?<![a-z0-9]){re.escape(tl)}(?![a-z0-9])", low)
+            # Strict word-boundary guard for short English OR short Bangla triggers (prevents 'অরবিট' -> 'বিট')
+            needs_boundary = len(tl) <= 4 or (_safe_ascii_word(tl) and len(tl) <= 5)
+            if needs_boundary:
+                m = re.search(rf"(?<![\u0980-\u09FFa-z0-9]){re.escape(tl)}(?![\u0980-\u09FFa-z0-9])", low)
                 if m:
                     pos = m.start()
-                    first_pos = pos if first_pos is None else min(first_pos, pos)
+                    if best_pos is None or pos < best_pos:
+                        best_pos = pos
+                        best_trig = trig
             else:
                 idx = low.find(tl)
-                if idx != -1:
-                    first_pos = idx if first_pos is None else min(first_pos, idx)
-        if first_pos is not None:
-            hits.append((first_pos, key))
+                if idx != -1 and (best_pos is None or idx < best_pos):
+                    best_pos = idx
+                    best_trig = trig
+        if best_pos is not None:
+            hits.append((best_pos, key, best_trig))
     hits.sort(key=lambda x: x[0])
     out: list[dict[str, Any]] = []
-    for _pos, key in hits[:max_icons]:
-        out.append(resolve_3d_icon_asset(key))
+    for i, (pos, key, trig) in enumerate(hits[:max_icons]):
+        asset = resolve_3d_icon_asset(key)
+        ratio = round(pos / total_len, 3)
+        at_sec = 0.0 if i == 0 else round(max(0.8, min(dur - 0.8, ratio * dur)), 2)
+        # Ensure minimum 1.1s spacing between consecutive icon morphs
+        if out and at_sec < float(out[-1]["at_sec"]) + 1.1:
+            at_sec = round(min(dur - 0.4, float(out[-1]["at_sec"]) + 1.1), 2)
+        out.append({**asset, "word": trig, "pos_ratio": ratio, "at_sec": at_sec})
+    if not out and stage_mode:
+        fb_pool = _STAGE_FALLBACK_CONCEPTS.get(stage_mode) or ("idea", "lightning", "ai", "rocket", "trophy")
+        chosen_key = fb_pool[max(0, scene_index - 1) % len(fb_pool)]
+        out.append({**resolve_3d_icon_asset(chosen_key), "word": chosen_key, "pos_ratio": 0.0, "at_sec": 0.0})
     return out
 
 
