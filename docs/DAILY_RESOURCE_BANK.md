@@ -37,3 +37,9 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-25 | Tool / Source URL | What Claude 3D Builds produces — https://compilecad.com/claude-3d-builds | Script #106 |
 | 2026-12-25 | Hook Idea | Claude এখন শুধু টেক্সট লিখছে না, সরাসরি থ্রি-ডি অবজেক্ট ডিজাইন করে প্রডিউস করছে! | Script #106 |
 | 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: কারা স্কিপ করবেন? | Script #106 |
+| 2026-12-25 | Hook Idea | ২০ দেশের সেরা প্রতিযোগীকে ধুলোয় মিশিয়ে এআই চ্যাম্পিয়ন এখন আমাদের সামিন! | Script #122 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: সুযোগের ঘাটতি | Script #122 |
+| 2026-12-25 | Tool / Source URL | The night sky is not your server farm — https://www.theverge.com/science/1058124/spacex-orbital-data-centers-starmind-astronomy-night-sky | Script #124 |
+| 2026-12-25 | Hook Idea | পৃথিবীতে ডেটা সেন্টারের ঝামেলা এড়াতে স্পেসএক্স সোজা মহাকাশে ১০ লক্ষ স্যাটেলাইট পাঠাচ্ছে! | Script #124 |
+| 2026-12-25 | Hook Idea | বড়দিন আর নববর্ষের ছুটিতে এআই দিয়ে বড় ধরনের সাইবার হামলার মারাত্মক সতর্কতা জারি হয়েছে! | Script #125 |
+| 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: ছুটিতে আক্রমণ | Script #125 |

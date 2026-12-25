@@ -11,6 +11,7 @@ from core.agent_contracts import (
     timed_call,
 )
 from engine.brand_icons import detect_scene_brands
+from engine.fluent_3d_icons import ensure_scene_3d_icons
 
 _INTERNAL_LEAKS: tuple[str, ...] = (
     "hook_title_card",
@@ -68,7 +69,23 @@ def verify_and_repair_scene_directions(
                 repaired = True
                 hints.append(f"Auto-injected {len(missing)} missing brand icon(s) in scene {idx}.")
 
-            # 2. Check visual_query exists & isn't empty
+            # 1b. Guarantee every single scene has at least 1 giant animated 3D concept icon
+            cur_3d = list(st.get("icons_3d") or [])
+            if not cur_3d:
+                st["icons_3d"] = ensure_scene_3d_icons(
+                    blob,
+                    stage_mode=str(st.get("stage_mode") or ""),
+                    scene_index=idx,
+                    max_icons=2,
+                )
+                repaired = True
+                hints.append(f"Auto-injected giant 3D animated icon in scene {idx}.")
+
+            # 1c. Enforce minimal visual-first headlines (avoid walls of text)
+            hl_txt = str(st.get("stage_title") or st.get("headline") or head).strip()
+            if len(hl_txt.split()) > 7:
+                score -= 4.0
+                issues.append(f"Scene {idx} headline is wordy ({len(hl_txt.split())} words); keep <= 4-5 words.")
             vq = str(st.get("visual_query") or sc.get("visual_prompt") or "").strip()
             if len(vq) < 5:
                 score -= 10.0

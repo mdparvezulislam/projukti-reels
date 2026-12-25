@@ -418,7 +418,7 @@ def critique_and_upgrade_script(
             "4. NATURAL SPOKEN FLOW: Sound effortless read aloud — mix 4-word punchlines with conversational clauses. NO formulaic 'সমস্যাটা হলো / তাই সমাধান হিসেবে / ফলে এটি / এর মানে দাঁড়ায়' chain!\n"
             "5. HONEST PAYOFF + DEBATE: Clearly state who benefits vs who should skip, then ask ONE sharp topic-specific debate question.\n"
             "6. STRICT TOPIC-ONLY: Zero invented commands, emails, cake businesses, or fake numbers. USD -> 'ডলার' (never 'টাকা'). Zero internal template names in headlines/subtexts.\n"
-            "7. Keep on_screen_headline ultra-short (2-5 crisp words) and on_screen_subtext tight (2-3 concrete fact fragments).\n"
+            "7. VISUAL-FIRST MINIMAL TEXT: Keep `on_screen_headline` ultra-short (2-4 crisp words MAX) and `on_screen_subtext` super short (<= 40 chars, 1-2 short keywords only) — NEVER put full sentences on cards; giant 3D animated icons & bottom captions carry the story!\n"
             f"8. Target {'~22-32 crisp words per scene (95-140s total)' if is_long else '~14-22 crisp words per scene (45-68s total)'}.\n\n"
             f"SOURCE CONTEXT:\n{source_text[:3000]}\n\n"
             f"DRAFT TO ELEVATE TO 50/50:\n{json.dumps(best_script.model_dump(), ensure_ascii=False)}"

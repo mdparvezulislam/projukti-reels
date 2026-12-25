@@ -1371,15 +1371,17 @@ def direct_explainer_clone_scenes(
             transition_fx = "fadewhite"
 
         from engine.brand_icons import detect_scene_brands
-        from engine.fluent_3d_icons import detect_3d_concepts
+        from engine.fluent_3d_icons import ensure_scene_3d_icons
         from engine.vfx_assets import ensure_noto_emoji_gif, resolve_content_sfx_key
 
         brand_icons = detect_scene_brands(
             f"{sc.get('on_screen_headline') or ''} {sc.get('on_screen_subtext') or ''} {sc.get('narration_text') or ''}",
             max_icons=3,
         )
-        icons_3d = detect_3d_concepts(
+        icons_3d = ensure_scene_3d_icons(
             f"{sc.get('on_screen_headline') or ''} {sc.get('narration_text') or ''}",
+            stage_mode=resolved_mode,
+            scene_index=order_no,
             max_icons=2,
         )
 
@@ -1448,8 +1450,12 @@ def direct_explainer_clone_scenes(
             "completed_steps": int(persisted.get("completed_steps", completed)),
             "active_step": int(persisted.get("active_step", active_step)),
             "stage_title": str(persisted.get("stage_title") or stage_title),
-            "stage_subtext": _clean_stage_text(subtext, 150, language),
-            "pills": persisted.get("pills") or pills,
+            "stage_subtext": _clean_stage_text(subtext, 44, language),
+            "pills": [
+                p for p in (persisted.get("pills") or pills)
+                if str(p).strip() and str(p).strip().lower() != str(persisted.get("stage_title") or stage_title).strip().lower()
+                and str(p).strip().lower() != _clean_stage_text(subtext, 44, language).strip().lower()
+            ][:3],
             "compare_left": str(persisted.get("compare_left") or c_left),
             "compare_right": str(persisted.get("compare_right") or c_right),
             "metric_value": metric_val or (format_locale_digits(order_no, language) + "x"),
@@ -2128,14 +2134,16 @@ def direct_deep_dive_long_scenes(
         progress_pct = 0 if idx == 0 else (100 if idx == n - 1 else int(round((idx / max(1, n - 1)) * 100)))
         prev_pct = 0 if idx == 0 else int(out[int(scenes[idx - 1]["order_no"])]["progress_pct"])
 
-        from engine.fluent_3d_icons import detect_3d_concepts
+        from engine.fluent_3d_icons import ensure_scene_3d_icons
 
         brand_icons_dd = detect_scene_brands(
             f"{headline} {subtext} {narr}",
             max_icons=3,
         )
-        icons_3d_dd = detect_3d_concepts(
+        icons_3d_dd = ensure_scene_3d_icons(
             f"{headline} {narr}",
+            stage_mode=mode,
+            scene_index=order_no,
             max_icons=2,
         )
         stage_payload: dict[str, Any] = {

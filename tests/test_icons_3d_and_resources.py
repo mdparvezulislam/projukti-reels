@@ -38,6 +38,24 @@ def test_bottom_caption_placement_and_cleanup_wired() -> None:
     assert "1480 if is_explainer" in render_src
     assert "cleanup_script_temp_assets(" in render_src
     assert "112 if is_explainer" not in render_src
+    tpl_src = Path("engine/templates/explainer_stage.html").read_text(encoding="utf-8")
+    assert "hero-3d-stage" in tpl_src
+    assert "hero-3d-connector" in tpl_src
+    dd_src = Path("engine/templates/deep_dive_stage.html").read_text(encoding="utf-8")
+    assert "dd-3d-hero-stage" in dd_src
+
+
+def test_ensure_scene_3d_icons_guarantees_non_empty(tmp_path: Path, monkeypatch) -> None:
+    from engine.fluent_3d_icons import ensure_scene_3d_icons
+
+    monkeypatch.setattr("engine.fluent_3d_icons.ICONS_3D_DIR", tmp_path / "3d")
+    monkeypatch.setattr(
+        "engine.fluent_3d_icons.resolve_3d_icon_asset",
+        lambda key, allow_download=True: {"key": key, "path": str(tmp_path / f"{key}.png"), "color": "#fff", "is_3d_png": True},
+    )
+    icons = ensure_scene_3d_icons("কিছু অজানা সাধারণ বাক্য", stage_mode="follow_cta", scene_index=5)
+    assert len(icons) == 1
+    assert icons[0]["key"] in {"trophy", "bookmark"}
 
 
 def test_daily_resource_bank_harvester(tmp_path: Path, monkeypatch) -> None:

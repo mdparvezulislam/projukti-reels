@@ -387,7 +387,7 @@ def render_script_video(
             f_parts = [f"[0:v]{bg_chain}[bg]", hud_chain, "[bg][hud]overlay=0:0:shortest=1[bh]"]
             last_lbl = "[bh]"
             next_idx = 2
-            if has_anim_emoji and emoji_gif_path is not None and not is_deepdive:
+            if has_anim_emoji and emoji_gif_path is not None and not is_deepdive and not stage_meta.get("icons_3d"):
                 ff_cmd.extend(["-ignore_loop", "0", "-i", str(emoji_gif_path)])
                 f_parts.append(
                     f"[{next_idx}:v]fps=30,scale=118:118:force_original_aspect_ratio=decrease,format=rgba[emo]"

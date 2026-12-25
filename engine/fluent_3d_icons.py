@@ -175,3 +175,37 @@ def list_3d_icon_stats() -> dict[str, Any]:
         "cached_3d_pngs": png_cnt,
         "cached_3d_svgs": svg_cnt,
     }
+
+
+_STAGE_FALLBACK_CONCEPTS: dict[str, tuple[str, ...]] = {
+    "hook_question": ("fire", "lightning"),
+    "hook_chat_intro": ("ai", "fire"),
+    "character_compare": ("chart", "warning"),
+    "metric_surge": ("chart", "trophy"),
+    "step_checklist": ("tools", "book"),
+    "numbered_circles": ("book", "focus"),
+    "code_terminal": ("coding", "chip"),
+    "emblem_reveal": ("idea", "ai"),
+    "shield_summary": ("security", "trophy"),
+    "follow_cta": ("trophy", "bookmark"),
+    "save_follow_cta": ("bookmark", "trophy"),
+    "cinema_fullbleed": ("rocket", "fire"),
+    "spec_bento": ("chip", "tools"),
+    "story_timeline": ("time", "rocket"),
+}
+
+
+def ensure_scene_3d_icons(
+    text: str,
+    *,
+    stage_mode: str = "",
+    scene_index: int = 1,
+    max_icons: int = 2,
+) -> list[dict[str, Any]]:
+    """Guarantee at least 1 animated 3D concept icon for every single scene."""
+    hits = detect_3d_concepts(text, max_icons=max_icons)
+    if hits:
+        return hits
+    fb_pool = _STAGE_FALLBACK_CONCEPTS.get(stage_mode) or ("idea", "lightning", "ai", "rocket", "trophy")
+    chosen_key = fb_pool[max(0, scene_index - 1) % len(fb_pool)]
+    return [resolve_3d_icon_asset(chosen_key)]

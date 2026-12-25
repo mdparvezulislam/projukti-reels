@@ -32,4 +32,9 @@ Synthesized from **`Spotlight-Revenue/short-form-video-script-writer`**, Alex Ho
 ## 4. Multi-Page Publish & Auto-Cleanup Safety (`agent/publisher.py`)
 - Never pass empty `final_mp4=""` into `Path("")` (which resolves to `.` and raises `[Errno 21] Is a directory: '.'`).
 - `run_autopilot_rule()` groups enabled destinations per `render_id` and executes `publish_render(..., auto_cleanup=False)` before running `_cleanup_render_if_complete()` — local MP4 is purged **only after** all batch destinations and default targets publish successfully.
-- `_publish_facebook_live()` retries binary uploads up to 3 times on transient write timeouts.
+## 5. Permanent Visual-First House Standard (ALL Videos, ALL Agents)
+- **Bottom Captions Only**: `explainer_clone` (`y=1480`) and `deep_dive_long` (`y=1425`) use bold glowing word-synced bottom captions (`crimson_deepdive_bottom` style) with `/command` & `[English]` badges. Talking host PiP sits cleanly **above** captions (`bottom: 472px`), live `showwaves` audio waveform dances **underneath** (`y=1838`).
+- **Giant 3D Animated Icons on Every Scene**: `engine/fluent_3d_icons.py` (`ensure_scene_3d_icons()`) guarantees every scene displays **1–2 large animated Microsoft Fluent 3D PNG icons** (cached in `assets/vfx/3d_icons/`, MIT licensed) matching spoken Bangla/English concepts (`discipline`, `workout`, `ai`, `coding`, `security`, `money`, `trophy`, etc.) with procedural 3D SVG fallback (`$0`, offline-safe).
+- **Minimal Text Rule**: `on_screen_headline` **2–4 words MAX**, `on_screen_subtext` **<= 44 chars** (never repeat narration sentences or duplicate pills). `Scene Sync Verifier` auto-injects missing 3D icons and flags wordy headlines (`> 7 words`).
+- **Unique Opening Hook Footage**: `engine/stock.py` tracks `_recent_hooks.json` (last 20 Scene 1 clips) so consecutive Reels never open with the same image/clip.
+- **Daily Resource Bank & Auto Cleanup**: `agent/resource_harvester.py` appends verified links, hooks, and missing 3D icon ideas to `docs/DAILY_RESOURCE_BANK.md`; `engine/render.py` runs `cleanup_script_temp_assets()` automatically after export (`0` leftover HTML temp files).

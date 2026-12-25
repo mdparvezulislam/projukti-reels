@@ -164,6 +164,20 @@
   }
   .icon-3d-tile:nth-child(2) { width: 88px; height: 88px; animation-delay: 0.7s; }
   .icon-3d-tile img { width: 100%; height: 100%; object-fit: contain; }
+  .dd-3d-hero-stage {
+    display: flex; align-items: center; justify-content: center; gap: 28px;
+    margin-bottom: 10px;
+  }
+  .dd-3d-hero-orb {
+    width: 186px; height: 186px; border-radius: 44px; padding: 22px;
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,0.16) 0%, rgba(10,16,28,0.74) 70%);
+    border: 2px solid var(--i3d-border, rgba(255,255,255,0.34));
+    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.64), 0 0 54px var(--i3d-glow, rgba(56,189,248,0.42));
+    display: flex; align-items: center; justify-content: center;
+    animation: float3dIconDD 3.3s ease-in-out infinite;
+  }
+  .dd-3d-hero-orb:nth-child(2) { width: 146px; height: 146px; border-radius: 36px; animation-delay: 0.75s; }
+  .dd-3d-hero-orb img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 14px 20px rgba(0,0,0,0.55)); }
   .hero-stage {
     position: absolute;
     left: 68px; right: 68px; top: 150px; height: 960px;
@@ -420,20 +434,20 @@
       {% endfor %}
     </div>
   {% endif %}
-  {% if stage.icons_3d %}
-    <div class="icons-3d-dock" aria-hidden="true">
-      {% for ic in stage.icons_3d[:2] %}
-        <div class="icon-3d-tile" style="--i3d-border: {{ ic.color }}99; --i3d-glow: {{ ic.color }}55;">
-          <img src="file://{{ ic.path }}" alt="" />
-        </div>
-      {% endfor %}
-    </div>
-  {% endif %}
   {% if stage.hero_emoji_gif and not stage.icons_3d and stage.stage_mode not in ['icon_spotlight', 'save_follow_cta'] %}
     <div class="mini-emoji-chip"><img src="file://{{ stage.hero_emoji_gif }}" alt="" /></div>
   {% endif %}
 
   <main id="hero-stage" class="hero-stage">
+    {% if stage.icons_3d %}
+      <div class="dd-3d-hero-stage cue" data-step="1" aria-hidden="true">
+        {% for ic in stage.icons_3d[:2] %}
+          <div class="dd-3d-hero-orb" style="--i3d-border: {{ ic.color }}AA; --i3d-glow: {{ ic.color }}66;">
+            <img src="file://{{ ic.path }}" alt="" />
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
     <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" class="cue" data-step="1">
       <div class="top-pill">{{ stage.top_pill }}</div>
       <svg class="svg-accent-rule" viewBox="0 0 220 10" aria-hidden="true">
