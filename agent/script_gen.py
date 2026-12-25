@@ -811,9 +811,8 @@ def generate_script_for_topic(
                 "Write narration_text in calm, gripping, authoritative Bangladeshi Bangla storytelling style "
                 "(like the viral 'Ghost Mode / 90-Day Protocol' Reels). "
                 "STRICTLY BAN robotic filler phrases ('বাস্তব পরিস্থিতি হলো', 'কারণটা হলো', 'আসল ঝামেলাটা হলো', 'সোজা কথায়'). "
-                "Use crisp, emotional, high-conviction sentences: Hook (exact time like রাত ২টায় + bold AI/habit premise) -> "
-                "3 core pillars -> Named rules (নিয়ম এক, নিয়ম দুই, নিয়ম তিন, নিয়ম চার) with concrete times/numbers (৩০ মিনিট, ২ ঘণ্টা, ৯০ দিন) -> "
-                "Contrast traps (১০টা জিনিস নয়, শুধু ১টি) -> 30/60/90 day transformation warning & memorable closing line. "
+                "Use crisp, emotional, high-conviction sentences — STRICTLY ONE RULE / ONE IDEA PER SCENE (never cram Rule 1 & Rule 2 or Rule 3 & Rule 4 into the same scene!). "
+                "Target 8-10 punchy scenes (5-7s each): Hook (exact time like রাত ২টায়) -> Problem statement -> 3 core pillars -> Rule 1 (one scene) -> Rule 2 (one scene) -> Rule 3 (one scene) -> Rule 4 (one scene) -> 30/60/90 day arc -> Short comment question CTA. "
                 "Keep on_screen_headline super short & punchy (2-4 Bangla words) and on_screen_subtext concise (2-5 words). "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
             )

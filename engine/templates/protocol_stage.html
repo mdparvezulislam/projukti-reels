@@ -173,6 +173,30 @@
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+  .p-card.instant {
+    transition: none !important;
+  }
+
+  /* Subtle floating ambient dust motes for organic cinema depth */
+  .particle {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--bright);
+    opacity: 0.28;
+    filter: blur(0.6px);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .hero-icon-img {
+    width: 96px; height: 96px; object-fit: contain;
+    margin: 0 auto 14px; display: block;
+    filter: drop-shadow(0 0 22px var(--glow));
+  }
+  .icon-3d-slot {
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 14px;
+  }
+  .duo-icon svg.icon-3d { display: block; }
 
   /* === LAYOUT 1: hero_time_badge === */
   .hero-badge-card {
@@ -427,6 +451,10 @@
 <div class="canvas" id="protoRoot">
   <div class="progress-rail"><div class="progress-fill"></div></div>
   <div class="cyber-grid"></div>
+  <div class="particle" id="pt1" style="width:7px;height:7px;left:14%;top:28%;"></div>
+  <div class="particle" id="pt2" style="width:5px;height:5px;left:82%;top:22%;"></div>
+  <div class="particle" id="pt3" style="width:6px;height:6px;left:24%;top:72%;"></div>
+  <div class="particle" id="pt4" style="width:8px;height:8px;left:76%;top:64%;"></div>
 
   <!-- Faint Ambient Protocol Crest SVG -->
   <svg class="ambient-crest" viewBox="0 0 240 240" fill="none" aria-hidden="true">
@@ -455,6 +483,11 @@
   <div class="stage-body">
     {% if stage.layout == 'hero_time_badge' %}
       <div class="p-card hero-badge-card" data-delay="0.05">
+        {% if stage.hero_icon_3d %}
+        <div class="icon-3d-slot">{{ stage.hero_icon_3d | safe }}</div>
+        {% elif stage.hero_emoji_gif %}
+        <img class="hero-icon-img" src="file://{{ stage.hero_emoji_gif }}" alt="" />
+        {% endif %}
         <div class="hero-badge-val">{{ stage.hero_value }}</div>
         <div class="hero-badge-sub">{{ stage.hero_sub }}</div>
       </div>
@@ -486,7 +519,9 @@
       <div class="duo-stack">
         {% for d in stage.duo %}
         <div class="p-card duo-card {% if d.warn %}warn{% endif %}" data-delay="{{ loop.index0 * 0.45 }}">
-          <div class="duo-icon">{{ d.icon }}</div>
+          <div class="duo-icon">
+            {% if d.icon_3d %}{{ d.icon_3d | safe }}{% elif d.gif %}<img src="file://{{ d.gif }}" alt="" />{% else %}{{ d.icon }}{% endif %}
+          </div>
           <div>
             <div class="duo-title">{{ d.title }}</div>
             <div class="duo-sub">{{ d.sub }}</div>
@@ -547,6 +582,19 @@
           {% endfor %}
         </div>
       </div>
+
+    {% elif stage.layout == 'cta_question_card' %}
+      <div class="p-card hero-badge-card" data-delay="0.08" style="max-width:920px; padding:52px 46px;">
+        {% if stage.hero_icon_3d %}
+        <div class="icon-3d-slot">{{ stage.hero_icon_3d | safe }}</div>
+        {% elif stage.hero_emoji_gif %}
+        <img class="hero-icon-img" src="file://{{ stage.hero_emoji_gif }}" alt="" />
+        {% endif %}
+        <div style="font-size:48px; font-weight:800; color:#FFFFFF; line-height:1.32;">{{ headline }}</div>
+        <div class="hero-badge-sub" style="margin-top:24px; display:inline-block; padding:12px 32px; border-radius:999px; background:var(--pill-bg); border:1.5px solid var(--border); color:var(--bright);">
+          {{ stage.hero_sub }}
+        </div>
+      </div>
     {% endif %}
   </div>
 
@@ -567,12 +615,22 @@
   const termCur = document.getElementById('termCur');
   const capEl = document.getElementById('captionZone');
 
-  function applyTime(t) {
+  function applyTime(t, instant) {
     const p = Math.max(0, Math.min(1, t / Math.max(0.5, DUR)));
     cards.forEach(c => {
+      if (instant) c.classList.add('instant');
+      else c.classList.remove('instant');
       const delay = parseFloat(c.getAttribute('data-delay') || '0');
       if (t >= delay) c.classList.add('in');
       else c.classList.remove('in');
+    });
+    // Subtle organic floating drift on dust particles
+    ['pt1', 'pt2', 'pt3', 'pt4'].forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const dx = Math.sin(t * (0.9 + i * 0.25) + i) * 18;
+      const dy = Math.cos(t * (0.7 + i * 0.2) + i * 2) * 24;
+      el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
     });
     if (ringArc) {
       const full = 1143;
@@ -594,17 +652,17 @@
   let manualSeek = false;
   window.__setStageTime = (sec) => {
     manualSeek = true;
-    applyTime(Math.max(0, Number(sec) || 0));
+    applyTime(Math.max(0, Number(sec) || 0), true);
   };
 
   const t0 = performance.now();
   function tick(now) {
     if (manualSeek) return;
     const elapsed = (now - t0) / 1000;
-    applyTime(elapsed);
+    applyTime(elapsed, false);
     if (elapsed < DUR + 1.5) requestAnimationFrame(tick);
   }
-  applyTime(0.05);
+  applyTime(0.05, true);
   requestAnimationFrame(tick);
 })();
 </script>

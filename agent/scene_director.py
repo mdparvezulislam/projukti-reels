@@ -2668,13 +2668,34 @@ PROTOCOL_PALETTES: dict[str, dict[str, str]] = {
 }
 
 
+def _extract_protocol_pillars(narr: str, head: str, sub: str) -> list[dict[str, str]]:
+    """Build content-specific 3-pillar cards from the actual scene narration (zero generic placeholders)."""
+    raw_parts = [p.strip(" ,।;-—:") for p in re.split(r"[,।;/+|]| এবং | ও | আর ", f"{sub} {narr}") if p.strip(" ,।;-—:")]
+    picked: list[str] = []
+    for p in raw_parts:
+        words = p.split()
+        label = " ".join(words[:3]).strip()
+        if 2 <= len(label) <= 28 and label not in picked:
+            picked.append(label)
+        if len(picked) >= 3:
+            break
+    fallbacks = [head[:24] or "মূল লক্ষ্য", "গভীর ফোকাস", "দৈনিক শৃঙ্খলা"]
+    while len(picked) < 3:
+        picked.append(fallbacks[len(picked)])
+    subs = ["CORE ANCHOR", "KEY PROTOCOL", "DAILY EXECUTION"]
+    nums = ["০১", "০২", "০৩"]
+    return [{"num": nums[i], "title": picked[i], "sub": subs[i]} for i in range(3)]
+
+
 def direct_protocol_scenes(
     scenes: list[dict[str, Any]],
     script_title: str,
     genre: str = "tech",
     language: str = "bn",
 ) -> dict[int, dict[str, Any]]:
-    """Direct every scene of a `protocol_blueprint` Reel with 8 alternating HUD layouts & 4 moods."""
+    """Direct every scene of a `protocol_blueprint` Reel with 8 alternating HUD layouts, animated icons & Gemini polish."""
+    from engine.vfx_assets import ensure_noto_emoji_gif
+
     total = max(1, len(scenes))
     plan: dict[int, dict[str, Any]] = {}
     layout_rotation = [
@@ -2689,6 +2710,41 @@ def direct_protocol_scenes(
     ]
     palette_rotation = ["emerald", "cobalt", "gold", "crimson"]
 
+    # Optional Gemini art-director pass to tailor kicker/hero/contrast text 1:1 to this topic (fast fail-safe)
+    gemini_overrides: dict[int, dict[str, str]] = {}
+    if ai_router.has_gemini() and len(scenes) >= 2:
+        try:
+            class _ProtoBeat(BaseModel):
+                order_no: int
+                kicker: str = Field(max_length=40)
+                hero_value: str = Field(default="", max_length=18)
+                bad_text: str = Field(default="", max_length=32)
+                good_text: str = Field(default="", max_length=32)
+                term_line: str = Field(default="", max_length=58)
+                emoji: str = Field(default="⚡", max_length=4)
+
+            class _ProtoPlan(BaseModel):
+                beats: list[_ProtoBeat]
+
+            brief = "\n".join(
+                f"#{s['order_no']} | {s.get('on_screen_headline','')} | {str(s.get('narration_text',''))[:140]}"
+                for s in scenes
+            )
+            res = ai_router.gemini_structured(
+                prompt=(
+                    f"Create crisp, non-generic HUD visual copy for a viral dark-cyber protocol Reel titled '{script_title}'.\n"
+                    "Match EVERY beat's exact content (never repeat generic phrases!). Keep kicker in short uppercase English (e.g. '02:00 AM | GHOST MODE'). "
+                    "Keep bad_text/good_text in short punchy Bangla matching that scene. Return JSON beats.\n"
+                    f"Scenes:\n{brief}"
+                ),
+                schema_cls=_ProtoPlan,
+                model=get_model("fast"),
+            )
+            for b in res.beats:
+                gemini_overrides[int(b.order_no)] = b.model_dump()
+        except Exception:
+            gemini_overrides = {}
+
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
         dur = float(sc.get("duration_sec") or 6.0)
@@ -2698,50 +2754,89 @@ def direct_protocol_scenes(
         low = f"{head} {sub} {narr}".lower()
         is_first = idx == 0
         is_last = idx == total - 1
+        ov = gemini_overrides.get(order_no) or {}
 
-        # Content-aware layout selection (ZERO consecutive duplicates!)
+        # STRICT Content-Aware layout selection (100% matched to WHAT the narrator is saying!)
+        is_cta = is_last and any(k in low for k in ("কমেন্ট", "মতামত", "ফলো", "comment", "?", "কি আসলেই", "আপনার"))
         if is_first:
             layout = "hero_time_badge"
             pal_key = "emerald"
-        elif is_last or any(k in low for k in ("৩০ দিন", "৬০ দিন", "৯০ দিন", "হাসাহাসি", "day 90", "day 30")):
-            layout = "day_arc_timeline"
-            pal_key = "gold" if not is_last else "emerald"
-        elif any(k in low for k in ("ai", "জবাবদিহি", "প্রম্পট", "audit", "terminal", "রাত ১০টা", "report")):
-            layout = "terminal_audit"
+        elif is_cta:
+            layout = "cta_question_card"
             pal_key = "cobalt"
-        elif any(k in low for k in ("মিনিট", "ব্যায়াম", "timer", "30", "৩০", "৫০")):
-            layout = "countdown_ring"
-            pal_key = "crimson"
-        elif any(k in low for k in ("নয়", "শুধু ১", "বদলে", "vs", "trap", "১০টা জিনিস")):
-            layout = "strikethrough_vs_check"
-            pal_key = "emerald"
-        elif any(k in low for k in ("জানুয়ারি", "এপ্রিল", "jan", "apr", "মাস", "রুটিন", "ধাপ")):
+        elif any(k in low for k in ("৩০ দিন", "৬০ দিন", "৯০ দিন", "হাসবে", "হাসাহাসি", "day 90", "day 30")):
+            layout = "day_arc_timeline"
+            pal_key = "gold"
+        elif any(k in low for k in ("স্তম্ভ", "ডোপামিন", "ডিপ ওয়ার্ক", "নিউরোসায়েন্স", "৪টি নিয়ম", "৩টি নিয়ম")) and "নয়" not in low:
+            layout = "three_pillar_grid"
+            pal_key = "cobalt"
+        elif any(k in low for k in ("জানুয়ারি", "এপ্রিল", "jan", "feb", "mar", "apr")):
             layout = "month_timeline"
             pal_key = "cobalt"
-        elif any(k in low for k in ("মিউজিক", "নোটিফিকেশন", "ফোন", "সতর্ক", "বন্ধ", "no scroll")):
+        elif any(k in low for k in ("নয়,", "নয় ", "শুধু ১", "বদলে", "vs", "১০টা জিনিস")):
+            layout = "strikethrough_vs_check"
+            pal_key = "emerald"
+        elif any(k in low for k in ("জবাবদিহি", "রাত ১০টা", "প্রম্পট", "audit", "terminal", "report")):
+            layout = "terminal_audit"
+            pal_key = "cobalt"
+        elif any(k in low for k in ("৩০ মিনিট", "৫০ মিনিট", "ব্যায়াম", "timer")):
+            layout = "countdown_ring"
+            pal_key = "crimson"
+        elif any(k in low for k in ("অভাব", "বাধা", "ভুল", "নষ্ট", "ব্যর্থ", "এলোমেলো", "সমস্যা")):
+            layout = "rule_duo_cards"
+            pal_key = "crimson"
+        elif any(k in low for k in ("মিউজিক", "নোটিফিকেশন", "ফোন", "সতর্ক", "no scroll")):
             layout = "rule_duo_cards"
             pal_key = "crimson"
         else:
             layout = layout_rotation[(idx + 1) % len(layout_rotation)]
             pal_key = palette_rotation[idx % len(palette_rotation)]
 
-        # Prevent repeating the exact same layout back-to-back
-        if idx > 0 and plan.get(order_no - 1, {}).get("layout") == layout:
-            layout = layout_rotation[(idx + 2) % len(layout_rotation)]
+        # Prevent repeating the exact same layout back-to-back (never break CTA/arc/first)
+        if idx > 0 and not is_cta and plan.get(order_no - 1, {}).get("layout") == layout:
+            layout = "three_pillar_grid" if layout != "three_pillar_grid" else "rule_duo_cards"
 
         palette = PROTOCOL_PALETTES[pal_key]
         show_ekg = pal_key == "crimson"
 
-        # Extract punchy kicker pill label
-        if is_first:
+        # Dynamic animated Noto Emoji icon per scene (content-matched!)
+        is_problem_beat = any(k in low for k in ("অভাব", "বাধা", "ভুল", "নষ্ট", "ব্যর্থ", "এলোমেলো", "সমস্যা"))
+        is_silence_beat = any(k in low for k in ("মিউজিক", "নোটিফিকেশন", "ফোন", "no scroll"))
+        if ov.get("emoji"):
+            hero_em = str(ov["emoji"])
+        elif is_cta:
+            hero_em = "💬"
+        elif is_first:
+            hero_em = "⚡"
+        elif is_problem_beat:
+            hero_em = "⚠️"
+        elif layout == "day_arc_timeline":
+            hero_em = "🏆"
+        elif layout == "terminal_audit":
+            hero_em = "🤖"
+        elif layout == "countdown_ring":
+            hero_em = "🔥"
+        else:
+            hero_em = "🧠"
+
+        # Extract punchy kicker pill label (strictly matched to THIS scene!)
+        if ov.get("kicker") and not (is_cta and "90" in str(ov["kicker"])):
+            kicker = str(ov["kicker"]).upper()[:40]
+        elif is_first:
             kicker = "02:00 AM | GHOST MODE PROTOCOL" if ("২টা" in low or "ghost" in low) else "PROTOCOL | INIT"
-        elif is_last:
-            kicker = "FINAL PHASE | DAY 90 VICTORY"
+        elif is_cta:
+            kicker = "YOUR TURN | COMMENT BELOW"
+        elif layout == "day_arc_timeline":
+            kicker = "TRANSFORMATION | 30 • 60 • 90 DAYS"
+        elif layout == "three_pillar_grid":
+            kicker = "CORE FRAMEWORK | KEY PILLARS"
         elif layout == "terminal_audit":
             kicker = "22:00 PM | AI ACCOUNTABILITY AUDIT"
         elif layout == "countdown_ring":
             kicker = "PHYSICAL FORGE | LASER TIMER"
-        elif layout == "rule_duo_cards":
+        elif is_problem_beat:
+            kicker = "THE PROBLEM | REALITY CHECK"
+        elif is_silence_beat:
             kicker = f"RULE {order_no:02d} | STRICT SILENCE"
         elif layout == "strikethrough_vs_check":
             kicker = f"RULE {order_no:02d} | LASER FOCUS"
@@ -2753,7 +2848,39 @@ def direct_protocol_scenes(
         raw_chunks = [" ".join(words[i : i + 6]) for i in range(0, len(words), 6)] or [head]
         caption_chunks = [_highlight_caption_html(c) for c in raw_chunks]
 
-        # Extract structured card payloads
+        hero_gif = ensure_noto_emoji_gif(hero_em, allow_download=True)
+        warn_gif = ensure_noto_emoji_gif("⚠️" if is_problem_beat else "🛑", allow_download=True)
+        lock_gif = ensure_noto_emoji_gif("🎯" if is_problem_beat else "🔒", allow_download=True)
+
+        # Content-matched animated 3D SVG icons (replaces flat images/emojis with crisp 3D depth!)
+        from engine.icons_3d import render_3d_icon, resolve_3d_icon_key
+
+        hero_3d_key = resolve_3d_icon_key(f"{head} {sub} {narr}", layout=layout)
+        hero_icon_3d = render_3d_icon(
+            hero_3d_key, size=136, accent=palette["accent"], bright=palette["bright"]
+        )
+        duo_icon_a = render_3d_icon(
+            "warning_3d" if is_problem_beat else "phone_lock_3d",
+            size=92, accent=palette["accent"], bright=palette["bright"],
+        )
+        duo_icon_b = render_3d_icon(
+            "shield_3d" if is_problem_beat else "brain_3d",
+            size=92, accent=palette["accent"], bright=palette["bright"],
+        )
+
+        # Build content-matched duo cards (NEVER show phone-lock icons on problem statements!)
+        if is_problem_beat:
+            duo_cards = [
+                {"icon": "⚠️", "icon_3d": duo_icon_a, "gif": warn_gif, "title": head[:30] or "মূল সমস্যা", "sub": "ROOT BOTTLENECK", "warn": True},
+                {"icon": "🎯", "icon_3d": duo_icon_b, "gif": lock_gif, "title": sub[:30] or "লক্ষ্য পূরণে বাধা", "sub": "WHY MOST FAIL", "warn": True},
+            ]
+        else:
+            duo_cards = [
+                {"icon": "🚫", "icon_3d": duo_icon_a, "gif": warn_gif, "title": head[:30] or "কোনো মিউজিক নয়", "sub": "STRICT SILENCE", "warn": True},
+                {"icon": "📵", "icon_3d": duo_icon_b, "gif": lock_gif, "title": sub[:30] or "নোটিফিকেশন অফ", "sub": "AIRPLANE / LOCKED", "warn": True},
+            ]
+
+        # Extract structured card payloads straight from this scene
         m_num = re.search(r"([০-৯\d]+)", f"{head} {narr}")
         num_val = m_num.group(1) if m_num else "90"
 
@@ -2767,31 +2894,29 @@ def direct_protocol_scenes(
             "progress_pct": int(round(((idx + 1) / total) * 100)),
             "caption_html": caption_chunks[0],
             "caption_chunks_json": json.dumps(caption_chunks, ensure_ascii=False),
-            "hero_value": "02:00 AM" if "২টা" in low else (f"{num_val} DAYS" if ("দিন" in low or "day" in low) else head[:14]),
-            "hero_sub": sub[:50] if sub else head[:42],
-            "pillars": [
-                {"num": "০১", "title": head[:24] or "স্পষ্ট লক্ষ্য", "sub": "CORE ANCHOR"},
-                {"num": "০২", "title": "ডোপামিন ডিটক্স", "sub": "NEUROSCIENCE"},
-                {"num": "০৩", "title": "ডিপ ওয়ার্ক সূত্র", "sub": "LASER EXECUTION"},
-            ],
+            "hero_emoji_gif": hero_gif,
+            "hero_icon_3d": hero_icon_3d,
+            "hero_icon_3d_key": hero_3d_key,
+            "hero_value": str(ov.get("hero_value") or "").strip() or (
+                "02:00 AM" if "২টা" in low else (f"{num_val} DAYS" if ("দিন" in low or "day" in low) else head[:14])
+            ),
+            "hero_sub": "কমেন্টে আপনার মতামত জানান 👇" if is_cta else (sub[:50] if sub else head[:42]),
+            "pillars": _extract_protocol_pillars(narr, head, sub),
             "months": [
                 {"code": "JAN", "label": "দিন ০১–৩০"},
                 {"code": "FEB", "label": "দিন ৩১–৬০"},
                 {"code": "MAR", "label": "দিন ৬১–৯০"},
                 {"code": "APR", "label": "নতুন রূপান্তর"},
             ],
-            "duo": [
-                {"icon": "🚫", "title": head[:28] or "কোনো মিউজিক নয়", "sub": "STRICT SILENCE", "warn": True},
-                {"icon": "📵", "title": sub[:28] or "নোটিফিকেশন অফ", "sub": "AIRPLANE / LOCKED", "warn": True},
-            ],
-            "bad_text": "১০টা জিনিস একসাথে",
+            "duo": duo_cards,
+            "bad_text": str(ov.get("bad_text") or "").strip() or "১০টা জিনিস একসাথে",
             "bad_sub": "DISTRACTION TRAP",
-            "good_text": head[:28] or "১টি হাই-ইনকাম স্কিল",
+            "good_text": str(ov.get("good_text") or "").strip() or (head[:28] or "১টি হাই-ইনকাম স্কিল"),
             "good_sub": sub[:32] or "২ ঘণ্টা / দিন — ডিপ ওয়ার্ক",
             "ring_value": num_val,
             "ring_unit": "MINUTES" if "মিনিট" in low else ("DAYS" if "দিন" in low else "FOCUS"),
             "term_title": "AI_ACCOUNTABILITY_LOG.SYS",
-            "term_line": "Report today's execution & wasted hours...",
+            "term_line": str(ov.get("term_line") or "").strip() or "Report today's execution & wasted hours...",
             "term_status": "DAILY REVIEW MANDATORY",
             "arc_nodes": [
                 {"day": "30", "label": "হাসাহাসি", "sub": "PHASE 01", "color": "#F43F5E"},
