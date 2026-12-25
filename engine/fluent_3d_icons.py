@@ -40,7 +40,7 @@ _CONCEPT_3D_MAP: dict[str, tuple[str, str, tuple[str, ...], str]] = {
     "money": ("Money bag", "money_bag_3d", ("money", "টাকা", "ডলার", "dollar", "price", "দাম", "cost", "খরচ", "ফ্রি", "free", "প্ল্যান", "বাজেট", "earn", "আয়", "আয়", "রিচার্জ", "salary"), "#10B981"),
     "trophy": ("Trophy", "trophy_3d", ("trophy", "চ্যাম্পিয়ন", "চ্যাম্পিয়ন", "champion", "winner", "বিজয়ী", "জয়", "win", "award", "পুরস্কার", "সেরা", "best", "number 1", "র‍্যাংক"), "#FACC15"),
     "rocket": ("Rocket", "rocket_3d", ("rocket", "রকেট", "লঞ্চ", "launch", "space", "স্পেস", "মহাকাশ", "spacex", "nasa", "release", "রিলিজ", "বিপ্লব", "startup"), "#F97316"),
-    "earth": ("Globe showing Asia-Australia", "globe_showing_asia-australia_3d", ("earth", "পৃথিবী", "বিশ্ব", "world", "global", "দেশ", "country", "bangladesh", "বাংলাদেশ", "ঢাকা", "ভূমিকম্প", "map", "ম্যাপ"), "#38BDF8"),
+    "earth": ("Globe with meridians", "globe_with_meridians_3d", ("earth", "পৃথিবী", "বিশ্ব", "world", "global", "দেশ", "country", "bangladesh", "বাংলাদেশ", "ঢাকা", "ভূমিকম্প", "map", "ম্যাপ"), "#38BDF8"),
     "fire": ("Fire", "fire_3d", ("fire", "ভাইরাল", "viral", "হট", "trending", "ট্রেন্ডিং", "ব্রেকিং", "breaking", "আগুন", "জোরদার", "explosion", "বিস্ফোরণ"), "#F97316"),
     "chart": ("Chart increasing", "chart_increasing_3d", ("chart", "গ্রোথ", "growth", "বৃদ্ধি", "ডেটা", "data", "analytics", "স্ট্যাট", "benchmark", "বেঞ্চমার্ক", "রেজাল্ট", "ফলাফল", "হিসাব"), "#22C55E"),
     "book": ("Books", "books_3d", ("book", "বই", "শিক্ষা", "পড়াশোনা", "শিখুন", "learn", "tutorial", "টিউটোরিয়াল", "গাইড", "guide", "টিপস", "tips", "ধাপ", "step"), "#60A5FA"),
@@ -192,18 +192,22 @@ def resolve_3d_icon_asset(concept_key: str, *, allow_download: bool = True) -> d
         }
     if allow_download:
         folder_enc = folder.replace(" ", "%20")
-        url = f"{_FLUENT_BASE}/{folder_enc}/3D/{fname}.png"
+        urls = (
+            f"{_FLUENT_BASE}/{folder_enc}/3D/{fname}.png",
+            f"{_FLUENT_BASE}/{folder_enc}/Default/3D/{fname}_default.png",
+        )
         try:
             with httpx.Client(timeout=4.5, follow_redirects=True) as client:
-                resp = client.get(url)
-                if resp.status_code == 200 and len(resp.content) > 1000:
-                    local_png.write_bytes(resp.content)
-                    return {
-                        "key": concept_key,
-                        "path": str(local_png.resolve()),
-                        "color": color,
-                        "is_3d_png": True,
-                    }
+                for url in urls:
+                    resp = client.get(url)
+                    if resp.status_code == 200 and len(resp.content) > 1000:
+                        local_png.write_bytes(resp.content)
+                        return {
+                            "key": concept_key,
+                            "path": str(local_png.resolve()),
+                            "color": color,
+                            "is_3d_png": True,
+                        }
         except Exception:
             pass
     svg_p = _write_procedural_3d_svg(concept_key, concept_key[:2], color)

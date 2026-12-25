@@ -112,7 +112,9 @@ CREATE TABLE IF NOT EXISTS publications (
     scheduled_for TEXT NOT NULL DEFAULT '',
     posted_at TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending',
-    error_message TEXT NOT NULL DEFAULT ''
+    error_message TEXT NOT NULL DEFAULT '',
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    claimed_at TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS jobs (
@@ -126,6 +128,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     logs TEXT NOT NULL DEFAULT '',
     started_at TEXT NOT NULL DEFAULT '',
     finished_at TEXT NOT NULL DEFAULT '',
+    dedupe_key TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -250,6 +253,13 @@ CREATE TABLE IF NOT EXISTS agent_reports (
 );
 CREATE INDEX IF NOT EXISTS idx_agent_reports_script_stage ON agent_reports(script_id, stage);
 CREATE INDEX IF NOT EXISTS idx_agent_reports_render_stage ON agent_reports(render_id, stage);
+CREATE INDEX IF NOT EXISTS idx_jobs_status_id ON jobs(status, id);
+CREATE INDEX IF NOT EXISTS idx_jobs_type_status_id ON jobs(job_type, status, id);
+CREATE INDEX IF NOT EXISTS idx_publications_status_scheduled ON publications(status, scheduled_for);
+CREATE INDEX IF NOT EXISTS idx_publications_render_id ON publications(render_id);
+CREATE INDEX IF NOT EXISTS idx_renders_script_id ON renders(script_id, id);
+CREATE INDEX IF NOT EXISTS idx_scenes_script_order ON scenes(script_id, order_no);
+CREATE INDEX IF NOT EXISTS idx_scripts_created_at ON scripts(created_at);
 """
 
 
@@ -400,6 +410,8 @@ class SQLiteStore:
                     "comments_count INTEGER NOT NULL DEFAULT 0",
                     "shares_count INTEGER NOT NULL DEFAULT 0",
                     "insights_synced_at TEXT NOT NULL DEFAULT ''",
+                    "attempt_count INTEGER NOT NULL DEFAULT 0",
+                    "claimed_at TEXT NOT NULL DEFAULT ''",
                 ):
                     col_name = col_sql.split()[0]
                     if col_name not in pub_cols:
@@ -429,6 +441,12 @@ class SQLiteStore:
                             (cat, int(t_row["id"])),
                         )
 
+                # category is added by the migration above for older databases.
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_topics_status_category_score "
+                    "ON topics(status, category, viral_score)"
+                )
+
                 job_cols = {
                     row["name"]
                     for row in conn.execute("PRAGMA table_info(jobs)").fetchall()
@@ -438,10 +456,16 @@ class SQLiteStore:
                     "stage_label TEXT NOT NULL DEFAULT ''",
                     "started_at TEXT NOT NULL DEFAULT ''",
                     "finished_at TEXT NOT NULL DEFAULT ''",
+                    "dedupe_key TEXT",
                 ):
                     col_name = col_sql.split()[0]
                     if col_name not in job_cols:
                         conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_sql}")
+                conn.execute(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_dedupe_key "
+                    "ON jobs(dedupe_key) WHERE dedupe_key IS NOT NULL AND dedupe_key <> '' "
+                    "AND status IN ('queued', 'running')"
+                )
                 conn.commit()
             finally:
                 conn.close()
@@ -515,16 +539,54 @@ class SQLiteStore:
             }
         return result
 
-    def create_job(self, job_type: str, payload: dict[str, Any] | None = None) -> int:
+    def create_job(
+        self,
+        job_type: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        dedupe_key: str | None = None,
+    ) -> int:
+        """Create a queued job, optionally at-most-once while a ``dedupe_key`` is active.
+
+        Schedulers call this repeatedly (for example every minute inside a catch-up
+        window). A partial unique index makes the insert race-safe across worker
+        threads: the first caller wins and later callers receive the existing job id.
+        Pass a key that identifies the occurrence (rule + date + slot, publication +
+        attempt), never a bare job type. The same key can be queued again after the
+        previous job reaches a terminal state or is deleted.
+        """
         now = utcnow_iso()
-        job_id = self.execute(
-            """
-            INSERT INTO jobs (job_type, payload_json, status, attempts, logs, created_at, updated_at)
-            VALUES (?, ?, 'queued', 0, '', ?, ?)
-            """,
-            (job_type, json.dumps(payload or {}), now, now),
-        )
-        job_events.notify()
+        key = (dedupe_key or "").strip() or None
+        created = False
+        with self.write_conn() as conn:
+            if key is None:
+                cur = conn.execute(
+                    "INSERT INTO jobs (job_type, payload_json, status, attempts, logs, created_at, updated_at) "
+                    "VALUES (?, ?, 'queued', 0, '', ?, ?)",
+                    (job_type, json.dumps(payload or {}), now, now),
+                )
+                job_id = int(cur.lastrowid)
+                created = True
+            else:
+                cur = conn.execute(
+                    "INSERT INTO jobs (job_type, payload_json, status, attempts, logs, dedupe_key, created_at, updated_at) "
+                    "VALUES (?, ?, 'queued', 0, '', ?, ?, ?) ON CONFLICT DO NOTHING",
+                    (job_type, json.dumps(payload or {}), key, now, now),
+                )
+                if cur.rowcount:
+                    job_id = int(cur.lastrowid)
+                    created = True
+                else:
+                    row = conn.execute(
+                        "SELECT id FROM jobs WHERE dedupe_key = ? "
+                        "AND status IN ('queued', 'running')",
+                        (key,),
+                    ).fetchone()
+                    if row is None:
+                        raise RuntimeError(f"dedupe job insert conflicted without a row: {key}")
+                    job_id = int(row["id"])
+        if created:
+            job_events.notify()
         return job_id
 
     def claim_next_job(self, job_types: tuple[str, ...] | None = None) -> dict[str, Any] | None:

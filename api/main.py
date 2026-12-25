@@ -2416,6 +2416,11 @@ def retry_job(job_id: int) -> dict[str, Any]:
     job = sqlite_store.query_one("SELECT * FROM jobs WHERE id = ?", (job_id,))
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
+    if str(job.get("status")) in {"queued", "running"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Job is still active. Wait for it to finish or cancel it before retrying.",
+        )
     payload = json.loads(str(job.get("payload_json") or "{}"))
     new_job_id = sqlite_store.create_job(str(job["job_type"]), payload)
     return {"retried": True, "old_job_id": job_id, "job_id": new_job_id}

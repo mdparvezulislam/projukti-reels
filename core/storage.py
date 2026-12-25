@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -60,24 +61,45 @@ def purge_script_artifacts(
     return {"script_id": script_id, "removed_dirs": removed_dirs}
 
 
+def _protected_render_ids() -> set[int]:
+    """Renders whose deletion would erase publication history or break queued work."""
+    protected: set[int] = set()
+    for row in sqlite_store.query_all("SELECT DISTINCT render_id FROM publications"):
+        protected.add(int(row["render_id"]))
+    for row in sqlite_store.query_all("SELECT DISTINCT render_id FROM group_share_tasks"):
+        protected.add(int(row["render_id"]))
+    for job in sqlite_store.query_all(
+        "SELECT payload_json FROM jobs WHERE status IN ('queued', 'running')"
+    ):
+        try:
+            payload = json.loads(job.get("payload_json") or "{}")
+            render_id = payload.get("render_id")
+            if render_id is not None:
+                protected.add(int(render_id))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+    return protected
+
+
 def prune_duplicate_renders(script_id: int, keep_latest: int = 1) -> int:
-    """Keep only the newest N final MP4 renders for a script (unless scheduled for publish)."""
+    """Prune old renders only when they have no history and no active work.
+
+    Deleting a render cascades to publications, group-share tasks and analytics
+    joins, and a queued publish job would fail its FK. Any publication record
+    (successful, failed or scheduled), group-share task, or current queued/running
+    job therefore pins its render until the operator explicitly deletes it.
+    """
     rows = sqlite_store.query_all(
         "SELECT id, final_mp4, thumbnail_path FROM renders WHERE script_id = ? ORDER BY id DESC",
         (script_id,),
     )
     if len(rows) <= keep_latest:
         return 0
-    scheduled_ids = {
-        int(p["render_id"])
-        for p in sqlite_store.query_all(
-            "SELECT render_id FROM publications WHERE status IN ('scheduled', 'queued')"
-        )
-    }
+    protected_ids = _protected_render_ids()
     pruned = 0
     for old in rows[keep_latest:]:
         rid = int(old["id"])
-        if rid in scheduled_ids:
+        if rid in protected_ids:
             continue
         if old.get("final_mp4"):
             safe_unlink(str(old["final_mp4"]))

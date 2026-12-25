@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
+import re
 import subprocess
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -14,6 +16,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from agent.hook_extractor import analyze_ingest_for_viral_hooks
 from agent.publisher import (
+    _cleanup_render_if_complete,
     compute_slot_with_jitter,
     publish_render,
     run_autopilot_rule,
@@ -37,6 +40,55 @@ from core.events import job_events
 from engine.render import render_script_video
 from engine.tts import synthesize_script_audio
 from engine.visuals import render_scene_visuals
+
+logger = logging.getLogger(__name__)
+
+# A one-minute scheduler cannot assume its tick lands on an exact minute after a
+# restart, wake-from-sleep, or slow DB write. Fire a slot if its effective time
+# fell inside this short grace window; idempotency keys make the wider window safe.
+AUTOPILOT_SLOT_GRACE_MINUTES = 15
+SCHEDULED_PUBLISH_MAX_ATTEMPTS = 3
+
+
+def autopilot_slot_in_grace_window(
+    effective_hhmm: str, now_local: datetime, grace_minutes: int = AUTOPILOT_SLOT_GRACE_MINUTES
+) -> bool:
+    """Whether a deterministic daily slot is due now or within the catch-up window."""
+    try:
+        hour_s, minute_s = effective_hhmm.strip().split(":", 1)
+        target = now_local.replace(
+            hour=int(hour_s), minute=int(minute_s), second=0, microsecond=0
+        )
+    except (TypeError, ValueError):
+        return False
+    elapsed = (now_local - target).total_seconds()
+    return 0 <= elapsed < max(1, int(grace_minutes)) * 60
+
+
+def is_transient_publish_error(error: str) -> bool:
+    """Retry only errors that plausibly happened before/around a transient transport failure."""
+    text = (error or "").lower()
+    if any(
+        hint in text
+        for hint in (
+            "timed out",
+            "timeout",
+            "temporarily",
+            "try again",
+            "rate limit",
+            "too many requests",
+            "connection reset",
+            "connection error",
+            "service unavailable",
+        )
+    ):
+        return True
+    return re.search(r"\b(408|425|429|500|502|503|504)\b", text) is not None
+
+
+def scheduled_publish_retry_delay_seconds(attempt_count: int) -> int:
+    """Exponential 1m -> 4m backoff (capped at 15m) for transient publish failures."""
+    return min(15 * 60, 60 * (4 ** max(0, int(attempt_count) - 1)))
 
 _ALL_JOB_TYPES: tuple[str, ...] = (
     "scrape_and_rank",
@@ -83,19 +135,87 @@ class PipelineWorker:
         self._light_tasks: list[asyncio.Task[None]] = []
         self.scheduler = AsyncIOScheduler(timezone=settings.timezone)
 
+    def _recover_interrupted_work(self) -> dict[str, int]:
+        """Reconcile jobs/publications left in-flight by the previous server process.
+
+        Running jobs become failed as before. A publication claimed into ``queued``
+        without an active job is completed if a newer successful row exists, safely
+        returned to scheduled if the job was never enqueued, or marked for manual
+        review otherwise. The last case avoids an automatic double-post after a crash.
+        """
+        now = utcnow_iso()
+        with sqlite_store.write_conn() as conn:
+            cur = conn.execute(
+                """
+                UPDATE jobs
+                SET status = 'failed',
+                    logs = CASE WHEN logs = '' THEN 'Interrupted by server restart'
+                                ELSE logs || char(10) || 'Interrupted by server restart' END,
+                    finished_at = CASE WHEN finished_at = '' THEN ? ELSE finished_at END,
+                    updated_at = ?
+                WHERE status = 'running'
+                """,
+                (now, now),
+            )
+            running_jobs = int(cur.rowcount or 0)
+
+        queued_pubs = sqlite_store.query_all(
+            "SELECT * FROM publications WHERE status = 'queued' ORDER BY id ASC"
+        )
+        recovered_pubs = 0
+        for pub in queued_pubs:
+            pub_id = int(pub["id"])
+            active_job = sqlite_store.query_one(
+                "SELECT id FROM jobs WHERE job_type = 'publish_due' "
+                "AND status IN ('queued', 'running') "
+                "AND CAST(json_extract(payload_json, '$.publication_id') AS INTEGER) = ? LIMIT 1",
+                (pub_id,),
+            )
+            if active_job:
+                continue  # the worker will claim it normally
+            newer_success = sqlite_store.query_one(
+                "SELECT id FROM publications WHERE id > ? AND render_id = ? AND platform = ? "
+                "AND COALESCE(destination_id, 0) = COALESCE(?, 0) "
+                "AND status IN ('published', 'published_sandbox') ORDER BY id DESC LIMIT 1",
+                (pub_id, pub["render_id"], pub["platform"], pub.get("destination_id")),
+            )
+            if newer_success:
+                # The external post was recorded before the crash; drop only the placeholder.
+                sqlite_store.execute(
+                    "DELETE FROM publications WHERE id = ? AND status = 'queued'", (pub_id,)
+                )
+            else:
+                linked = sqlite_store.query_one(
+                    "SELECT id FROM jobs WHERE job_type = 'publish_due' "
+                    "AND CAST(json_extract(payload_json, '$.publication_id') AS INTEGER) = ? "
+                    "ORDER BY id DESC LIMIT 1",
+                    (pub_id,),
+                )
+                if linked is None:
+                    # Claim committed before job insertion: no upload could have started.
+                    sqlite_store.execute(
+                        "UPDATE publications SET status = 'scheduled', claimed_at = '' "
+                        "WHERE id = ? AND status = 'queued'",
+                        (pub_id,),
+                    )
+                else:
+                    sqlite_store.execute(
+                        "UPDATE publications SET status = 'failed', claimed_at = '', error_message = ? "
+                        "WHERE id = ? AND status = 'queued'",
+                        (
+                            "Interrupted by server restart while publishing — verify the platform before retrying.",
+                            pub_id,
+                        ),
+                    )
+            recovered_pubs += 1
+        if recovered_pubs:
+            job_events.notify()
+        return {"running_jobs_failed": running_jobs, "queued_publications_reconciled": recovered_pubs}
+
     def start(self) -> None:
         job_events.bind_loop()
-        # Recover any orphaned 'running' jobs left behind by a previous shutdown/restart
-        sqlite_store.execute(
-            """
-            UPDATE jobs
-            SET status = 'failed',
-                logs = CASE WHEN logs = '' THEN 'Interrupted by server restart' ELSE logs || char(10) || 'Interrupted by server restart' END,
-                updated_at = ?
-            WHERE status = 'running'
-            """,
-            (utcnow_iso(),),
-        )
+        # Recover orphaned running jobs and reconcile half-claimed scheduled publishes.
+        self._recover_interrupted_work()
         if self._task is None:
             self._stop_event.clear()
             self._task = asyncio.create_task(self._loop())
@@ -183,6 +303,7 @@ class PipelineWorker:
             sqlite_store.create_job(
                 "scrape_and_rank",
                 {"include_youtube": False, "limit": 50, "trigger": "auto_trends_sync"},
+                dedupe_key=f"trends_sync:{last_sync or 'bootstrap'}",
             )
 
     async def stop(self) -> None:
@@ -202,21 +323,47 @@ class PipelineWorker:
     async def _check_scheduled_publications(self) -> None:
         now_iso = datetime.now(UTC).isoformat()
         due = sqlite_store.query_all(
-            "SELECT * FROM publications WHERE status = 'scheduled' AND scheduled_for <= ?",
+            "SELECT id FROM publications WHERE status = 'scheduled' "
+            "AND scheduled_for <> '' AND scheduled_for <= ? ORDER BY scheduled_for ASC, id ASC LIMIT 100",
             (now_iso,),
         )
-        for row in due:
-            sqlite_store.create_job(
-                "publish_due",
-                {
-                    "publication_id": row["id"],
-                    "render_id": row["render_id"],
-                    "platform": row["platform"],
-                    "destination_id": row.get("destination_id"),
-                    "mode": row["mode"],
-                },
-            )
-            sqlite_store.execute("UPDATE publications SET status = 'queued' WHERE id = ?", (row["id"],))
+        for due_row in due:
+            pub_id = int(due_row["id"])
+            # Atomically claim: only the caller that flips scheduled->queued may enqueue it.
+            with sqlite_store.write_conn() as conn:
+                cur = conn.execute(
+                    "UPDATE publications SET status = 'queued', claimed_at = ?, "
+                    "attempt_count = attempt_count + 1 "
+                    "WHERE id = ? AND status = 'scheduled' AND scheduled_for <> '' "
+                    "AND scheduled_for <= ?",
+                    (now_iso, pub_id, now_iso),
+                )
+                if not cur.rowcount:
+                    continue
+                claimed = dict(conn.execute("SELECT * FROM publications WHERE id = ?", (pub_id,)).fetchone())
+            attempt = int(claimed.get("attempt_count") or 1)
+            payload = {
+                "publication_id": pub_id,
+                "render_id": claimed["render_id"],
+                "platform": claimed["platform"],
+                "destination_id": claimed.get("destination_id"),
+                "mode": claimed["mode"],
+            }
+            try:
+                sqlite_store.create_job(
+                    "publish_due",
+                    payload,
+                    dedupe_key=f"scheduled_publish:{pub_id}:attempt:{attempt}",
+                )
+            except Exception:
+                # Never leave a claimed row without a job: release it for the next tick.
+                sqlite_store.execute(
+                    "UPDATE publications SET status = 'scheduled', claimed_at = '' "
+                    "WHERE id = ? AND status = 'queued'",
+                    (pub_id,),
+                )
+                logger.exception("Could not enqueue scheduled publication %s", pub_id)
+                continue
 
     async def _check_autopilot_rules(self) -> None:
         self._maybe_enqueue_trends_sync()
@@ -227,7 +374,6 @@ class PipelineWorker:
         except Exception:
             now_local = datetime.now(UTC)
         date_str = now_local.strftime("%Y-%m-%d")
-        hhmm_now = now_local.strftime("%H:%M")
 
         rules = sqlite_store.query_all("SELECT * FROM autopilot_rules WHERE enabled = 1")
         for rule in rules:
@@ -239,13 +385,21 @@ class PipelineWorker:
                     eff_hhmm = compute_slot_with_jitter(rule_id, slot, date_str, jitter)
                 except Exception:
                     continue
-                if eff_hhmm != hhmm_now:
+                # Tick lateness must not silently skip a slot. The dedupe key and the
+                # fired marker below make every re-check inside the window harmless.
+                if not autopilot_slot_in_grace_window(eff_hhmm, now_local):
                     continue
                 slot_key = f"AUTOPILOT_FIRED_{rule_id}_{date_str}_{slot}"
                 if sqlite_store.get_setting(slot_key, ""):
                     continue
+                sqlite_store.create_job(
+                    "autopilot_run",
+                    {"rule_id": rule_id, "slot": slot},
+                    dedupe_key=f"autopilot:{rule_id}:{date_str}:{slot}",
+                )
+                # Set the marker only after the job insert succeeds; a crash before
+                # this point is recovered by the active dedupe key, never a lost slot.
                 sqlite_store.set_setting(slot_key, utcnow_iso(), is_secret=False)
-                sqlite_store.create_job("autopilot_run", {"rule_id": rule_id, "slot": slot})
 
         interval_hours_raw = get_runtime_setting("AUTO_PRODUCE_INTERVAL_HOURS", "0").strip()
         try:
@@ -290,6 +444,7 @@ class PipelineWorker:
                         "video_realism_tier": get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier),
                         "auto_render": True,
                     },
+                    dedupe_key=f"auto_produce:{last_auto or 'bootstrap'}",
                 )
 
         # Separate daily auto-scheduler for helpful 90-150s Deep-Dive Long Reels (1-2/day)
@@ -337,6 +492,7 @@ class PipelineWorker:
                         "video_realism_tier": get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier),
                         "auto_render": True,
                     },
+                    dedupe_key=f"auto_long:{last_long_ts or 'bootstrap'}",
                 )
 
     async def _loop(self) -> None:
@@ -521,6 +677,158 @@ class PipelineWorker:
         )
         self._maybe_auto_publish_after_qc(job_id, int(r_res["render_id"]), qc_res)
         return {"render": r_res, "qc": qc_res}
+
+    def _settle_scheduled_publish_failure(
+        self, job_id: int, pub_id: int, attempt_count: int, error_message: str
+    ) -> bool:
+        """Requeue a transient scheduled-publish failure, or stop with a clear error.
+
+        Returns True when the publication was returned to the scheduler for another
+        attempt. Permanent errors (permissions, missing auth, missing files) are not
+        retried blindly; they surface as failed with an actionable error message.
+        """
+        clean_error = (error_message or "Unknown publishing failure").strip()[:500]
+        retryable = (
+            is_transient_publish_error(clean_error)
+            and attempt_count < SCHEDULED_PUBLISH_MAX_ATTEMPTS
+        )
+        if retryable:
+            delay = scheduled_publish_retry_delay_seconds(attempt_count)
+            next_at = (datetime.now(UTC) + timedelta(seconds=delay)).isoformat()
+            sqlite_store.execute(
+                "UPDATE publications SET status = 'scheduled', scheduled_for = ?, "
+                "error_message = ?, claimed_at = '' WHERE id = ? AND status = 'queued'",
+                (next_at, clean_error, pub_id),
+            )
+            sqlite_store.append_job_log(
+                job_id,
+                f"Scheduled publication #{pub_id} transient failure "
+                f"(attempt {attempt_count}/{SCHEDULED_PUBLISH_MAX_ATTEMPTS}): "
+                f"{clean_error[:200]} — auto-retry at {next_at}",
+            )
+            return True
+
+        exhausted = (
+            is_transient_publish_error(clean_error)
+            and attempt_count >= SCHEDULED_PUBLISH_MAX_ATTEMPTS
+        )
+        sqlite_store.execute(
+            "UPDATE publications SET status = 'failed', error_message = ?, claimed_at = '' "
+            "WHERE id = ? AND status = 'queued'",
+            (clean_error, pub_id),
+        )
+        reason = "retry budget exhausted" if exhausted else "non-transient error"
+        sqlite_store.append_job_log(
+            job_id,
+            f"Scheduled publication #{pub_id} failed ({reason}): {clean_error[:240]}",
+        )
+        return False
+
+    def _execute_scheduled_publish(self, job_id: int, payload: dict[str, Any]) -> None:
+        """Publish a claimed scheduled row without losing its history on failure."""
+        pub_id = int(payload["publication_id"])
+        row = sqlite_store.query_one("SELECT * FROM publications WHERE id = ?", (pub_id,))
+        if not row:
+            sqlite_store.append_job_log(
+                job_id, f"Scheduled publication #{pub_id} no longer exists — skipped."
+            )
+            return
+        if str(row.get("status")) != "queued":
+            sqlite_store.append_job_log(
+                job_id,
+                f"Scheduled publication #{pub_id} is already '{row.get('status')}' — duplicate execution skipped.",
+            )
+            return
+
+        attempt_count = int(row.get("attempt_count") or 1)
+        dest_id = row.get("destination_id")
+        mode = "live" if row.get("mode") == "live" else "sandbox"
+        sqlite_store.set_job_progress(
+            job_id,
+            10,
+            f"Preparing scheduled {row['platform']} post "
+            f"(attempt {attempt_count}/{SCHEDULED_PUBLISH_MAX_ATTEMPTS})",
+        )
+        try:
+            res = publish_render(
+                render_id=int(row["render_id"]),
+                platforms=[row["platform"]],
+                destination_ids=[int(dest_id)] if dest_id else None,
+                mode=mode,
+                spin_captions=True,
+                create_group_shares=True,
+                auto_cleanup=False,
+                progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
+            )
+        except Exception as exc:
+            self._settle_scheduled_publish_failure(job_id, pub_id, attempt_count, str(exc))
+            raise
+
+        results = res if isinstance(res, list) else []
+        failures = [
+            x for x in results if x.get("status") in {"failed", "skipped_quota"}
+        ]
+        successes = [
+            x for x in results if x.get("status") not in {"failed", "skipped_quota"}
+        ]
+        if not results:
+            error_text = "Publishing returned no destination result."
+            self._settle_scheduled_publish_failure(job_id, pub_id, attempt_count, error_text)
+            raise RuntimeError(error_text)
+
+        if successes:
+            # Remove the scheduling placeholder only after a result was recorded.
+            sqlite_store.execute(
+                "DELETE FROM publications WHERE id = ? AND status = 'queued'", (pub_id,)
+            )
+            sqlite_store.append_job_log(
+                job_id,
+                f"Scheduled publish complete: {json.dumps(successes, ensure_ascii=False)}",
+            )
+            render = sqlite_store.query_one(
+                "SELECT script_id FROM renders WHERE id = ?", (int(row["render_id"]),)
+            )
+            if mode == "live" and render:
+                try:
+                    if _cleanup_render_if_complete(int(row["render_id"]), int(render["script_id"])):
+                        sqlite_store.append_job_log(
+                            job_id, "All targets complete — auto cleanup removed heavy media."
+                        )
+                except Exception:
+                    logger.exception("Post-publish cleanup failed for render %s", row["render_id"])
+            top_url = next(
+                (str(x.get("url") or "") for x in successes if str(x.get("url") or "").startswith("http")),
+                "",
+            )
+            sqlite_store.set_job_progress(
+                job_id,
+                100,
+                f"Scheduled post published ({len(successes)} target(s))"
+                + (f" • {top_url}" if top_url else ""),
+            )
+
+        if failures:
+            error_summary = " | ".join(
+                f"{x.get('destination_name') or x.get('platform')}: "
+                f"{x.get('error') or x.get('status')}"
+                for x in failures
+            )[:500]
+            if not successes:
+                self._settle_scheduled_publish_failure(
+                    job_id, pub_id, attempt_count, error_summary
+                )
+                # The publisher records a failed attempt row of its own. Keep only the
+                # scheduling placeholder (now scheduled or failed) so the dashboard
+                # shows one clear retryable item rather than duplicate failures.
+                for item in failures:
+                    failed_pub_id = int(item.get("publication_id") or 0)
+                    if failed_pub_id and failed_pub_id != pub_id:
+                        sqlite_store.execute(
+                            "DELETE FROM publications WHERE id = ? AND render_id = ? "
+                            "AND status IN ('failed', 'skipped_quota')",
+                            (failed_pub_id, int(row["render_id"])),
+                        )
+            raise RuntimeError(error_summary[:240])
 
     def _execute_job(self, job: dict[str, Any]) -> None:
         job_id = int(job["id"])
@@ -757,18 +1065,7 @@ class PipelineWorker:
                     self._maybe_auto_publish_after_qc(job_id, int(r_res["render_id"]), qc_res)
 
             elif jtype == "publish_due":
-                pub_id = int(payload["publication_id"])
-                mode = "live" if get_runtime_setting("PUBLISH_MODE", settings.publish_mode) == "live" else "sandbox"
-                sqlite_store.execute("DELETE FROM publications WHERE id = ?", (pub_id,))
-                dest_id = payload.get("destination_id")
-                res = publish_render(
-                    render_id=int(payload["render_id"]),
-                    platforms=[payload["platform"]],
-                    destination_ids=[int(dest_id)] if dest_id else None,
-                    mode=mode,
-                    progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
-                )
-                sqlite_store.append_job_log(job_id, f"Scheduled publish complete: {json.dumps(res)}")
+                self._execute_scheduled_publish(job_id, payload)
 
             elif jtype == "publish_reel":
                 res = publish_render(
