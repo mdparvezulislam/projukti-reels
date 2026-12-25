@@ -52,3 +52,20 @@ Add new character themes, multi-actor dialogue layouts, or custom SVG holographi
 
 ### Upgrade 3 — Local M1 Whisper Word Alignment (`whisper-large-v3-turbo`)
 Toggle `use_mlx_whisper=True` in Queue settings whenever on fast Wi-Fi (~1.6 GB one-time MLX weights download) for hyper-accurate Whisper word timestamps on imported/non-Edge audio sources.
+
+---
+
+## 3. Phase 11 — Automation Reliability & Safety Upgrade (implemented 2026-12-25)
+
+| Area | What changed |
+|---|---|
+| Idempotent queue | `jobs.dedupe_key` + partial unique index for active jobs; repeated scheduler ticks / restart re-checks cannot enqueue the same occurrence twice. |
+| Missed autopilot slots | Exact-minute matching replaced by a 15-minute catch-up window; fired marker is written only after the job insert succeeds. |
+| Scheduled publishing | Atomic claim, attempt counter, bounded transient auto-retry (1m → 4m, max 3), permanent-error fast fail, original mode honored, placeholder removed only after success. |
+| Crash recovery | Interrupted running jobs are failed; queued publication placeholders are reconciled. Uncertain live uploads go to manual verification instead of an automatic duplicate post. |
+| Data retention | Any render with publication/group-share history or an active job is protected from automatic pruning (prevents cascade loss + FK publish failures). |
+| DB performance | Added indexes for queue status, scheduled publications, render/scene lookups and topic category. |
+| CI hardening | Actions pinned to full commit SHAs, `contents: read`, concurrency, 30-minute timeouts, pnpm 11.17.0 parity. |
+| Verification | 9 new tests; full suite **94 passed**, ruff passed; dashboard lint/tsc remained clean. |
+
+Read the complete Bangla-friendly report with evidence, rollout checklist, KPIs and P0–P3 next steps: [AUTOMATION_RELIABILITY_UPGRADE.md](AUTOMATION_RELIABILITY_UPGRADE.md).

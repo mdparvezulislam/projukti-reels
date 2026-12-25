@@ -5,6 +5,7 @@
 ## Architecture & Docs
 - Master Design & Decision Log: [MASTER_PLAN.md](docs/MASTER_PLAN.md)
 - Updated Features & Future Upgrade Roadmap: [UPGRADE_ROADMAP.md](docs/UPGRADE_ROADMAP.md)
+- Phase 11 Automation Reliability, Crash Recovery & CI Hardening: [AUTOMATION_RELIABILITY_UPGRADE.md](docs/AUTOMATION_RELIABILITY_UPGRADE.md)
 - Dashboard Design Tokens: [DESIGN.md](DESIGN.md)
 
 ## Quick Start
