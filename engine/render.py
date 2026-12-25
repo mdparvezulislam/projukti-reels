@@ -430,11 +430,12 @@ def render_script_video(
             _run_ffmpeg(ff_cmd)
         elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
             is_webm = visual_src.suffix.lower() == ".webm"
-            if (is_explainer or is_blueprint or is_deepdive) and is_webm and not is_source_clip:
+            if (is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and is_webm and not is_source_clip:
+                # Play Playwright-rendered stage WebM 1:1 from near-zero (never seek +1.25s or vignette/zoom-crop!)
                 _run_ffmpeg(
                     [
                         "ffmpeg", "-y", "-stream_loop", "-1",
-                        "-ss", "0.14", "-i", str(visual_src),
+                        "-ss", "0.04", "-i", str(visual_src),
                         "-t", f"{clip_dur:.3f}",
                         "-vf", "scale=1080:1920,setsar=1,fps=30,format=yuv420p",
                         "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
@@ -502,7 +503,7 @@ def render_script_video(
             )
 
         poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
-        if order_no == 1 and not (is_explainer or is_blueprint or is_deepdive) and poster_png.exists():
+        if order_no == 1 and not (is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and poster_png.exists():
             poster_clip = clips_dir / "poster_intro.mp4"
             clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
             _run_ffmpeg(

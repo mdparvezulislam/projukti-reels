@@ -19,7 +19,7 @@
     --bg-bot: {{ stage.palette.bg_bot or '#FF9844' }};
     --ink: {{ stage.palette.ink or '#18120B' }};
     --sub-ink: {{ stage.palette.sub_ink or '#4F2E14' }};
-    --divider: {{ stage.palette.divider or 'rgba(110, 52, 10, 0.22)' }};
+    --divider: {{ stage.palette.divider or 'rgba(110, 52, 10, 0.20)' }};
     --accent: {{ stage.palette.accent or '#DC2626' }};
     --accent-pill: {{ stage.palette.accent_pill or '#C81E1E' }};
     --best-badge: {{ stage.palette.best_badge or '#15803D' }};
@@ -30,223 +30,307 @@
   html, body {
     width: 1080px; height: 1920px; overflow: hidden;
     font-family: 'TCBengali', 'TCSansBold', 'TCSans', system-ui, sans-serif;
-    background: linear-gradient(170deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+    background: linear-gradient(168deg, var(--bg-top) 0%, var(--bg-bot) 100%);
     color: var(--ink);
+  }
+
+  @keyframes floatOrb {
+    0%, 100% { transform: translateY(0px) scale(1); }
+    50%      { transform: translateY(-20px) scale(1.04); }
+  }
+  @keyframes spinDash {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+  @keyframes badgeBob {
+    0%, 100% { transform: translateY(0px) rotate(-4deg); }
+    50%      { transform: translateY(-10px) rotate(4deg); }
+  }
+  @keyframes sparkPop {
+    0%   { opacity: 0; transform: scale(0.3); }
+    40%  { opacity: 1; transform: scale(1.15); }
+    100% { opacity: 0; transform: scale(1.5) translateY(-48px); }
+  }
+  @keyframes gentlePulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.06); }
   }
 
   .canvas {
     position: relative; width: 1080px; height: 1920px;
-    padding: 88px 44px 80px;
+    padding: 84px 44px 76px;
     display: flex; flex-direction: column; align-items: center;
     background:
-      radial-gradient(circle at 20% 14%, rgba(255,255,255,0.42) 0%, transparent 46%),
-      radial-gradient(circle at 82% 88%, rgba(255,255,255,0.22) 0%, transparent 44%),
-      linear-gradient(170deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+      radial-gradient(circle at 22% 16%, rgba(255,255,255,0.48) 0%, transparent 45%),
+      radial-gradient(circle at 80% 82%, rgba(255,255,255,0.28) 0%, transparent 48%),
+      linear-gradient(168deg, var(--bg-top) 0%, var(--bg-bot) 100%);
   }
 
-  /* Subtle floating bokeh orbs */
+  /* Ambient animated bokeh orbs */
   .orb {
     position: absolute; border-radius: 999px; pointer-events: none;
-    background: rgba(255, 255, 255, 0.16); filter: blur(2px);
+    background: rgba(255, 255, 255, 0.22); filter: blur(1px);
+    animation: floatOrb 5.5s ease-in-out infinite;
   }
   .orb-1 { width: 220px; height: 220px; top: -40px; right: -40px; }
-  .orb-2 { width: 180px; height: 180px; bottom: 180px; left: -50px; }
+  .orb-2 { width: 180px; height: 180px; bottom: 200px; left: -50px; animation-delay: 1.6s; }
+  .orb-3 { width: 110px; height: 110px; top: 38%; right: 20px; animation-delay: 0.8s; opacity: 0.65; }
 
-  /* Top bar: Brand + Verified pill */
+  /* Top bar */
   .top-meta {
     width: 100%; display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 58px; z-index: 5;
+    margin-bottom: 44px; z-index: 8;
   }
   .brand-chip {
-    font-size: 26px; font-weight: 800; letter-spacing: 0.04em;
-    color: var(--sub-ink); opacity: 0.85;
+    font-size: 27px; font-weight: 800; letter-spacing: 0.04em;
+    color: var(--sub-ink); opacity: 0.90;
   }
   .verified-chip {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 10px 22px; border-radius: 999px;
-    background: rgba(255, 255, 255, 0.72);
-    border: 1.5px solid rgba(21, 128, 61, 0.32);
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 10px 24px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 2px solid rgba(21, 128, 61, 0.34);
     font-size: 24px; font-weight: 800; color: #14532D;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.10);
   }
   .verified-dot {
     width: 12px; height: 12px; border-radius: 999px; background: #16A34A;
-    display: inline-block;
+    box-shadow: 0 0 12px #22C55E;
   }
 
-  /* Header Title + Progress Bar (exact reference composition!) */
+  /* Kinetic Header */
   .header-block {
     width: 100%; display: flex; flex-direction: column; align-items: center;
-    margin-bottom: 48px; z-index: 5;
+    margin-bottom: 24px; z-index: 8;
   }
   .main-title {
-    font-size: 94px; font-weight: 900; line-height: 1.1; text-align: center;
+    font-size: 92px; font-weight: 900; line-height: 1.12; text-align: center;
     color: var(--ink); letter-spacing: -0.015em;
-    text-shadow: 0 2px 0 rgba(255,255,255,0.4);
+    text-shadow: 0 3px 0 rgba(255,255,255,0.48);
   }
   .unit-sub {
-    margin-top: 12px; font-size: 32px; font-weight: 700; color: var(--sub-ink);
-    opacity: 0.9;
+    margin-top: 10px; font-size: 32px; font-weight: 700; color: var(--sub-ink);
   }
   .progress-wrap {
-    margin-top: 30px; width: 600px; height: 16px; border-radius: 999px;
+    margin-top: 26px; width: 640px; height: 16px; border-radius: 999px;
     background: var(--prog-track); overflow: hidden;
     box-shadow: inset 0 2px 6px rgba(0,0,0,0.08);
   }
   .progress-fill {
     height: 100%; width: 0%; border-radius: 999px;
-    background: linear-gradient(90deg, var(--accent) 0%, #EF4444 100%);
-    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    background: linear-gradient(90deg, var(--accent) 0%, #F97316 55%, #16A34A 100%);
+    transition: width 0.25s linear;
   }
 
-  /* 3-Column Comparison Grid (exact reference layout!) */
+  /* Intro Hero Floating 3D Icon (visible BEFORE narrator speaks Col 1 — zero spoilers!) */
+  .intro-hero {
+    position: absolute; left: 0; right: 0; top: 610px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 28px; z-index: 6;
+    opacity: 1; transform: scale(1);
+    transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .intro-hero.is-hidden { opacity: 0; transform: scale(0.72) translateY(-40px); pointer-events: none; }
+  .intro-orb {
+    position: relative; width: 390px; height: 390px; border-radius: 999px;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.40) 68%, transparent 78%);
+    box-shadow: 0 34px 70px rgba(80, 32, 4, 0.22);
+    display: flex; align-items: center; justify-content: center;
+    animation: floatOrb 3.2s ease-in-out infinite;
+  }
+  .intro-orb::before {
+    content: ""; position: absolute; inset: -18px; border-radius: 999px;
+    border: 4px dashed rgba(255, 255, 255, 0.72);
+    animation: spinDash 16s linear infinite;
+  }
+  .intro-orb img { width: 255px; height: 255px; object-fit: contain; filter: drop-shadow(0 24px 32px rgba(0,0,0,0.22)); }
+  .intro-kicker {
+    padding: 14px 38px; border-radius: 999px;
+    background: rgba(255,255,255,0.82); color: var(--ink);
+    font-size: 38px; font-weight: 900;
+    box-shadow: 0 14px 32px rgba(0,0,0,0.12);
+  }
+
+  /* 3-Column Progressive Spotlight Grid (HIDDEN until narrator speaks each exact word!) */
   .tier-grid {
-    position: relative; width: 100%; height: 900px;
+    position: relative; width: 100%; height: 920px;
     display: grid; grid-template-columns: repeat(3, 1fr);
     align-items: stretch; z-index: 5;
-    margin-top: 24px;
+    margin-top: 28px;
   }
   .tier-col {
-    position: relative; padding: 26px 14px 20px;
+    position: relative; padding: 26px 12px 20px;
     display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease;
+    /* Start hidden — zero early spoilers! */
+    opacity: 0;
+    transform: translateY(72px) scale(0.76);
+    filter: blur(8px);
+    transition:
+      opacity 0.36s ease,
+      transform 0.56s cubic-bezier(0.34, 1.56, 0.64, 1),
+      filter 0.34s ease;
   }
   .tier-col + .tier-col::before {
-    content: ""; position: absolute; left: 0; top: 34px; bottom: 34px; width: 2.5px;
+    content: ""; position: absolute; left: 0; top: 44px; bottom: 44px; width: 2.5px;
     background: var(--divider); border-radius: 999px;
+    opacity: 0; transition: opacity 0.4s ease;
   }
-  .tier-col.is-active { transform: translateY(-10px) scale(1.03); }
-  .tier-col.is-best.is-checked { transform: translateY(-16px) scale(1.05); }
+  .tier-col.is-revealed {
+    opacity: 0.78;
+    transform: translateY(0px) scale(0.97);
+    filter: blur(0px);
+  }
+  .tier-col.is-revealed::before { opacity: 1; }
+  .tier-col.is-active {
+    opacity: 1 !important;
+    transform: translateY(-14px) scale(1.05) !important;
+    filter: blur(0px) !important;
+    z-index: 4;
+  }
+  .tier-col.is-best.is-revealed {
+    opacity: 1 !important;
+    transform: translateY(-20px) scale(1.08) !important;
+    z-index: 5;
+  }
 
   .tier-label {
-    font-size: 40px; font-weight: 900; color: var(--sub-ink);
-    padding: 8px 24px; border-radius: 999px;
-    transition: all 0.35s ease;
+    font-size: 38px; font-weight: 900; color: var(--sub-ink);
+    padding: 8px 26px; border-radius: 999px;
+    min-height: 66px; display: inline-flex; align-items: center; justify-content: center;
     white-space: nowrap;
   }
+  .tier-col.is-active .tier-label {
+    background: rgba(255, 255, 255, 0.74);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.10);
+  }
   .tier-col.is-best .tier-label {
-    color: var(--best-badge);
-    background: rgba(255, 255, 255, 0.72);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+    color: #FFFFFF;
+    background: linear-gradient(135deg, #16A34A, #15803D);
+    box-shadow: 0 12px 28px rgba(21, 128, 61, 0.34);
   }
 
-  /* Item image stage + animated SVG checkmark overlay */
+  /* Item image stage + rotating orbit ring + floating glossy 3D icon badge + animated checkmark */
   .item-stage {
     position: relative; width: 282px; height: 282px;
     display: flex; align-items: center; justify-content: center;
-    margin: 24px 0;
+    margin: 22px 0;
   }
+  .orbit-ring {
+    position: absolute; inset: -12px; border-radius: 999px;
+    border: 3px dashed rgba(255, 255, 255, 0.65);
+    opacity: 0; transition: opacity 0.35s ease;
+  }
+  .tier-col.is-active .orbit-ring,
+  .tier-col.is-best.is-revealed .orbit-ring {
+    opacity: 1;
+    animation: spinDash 10s linear infinite;
+  }
+  .tier-col.is-best .orbit-ring { border-color: #16A34A; border-width: 4px; }
+
   .item-halo {
     position: absolute; inset: 8px; border-radius: 999px;
-    background: radial-gradient(circle at 38% 30%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.48) 65%, rgba(255,255,255,0.12) 100%);
+    background: radial-gradient(circle at 38% 30%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.52) 66%, rgba(255,255,255,0.16) 100%);
     box-shadow: 0 26px 46px rgba(90, 38, 6, 0.22);
-    border: 3px solid rgba(255, 255, 255, 0.75);
+    border: 4px solid rgba(255, 255, 255, 0.86);
   }
-  .tier-col.is-best.is-checked .item-halo {
+  .tier-col.is-best.is-revealed .item-halo {
     border-color: #16A34A;
-    box-shadow: 0 28px 54px rgba(21, 128, 61, 0.30), 0 0 0 8px rgba(34, 197, 94, 0.22);
+    box-shadow: 0 30px 60px rgba(21, 128, 61, 0.36), 0 0 0 10px rgba(34, 197, 94, 0.26);
   }
   .item-img {
     position: relative; z-index: 2;
-    width: 240px; height: 240px; object-fit: cover; border-radius: 999px;
+    width: 238px; height: 238px; object-fit: cover; border-radius: 999px;
     filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.20));
   }
-  .item-img.is-icon {
-    object-fit: contain; width: 196px; height: 196px; border-radius: 0;
-  }
+  .item-img.is-icon { object-fit: contain; width: 196px; height: 196px; border-radius: 0; }
 
-  /* Crisp animated bold red checkmark (exact reference Reel stamp!) */
-  .check-stamp {
-    position: absolute; inset: 0; z-index: 6;
+  /* Floating glossy 3D Fluent badge icon (adds dynamic animated depth to every card!) */
+  .mini-3d-badge {
+    position: absolute; top: -10px; right: -4px; z-index: 9;
+    width: 88px; height: 88px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.90);
+    border: 3px solid rgba(255,255,255,0.96);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.20);
     display: flex; align-items: center; justify-content: center;
-    opacity: 0; transform: scale(0.45) rotate(-8deg);
-    transition: opacity 0.22s ease, transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    padding: 12px;
+    animation: badgeBob 2.8s ease-in-out infinite;
+  }
+  .mini-3d-badge img { width: 100%; height: 100%; object-fit: contain; }
+
+  /* Celebration sparkle dots on BEST reveal */
+  .spark {
+    position: absolute; width: 18px; height: 18px; border-radius: 999px;
+    background: #FDE047; box-shadow: 0 0 12px #FACC15; opacity: 0; z-index: 8;
+  }
+  .tier-col.is-best.is-checked .spark-1 { top: -22px; left: 32px; animation: sparkPop 1.3s ease-out infinite; }
+  .tier-col.is-best.is-checked .spark-2 { top: 10px; right: -26px; background: #4ADE80; animation: sparkPop 1.3s ease-out 0.35s infinite; }
+  .tier-col.is-best.is-checked .spark-3 { bottom: 26px; left: -24px; background: #FB923C; animation: sparkPop 1.3s ease-out 0.65s infinite; }
+
+  /* Crisp animated SVG checkmark stamp (draws ONLY at check_t after voice says the item!) */
+  .check-stamp {
+    position: absolute; inset: 0; z-index: 7;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: scale(0.45) rotate(-10deg);
+    transition: opacity 0.20s ease, transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
     pointer-events: none;
   }
-  .tier-col.is-checked .check-stamp {
-    opacity: 1; transform: scale(1) rotate(0deg);
-  }
-  .check-stamp svg {
-    width: 196px; height: 196px;
-    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.28));
-  }
+  .tier-col.is-checked .check-stamp { opacity: 1; transform: scale(1) rotate(0deg); }
+  .check-stamp svg { width: 164px; height: 164px; filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.32)); }
   .check-path {
-    fill: none; stroke: var(--accent); stroke-width: 18;
+    fill: none; stroke: var(--accent); stroke-width: 20;
     stroke-linecap: round; stroke-linejoin: round;
     stroke-dasharray: 180; stroke-dashoffset: 180;
-    transition: stroke-dashoffset 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.06s;
+    transition: stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .tier-col.is-best .check-path { stroke: #16A34A; }
   .tier-col.is-checked .check-path { stroke-dashoffset: 0; }
 
   /* Label + Verified exact numeric value badge */
-  .item-meta {
-    display: flex; flex-direction: column; align-items: center; gap: 14px;
-    min-height: 150px;
-  }
-  .item-name {
-    font-size: 38px; font-weight: 900; color: var(--ink);
-    text-align: center; line-height: 1.22; max-width: 290px;
-  }
+  .item-meta { display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 152px; }
+  .item-name { font-size: 36px; font-weight: 900; color: var(--ink); text-align: center; line-height: 1.22; max-width: 290px; }
   .item-value {
     padding: 10px 24px; border-radius: 999px;
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.88);
     border: 2px solid rgba(24, 18, 11, 0.14);
     font-size: 30px; font-weight: 800; color: var(--ink);
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
     white-space: nowrap;
   }
-  .tier-col.is-best .item-value {
-    background: var(--best-badge); color: #FFFFFF; border-color: transparent;
-  }
+  .tier-col.is-best .item-value { background: var(--best-badge); color: #FFFFFF; border-color: transparent; }
 
-  /* Bottom Dynamic Narration Pill (matches reference video pill exact feel!) */
+  /* Dynamic Narration Pill */
   .caption-zone {
-    margin-top: auto; width: 100%; min-height: 180px;
+    margin-top: auto; width: 100%; min-height: 185px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 20px; z-index: 6;
+    gap: 18px; z-index: 8;
   }
   .caption-pill {
     max-width: 960px; padding: 26px 50px; border-radius: 36px;
     background: #23180E; color: #FFFFFF;
-    font-size: 46px; font-weight: 800; text-align: center; line-height: 1.32;
+    font-size: 44px; font-weight: 800; text-align: center; line-height: 1.32;
     box-shadow: 0 22px 46px rgba(0, 0, 0, 0.30);
-    transition: background 0.30s ease, transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: background 0.28s ease, transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .caption-pill.is-best-pill {
-    background: var(--accent-pill);
-    transform: scale(1.04);
-  }
-  .source-footer {
-    font-size: 24px; font-weight: 700; color: var(--sub-ink); opacity: 0.85;
-    text-align: center;
-  }
+  .caption-pill.is-best-pill { background: var(--accent-pill); transform: scale(1.04); }
+  .source-footer { font-size: 24px; font-weight: 700; color: var(--sub-ink); opacity: 0.88; text-align: center; }
 
   /* Outro CTA Mode */
   .cta-card {
     margin: auto 0; width: 920px; padding: 78px 60px; border-radius: 48px;
-    background: rgba(255, 255, 255, 0.84);
-    border: 3px solid rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.86);
+    border: 3px solid rgba(255, 255, 255, 0.94);
     box-shadow: 0 36px 76px rgba(60, 28, 6, 0.22);
-    display: flex; flex-direction: column; align-items: center; gap: 36px;
-    z-index: 6;
+    display: flex; flex-direction: column; align-items: center; gap: 36px; z-index: 8;
   }
-  .cta-icon { width: 220px; height: 220px; object-fit: contain; filter: drop-shadow(0 18px 28px rgba(0,0,0,0.18)); }
+  .cta-icon { width: 220px; height: 220px; object-fit: contain; filter: drop-shadow(0 18px 28px rgba(0,0,0,0.18)); animation: floatOrb 3s ease-in-out infinite; }
   .cta-title { font-size: 62px; font-weight: 900; color: var(--ink); text-align: center; line-height: 1.24; }
-  .cta-sources {
-    font-size: 30px; font-weight: 700; color: var(--sub-ink); text-align: center; line-height: 1.45;
-    max-width: 780px;
-  }
+  .cta-sources { font-size: 30px; font-weight: 700; color: var(--sub-ink); text-align: center; line-height: 1.45; max-width: 780px; }
   .follow-pill {
     padding: 26px 74px; border-radius: 999px;
     background: #15803D; color: #FFFFFF;
     font-size: 52px; font-weight: 900;
     box-shadow: 0 18px 36px rgba(21, 128, 61, 0.36);
-    animation: gentlePulse 1.9s ease-in-out infinite;
-  }
-  @keyframes gentlePulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.06); }
+    animation: gentlePulse 1.8s ease-in-out infinite;
   }
 </style>
 </head>
@@ -254,6 +338,7 @@
 <div class="canvas" id="stage-root">
   <div class="orb orb-1"></div>
   <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
 
   <div class="top-meta">
     <div class="brand-chip">{{ studio_name or 'Projukti Reels' }}</div>
@@ -281,15 +366,32 @@
       </div>
     </div>
 
+    <!-- Opening beat before Item 1 is spoken -->
+    <div class="intro-hero" id="intro-hero">
+      <div class="intro-orb">
+        {% if stage.intro_icon_uri %}
+          <img src="{{ stage.intro_icon_uri }}" alt="" />
+        {% endif %}
+      </div>
+      <div class="intro-kicker">ভালো • আরও ভালো • সেরা</div>
+    </div>
+
     <div class="tier-grid">
       {% for it in stage["items"] %}
       <div class="tier-col {% if loop.index == 3 %}is-best{% endif %}" id="col-{{ loop.index0 }}">
-        <div class="tier-label">{{ it.tier_label }}</div>
+        <div class="tier-label">{% if loop.index == 3 %}★ {% endif %}{{ it.tier_label }}</div>
         <div class="item-stage">
+          <div class="orbit-ring"></div>
           <div class="item-halo"></div>
           {% if it.img_uri %}
             <img class="item-img {% if it.is_icon %}is-icon{% endif %}" src="{{ it.img_uri }}" alt="{{ it.name }}" />
           {% endif %}
+          {% if it.icon_3d_uri and not it.is_icon %}
+            <div class="mini-3d-badge"><img src="{{ it.icon_3d_uri }}" alt="" /></div>
+          {% endif %}
+          <span class="spark spark-1"></span>
+          <span class="spark spark-2"></span>
+          <span class="spark spark-3"></span>
           <div class="check-stamp" aria-hidden="true">
             <svg viewBox="0 0 120 120">
               <path class="check-path" d="M22 64 L49 92 L98 28" />
@@ -305,7 +407,7 @@
     </div>
 
     <div class="caption-zone">
-      <div class="caption-pill" id="caption-pill">{{ stage.cues[0].caption if stage.cues else stage.title }}</div>
+      <div class="caption-pill" id="caption-pill">{{ stage.title }} ({{ stage.unit }})</div>
       <div class="source-footer">তথ্যসূত্র: {{ stage.source_name }} · {{ stage.disclaimer or 'শিক্ষামূলক পুষ্টি তথ্য' }}</div>
     </div>
   {% endif %}
@@ -316,43 +418,64 @@
   const CUES = {{ (stage.cues or []) | tojson }};
   const IS_CTA = {{ 'true' if stage.is_cta else 'false' }};
   const DURATION = {{ (stage.duration_sec or 6.5) | tojson }};
+  const TITLE = {{ (stage.title or '') | tojson }};
+  const UNIT = {{ (stage.unit or '') | tojson }};
   const fillEl = document.getElementById("progress-fill");
   const pillEl = document.getElementById("caption-pill");
+  const introEl = document.getElementById("intro-hero");
   const cols = [0, 1, 2].map(i => document.getElementById("col-" + i));
 
   function applyAt(tSec) {
     if (IS_CTA) return;
     if (fillEl) {
-      const pct = Math.max(8, Math.min(100, (tSec / Math.max(1.5, DURATION)) * 100));
+      const pct = Math.max(4, Math.min(100, (tSec / Math.max(1.5, DURATION)) * 100));
       fillEl.style.width = pct.toFixed(1) + "%";
     }
-    let activeStep = 0;
+    // Determine which item has actually BEEN spoken (strictly tSec >= cue.t — ZERO early reveals!)
+    let activeIdx = -1;
     for (let i = 0; i < CUES.length; i++) {
-      if (tSec >= CUES[i].t) activeStep = i;
+      if (tSec >= (CUES[i].t || 0)) activeIdx = i;
     }
-    const cue = CUES[activeStep] || {};
+    if (introEl) introEl.classList.toggle("is-hidden", activeIdx >= 0);
+
     cols.forEach((col, idx) => {
-      if (!col) return;
-      col.classList.toggle("is-checked", idx <= activeStep);
-      col.classList.toggle("is-active", idx === activeStep);
+      if (!col || !CUES[idx]) return;
+      const revealed = tSec >= (CUES[idx].t || 0);
+      const checked = tSec >= (CUES[idx].check_t != null ? CUES[idx].check_t : ((CUES[idx].t || 0) + 0.28));
+      col.classList.toggle("is-revealed", revealed);
+      col.classList.toggle("is-active", idx === activeIdx);
+      col.classList.toggle("is-checked", checked);
     });
-    if (pillEl && cue.caption) {
-      pillEl.textContent = cue.caption;
-      pillEl.classList.toggle("is-best-pill", activeStep >= 2);
+
+    if (pillEl) {
+      if (activeIdx >= 0 && CUES[activeIdx] && CUES[activeIdx].caption) {
+        pillEl.textContent = CUES[activeIdx].caption;
+        pillEl.classList.toggle("is-best-pill", activeIdx >= 2);
+      } else {
+        pillEl.textContent = TITLE + (UNIT ? " • " + UNIT : "");
+        pillEl.classList.remove("is-best-pill");
+      }
     }
   }
 
-  window.__setStageTime = applyAt;
   let t0 = null;
+  let rafId = null;
   function tick(now) {
     if (t0 === null) t0 = now;
     const s = (now - t0) / 1000.0;
     applyAt(s);
-    if (s < DURATION + 1.0) requestAnimationFrame(tick);
+    if (s < DURATION + 1.5) rafId = requestAnimationFrame(tick);
   }
+  window.__setStageTime = applyAt;
+  window.__startStageClock = function() {
+    if (rafId) cancelAnimationFrame(rafId);
+    t0 = performance.now();
+    applyAt(0.0);
+    rafId = requestAnimationFrame(tick);
+  };
   document.fonts.ready.then(() => {
     applyAt(0.0);
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   });
 })();
 </script>

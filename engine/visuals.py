@@ -235,6 +235,15 @@ def render_scene_visuals(
                     stage_payload=deep_dive_plan[ono],
                     word_events=w_ev,
                 )
+                if deep_dive_plan[ono].get("icon_timeline"):
+                    from engine.sync_timeline import resync_icon_timeline_with_audio
+
+                    deep_dive_plan[ono]["icon_timeline"] = resync_icon_timeline_with_audio(
+                        deep_dive_plan[ono]["icon_timeline"],
+                        str(s_row.get("narration_text") or ""),
+                        ap,
+                        sc_dur,
+                    )
                 sqlite_store.execute(
                     "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
                     (json.dumps(deep_dive_plan[ono], ensure_ascii=False), int(s_row["id"])),
@@ -283,6 +292,15 @@ def render_scene_visuals(
                     language=str(script.get("language") or "bn"),
                     word_events=w_ev,
                 )
+                if explainer_plan[ono].get("icon_timeline"):
+                    from engine.sync_timeline import resync_icon_timeline_with_audio
+
+                    explainer_plan[ono]["icon_timeline"] = resync_icon_timeline_with_audio(
+                        explainer_plan[ono]["icon_timeline"],
+                        str(s_row.get("narration_text") or ""),
+                        ap,
+                        sc_dur,
+                    )
                 # Persist compact stage metadata + synced sub_cues (without huge inline SVG)
                 if not s_row.get("stage_data_json") or s_row.get("stage_data_json") == "{}":
                     compact = {k: v for k, v in explainer_plan[ono].items() if k != "emblem_svg"}
@@ -653,8 +671,10 @@ def render_scene_visuals(
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
                             if is_explainer_clone or is_blueprint_workbench or is_deep_dive_long or is_geo_map_story or is_protocol_blueprint or is_tier_compare:
-                                total_rec_ms = max(3600, int(round((float(scene.get("duration_sec") or 5.0) + 0.25) * 1000)))
-                                snap_ms = min(3600, int(total_rec_ms * 0.68))
+                                # Re-start stage clock right after fonts & images finish loading so t=0 aligns with audio t=0!
+                                page.evaluate("() => { if (window.__startStageClock) window.__startStageClock(); }")
+                                total_rec_ms = max(3600, int(round((float(scene.get("duration_sec") or 5.0) + 0.35) * 1000)))
+                                snap_ms = min(int(total_rec_ms * 0.85), max(2200, total_rec_ms - 900))
                                 page.wait_for_timeout(snap_ms)
                                 page.screenshot(path=str(png_path), full_page=False)
                                 page.wait_for_timeout(max(500, total_rec_ms - snap_ms))

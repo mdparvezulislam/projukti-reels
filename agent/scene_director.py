@@ -3055,6 +3055,15 @@ def direct_tier_compare_scenes(
         verify_tier_card,
     )
     from engine.fluent_3d_icons import resolve_3d_icon_asset
+    from engine.sync_timeline import align_tier_item_cues
+
+    def _icon_uri(icon_key: str) -> str:
+        ic_obj = resolve_3d_icon_asset(icon_key or "heart", allow_download=False)
+        ip = Path(str(ic_obj.get("path") or ""))
+        if ip.exists():
+            imime = "image/png" if ip.suffix.lower() == ".png" else "image/svg+xml"
+            return f"data:{imime};base64,{base64.b64encode(ip.read_bytes()).decode('ascii')}"
+        return ""
 
     plan: dict[int, dict[str, Any]] = {}
     used_sources: list[str] = []
@@ -3063,6 +3072,8 @@ def direct_tier_compare_scenes(
         dur = max(3.2, float(sc.get("duration_sec") or 6.5))
         head = str(sc.get("on_screen_headline") or "").strip()
         sub = str(sc.get("on_screen_subtext") or "").strip()
+        narr = str(sc.get("narration_text") or "").strip()
+        audio_p = sc.get("audio_path")
         tpl = str(sc.get("template_type") or "")
         is_cta = tpl == "cta_outro_card" or idx == len(scenes) - 1 and ("ফলো" in head or "follow" in head.lower())
 
@@ -3133,42 +3144,46 @@ def direct_tier_compare_scenes(
                 else:
                     uri = ""
                 is_ic = True
+            icon_3d_uri = _icon_uri(it.fluent_icon or "heart")
             stage_items.append(
                 {
                     "tier_label": it.tier_label_bn if language == "bn" else it.tier_label_en,
                     "name": it.name_bn if language == "bn" else it.name_en,
+                    "name_bn": it.name_bn,
+                    "name_en": it.name_en,
                     "value": it.value,
                     "value_label": it.value_label_bn if language == "bn" else it.value_label_en,
                     "img_uri": uri,
+                    "icon_3d_uri": icon_3d_uri,
                     "is_icon": is_ic,
                 }
             )
 
-        a, b, d = matched_card.items
-        if language == "bn":
-            cues = [
-                {"t": 0.0, "caption": f"{matched_card.title_bn}-এর জন্য {a.name_bn} ভালো ({a.value_label_bn})"},
-                {"t": round(dur * 0.34, 2), "caption": f"তার চেয়ে {b.name_bn} আরও ভালো ({b.value_label_bn})"},
-                {"t": round(dur * 0.65, 2), "caption": f"কিন্তু {d.name_bn} সবচেয়ে সেরা ({d.value_label_bn})!"},
-            ]
-        else:
-            cues = [
-                {"t": 0.0, "caption": f"{a.name_en} is good ({a.value_label_en})"},
-                {"t": round(dur * 0.34, 2), "caption": f"{b.name_en} is better ({b.value_label_en})"},
-                {"t": round(dur * 0.65, 2), "caption": f"{d.name_en} is best ({d.value_label_en})!"},
-            ]
+        title_disp = matched_card.title_bn if language == "bn" else matched_card.title_en
+        cues = align_tier_item_cues(
+            narr,
+            audio_p,
+            dur,
+            stage_items,
+            title=title_disp,
+            language=language,
+        )
+
+        # Pick a lively 3D hero icon for the opening beat before Col 1 enters
+        intro_icon_uri = _icon_uri(matched_card.items[2].fluent_icon or "trophy")
 
         plan[order_no] = {
             "stage_mode": "tier_compare",
             "card_key": matched_card.key,
             "is_cta": False,
             "duration_sec": dur,
-            "title": matched_card.title_bn if language == "bn" else matched_card.title_en,
+            "title": title_disp,
             "unit": matched_card.unit_bn if language == "bn" else matched_card.unit_en,
             "source_name": matched_card.source_name,
             "source_url": matched_card.source_url,
             "verified_badge": "USDA / NIH যাচাইকৃত" if language == "bn" else "USDA / NIH Verified",
             "disclaimer": matched_card.caveat_bn if language == "bn" else matched_card.caveat_en,
+            "intro_icon_uri": intro_icon_uri,
             "palette": pal,
             "items": stage_items,
             "cues": cues,

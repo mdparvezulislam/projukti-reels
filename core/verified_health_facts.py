@@ -58,8 +58,8 @@ VERIFIED_HEALTH_CARDS: tuple[VerifiedTierCard, ...] = (
         caveat_bn="রান্না করা ডাল ও মুরগির ব্রেস্ট, সেদ্ধ ডিমের গড় মান।",
         caveat_en="Typical values for cooked lentils, boiled egg, and cooked chicken breast.",
         items=(
-            TierItem("ভালো", "Good", "মসুর ডাল (রান্না)", "Cooked Lentils", 9.0, "৯ গ্রাম", "9g", "red lentils bowl food", "chart"),
-            TierItem("আরও ভালো", "Better", "ডিম (সেদ্ধ)", "Boiled Egg", 12.6, "১২.৬ গ্রাম", "12.6g", "boiled eggs isolated food", "heart"),
+            TierItem("ভালো", "Good", "মসুর ডাল (রান্না)", "Cooked Lentils", 9.0, "৯ গ্রাম", "9g", "orange lentils grain bowl", "chart"),
+            TierItem("আরও ভালো", "Better", "ডিম (সেদ্ধ)", "Boiled Egg", 12.6, "১২.৬ গ্রাম", "12.6g", "chicken eggs white brown", "heart"),
             TierItem("সেরা", "Best", "মুরগির ব্রেস্ট", "Chicken Breast", 31.0, "৩১ গ্রাম", "31g", "raw chicken breast meat", "trophy"),
         ),
     ),
@@ -92,7 +92,7 @@ VERIFIED_HEALTH_CARDS: tuple[VerifiedTierCard, ...] = (
         caveat_bn="ভিটামিন সি-যুক্ত খাবারের সাথে খেলে উদ্ভিজ্জ আয়রন ভালো শোষিত হয়।",
         caveat_en="Pairing plant iron with vitamin C boosts absorption.",
         items=(
-            TierItem("ভালো", "Good", "কিশমিশ", "Raisins", 1.9, "১.৯ মি.গ্রা.", "1.9mg", "golden raisins dried fruit", "energy"),
+            TierItem("ভালো", "Good", "কিশমিশ", "Raisins", 1.9, "১.৯ মি.গ্রা.", "1.9mg", "raisins dried grapes", "energy"),
             TierItem("আরও ভালো", "Better", "পালং শাক (রান্না)", "Cooked Spinach", 3.6, "৩.৬ মি.গ্রা.", "3.6mg", "fresh green spinach leaves", "heart"),
             TierItem("সেরা", "Best", "মসুর ডাল (শুকনা)", "Dry Lentils", 6.5, "৬.৫ মি.গ্রা.", "6.5mg", "red lentils grain close up", "trophy"),
         ),

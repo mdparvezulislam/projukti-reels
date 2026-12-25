@@ -186,6 +186,9 @@ def run_qc_for_render(render_id: int) -> dict[str, Any]:
         tech_issues.append("Audio stream missing.")
     if dur <= 1.0 or dur > max_allowed_dur:
         tech_issues.append(f"Duration {dur:.1f}s outside 1-{int(max_allowed_dur)}s safe range.")
+    expected_dur = sum(float(s.get("duration_sec") or 0.0) for s in scenes)
+    if expected_dur >= 10.0 and dur < expected_dur * 0.55:
+        tech_issues.append(f"Truncated render ({dur:.1f}s vs expected ~{expected_dur:.1f}s from scenes).")
     bp_hit = _detect_boilerplate_script(int(render["script_id"]))
     if bp_hit:
         tech_issues.append(f"Generic fallback boilerplate detected ('{bp_hit[:36]}…'); regenerate script with AI before publishing.")
