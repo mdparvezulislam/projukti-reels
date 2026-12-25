@@ -10,7 +10,6 @@ import re
 import subprocess
 import threading
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -181,6 +180,67 @@ class PipelineWorker:
         self.scheduler = AsyncIOScheduler(timezone=settings.timezone)
 
     def _recover_interrupted_work(self) -> dict[str, int]:
+        resumed = 0
+        running = sqlite_store.query_all("SELECT * FROM jobs WHERE status = 'running' ORDER BY id ASC")
+        for job in running:
+            r_job_id = int(job["id"])
+            r_jtype = str(job["job_type"])
+            if r_jtype in RESUMABLE_JOB_TYPES:
+                checkpoint = job_resilience.load_checkpoint(r_job_id)
+                if checkpoint and checkpoint.get("stage") in (
+                    "script_generated", "tts_ready", "visuals_ready", "render_created", "qc_completed"
+                ):
+                    attempt = job_resilience.claim_resume_attempt(
+                        r_job_id, max_attempts=MAX_JOB_RESUME_ATTEMPTS
+                    )
+                    if attempt is not None:
+                        try:
+                            resume_payload = json.loads(job.get("payload_json") or "{}")
+                        except (TypeError, ValueError):
+                            resume_payload = {}
+                        new_job_id = sqlite_store.create_job(
+                            r_jtype,
+                            resume_payload,
+                            dedupe_key=f"resume:{r_job_id}:{attempt}",
+                        )
+                        try:
+                            job_resilience.save_checkpoint(
+                                new_job_id,
+                                str(checkpoint.get("stage") or "script_generated"),
+                                {k: v for k, v in checkpoint.items() if k not in ("stage", "saved_at")},
+                            )
+                        except Exception:
+                            pass
+                        sqlite_store.execute(
+                            "UPDATE jobs SET status = 'failed', logs = CASE WHEN logs = '' "
+                            "THEN ? ELSE logs || char(10) || ? END, finished_at = ?, "
+                            "stage_label = ?, updated_at = ? WHERE id = ?",
+                            (
+                                f"Interrupted by server restart - resumed as job #{new_job_id}",
+                                f"Interrupted by server restart - resumed as job #{new_job_id}",
+                                utcnow_iso(),
+                                f"Resumed as job #{new_job_id}",
+                                utcnow_iso(),
+                                r_job_id,
+                            ),
+                        )
+                        resumed += 1
+                        continue
+        now = utcnow_iso()
+        with sqlite_store.write_conn() as conn:
+            cur = conn.execute(
+                """
+                UPDATE jobs
+                SET status = 'failed',
+                    logs = CASE WHEN logs = '' THEN 'Interrupted by server restart'
+                                ELSE logs || char(10) || 'Interrupted by server restart' END,
+                    finished_at = CASE WHEN finished_at = '' THEN ? ELSE finished_at END,
+                    updated_at = ?
+                WHERE status = 'running'
+                """,
+                (now, now),
+            )
+            running_jobs = int(cur.rowcount or 0)
         """Reconcile jobs/publications left in-flight by the previous server process.
 
         Running jobs become failed as before. A publication claimed into ``queued``
@@ -255,7 +315,11 @@ class PipelineWorker:
             recovered_pubs += 1
         if recovered_pubs:
             job_events.notify()
-        return {"running_jobs_failed": running_jobs, "queued_publications_reconciled": recovered_pubs}
+        return {
+            "running_jobs_failed": running_jobs,
+            "running_jobs_resumed": resumed,
+            "queued_publications_reconciled": recovered_pubs,
+        }
 
     def start(self) -> None:
         job_events.bind_loop()
@@ -272,6 +336,8 @@ class PipelineWorker:
             self.scheduler.add_job(self._check_scheduled_publications, "interval", seconds=30, id="pub_tick", replace_existing=True)
             self.scheduler.add_job(self._check_autopilot_rules, "interval", seconds=60, id="autopilot_tick", replace_existing=True)
             self.scheduler.add_job(self._sync_live_insights, "interval", hours=6, id="insights_tick", replace_existing=True)
+            self.scheduler.add_job(self._check_backup_due, "interval", minutes=30, id="backup_tick", replace_existing=True)
+            self.scheduler.add_job(self._check_facebook_health, "interval", hours=6, id="fb_health_tick", replace_existing=True)
             self.scheduler.start()
         # Automatically refresh Google Trends & viral category news on startup if stale
         if not os.environ.get("PYTEST_CURRENT_TEST"):
@@ -285,6 +351,37 @@ class PipelineWorker:
             await asyncio.to_thread(sync_facebook_insights, 25)
         except Exception:
             pass
+
+    async def _check_backup_due(self) -> None:
+        """Nightly consistent SQLite + DuckDB backup with verify + retention prune."""
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            return
+        try:
+            from scripts.backup import run_backup_if_due
+
+            raw = get_runtime_setting("BACKUP_INTERVAL_HOURS", "24")
+            try:
+                interval_hours = max(1.0, float(raw))
+            except (TypeError, ValueError):
+                interval_hours = 24.0
+            await asyncio.to_thread(
+                run_backup_if_due,
+                interval_hours=interval_hours,
+                record_status=True,
+            )
+        except Exception:
+            logger.exception("Scheduled backup check failed")
+
+    async def _check_facebook_health(self) -> None:
+        """Read-only Facebook page token health scan persisted for the dashboard."""
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            return
+        try:
+            from agent.facebook_permissions import scan_facebook_pages
+
+            await asyncio.to_thread(scan_facebook_pages, persist=True, include_disabled=False)
+        except Exception:
+            logger.exception("Facebook permission scan failed")
 
     def _maybe_auto_publish_after_qc(
         self, job_id: int, render_id: int, qc_res: dict[str, Any]
@@ -584,6 +681,10 @@ class PipelineWorker:
             ),
             voice_realism_tier=payload.get("voice_realism_tier"),
         )
+        try:
+            job_resilience.save_checkpoint(job_id, "tts_ready", {"script_id": script_id})
+        except Exception:
+            pass
         # Agent 3: Voice & Audio QA Verifier (DSP + STT word-match + single-scene repair)
         if not os.environ.get("PYTEST_CURRENT_TEST"):
             try:
@@ -628,6 +729,10 @@ class PipelineWorker:
                 ),
                 video_realism_tier=realism_tier,
             )
+            try:
+                job_resilience.save_checkpoint(job_id, "visuals_ready", {"script_id": script_id})
+            except Exception:
+                pass
             sqlite_store.append_job_log(
                 job_id,
                 f"Playwright + Real Stock visuals rendered for script #{script_id} (tier={realism_tier or 'default'})",
@@ -658,6 +763,14 @@ class PipelineWorker:
             burn_captions=payload.get("burn_captions"),
             progress_cb=lambda pct, lbl: sqlite_store.set_job_progress(job_id, pct, lbl),
         )
+        try:
+            job_resilience.save_checkpoint(
+                job_id,
+                "render_created",
+                {"script_id": script_id, "render_id": int(r_res["render_id"])},
+            )
+        except Exception:
+            pass
         # Agent 6: Mix & Caption Gate (LUFS/peak/conjunct hygiene)
         if not os.environ.get("PYTEST_CURRENT_TEST"):
             try:
@@ -685,6 +798,14 @@ class PipelineWorker:
             f"FFmpeg VideoToolbox ({quality}) render #{r_res['render_id']} complete",
         )
         qc_res = run_qc_for_render(int(r_res["render_id"]))
+        try:
+            job_resilience.save_checkpoint(
+                job_id,
+                "qc_completed",
+                {"script_id": script_id, "render_id": int(r_res["render_id"])},
+            )
+        except Exception:
+            pass
         # Agent 7: Executive Producer QC ledger record + Daily Resource Bank Harvester
         if not os.environ.get("PYTEST_CURRENT_TEST"):
             try:
@@ -879,6 +1000,21 @@ class PipelineWorker:
         job_id = int(job["id"])
         jtype = str(job["job_type"])
         payload = json.loads(job.get("payload_json") or "{}")
+        _stop_beat = threading.Event()
+
+        def _heartbeat_loop() -> None:
+            interval = _job_heartbeat_interval_seconds()
+            while not _stop_beat.wait(interval):
+                try:
+                    job_resilience.heartbeat(job_id)
+                except Exception:
+                    pass
+
+        _beat_t = threading.Thread(target=_heartbeat_loop, daemon=True, name=f"hb-{job_id}")
+        _beat_t.start()
+        # Resume: a checkpointed job that already finished its work completes
+        # immediately instead of re-running side effects.
+        done_early = self._resume_done_stage_mark(job_id, jtype)
         start_now = utcnow_iso()
         sqlite_store.execute(
             """
@@ -891,6 +1027,19 @@ class PipelineWorker:
         )
         job_events.notify()
         sqlite_store.append_job_log(job_id, f"Started {jtype}: {json.dumps(payload)}")
+        if done_early:
+            sqlite_store.append_job_log(
+                job_id, f"Resumed: work already completed at '{done_early}' - marking finished."
+            )
+            sqlite_store.set_job_progress(job_id, 100, "Completed (already finished before restart)")
+            sqlite_store.execute(
+                "UPDATE jobs SET status = 'completed', finished_at = ?, updated_at = ? WHERE id = ?",
+                (utcnow_iso(), utcnow_iso(), job_id),
+            )
+            job_events.notify()
+            _stop_beat.set()
+            _beat_t.join(timeout=2.0)
+            return
 
         try:
             if jtype == "scrape_and_rank":
@@ -904,6 +1053,35 @@ class PipelineWorker:
                 sqlite_store.set_job_progress(job_id, 96, f"Ranked {len(r_res)} topics", f"Ranked {len(r_res)} topics")
 
             elif jtype in {"generate_script", "auto_produce_viral"}:
+                resume_script_id = self._checkpointed_script_id(job_id, jtype)
+                if resume_script_id:
+                    scene_row = sqlite_store.query_one(
+                        "SELECT COUNT(*) AS c FROM scenes WHERE script_id = ?", (resume_script_id,)
+                    )
+                    res = {
+                        "script_id": resume_script_id,
+                        "provider": "resumed",
+                        "scene_count": int((scene_row or {}).get("c") or 0),
+                    }
+                    sqlite_store.append_job_log(
+                        job_id, f"Resumed: continuing existing script #{resume_script_id}"
+                    )
+                    sqlite_store.set_job_progress(
+                        job_id, 10, f"Resuming script #{resume_script_id} render"
+                    )
+                    if payload.get("auto_render", True):
+                        self._execute_render_stage(
+                            job_id, resume_script_id, payload, voice_start=16
+                        )
+                    else:
+                        sqlite_store.set_job_progress(job_id, 98, f"Script #{resume_script_id} ready (resumed, no render)")
+                    sqlite_store.set_job_progress(job_id, 100, f"Resumed script #{resume_script_id} finished")
+                    sqlite_store.execute(
+                        "UPDATE jobs SET status = 'completed', finished_at = ?, updated_at = ? WHERE id = ?",
+                        (utcnow_iso(), utcnow_iso(), job_id),
+                    )
+                    job_events.notify()
+                    return
                 active_cat = normalize_category_key(
                     payload.get("category")
                     or get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
@@ -936,6 +1114,12 @@ class PipelineWorker:
                     visual_style=payload.get("visual_style"),
                     category=active_cat,
                 )
+                try:
+                    job_resilience.save_checkpoint(
+                        job_id, "script_generated", {"script_id": int(res["script_id"])}
+                    )
+                except Exception:
+                    pass
                 sqlite_store.set_job_progress(
                     job_id,
                     15 if payload.get("auto_render", True) else 98,
@@ -952,6 +1136,35 @@ class PipelineWorker:
                     )
 
             elif jtype == "generate_custom":
+                resume_script_id = self._checkpointed_script_id(job_id, jtype)
+                if resume_script_id:
+                    scene_row = sqlite_store.query_one(
+                        "SELECT COUNT(*) AS c FROM scenes WHERE script_id = ?", (resume_script_id,)
+                    )
+                    res = {
+                        "script_id": resume_script_id,
+                        "provider": "resumed",
+                        "scene_count": int((scene_row or {}).get("c") or 0),
+                    }
+                    sqlite_store.append_job_log(
+                        job_id, f"Resumed: continuing existing script #{resume_script_id}"
+                    )
+                    sqlite_store.set_job_progress(
+                        job_id, 8, f"Resuming script #{resume_script_id} render"
+                    )
+                    if payload.get("auto_render", True):
+                        self._execute_render_stage(
+                            job_id, resume_script_id, payload, voice_start=16
+                        )
+                    else:
+                        sqlite_store.set_job_progress(job_id, 98, f"Script #{resume_script_id} ready (resumed, no render)")
+                    sqlite_store.set_job_progress(job_id, 100, f"Resumed script #{resume_script_id} finished")
+                    sqlite_store.execute(
+                        "UPDATE jobs SET status = 'completed', finished_at = ?, updated_at = ? WHERE id = ?",
+                        (utcnow_iso(), utcnow_iso(), job_id),
+                    )
+                    job_events.notify()
+                    return
                 sc_raw = payload.get("scene_count")
                 ai_eng = str(payload.get("ai_engine") or "auto")
                 sqlite_store.set_job_progress(
@@ -967,6 +1180,12 @@ class PipelineWorker:
                     ai_engine=ai_eng,  # type: ignore[arg-type]
                     visual_style=payload.get("visual_style"),
                 )
+                try:
+                    job_resilience.save_checkpoint(
+                        job_id, "script_generated", {"script_id": int(res["script_id"])}
+                    )
+                except Exception:
+                    pass
                 sqlite_store.set_job_progress(
                     job_id,
                     15 if payload.get("auto_render", True) else 98,
@@ -1246,6 +1465,49 @@ class PipelineWorker:
                 (f"Failed: {str(exc)[:110]}", end_now, end_now, job_id),
             )
             job_events.notify()
+        finally:
+            _stop_beat.set()
+            try:
+                _beat_t.join(timeout=2.0)
+            except Exception:
+                pass
+
+    def _resume_done_stage_mark(self, job_id: int, jtype: str) -> str | None:
+        """Return the checkpoint stage if this resumable job already finished."""
+        if jtype not in RESUMABLE_JOB_TYPES:
+            return None
+        try:
+            checkpoint = job_resilience.load_checkpoint(job_id)
+        except Exception:
+            return None
+        if not checkpoint:
+            return None
+        stage = str(checkpoint.get("stage") or "")
+        if stage in {"render_created", "qc_completed"}:
+            return stage
+        return None
+
+    def _checkpointed_script_id(self, job_id: int, jtype: str) -> int | None:
+        """Return a script_id from the copied checkpoint when a resume can continue."""
+        if jtype not in RESUMABLE_JOB_TYPES:
+            return None
+        try:
+            checkpoint = job_resilience.load_checkpoint(job_id)
+        except Exception:
+            return None
+        if not checkpoint:
+            return None
+        stage = str(checkpoint.get("stage") or "")
+        if stage not in {"script_generated", "tts_ready", "visuals_ready"}:
+            return None
+        try:
+            script_id = int(checkpoint.get("script_id") or 0)
+        except (TypeError, ValueError):
+            return None
+        if script_id <= 0:
+            return None
+        row = sqlite_store.query_one("SELECT id FROM scripts WHERE id = ?", (script_id,))
+        return script_id if row else None
 
 
 worker = PipelineWorker()

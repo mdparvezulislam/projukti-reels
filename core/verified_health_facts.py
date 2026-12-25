@@ -7,7 +7,6 @@ so automated Reels and first-comment citations never publish hallucinated rankin
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -555,7 +554,7 @@ def seed_verified_health_topics() -> dict[str, int]:
                 rec["url"],
                 rec["raw_text"],
                 rec["category"],
-                json.dumps({"verified": True, "source": "USDA/NIH"}, ensure_ascii=False)[:180],
+                "USDA ও NIH যাচাইকৃত ভালো • আরও ভালো • সেরা তুলনা — কোনটি আগে জানতেন, কমেন্টে জানান!",
                 utcnow_iso(),
             ),
         )

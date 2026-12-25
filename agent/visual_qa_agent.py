@@ -335,7 +335,7 @@ def verify_and_repair_script_visuals(
 
     script_row = sqlite_store.query_one("SELECT visual_style FROM scripts WHERE id = ?", (script_id,))
     is_bespoke_map = bool(
-        script_row and str(script_row.get("visual_style") or "") in {"geo_map_story", "protocol_blueprint"}
+        script_row and str(script_row.get("visual_style") or "") in {"geo_map_story", "protocol_blueprint", "tier_compare"}
     )
 
     total = len(scenes)

@@ -2982,6 +2982,202 @@ def direct_protocol_scenes(
     return plan
 
 
+def _fetch_tier_item_photo_uri(photo_query: str, fallback_icon: str, cache_dir: Path | None = None) -> tuple[str, bool]:
+    """Fetch a crisp local food/object photo via Pixabay API (cached), falling back to real 3D Fluent PNG."""
+    import base64
+    import hashlib
+
+    import httpx
+
+    from core.config import settings as _settings
+    from core.runtime import get_runtime_setting
+    from engine.fluent_3d_icons import resolve_3d_icon_asset
+
+    pix_dir = cache_dir or (_settings.assets_dir / "vfx" / "tier_photos")
+    pix_dir.mkdir(parents=True, exist_ok=True)
+    slug = hashlib.md5(photo_query.lower().strip().encode()).hexdigest()[:12]
+    cached_jpg = pix_dir / f"{slug}.jpg"
+    if cached_jpg.exists() and cached_jpg.stat().st_size > 4000:
+        b64 = base64.b64encode(cached_jpg.read_bytes()).decode("ascii")
+        return f"data:image/jpeg;base64,{b64}", False
+
+    pix_key = (get_runtime_setting("PIXABAY_API_KEY", _settings.pixabay_api_key) or "").strip()
+    if pix_key and photo_query.strip():
+        try:
+            with httpx.Client(timeout=6.0, follow_redirects=True) as client:
+                r = client.get(
+                    "https://pixabay.com/api/",
+                    params={
+                        "key": pix_key,
+                        "q": photo_query.strip(),
+                        "image_type": "photo",
+                        "safesearch": "true",
+                        "per_page": 3,
+                    },
+                )
+                if r.status_code == 200:
+                    hits = (r.json() or {}).get("hits") or []
+                    if hits:
+                        img_url = str(hits[0].get("webformatURL") or hits[0].get("previewURL") or "")
+                        if img_url.startswith("https://"):
+                            img_r = client.get(img_url)
+                            if img_r.status_code == 200 and len(img_r.content) > 4000:
+                                cached_jpg.write_bytes(img_r.content)
+                                b64 = base64.b64encode(img_r.content).decode("ascii")
+                                return f"data:image/jpeg;base64,{b64}", False
+        except Exception:
+            pass
+
+    ic = resolve_3d_icon_asset(fallback_icon or "heart", allow_download=False)
+    p = Path(str(ic.get("path") or ""))
+    if p.exists():
+        mime = "image/png" if p.suffix.lower() == ".png" else "image/svg+xml"
+        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+        return f"data:{mime};base64,{b64}", True
+    return "", True
+
+
+def direct_tier_compare_scenes(
+    scenes: list[dict[str, Any]],
+    title: str,
+    genre: str = "health",
+    language: str = "bn",
+    *,
+    fetch_photos: bool = True,
+) -> dict[int, dict[str, Any]]:
+    """Build audio-synced Good/Better/Best comparison stage payloads strictly from verified facts."""
+    import base64
+
+    from core.verified_health_facts import (
+        CARD_BY_KEY,
+        VERIFIED_HEALTH_CARDS,
+        get_theme_palette,
+        verify_tier_card,
+    )
+    from engine.fluent_3d_icons import resolve_3d_icon_asset
+
+    plan: dict[int, dict[str, Any]] = {}
+    used_sources: list[str] = []
+    for idx, sc in enumerate(scenes):
+        order_no = int(sc["order_no"])
+        dur = max(3.2, float(sc.get("duration_sec") or 6.5))
+        head = str(sc.get("on_screen_headline") or "").strip()
+        sub = str(sc.get("on_screen_subtext") or "").strip()
+        tpl = str(sc.get("template_type") or "")
+        is_cta = tpl == "cta_outro_card" or idx == len(scenes) - 1 and ("ফলো" in head or "follow" in head.lower())
+
+        # Match verified card from embedded key in stage_data_json / headline / visual_prompt
+        matched_card = None
+        existing_stage: dict[str, Any] = {}
+        if sc.get("stage_data_json"):
+            try:
+                existing_stage = json.loads(str(sc["stage_data_json"]))
+            except Exception:
+                existing_stage = {}
+        ckey = str(sc.get("tier_card_key") or existing_stage.get("card_key") or "").strip()
+        if ckey and ckey in CARD_BY_KEY:
+            matched_card = CARD_BY_KEY[ckey]
+        if matched_card is None and not is_cta:
+            low_blob = f"{head} {sc.get('narration_text') or ''}".lower()
+            for cand in VERIFIED_HEALTH_CARDS:
+                if cand.title_bn in head or cand.title_en.lower() in low_blob or cand.title_bn in low_blob:
+                    matched_card = cand
+                    break
+        if matched_card is None and not is_cta:
+            matched_card = VERIFIED_HEALTH_CARDS[idx % len(VERIFIED_HEALTH_CARDS)]
+
+        if is_cta:
+            ic = resolve_3d_icon_asset("trophy", allow_download=False)
+            cta_uri = ""
+            p = Path(str(ic.get("path") or ""))
+            if p.exists():
+                mime = "image/png" if p.suffix.lower() == ".png" else "image/svg+xml"
+                cta_uri = f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode('ascii')}"
+            uniq_srcs = sorted(set(used_sources)) or ["USDA FoodData Central", "NIH Office of Dietary Supplements"]
+            plan[order_no] = {
+                "stage_mode": "tier_compare_cta",
+                "is_cta": True,
+                "duration_sec": dur,
+                "palette": get_theme_palette("peach"),
+                "verified_badge": "১০০% যাচাইকৃত" if language == "bn" else "100% Verified",
+                "cta_icon_uri": cta_uri,
+                "cta_title": "১০০% যাচাইকৃত দৈনন্দিন টিপস" if language == "bn" else "100% Verified Daily Facts",
+                "cta_sources": (f"তথ্যসূত্র: {', '.join(uniq_srcs)}" if language == "bn" else f"Sources: {', '.join(uniq_srcs)}"),
+                "cta_button": "ফলো করুন" if language == "bn" else "Follow Now",
+                "disclaimer": (
+                    "সাধারণ শিক্ষামূলক পুষ্টি তথ্য · কোনো চিকিৎসকের প্রেসক্রিপশন নয়"
+                    if language == "bn"
+                    else "Educational nutrition data · Not medical advice"
+                ),
+                "transition_fx": "smoothleft",
+            }
+            continue
+
+        assert matched_card is not None
+        ok_card, card_errs = verify_tier_card(matched_card)
+        if not ok_card:
+            raise ValueError(f"Unverified tier card rejected: {card_errs}")
+        used_sources.append(matched_card.source_name)
+        pal = get_theme_palette(matched_card.theme_key)
+
+        stage_items: list[dict[str, Any]] = []
+        for it in matched_card.items:
+            if fetch_photos:
+                uri, is_ic = _fetch_tier_item_photo_uri(it.photo_query, it.fluent_icon)
+            else:
+                ic = resolve_3d_icon_asset(it.fluent_icon or "heart", allow_download=False)
+                p = Path(str(ic.get("path") or ""))
+                if p.exists():
+                    mime = "image/png" if p.suffix.lower() == ".png" else "image/svg+xml"
+                    uri = f"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode('ascii')}"
+                else:
+                    uri = ""
+                is_ic = True
+            stage_items.append(
+                {
+                    "tier_label": it.tier_label_bn if language == "bn" else it.tier_label_en,
+                    "name": it.name_bn if language == "bn" else it.name_en,
+                    "value": it.value,
+                    "value_label": it.value_label_bn if language == "bn" else it.value_label_en,
+                    "img_uri": uri,
+                    "is_icon": is_ic,
+                }
+            )
+
+        a, b, d = matched_card.items
+        if language == "bn":
+            cues = [
+                {"t": 0.0, "caption": f"{matched_card.title_bn}-এর জন্য {a.name_bn} ভালো ({a.value_label_bn})"},
+                {"t": round(dur * 0.34, 2), "caption": f"তার চেয়ে {b.name_bn} আরও ভালো ({b.value_label_bn})"},
+                {"t": round(dur * 0.65, 2), "caption": f"কিন্তু {d.name_bn} সবচেয়ে সেরা ({d.value_label_bn})!"},
+            ]
+        else:
+            cues = [
+                {"t": 0.0, "caption": f"{a.name_en} is good ({a.value_label_en})"},
+                {"t": round(dur * 0.34, 2), "caption": f"{b.name_en} is better ({b.value_label_en})"},
+                {"t": round(dur * 0.65, 2), "caption": f"{d.name_en} is best ({d.value_label_en})!"},
+            ]
+
+        plan[order_no] = {
+            "stage_mode": "tier_compare",
+            "card_key": matched_card.key,
+            "is_cta": False,
+            "duration_sec": dur,
+            "title": matched_card.title_bn if language == "bn" else matched_card.title_en,
+            "unit": matched_card.unit_bn if language == "bn" else matched_card.unit_en,
+            "source_name": matched_card.source_name,
+            "source_url": matched_card.source_url,
+            "verified_badge": "USDA / NIH যাচাইকৃত" if language == "bn" else "USDA / NIH Verified",
+            "disclaimer": matched_card.caveat_bn if language == "bn" else matched_card.caveat_en,
+            "palette": pal,
+            "items": stage_items,
+            "cues": cues,
+            "transition_fx": "smoothleft",
+            "subtext_raw": sub,
+        }
+    return plan
+
+
 
 
 

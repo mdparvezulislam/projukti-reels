@@ -14,13 +14,14 @@ TemplateType = Literal[
     "cta_outro_card",
     "geo_map_stage",
     "protocol_stage",
+    "tier_compare_stage",
     "viral_hook_banner",
     "viral_hook_pill",
     "product_showcase_card",
     "split_reaction_hook",
 ]
 
-VisualStyle = Literal["explainer_clone", "blueprint_workbench", "deep_dive_long", "geo_map_story", "protocol_blueprint", "cinematic_cards"]
+VisualStyle = Literal["explainer_clone", "blueprint_workbench", "deep_dive_long", "geo_map_story", "protocol_blueprint", "tier_compare", "cinematic_cards"]
 VideoRealismTier = Literal["stock_free", "hybrid_cinema_hook", "full_omni_ai"]
 VoiceRealismTier = Literal[
     "banglabox_local",
@@ -42,6 +43,7 @@ ContentCategory = Literal[
     "global_viral",
     "geo_map_whatif",
     "protocol_discipline",
+    "health_facts",
 ]
 
 TopicCategory = Literal[
@@ -52,6 +54,7 @@ TopicCategory = Literal[
     "global_viral",
     "geo_map_whatif",
     "protocol_discipline",
+    "health_facts",
 ]
 
 FramingMode = Literal["auto_fill", "smart_crop", "blur_pad", "split_stack"]

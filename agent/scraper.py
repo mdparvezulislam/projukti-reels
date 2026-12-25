@@ -469,10 +469,17 @@ def run_all_scrapers(
         (stale_cutoff,),
     )
     sqlite_store.set_setting("TRENDS_LAST_SYNC_AT", utcnow_iso(), is_secret=False)
+    try:
+        from core.verified_health_facts import seed_verified_health_topics
+
+        health_seed = seed_verified_health_topics()
+    except Exception:
+        health_seed = {"health_bundles_seeded": 0}
     return {
         "gtrends_inserted": gt_res.get("gtrends_inserted", 0),
         "rss_inserted": rss_res.get("rss_inserted", 0),
         "github_inserted": gh_res.get("github_inserted", 0),
+        "health_bundles_seeded": health_seed.get("health_bundles_seeded", 0),
         "subtitles_saved": yt_res.get("subtitles_saved", 0),
         "analytics": analytics_db.corpus_stats(),
     }

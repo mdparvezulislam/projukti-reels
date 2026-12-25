@@ -89,7 +89,7 @@ export default function TrendsPage() {
   const [selectedFilter, setSelectedFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedStyle, setSelectedStyle] = useState<
-    "" | "explainer_clone" | "blueprint_workbench" | "geo_map_story" | "protocol_blueprint" | "cinematic_cards"
+    "" | "explainer_clone" | "blueprint_workbench" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards"
   >("");
   const [selectedRealism, setSelectedRealism] = useState<
     "" | "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
@@ -563,13 +563,14 @@ export default function TrendsPage() {
             value={selectedStyle}
             onChange={(e) =>
               setSelectedStyle(
-                e.target.value as "" | "explainer_clone" | "blueprint_workbench" | "geo_map_story" | "protocol_blueprint" | "cinematic_cards"
+                e.target.value as "" | "explainer_clone" | "blueprint_workbench" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards"
               )
             }
             className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Studio Default ({summary ? "Auto" : "Auto"})</option>
             <option value="explainer_clone">Dynamic Tech Explainer (Sohag360)</option>
+            <option value="tier_compare">Good • Better • Best (Verified Health & Facts)</option>
             <option value="protocol_blueprint">Ghost Mode Protocol (Dark Cyber HUD)</option>
             <option value="geo_map_story">Map Animation & What-If (Globe / Flag Map)</option>
             <option value="blueprint_workbench">Blueprint Workbench (Zero Studio Tech VFX)</option>

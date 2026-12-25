@@ -170,6 +170,29 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             ),
         ),
     ),
+    CategorySpec(
+        key="health_facts",
+        label="Health, Nutrition & Daily Facts",
+        label_bn="স্বাস্থ্য, পুষ্টি ও যাচাইকৃত টিপস",
+        description="100% USDA/NIH-verified Good • Better • Best nutrition rankings, daily health tips & science-backed facts.",
+        recommended_style="tier_compare",
+        keywords=(
+            "nutrition", "vitamin", "protein", "iron", "potassium", "calcium", "fiber",
+            "omega-3", "folate", "magnesium", "zinc", "diet", "healthy", "health",
+            "পুষ্টি", "ভিটামিন", "প্রোটিন", "আয়রন", "পটাশিয়াম", "ক্যালসিয়াম", "ফাইবার",
+            "স্বাস্থ্য", "খাবার", "ডায়েট", "ডাল", "ডিম", "আমলকী", "পেয়ারা", "usda", "nih", "who",
+        ),
+        google_feeds=(
+            (
+                "gnews_health_verified",
+                "https://news.google.com/rss/search?q=nutrition+science+vitamin+protein+study+NIH+Harvard+Health+when:7d&hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_health_bn",
+                "https://news.google.com/rss/search?q=স্বাস্থ্য+পুষ্টি+ভিটামিন+প্রোটিন+গবেষণা+when:7d&hl=bn&gl=BD&ceid=BD:bn",
+            ),
+        ),
+    ),
 )
 
 VALID_CATEGORY_KEYS: tuple[str, ...] = tuple(c.key for c in CONTENT_CATEGORIES)
@@ -199,6 +222,8 @@ def classify_topic_category(
         return "science_space"
     if src == "gnews_diy":
         return "coding_diy"
+    if src in {"verified_health_db", "gnews_health_verified", "gnews_health_bn"}:
+        return "health_facts"
 
     scores: dict[str, int] = {k: 0 for k in TOPIC_CATEGORY_KEYS}
     for spec in CONTENT_CATEGORIES:

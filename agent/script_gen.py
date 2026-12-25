@@ -705,7 +705,11 @@ def generate_script_for_topic(
         or (
             "geo_map_story"
             if active_cat == "geo_map_whatif"
-            else ("protocol_blueprint" if active_cat == "protocol_discipline" else "")
+            else (
+                "protocol_blueprint"
+                if active_cat == "protocol_discipline"
+                else ("tier_compare" if active_cat == "health_facts" else "")
+            )
         )
         or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
         or settings.default_visual_style
@@ -773,6 +777,75 @@ def generate_script_for_topic(
 
     if not topic:
         raise ValueError("No eligible topic found. Run scraper first or provide a topic_id.")
+
+    # 100%-verified deterministic path for Good/Better/Best Health & Nutrition bundles (zero hallucinations!)
+    if resolved_style == "tier_compare" or str(topic.get("source") or "") == "verified_health_db":
+        from core.verified_health_facts import (
+            CARD_BY_KEY,
+            build_tier_compare_script_dict,
+            parse_bundle_keys_from_topic,
+            pick_verified_bundle,
+            verify_tier_card,
+        )
+
+        bundle_keys = parse_bundle_keys_from_topic(topic)
+        cards = [CARD_BY_KEY[k] for k in bundle_keys if k in CARD_BY_KEY]
+        if not cards:
+            # Pick a rotating verified bundle using topic id as offset
+            cards = pick_verified_bundle(count=4, offset=int(topic.get("id") or 0))
+        for vc in cards:
+            ok_v, v_errs = verify_tier_card(vc)
+            if not ok_v:
+                raise ValueError(f"Verified health card audit failed: {v_errs}")
+        bundle_data = build_tier_compare_script_dict(
+            cards, language=lang, studio_name=get_studio_name()
+        )
+        now_iso = utcnow_iso()
+        script_id = sqlite_store.execute(
+            """
+            INSERT INTO scripts
+            (topic_id, title, language, genre, hook, seo_description, body_json, scene_count,
+             visual_style, status, created_at, updated_at)
+            VALUES (?, ?, ?, 'health', ?, ?, ?, ?, 'tier_compare', 'draft', ?, ?)
+            """,
+            (
+                int(topic["id"]),
+                bundle_data["title"],
+                lang,
+                bundle_data["hook"],
+                bundle_data["seo_description"],
+                json.dumps(bundle_data["body_json"], ensure_ascii=False),
+                len(bundle_data["scenes"]),
+                now_iso,
+                now_iso,
+            ),
+        )
+        for sc_d in bundle_data["scenes"]:
+            stage_seed = json.dumps({"card_key": sc_d.get("tier_card_key", "")}, ensure_ascii=False)
+            sqlite_store.execute(
+                """
+                INSERT INTO scenes
+                (script_id, order_no, narration_text, on_screen_headline, on_screen_subtext,
+                 visual_prompt, template_type, motion, emotion, use_broll, duration_sec, stage_data_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    script_id,
+                    int(sc_d["order_no"]),
+                    sc_d["narration_text"],
+                    sc_d["on_screen_headline"],
+                    sc_d["on_screen_subtext"],
+                    sc_d["visual_prompt"],
+                    sc_d["template_type"],
+                    sc_d["motion"],
+                    sc_d["emotion"],
+                    0,
+                    float(sc_d["duration_sec"]),
+                    stage_seed,
+                ),
+            )
+        sqlite_store.execute("UPDATE topics SET status = 'scripted' WHERE id = ?", (int(topic["id"]),))
+        return get_script_with_scenes(script_id)
 
     # Automatically fetch full article specs, pricing & facts before storyboarding when teaser is short
     try:

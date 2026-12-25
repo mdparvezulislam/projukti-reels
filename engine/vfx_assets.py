@@ -248,6 +248,8 @@ def ensure_mood_bgm_wav(visual_pack: str = "dev_blueprint", visual_style: str = 
         preferred = "tech_pulse_118.wav"
     elif visual_style == "deep_dive_long":
         preferred = "cyber_focus_124.wav"
+    elif visual_style == "tier_compare":
+        preferred = "explainer_calm_ambient.wav"
     else:
         preferred = pack_to_file.get(visual_pack, "explainer_calm_ambient.wav")
     cand = BGM_DIR / preferred
