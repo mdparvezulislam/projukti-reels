@@ -141,6 +141,25 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             ),
         ),
     ),
+    CategorySpec(
+        key="protocol_discipline",
+        label="Ghost Mode, Routine & AI Protocols",
+        label_bn="ঘোস্ট মোড, রুটিন ও AI প্রোটোকল",
+        description="Dark-tactical 90-day self-improvement blueprints, dopamine detox, deep work & AI audit routines.",
+        recommended_style="protocol_blueprint",
+        keywords=(
+            "ghost mode", "monk mode", "protocol", "routine", "রুটিন", "প্রোটোকল",
+            "ডোপামিন", "dopamine", "deep work", "ডিপ ওয়ার্ক", "৯০ দিন", "90 day",
+            "focus", "ফোকাস", "discipline", "ডিসিপ্লিন", "habit", "অভ্যাস",
+            "জবাবদিহি", "শৃঙ্খলা", "productivity", "গোল্ডেন ব্লক",
+        ),
+        google_feeds=(
+            (
+                "gnews_protocol_en",
+                "https://news.google.com/rss/search?q=deep+work+dopamine+detox+productivity+routine+habits+when:7d&hl=en-US&gl=US&ceid=US:en",
+            ),
+        ),
+    ),
 )
 
 VALID_CATEGORY_KEYS: tuple[str, ...] = tuple(c.key for c in CONTENT_CATEGORIES)

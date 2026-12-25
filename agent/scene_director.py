@@ -2623,6 +2623,189 @@ def direct_geo_map_scenes(
     return plan
 
 
+# === PROTOCOL BLUEPRINT (Ghost Mode / 90-Day Routine / Dark Cyber-Tactical HUD) ===
+PROTOCOL_PALETTES: dict[str, dict[str, str]] = {
+    "emerald": {
+        "bg_top": "#07382D",
+        "bg_bot": "#020A08",
+        "accent": "#10B981",
+        "bright": "#6EE7B7",
+        "glow": "rgba(16, 185, 129, 0.28)",
+        "border": "rgba(52, 211, 153, 0.56)",
+        "card_bg": "rgba(5, 22, 18, 0.88)",
+        "pill_bg": "rgba(6, 40, 32, 0.90)",
+    },
+    "cobalt": {
+        "bg_top": "#0B2447",
+        "bg_bot": "#020712",
+        "accent": "#38BDF8",
+        "bright": "#BAE6FD",
+        "glow": "rgba(56, 189, 248, 0.28)",
+        "border": "rgba(96, 165, 250, 0.56)",
+        "card_bg": "rgba(6, 16, 36, 0.88)",
+        "pill_bg": "rgba(10, 30, 64, 0.90)",
+    },
+    "crimson": {
+        "bg_top": "#3B0A14",
+        "bg_bot": "#0B0204",
+        "accent": "#F43F5E",
+        "bright": "#FDA4AF",
+        "glow": "rgba(244, 63, 94, 0.30)",
+        "border": "rgba(251, 113, 133, 0.58)",
+        "card_bg": "rgba(28, 7, 12, 0.88)",
+        "pill_bg": "rgba(48, 10, 18, 0.90)",
+    },
+    "gold": {
+        "bg_top": "#332206",
+        "bg_bot": "#0A0602",
+        "accent": "#F59E0B",
+        "bright": "#FDE68A",
+        "glow": "rgba(245, 158, 11, 0.28)",
+        "border": "rgba(251, 191, 36, 0.58)",
+        "card_bg": "rgba(24, 16, 5, 0.88)",
+        "pill_bg": "rgba(42, 28, 8, 0.90)",
+    },
+}
+
+
+def direct_protocol_scenes(
+    scenes: list[dict[str, Any]],
+    script_title: str,
+    genre: str = "tech",
+    language: str = "bn",
+) -> dict[int, dict[str, Any]]:
+    """Direct every scene of a `protocol_blueprint` Reel with 8 alternating HUD layouts & 4 moods."""
+    total = max(1, len(scenes))
+    plan: dict[int, dict[str, Any]] = {}
+    layout_rotation = [
+        "hero_time_badge",
+        "three_pillar_grid",
+        "month_timeline",
+        "rule_duo_cards",
+        "strikethrough_vs_check",
+        "countdown_ring",
+        "terminal_audit",
+        "day_arc_timeline",
+    ]
+    palette_rotation = ["emerald", "cobalt", "gold", "crimson"]
+
+    for idx, sc in enumerate(scenes):
+        order_no = int(sc["order_no"])
+        dur = float(sc.get("duration_sec") or 6.0)
+        narr = str(sc.get("narration_text") or "").strip()
+        head = str(sc.get("on_screen_headline") or script_title).strip()
+        sub = str(sc.get("on_screen_subtext") or "").strip()
+        low = f"{head} {sub} {narr}".lower()
+        is_first = idx == 0
+        is_last = idx == total - 1
+
+        # Content-aware layout selection (ZERO consecutive duplicates!)
+        if is_first:
+            layout = "hero_time_badge"
+            pal_key = "emerald"
+        elif is_last or any(k in low for k in ("৩০ দিন", "৬০ দিন", "৯০ দিন", "হাসাহাসি", "day 90", "day 30")):
+            layout = "day_arc_timeline"
+            pal_key = "gold" if not is_last else "emerald"
+        elif any(k in low for k in ("ai", "জবাবদিহি", "প্রম্পট", "audit", "terminal", "রাত ১০টা", "report")):
+            layout = "terminal_audit"
+            pal_key = "cobalt"
+        elif any(k in low for k in ("মিনিট", "ব্যায়াম", "timer", "30", "৩০", "৫০")):
+            layout = "countdown_ring"
+            pal_key = "crimson"
+        elif any(k in low for k in ("নয়", "শুধু ১", "বদলে", "vs", "trap", "১০টা জিনিস")):
+            layout = "strikethrough_vs_check"
+            pal_key = "emerald"
+        elif any(k in low for k in ("জানুয়ারি", "এপ্রিল", "jan", "apr", "মাস", "রুটিন", "ধাপ")):
+            layout = "month_timeline"
+            pal_key = "cobalt"
+        elif any(k in low for k in ("মিউজিক", "নোটিফিকেশন", "ফোন", "সতর্ক", "বন্ধ", "no scroll")):
+            layout = "rule_duo_cards"
+            pal_key = "crimson"
+        else:
+            layout = layout_rotation[(idx + 1) % len(layout_rotation)]
+            pal_key = palette_rotation[idx % len(palette_rotation)]
+
+        # Prevent repeating the exact same layout back-to-back
+        if idx > 0 and plan.get(order_no - 1, {}).get("layout") == layout:
+            layout = layout_rotation[(idx + 2) % len(layout_rotation)]
+
+        palette = PROTOCOL_PALETTES[pal_key]
+        show_ekg = pal_key == "crimson"
+
+        # Extract punchy kicker pill label
+        if is_first:
+            kicker = "02:00 AM | GHOST MODE PROTOCOL" if ("২টা" in low or "ghost" in low) else "PROTOCOL | INIT"
+        elif is_last:
+            kicker = "FINAL PHASE | DAY 90 VICTORY"
+        elif layout == "terminal_audit":
+            kicker = "22:00 PM | AI ACCOUNTABILITY AUDIT"
+        elif layout == "countdown_ring":
+            kicker = "PHYSICAL FORGE | LASER TIMER"
+        elif layout == "rule_duo_cards":
+            kicker = f"RULE {order_no:02d} | STRICT SILENCE"
+        elif layout == "strikethrough_vs_check":
+            kicker = f"RULE {order_no:02d} | LASER FOCUS"
+        else:
+            kicker = f"STEP {order_no:02d} | PROTOCOL BRIEF"
+
+        # Timed 5–6 word karaoke pill chunks (ZERO truncation!)
+        words = (narr if narr else head).split()
+        raw_chunks = [" ".join(words[i : i + 6]) for i in range(0, len(words), 6)] or [head]
+        caption_chunks = [_highlight_caption_html(c) for c in raw_chunks]
+
+        # Extract structured card payloads
+        m_num = re.search(r"([০-৯\d]+)", f"{head} {narr}")
+        num_val = m_num.group(1) if m_num else "90"
+
+        item: dict[str, Any] = {
+            "layout": layout,
+            "palette_key": pal_key,
+            "palette": palette,
+            "show_ekg": show_ekg,
+            "kicker": kicker,
+            "duration_sec": dur,
+            "progress_pct": int(round(((idx + 1) / total) * 100)),
+            "caption_html": caption_chunks[0],
+            "caption_chunks_json": json.dumps(caption_chunks, ensure_ascii=False),
+            "hero_value": "02:00 AM" if "২টা" in low else (f"{num_val} DAYS" if ("দিন" in low or "day" in low) else head[:14]),
+            "hero_sub": sub[:50] if sub else head[:42],
+            "pillars": [
+                {"num": "০১", "title": head[:24] or "স্পষ্ট লক্ষ্য", "sub": "CORE ANCHOR"},
+                {"num": "০২", "title": "ডোপামিন ডিটক্স", "sub": "NEUROSCIENCE"},
+                {"num": "০৩", "title": "ডিপ ওয়ার্ক সূত্র", "sub": "LASER EXECUTION"},
+            ],
+            "months": [
+                {"code": "JAN", "label": "দিন ০১–৩০"},
+                {"code": "FEB", "label": "দিন ৩১–৬০"},
+                {"code": "MAR", "label": "দিন ৬১–৯০"},
+                {"code": "APR", "label": "নতুন রূপান্তর"},
+            ],
+            "duo": [
+                {"icon": "🚫", "title": head[:28] or "কোনো মিউজিক নয়", "sub": "STRICT SILENCE", "warn": True},
+                {"icon": "📵", "title": sub[:28] or "নোটিফিকেশন অফ", "sub": "AIRPLANE / LOCKED", "warn": True},
+            ],
+            "bad_text": "১০টা জিনিস একসাথে",
+            "bad_sub": "DISTRACTION TRAP",
+            "good_text": head[:28] or "১টি হাই-ইনকাম স্কিল",
+            "good_sub": sub[:32] or "২ ঘণ্টা / দিন — ডিপ ওয়ার্ক",
+            "ring_value": num_val,
+            "ring_unit": "MINUTES" if "মিনিট" in low else ("DAYS" if "দিন" in low else "FOCUS"),
+            "term_title": "AI_ACCOUNTABILITY_LOG.SYS",
+            "term_line": "Report today's execution & wasted hours...",
+            "term_status": "DAILY REVIEW MANDATORY",
+            "arc_nodes": [
+                {"day": "30", "label": "হাসাহাসি", "sub": "PHASE 01", "color": "#F43F5E"},
+                {"day": "60", "label": "অবাক দৃষ্টি", "sub": "PHASE 02", "color": "#FBBF24"},
+                {"day": "90", "label": "কীভাবে শুরু?", "sub": "VICTORY", "color": "#10B981"},
+            ],
+            "transition_fx": "fadefast" if idx % 2 == 0 else "smoothleft",
+        }
+        plan[order_no] = item
+
+    return plan
+
+
+
 
 
 

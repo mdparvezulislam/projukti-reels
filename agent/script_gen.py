@@ -702,7 +702,11 @@ def generate_script_for_topic(
     )
     resolved_style = str(
         visual_style
-        or ("geo_map_story" if active_cat == "geo_map_whatif" else "")
+        or (
+            "geo_map_story"
+            if active_cat == "geo_map_whatif"
+            else ("protocol_blueprint" if active_cat == "protocol_discipline" else "")
+        )
         or get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style)
         or settings.default_visual_style
     )
@@ -800,6 +804,17 @@ def generate_script_for_topic(
                 "NEVER write internal template names (like `hook_title_card`, `comparison_split_card`, `news_headline_card`, `code_diff_card`, `metric_counter_card`, `cta_outro_card`) inside `on_screen_headline` or `on_screen_subtext`! "
                 "Keep on_screen_headline super short & punchy (2-5 Bangla words) and on_screen_subtext concise separated by ', '. "
                 "FACTUAL CURRENCY RULE: Whenever source prices are in USD / `$`, ALWAYS say `ডলার` (e.g., `$30` -> `৩০ ডলার`) — NEVER mistranslate `$30` as `৩০ টাকা`! "
+                f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
+            )
+        elif resolved_style == "protocol_blueprint":
+            lang_instruction = (
+                "Write narration_text in calm, gripping, authoritative Bangladeshi Bangla storytelling style "
+                "(like the viral 'Ghost Mode / 90-Day Protocol' Reels). "
+                "STRICTLY BAN robotic filler phrases ('বাস্তব পরিস্থিতি হলো', 'কারণটা হলো', 'আসল ঝামেলাটা হলো', 'সোজা কথায়'). "
+                "Use crisp, emotional, high-conviction sentences: Hook (exact time like রাত ২টায় + bold AI/habit premise) -> "
+                "3 core pillars -> Named rules (নিয়ম এক, নিয়ম দুই, নিয়ম তিন, নিয়ম চার) with concrete times/numbers (৩০ মিনিট, ২ ঘণ্টা, ৯০ দিন) -> "
+                "Contrast traps (১০টা জিনিস নয়, শুধু ১টি) -> 30/60/90 day transformation warning & memorable closing line. "
+                "Keep on_screen_headline super short & punchy (2-4 Bangla words) and on_screen_subtext concise (2-5 words). "
                 f"BRANDING: Mention ONLY 'প্রযুক্তি রিলস' ({studio}) if needed."
             )
         elif resolved_style == "geo_map_story":

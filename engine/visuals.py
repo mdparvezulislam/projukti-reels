@@ -22,6 +22,7 @@ from agent.scene_director import (
     direct_deep_dive_long_scenes,
     direct_explainer_clone_scenes,
     direct_geo_map_scenes,
+    direct_protocol_scenes,
     direct_script_scenes,
     extract_speech_mouth_frames,
 )
@@ -110,6 +111,9 @@ def render_scene_visuals(
     is_geo_map_story = visual_style == "geo_map_story" and not clean_cinema and (
         TEMPLATES_DIR / "geo_map_stage.html"
     ).exists()
+    is_protocol_blueprint = visual_style == "protocol_blueprint" and not clean_cinema and (
+        TEMPLATES_DIR / "protocol_stage.html"
+    ).exists()
     effective_realism_tier = (
         video_realism_tier
         or get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier)
@@ -160,7 +164,22 @@ def render_scene_visuals(
     blueprint_plan: dict[int, dict[str, Any]] = {}
     deep_dive_plan: dict[int, dict[str, Any]] = {}
     geo_map_plan: dict[int, dict[str, Any]] = {}
-    if is_geo_map_story:
+    protocol_plan: dict[int, dict[str, Any]] = {}
+    if is_protocol_blueprint:
+        protocol_plan = direct_protocol_scenes(
+            all_scenes,
+            str(script.get("title") or ""),
+            genre=genre,
+            language=str(script.get("language") or "bn"),
+        )
+        for s_row in all_scenes:
+            ono = int(s_row["order_no"])
+            if ono in protocol_plan:
+                sqlite_store.execute(
+                    "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
+                    (json.dumps(protocol_plan[ono], ensure_ascii=False), int(s_row["id"])),
+                )
+    elif is_geo_map_story:
         geo_map_plan = direct_geo_map_scenes(
             all_scenes,
             str(script.get("title") or ""),
@@ -296,6 +315,8 @@ def render_scene_visuals(
             continue
         if is_geo_map_story and ono in geo_map_plan:
             continue
+        if is_protocol_blueprint and ono in protocol_plan:
+            continue
         if is_deep_dive_long and ono in deep_dive_plan:
             vq = str(deep_dive_plan[ono].get("visual_query") or "").strip()
             sc_copy = dict(scene)
@@ -430,6 +451,8 @@ def render_scene_visuals(
                         template_name = "blueprint_stage.html"
                     elif is_geo_map_story and order_no in geo_map_plan:
                         template_name = "geo_map_stage.html"
+                    elif is_protocol_blueprint and order_no in protocol_plan:
+                        template_name = "protocol_stage.html"
                     elif is_explainer_clone and order_no in explainer_plan:
                         template_name = "explainer_stage.html"
                         allow_omni_scene = (
@@ -535,15 +558,19 @@ def render_scene_visuals(
                         studio_name=studio_name,
                         art=art,
                         stage=(
-                            geo_map_plan.get(order_no)
-                            if is_geo_map_story
+                            protocol_plan.get(order_no)
+                            if is_protocol_blueprint
                             else (
-                                deep_dive_plan.get(order_no)
-                                if is_deep_dive_long
+                                geo_map_plan.get(order_no)
+                                if is_geo_map_story
                                 else (
-                                    blueprint_plan.get(order_no)
-                                    if is_blueprint_workbench
-                                    else (explainer_plan.get(order_no) if is_explainer_clone else None)
+                                    deep_dive_plan.get(order_no)
+                                    if is_deep_dive_long
+                                    else (
+                                        blueprint_plan.get(order_no)
+                                        if is_blueprint_workbench
+                                        else (explainer_plan.get(order_no) if is_explainer_clone else None)
+                                    )
                                 )
                             )
                         ),
@@ -594,7 +621,7 @@ def render_scene_visuals(
                             page = ctx.new_page()
                             page.goto(f"file://{html_path}", wait_until="load")
                             page.evaluate("() => document.fonts.ready")
-                            if is_explainer_clone or is_blueprint_workbench or is_deep_dive_long or is_geo_map_story:
+                            if is_explainer_clone or is_blueprint_workbench or is_deep_dive_long or is_geo_map_story or is_protocol_blueprint:
                                 total_rec_ms = max(3600, int(round((float(scene.get("duration_sec") or 5.0) + 0.25) * 1000)))
                                 snap_ms = min(3600, int(total_rec_ms * 0.68))
                                 page.wait_for_timeout(snap_ms)
@@ -640,7 +667,7 @@ def render_scene_visuals(
                         progress_cb(idx_s, len(scenes), f"Visuals {idx_s}/{len(scenes)}")
 
                 # Generate bespoke 1080x1920 high-CTR cover poster for non-explainer reels
-                if scene_id is None and not is_explainer_clone and not is_blueprint_workbench and not is_deep_dive_long and not is_geo_map_story and (TEMPLATES_DIR / "poster_cover.html").exists():
+                if scene_id is None and not is_explainer_clone and not is_blueprint_workbench and not is_deep_dive_long and not is_geo_map_story and not is_protocol_blueprint and (TEMPLATES_DIR / "poster_cover.html").exists():
                     art1 = art_plan.get(1) or next(iter(art_plan.values()))
                     if not poster_bg_uri:
                         fallback_bg = _cinematic_studio_backdrop(
