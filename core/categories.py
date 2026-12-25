@@ -116,7 +116,17 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         keywords=(
             "viral", "trending", "google trends", "tiktok", "youtube", "instagram",
             "meta", "creators", "monetization", "launch", "price", "bangladesh",
-            "breaking", "million", "record", "update",
+            "বাংলাদেশ", "ঢাকা", "breaking", "million", "record", "update",
+        ),
+        google_feeds=(
+            (
+                "gnews_bd_top",
+                "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=bn&gl=BD&ceid=BD:bn",
+            ),
+            (
+                "gnews_bd_viral",
+                "https://news.google.com/rss/search?q=বাংলাদেশ+প্রযুক্তি+AI+সাইবার+বিজ্ঞান+when:1d&hl=bn&gl=BD&ceid=BD:bn",
+            ),
         ),
     ),
     CategorySpec(

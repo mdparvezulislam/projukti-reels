@@ -2901,7 +2901,18 @@ def direct_protocol_scenes(
                 "02:00 AM" if "২টা" in low else (f"{num_val} DAYS" if ("দিন" in low or "day" in low) else head[:14])
             ),
             "hero_sub": "কমেন্টে আপনার মতামত জানান 👇" if is_cta else (sub[:50] if sub else head[:42]),
-            "pillars": _extract_protocol_pillars(narr, head, sub),
+            "pillars": [
+                {
+                    **p_item,
+                    "icon_3d": render_3d_icon(
+                        resolve_3d_icon_key(p_item["title"]),
+                        size=128,
+                        accent=palette["accent"],
+                        bright=palette["bright"],
+                    ),
+                }
+                for p_item in _extract_protocol_pillars(narr, head, sub)
+            ],
             "months": [
                 {"code": "JAN", "label": "দিন ০১–৩০"},
                 {"code": "FEB", "label": "দিন ৩১–৬০"},

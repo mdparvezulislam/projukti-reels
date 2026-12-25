@@ -19,6 +19,7 @@ export interface TopicItem {
   category?: string;
   viral_score: number;
   copyright_risk: number;
+  priority_score?: number;
   recommended_angle: string;
   status: string;
   created_at: string;

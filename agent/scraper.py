@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import html as _html
 import json
 import re
 import tempfile
@@ -89,8 +90,10 @@ STOPWORDS = {
 def _strip_html(raw: str) -> str:
     if not raw:
         return ""
-    soup = BeautifulSoup(raw, "html.parser")
-    return re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
+    decoded = _html.unescape(_html.unescape(raw))
+    soup = BeautifulSoup(decoded, "html.parser")
+    txt = soup.get_text(" ", strip=True).replace("\xa0", " ")
+    return re.sub(r"\s+", " ", txt).strip()
 
 
 def fetch_full_article_context(url: str, timeout: float = 8.0) -> str:
@@ -452,10 +455,10 @@ def run_all_scrapers(
         yt_res = scrape_youtube_subtitles()
     else:
         yt_res = {"subtitles_saved": 0}
-    # Auto-archive stale unscripted topics (>36h old) & any removed mobile review category rows
+    # Auto-archive stale unscripted topics (>24h old) & any removed mobile review category rows
     from datetime import UTC, datetime, timedelta
 
-    stale_cutoff = (datetime.now(UTC) - timedelta(hours=36)).isoformat()
+    stale_cutoff = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
     sqlite_store.execute(
         """
         UPDATE topics

@@ -255,17 +255,85 @@ def health() -> dict[str, Any]:
     }
 
 
+def _topic_priority_score(row: dict[str, Any], now_utc: Any) -> float:
+    """Rank fresh, high-viral, BD-relevant topics first so today's hottest ideas surface on top."""
+    from datetime import datetime
+
+    base = float(row.get("viral_score") or 0.0) - float(row.get("copyright_risk") or 0.0)
+    src = str(row.get("source") or "").lower()
+    title = str(row.get("title") or "")
+    # Freshness boost
+    fresh_boost = 0.0
+    created_s = str(row.get("created_at") or "").strip()
+    if created_s:
+        try:
+            dt = datetime.fromisoformat(created_s.replace("Z", "+00:00"))
+            age_h = max(0.0, (now_utc - dt).total_seconds() / 3600.0)
+            if age_h <= 6.0:
+                fresh_boost = 10.0
+            elif age_h <= 12.0:
+                fresh_boost = 6.0
+            elif age_h <= 24.0:
+                fresh_boost = 2.0
+            else:
+                fresh_boost = -8.0
+        except Exception:
+            pass
+    # Bangladesh local trending & Bangla content priority boost
+    bd_boost = 0.0
+    if src in {"gtrends_bd", "gnews_bd_top", "gnews_bd_viral", "gnews_bn_tech"}:
+        bd_boost = 8.0
+    elif any("\u0980" <= ch <= "\u09FF" for ch in title) or "bangladesh" in title.lower():
+        bd_boost = 6.0
+    return round(base + fresh_boost + bd_boost, 2)
+
+
+def _dedupe_topic_rows(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Collapse near-duplicate breaking headlines so the same story does not repeat."""
+    import re as _re
+
+    stop = {"the", "and", "for", "with", "from", "into", "over", "after", "new", "in", "of", "to", "on", "at", "by", "is", "are", "how", "why", "what"}
+    seen_sets: list[set[str]] = []
+    seen_events: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        title = str(r.get("title") or "").lower()
+        toks = {t for t in _re.findall(r"[\w\u0980-\u09FF]{3,}", title) if t not in stop}
+        # Collapse same major event across English/Bangla pairs (e.g., earthquake/ভূমিকম্প)
+        event_key = ""
+        if "earthquake" in title or "ভূমিকম্প" in title:
+            event_key = "quake_bd"
+        if event_key and event_key in seen_events:
+            continue
+        if toks and any(
+            len(toks & prev) >= max(2, int(0.55 * min(len(toks), len(prev))))
+            for prev in seen_sets
+        ):
+            continue
+        if event_key:
+            seen_events.add(event_key)
+        if toks:
+            seen_sets.append(toks)
+        out.append(r)
+        if len(out) >= limit:
+            break
+    return out
+
+
 @app.get("/api/topics")
 def list_topics(
     limit: int = 50,
     category: str | None = None,
     search: str = "",
-    max_age_hours: int = 36,
+    max_age_hours: int = 24,
+    include_scripted: bool = False,
 ) -> list[dict[str, Any]]:
     from datetime import UTC, datetime, timedelta
 
-    cutoff_iso = (datetime.now(UTC) - timedelta(hours=max(1, int(max_age_hours)))).isoformat()
-    base_where = "WHERE status != 'archived' AND category != 'gadgets_mobile'"
+    now_utc = datetime.now(UTC)
+    cutoff_iso = (now_utc - timedelta(hours=max(1, int(max_age_hours)))).isoformat()
+    status_clause = "status != 'archived'" if include_scripted else "status IN ('new', 'ranked')"
+    base_where = f"WHERE {status_clause} AND category != 'gadgets_mobile'"
     params: list[Any] = []
     cat = normalize_category_key(category)
     if category and cat != "all":
@@ -277,17 +345,58 @@ def list_topics(
         like = f"%{q.lower()}%"
         params.extend([like, like])
 
-    # Strictly prefer fresh updated trends (last max_age_hours); fall back only when 0 fresh items exist
-    fresh_rows = sqlite_store.query_all(
-        f"SELECT * FROM topics {base_where} AND created_at >= ? ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC LIMIT ?",
-        (*params, cutoff_iso, limit),
+    fetch_cap = max(limit * 3, 120)
+    rows = sqlite_store.query_all(
+        f"SELECT * FROM topics {base_where} AND created_at >= ? ORDER BY created_at DESC, (viral_score - copyright_risk) DESC LIMIT ?",
+        (*params, cutoff_iso, fetch_cap),
     )
-    if fresh_rows:
-        return fresh_rows
-    return sqlite_store.query_all(
-        f"SELECT * FROM topics {base_where} ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC LIMIT ?",
-        (*params, limit),
+    if not rows:
+        # Gentle fallback to 48h unscripted only when 24h window is completely empty
+        cutoff_48 = (now_utc - timedelta(hours=48)).isoformat()
+        rows = sqlite_store.query_all(
+            f"SELECT * FROM topics {base_where} AND created_at >= ? ORDER BY created_at DESC, (viral_score - copyright_risk) DESC LIMIT ?",
+            (*params, cutoff_48, fetch_cap),
+        )
+    for r in rows:
+        r["priority_score"] = _topic_priority_score(r, now_utc)
+    rows.sort(key=lambda x: (float(x.get("priority_score") or 0.0), str(x.get("created_at") or "")), reverse=True)
+    return _dedupe_topic_rows(rows, limit)
+
+
+@app.post("/api/topics/cleanup")
+def cleanup_topics(max_age_hours: int = 24) -> dict[str, Any]:
+    """Archive old unscripted topics, clean HTML entities, and remove stale clutter from Trending feed."""
+    import html as _html
+    from datetime import UTC, datetime, timedelta
+
+    cutoff_iso = (datetime.now(UTC) - timedelta(hours=max(1, int(max_age_hours)))).isoformat()
+    stale_res = sqlite_store.execute(
+        """
+        UPDATE topics
+        SET status = 'archived'
+        WHERE status IN ('new', 'ranked')
+          AND (category = 'gadgets_mobile' OR created_at < ?)
+        """,
+        (cutoff_iso,),
     )
+    # Clean HTML entities like &nbsp; / &amp; from active topic snippets
+    dirty_rows = sqlite_store.query_all(
+        "SELECT id, raw_text, title FROM topics WHERE status IN ('new', 'ranked') AND (raw_text LIKE '%&%' OR title LIKE '%&%')"
+    )
+    entities_fixed = 0
+    for dr in dirty_rows:
+        nt = _html.unescape(_html.unescape(str(dr["title"] or ""))).replace("\xa0", " ").strip()
+        nr = _html.unescape(_html.unescape(str(dr["raw_text"] or ""))).replace("\xa0", " ").strip()
+        if nt != dr["title"] or nr != dr["raw_text"]:
+            sqlite_store.execute("UPDATE topics SET title = ?, raw_text = ? WHERE id = ?", (nt, nr, int(dr["id"])))
+            entities_fixed += 1
+    scripted_hidden = sqlite_store.query_one("SELECT COUNT(*) AS c FROM topics WHERE status = 'scripted'")
+    return {
+        "ok": True,
+        "archived_stale": stale_res,
+        "entities_fixed": entities_fixed,
+        "scripted_hidden": int((scripted_hidden or {"c": 0})["c"]),
+    }
 
 
 @app.get("/api/trends/summary")
@@ -295,9 +404,9 @@ def get_trends_summary(
     category: str | None = None,
     search: str = "",
     limit: int = 60,
-    max_age_hours: int = 36,
+    max_age_hours: int = 24,
 ) -> dict[str, Any]:
-    """Return content categories, Google hot phrases, sync timestamps, and fresh ranked viral stories."""
+    """Return content categories, Google hot phrases, sync timestamps, and fresh unscripted ranked stories."""
     from datetime import UTC, datetime, timedelta
 
     cutoff_iso = (datetime.now(UTC) - timedelta(hours=max(1, int(max_age_hours)))).isoformat()
@@ -311,7 +420,7 @@ def get_trends_summary(
                COUNT(*) AS total_count,
                SUM(CASE WHEN status IN ('ranked', 'new') THEN 1 ELSE 0 END) AS ready_count
         FROM topics
-        WHERE status != 'archived' AND category != 'gadgets_mobile' AND created_at >= ?
+        WHERE status IN ('new', 'ranked') AND category != 'gadgets_mobile' AND created_at >= ?
         GROUP BY category
         """,
         (cutoff_iso,),
@@ -332,7 +441,13 @@ def get_trends_summary(
             cinfo = counts_map.get(k, {"total": 0, "ready": 0})
             categories_out.append({**item, "total_count": cinfo["total"], "ready_count": cinfo["ready"]})
 
-    topics_list = list_topics(limit=limit, category=filter_cat, search=search, max_age_hours=max_age_hours)
+    topics_list = list_topics(
+        limit=limit,
+        category=filter_cat,
+        search=search,
+        max_age_hours=max_age_hours,
+        include_scripted=False,
+    )
     hot_keywords = analytics_db.top_hook_candidates(limit=16)
     return {
         "categories": categories_out,

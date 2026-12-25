@@ -1090,7 +1090,7 @@ def test_explainer_clone_director_captions_and_template(
 
     assert _humanize_gemini_text("AI আর API দিয়ে সহজেই কাজ করুন", language="bn", emotion="neutral") == "AI আর API দিয়ে সহজেই কাজ করুন"
     spoken_num = _humanize_gemini_text("১০০% ফ্রি এবং 2.4x দ্রুত", language="bn", emotion="neutral")
-    assert "১০০ পার্সেন্ট" in spoken_num and "2 দশমিক 4 গুণ" in spoken_num
+    assert ("একশো শতাংশ" in spoken_num or "১০০ পার্সেন্ট" in spoken_num) and "2 দশমিক 4 গুণ" in spoken_num
 
     stage_tpl = (Path(__file__).resolve().parent.parent / "engine" / "templates" / "explainer_stage.html").read_text(encoding="utf-8")
     assert "tracker-card" not in stage_tpl

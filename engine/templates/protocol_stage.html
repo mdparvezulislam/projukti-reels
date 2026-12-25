@@ -192,6 +192,34 @@
     margin: 0 auto 14px; display: block;
     filter: drop-shadow(0 0 22px var(--glow));
   }
+  /* Giant Icon-First Hero Stage (minimal text, pure visual storytelling!) */
+  .icon-3d-hero {
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 22px;
+  }
+  .icon-3d-hero svg.icon-3d {
+    width: 240px !important; height: 240px !important;
+  }
+  .icon-3d-duo svg.icon-3d {
+    width: 148px !important; height: 148px !important;
+  }
+  .icon-3d-trio {
+    display: flex; align-items: center; justify-content: center; gap: 38px;
+    width: 100%;
+  }
+  .icon-trio-tile {
+    width: 270px; height: 270px;
+    border-radius: 36px;
+    background: var(--card-bg);
+    border: 2px solid var(--border);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.62), 0 0 38px var(--glow);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  }
+  .icon-trio-num {
+    font-family: 'ProtoMono', sans-serif;
+    font-size: 26px; font-weight: 800; color: var(--bright);
+    letter-spacing: 0.12em;
+  }
   .icon-3d-slot {
     display: flex; align-items: center; justify-content: center;
     margin: 0 auto 14px;
@@ -482,25 +510,19 @@
   <!-- Dynamic Scene Layout Body -->
   <div class="stage-body">
     {% if stage.layout == 'hero_time_badge' %}
-      <div class="p-card hero-badge-card" data-delay="0.05">
+      <div class="p-card hero-badge-card" data-delay="0.05" style="background:transparent; border:none; box-shadow:none; padding:20px;">
         {% if stage.hero_icon_3d %}
-        <div class="icon-3d-slot">{{ stage.hero_icon_3d | safe }}</div>
-        {% elif stage.hero_emoji_gif %}
-        <img class="hero-icon-img" src="file://{{ stage.hero_emoji_gif }}" alt="" />
+        <div class="icon-3d-hero">{{ stage.hero_icon_3d | safe }}</div>
         {% endif %}
-        <div class="hero-badge-val">{{ stage.hero_value }}</div>
-        <div class="hero-badge-sub">{{ stage.hero_sub }}</div>
+        <div class="hero-badge-val" style="font-size:86px;">{{ stage.hero_value }}</div>
       </div>
 
     {% elif stage.layout == 'three_pillar_grid' %}
-      <div class="pillar-stack">
+      <div class="icon-3d-trio">
         {% for item in stage.pillars %}
-        <div class="p-card pillar-item" data-delay="{{ loop.index0 * 0.35 }}">
-          <div class="pillar-num">{{ item.num }}</div>
-          <div class="pillar-text">
-            <div class="pillar-title">{{ item.title }}</div>
-            <div class="pillar-sub">{{ item.sub }}</div>
-          </div>
+        <div class="p-card icon-trio-tile" data-delay="{{ loop.index0 * 0.25 }}">
+          {% if item.icon_3d %}{{ item.icon_3d | safe }}{% else %}<div class="pillar-num">{{ item.num }}</div>{% endif %}
+          <div class="icon-trio-num">{{ item.num }}</div>
         </div>
         {% endfor %}
       </div>
@@ -516,16 +538,11 @@
       </div>
 
     {% elif stage.layout == 'rule_duo_cards' %}
-      <div class="duo-stack">
+      <div class="icon-3d-trio" style="gap:46px;">
         {% for d in stage.duo %}
-        <div class="p-card duo-card {% if d.warn %}warn{% endif %}" data-delay="{{ loop.index0 * 0.45 }}">
-          <div class="duo-icon">
-            {% if d.icon_3d %}{{ d.icon_3d | safe }}{% elif d.gif %}<img src="file://{{ d.gif }}" alt="" />{% else %}{{ d.icon }}{% endif %}
-          </div>
-          <div>
-            <div class="duo-title">{{ d.title }}</div>
-            <div class="duo-sub">{{ d.sub }}</div>
-          </div>
+        <div class="p-card icon-trio-tile icon-3d-duo {% if d.warn %}warn{% endif %}" data-delay="{{ loop.index0 * 0.35 }}" style="width:360px; height:360px; {% if d.warn %}border-color:rgba(244,63,94,0.72);{% endif %}">
+          {% if d.icon_3d %}{{ d.icon_3d | safe }}{% else %}<div class="duo-icon">{{ d.icon }}</div>{% endif %}
+          <div class="icon-trio-num" style="font-size:22px; color:{% if d.warn %}#FDA4AF{% else %}var(--bright){% endif %};">{{ d.sub }}</div>
         </div>
         {% endfor %}
       </div>
@@ -584,15 +601,12 @@
       </div>
 
     {% elif stage.layout == 'cta_question_card' %}
-      <div class="p-card hero-badge-card" data-delay="0.08" style="max-width:920px; padding:52px 46px;">
+      <div class="p-card hero-badge-card" data-delay="0.08" style="background:transparent; border:none; box-shadow:none; padding:24px;">
         {% if stage.hero_icon_3d %}
-        <div class="icon-3d-slot">{{ stage.hero_icon_3d | safe }}</div>
-        {% elif stage.hero_emoji_gif %}
-        <img class="hero-icon-img" src="file://{{ stage.hero_emoji_gif }}" alt="" />
+        <div class="icon-3d-hero">{{ stage.hero_icon_3d | safe }}</div>
         {% endif %}
-        <div style="font-size:48px; font-weight:800; color:#FFFFFF; line-height:1.32;">{{ headline }}</div>
-        <div class="hero-badge-sub" style="margin-top:24px; display:inline-block; padding:12px 32px; border-radius:999px; background:var(--pill-bg); border:1.5px solid var(--border); color:var(--bright);">
-          {{ stage.hero_sub }}
+        <div class="hero-badge-sub" style="margin-top:16px; display:inline-block; padding:14px 36px; border-radius:999px; background:var(--pill-bg); border:2px solid var(--border); color:var(--bright); font-size:34px;">
+          {{ headline }}
         </div>
       </div>
     {% endif %}

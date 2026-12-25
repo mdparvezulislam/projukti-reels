@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   TrendingUp,
 } from "lucide-react";
 import {
@@ -36,6 +37,8 @@ function formatSourceLabel(src: string): string {
     gnews_security: "Google News Security",
     gnews_diy: "Google News DIY",
     gnews_bn_tech: "Google News BN",
+    gnews_bd_top: "BD Tech News",
+    gnews_bd_viral: "BD Viral News",
     gsmarena: "GSMArena",
     "9to5mac": "9to5Mac",
     androidauthority: "Android Authority",
@@ -59,6 +62,26 @@ function formatSyncTime(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatAgeLabel(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const diffMin = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
+  if (diffMin < 10) return "Just now";
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.round(diffHr / 24)}d ago`;
+}
+
+function isBangladeshTrend(src: string, title: string): boolean {
+  const s = (src || "").toLowerCase();
+  if (["gtrends_bd", "gnews_bd_top", "gnews_bd_viral", "gnews_bn_tech"].includes(s)) {
+    return true;
+  }
+  return /[\u0980-\u09FF]/.test(title) || title.toLowerCase().includes("bangladesh");
 }
 
 export default function TrendsPage() {
@@ -198,6 +221,27 @@ export default function TrendsPage() {
     }
   }
 
+  async function handleCleanupOld() {
+    setBusyKey("cleanup");
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{
+        archived_stale: number;
+        entities_fixed: number;
+        scripted_hidden: number;
+      }>("/api/topics/cleanup?max_age_hours=24", { method: "POST" });
+      setNotice(
+        `Cleaned feed: archived ${res.archived_stale} old topic(s), fixed ${res.entities_fixed} text snippet(s), hiding ${res.scripted_hidden} already-scripted topic(s).`
+      );
+      await loadSummary(selectedFilter, searchQuery);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Cleanup failed");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   async function handleSetPriorityCategory(categoryKey: string) {
     setBusyKey(`cat-${categoryKey}`);
     setNotice("");
@@ -318,6 +362,16 @@ export default function TrendsPage() {
           >
             <RefreshCw className={`mr-1.5 h-4 w-4 ${busyKey === "sync" ? "animate-spin" : ""}`} />
             {busyKey === "sync" ? "Syncing…" : "Sync Google & News"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleCleanupOld}
+            disabled={busyKey === "cleanup"}
+            className="min-h-[44px] border-[var(--border-strong)] bg-card text-foreground hover:border-primary"
+          >
+            <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            {busyKey === "cleanup" ? "Cleaning…" : "Clean Old"}
           </Button>
           <Button
             type="button"
@@ -593,13 +647,13 @@ export default function TrendsPage() {
         </div>
 
         {loading ? (
-          <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground shadow-xs">
             Loading live Google Trends &amp; ranked stories…
           </div>
         ) : !summary || summary.topics.length === 0 ? (
-          <div className="rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-8 text-center">
+          <div className="rounded-xl border border-border bg-card p-8 text-center shadow-xs">
             <p className="text-sm text-foreground">
-              No stories match this filter yet.
+              No fresh unscripted stories match this filter yet.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Click <strong>Sync Google &amp; News</strong> above to fetch fresh trending topics across all categories.
@@ -611,10 +665,12 @@ export default function TrendsPage() {
               const netScore = Math.round(t.viral_score - t.copyright_risk);
               const catKey = t.category || "ai_tech";
               const catLabel = categoryLabelMap[catKey] || catKey;
+              const ageLbl = formatAgeLabel(t.created_at);
+              const bdFlag = isBangladeshTrend(t.source, t.title);
               return (
                 <article
                   key={t.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl shadow-xs-xl shadow-xs border border-border bg-card p-4 transition-colors hover:border-[var(--border-strong)] lg:flex-row lg:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-[var(--border-strong)] lg:flex-row lg:items-center"
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -624,6 +680,14 @@ export default function TrendsPage() {
                       >
                         {formatSourceLabel(t.source)}
                       </Badge>
+                      {bdFlag && (
+                        <Badge
+                          variant="outline"
+                          className="border-[var(--status-ok)]/40 bg-[var(--status-ok-bg)] font-mono text-[11px] text-[var(--status-ok-text)]"
+                        >
+                          BD Priority
+                        </Badge>
+                      )}
                       <Badge
                         variant="outline"
                         className="border-[var(--border-strong)] bg-background text-[11px] text-foreground/85"
@@ -640,10 +704,13 @@ export default function TrendsPage() {
                         }`}
                       >
                         Viral {Math.round(t.viral_score)} • Risk {Math.round(t.copyright_risk)}
+                        {typeof t.priority_score === "number" ? ` • P${Math.round(t.priority_score)}` : ""}
                       </span>
-                      <span className="font-mono text-[11px] uppercase text-muted-foreground">
-                        [{t.status}]
-                      </span>
+                      {ageLbl && (
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {ageLbl}
+                        </span>
+                      )}
                     </div>
 
                     <h3 className="text-sm font-semibold leading-snug text-foreground break-words">

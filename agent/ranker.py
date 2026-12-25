@@ -34,8 +34,10 @@ SOURCE_BONUS: dict[str, float] = {
     "androidauthority": -6.0,
     "gnews_tech_us": 11.0,
     "gnews_ai": 14.0,
-    "gnews_bn_tech": 12.0,
-    "gtrends_bd": 13.0,
+    "gnews_bn_tech": 14.0,
+    "gnews_bd_top": 14.0,
+    "gnews_bd_viral": 14.0,
+    "gtrends_bd": 16.0,
     "gtrends_us": 11.0,
     "gnews_sci_us": 12.0,
     "gnews_security": 13.0,
@@ -122,8 +124,8 @@ def rank_pending_topics(limit: int = 20) -> list[dict[str, Any]]:
         prompt = (
             "You are the executive tech/gadget producer for Projukti Reels (Bangladeshi tech & gadget channel making 40-80s high-retention Reels).\n"
             f"Trending hook keywords from DuckDB: {json.dumps(hot_phrases[:15])}\n\n"
-            "Score each candidate strongly preferring AI, CYBERSECURITY, SCIENCE/SPACE, OPEN-SOURCE & DIY CODING:\n"
-            "- High viral_score (80-96): AI agents/models/apps users can try today (Gemini, OpenAI, Claude, GitHub Trending), cybersecurity warnings/breaches/scams, NASA/SpaceX/quantum/robotics breakthroughs, ESP32/Arduino/Python DIY projects, or major OS/dev updates.\n"
+            "Score each candidate strongly preferring BANGLADESH TRENDING + AI, CYBERSECURITY, SCIENCE/SPACE, OPEN-SOURCE & DIY CODING:\n"
+            "- High viral_score (82-96): Fresh breaking Bangladesh updates/tech/cyber warnings (Google Trends BD, Bangla news), AI agents/models/apps users can try today (Gemini, OpenAI, Claude, GitHub Trending), cybersecurity warnings/breaches/scams, NASA/SpaceX/quantum/robotics breakthroughs, ESP32/Arduino/Python DIY projects.\n"
             "- Medium score (55-75): Developer tools, tech startups, policy/lawsuits.\n"
             "- Low score (15-40): Smartphone hardware/camera/battery reviews (DO NOT pick phone reviews, unboxings, or camera wobble rumors!), cryptic single-word projects, dry enterprise B2B PR.\n"
             "- copyright_risk (0-100): 0 = factual public tech news / specs to explain originally; high = copyrighted movies/music/trailers.\n"
