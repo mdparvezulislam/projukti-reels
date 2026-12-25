@@ -282,7 +282,7 @@
     </div>
 
     <div class="tier-grid">
-      {% for it in stage.items %}
+      {% for it in stage["items"] %}
       <div class="tier-col {% if loop.index == 3 %}is-best{% endif %}" id="col-{{ loop.index0 }}">
         <div class="tier-label">{{ it.tier_label }}</div>
         <div class="item-stage">

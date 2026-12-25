@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   Film,
+  HeartPulse,
   ListChecks,
   Menu,
   Moon,
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/commerce", label: "Commerce", icon: Store },
   { href: "/publish", label: "Publish", icon: Send },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/health", label: "Health", icon: HeartPulse },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

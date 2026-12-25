@@ -12,7 +12,7 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { apiFetch, getApiBase, type JobItem } from "@/lib/api";
+import { apiFetch, getJobsStreamUrl, type JobItem } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -166,7 +166,7 @@ export function LiveJobsBar({
 
     const connect = () => {
       try {
-        source = new EventSource(`${getApiBase()}/api/jobs/stream`);
+        source = new EventSource(getJobsStreamUrl());
         source.addEventListener("snapshot", (ev: MessageEvent<string>) => {
           try {
             applyJobs(JSON.parse(ev.data) as JobItem[]);

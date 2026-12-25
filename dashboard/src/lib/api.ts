@@ -1,14 +1,28 @@
-export function getApiBase(): string {
-  const envUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-  if (envUrl) return envUrl;
-  if (typeof window !== "undefined") {
-    return `${window.location.protocol}//${window.location.hostname}:8000`;
-  }
-  return "http://127.0.0.1:8000";
-}
+export const USE_API_PROXY = process.env.NEXT_PUBLIC_API_PROXY !== "0";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+
+export function getApiBase(): string {
+  if (USE_API_PROXY && typeof window !== "undefined") {
+    const port = window.location.port ? `:${window.location.port}` : "";
+    return `${window.location.protocol}//${window.location.hostname}${port}`;
+  }
+  return API_BASE;
+}
+
+export function getApiUrl(path: string): string {
+  const base = getApiBase();
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return USE_API_PROXY ? `${base}/backend${normalized}` : `${base}${normalized}`;
+}
+
+export function getJobsStreamUrl(): string {
+  const base = getApiBase();
+  return USE_API_PROXY
+    ? `${base}/backend/api/jobs/stream`
+    : `${API_BASE}/api/jobs/stream`;
+}
 
 export interface TopicItem {
   id: number;
@@ -450,7 +464,7 @@ export interface VoiceListResponse {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getApiBase()}${path}`, {
+  const res = await fetch(getApiUrl(path), {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -470,5 +484,5 @@ export function outMediaUrl(absPath: string): string {
   const idx = absPath.indexOf("/out/");
   if (idx === -1) return "";
   const rel = absPath.slice(idx + "/out/".length);
-  return `${getApiBase()}/api/media/${rel}`;
+  return getApiUrl(`/api/media/${rel}`);
 }

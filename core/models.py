@@ -44,6 +44,7 @@ ContentCategory = Literal[
     "geo_map_whatif",
     "protocol_discipline",
     "health_facts",
+    "sports_viral",
 ]
 
 TopicCategory = Literal[
@@ -55,6 +56,7 @@ TopicCategory = Literal[
     "geo_map_whatif",
     "protocol_discipline",
     "health_facts",
+    "sports_viral",
 ]
 
 FramingMode = Literal["auto_fill", "smart_crop", "blur_pad", "split_stack"]

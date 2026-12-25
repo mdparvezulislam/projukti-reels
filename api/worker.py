@@ -180,8 +180,21 @@ class PipelineWorker:
         self.scheduler = AsyncIOScheduler(timezone=settings.timezone)
 
     def _recover_interrupted_work(self) -> dict[str, int]:
+        """Reconcile jobs/publications left in-flight by the previous server process.
+
+        Resumable jobs (generate_script / auto_produce_viral / generate_custom /
+        render_script) with a persisted checkpoint are re-queued once (bounded by
+        MAX_JOB_RESUME_ATTEMPTS) so restart no longer wastes completed heavy work.
+        Other running jobs become failed as before. A publication claimed into
+        ``queued`` without an active job is completed if a newer successful row
+        exists, safely returned to scheduled if the job was never enqueued, or
+        marked for manual review otherwise. The last case avoids an automatic
+        double-post after a crash.
+        """
         resumed = 0
-        running = sqlite_store.query_all("SELECT * FROM jobs WHERE status = 'running' ORDER BY id ASC")
+        running = sqlite_store.query_all(
+            "SELECT * FROM jobs WHERE status = 'running' ORDER BY id ASC"
+        )
         for job in running:
             r_job_id = int(job["id"])
             r_jtype = str(job["job_type"])
@@ -226,28 +239,7 @@ class PipelineWorker:
                         )
                         resumed += 1
                         continue
-        now = utcnow_iso()
-        with sqlite_store.write_conn() as conn:
-            cur = conn.execute(
-                """
-                UPDATE jobs
-                SET status = 'failed',
-                    logs = CASE WHEN logs = '' THEN 'Interrupted by server restart'
-                                ELSE logs || char(10) || 'Interrupted by server restart' END,
-                    finished_at = CASE WHEN finished_at = '' THEN ? ELSE finished_at END,
-                    updated_at = ?
-                WHERE status = 'running'
-                """,
-                (now, now),
-            )
-            running_jobs = int(cur.rowcount or 0)
-        """Reconcile jobs/publications left in-flight by the previous server process.
 
-        Running jobs become failed as before. A publication claimed into ``queued``
-        without an active job is completed if a newer successful row exists, safely
-        returned to scheduled if the job was never enqueued, or marked for manual
-        review otherwise. The last case avoids an automatic double-post after a crash.
-        """
         now = utcnow_iso()
         with sqlite_store.write_conn() as conn:
             cur = conn.execute(
@@ -888,6 +880,17 @@ class PipelineWorker:
             job_id,
             f"Scheduled publication #{pub_id} failed ({reason}): {clean_error[:240]}",
         )
+        try:
+            from core.alerting import notify_publish_failure
+
+            notify_publish_failure(
+                publication_id=pub_id,
+                attempts=attempt_count,
+                error=clean_error,
+                max_attempts=SCHEDULED_PUBLISH_MAX_ATTEMPTS,
+            )
+        except Exception:
+            logger.exception("Publish failure alert failed for publication %s", pub_id)
         return False
 
     def _execute_scheduled_publish(self, job_id: int, payload: dict[str, Any]) -> None:

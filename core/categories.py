@@ -193,6 +193,30 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             ),
         ),
     ),
+    CategorySpec(
+        key="sports_viral",
+        label="Sports, Cricket & Viral Highlights",
+        label_bn="স্পোর্টস, ক্রিকেট ও ভাইরাল ফ্যাক্টস",
+        description="Cricket records, Bangladesh Tigers, football milestones, Olympic feats & fascinating sports stats.",
+        recommended_style="explainer_clone",
+        keywords=(
+            "cricket", "ক্রিকেট", "football", "ফুটবল", "fifa", "icc", "bpl", "ipl",
+            "bangladesh cricket", "টাইগার", "সাকিব", "লিটন", "মেসি", "রোনালদো", "messi",
+            "ronaldo", "mbappe", "world cup", "বিশ্বকাপ", "record", "রেকর্ড", "goal",
+            "গোল", "wicket", "উইকেট", "century", "সেঞ্চুরি", "match", "ম্যাচ", "tournament",
+            "টুর্নামেন্ট", "olympic", "অলিম্পিক", "sports", "খেলা", "স্পোর্টস",
+        ),
+        google_feeds=(
+            (
+                "gnews_sports_bd",
+                "https://news.google.com/rss/search?q=বাংলাদেশ+ক্রিকেট+ফুটবল+রেকর্ড+FIFA+ICC+when:2d&hl=bn&gl=BD&ceid=BD:bn",
+            ),
+            (
+                "gnews_sports_global",
+                "https://news.google.com/rss/search?q=cricket+football+world+record+stats+highlight+when:2d&hl=en-US&gl=US&ceid=US:en",
+            ),
+        ),
+    ),
 )
 
 VALID_CATEGORY_KEYS: tuple[str, ...] = tuple(c.key for c in CONTENT_CATEGORIES)
@@ -224,6 +248,8 @@ def classify_topic_category(
         return "coding_diy"
     if src in {"verified_health_db", "gnews_health_verified", "gnews_health_bn"}:
         return "health_facts"
+    if src in {"gnews_sports_bd", "gnews_sports_global"}:
+        return "sports_viral"
 
     scores: dict[str, int] = {k: 0 for k in TOPIC_CATEGORY_KEYS}
     for spec in CONTENT_CATEGORIES:

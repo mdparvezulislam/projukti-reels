@@ -337,7 +337,11 @@ def test_recovery_reconciles_inflight_publications_without_double_post(
     worker = PipelineWorker()
 
     result = worker._recover_interrupted_work()
-    assert result == {"running_jobs_failed": 2, "queued_publications_reconciled": 3}
+    assert result == {
+        "running_jobs_failed": 2,
+        "running_jobs_resumed": 0,
+        "queued_publications_reconciled": 3,
+    }
     failed_a = db.query_one("SELECT * FROM jobs WHERE id = ?", (job_a,))
     failed_c = db.query_one("SELECT * FROM jobs WHERE id = ?", (job_c,))
     assert failed_a["status"] == "failed" and "Interrupted by server restart" in failed_a["logs"]
@@ -357,6 +361,7 @@ def test_recovery_reconciles_inflight_publications_without_double_post(
     before_logs = failed_a["logs"]
     assert worker._recover_interrupted_work() == {
         "running_jobs_failed": 0,
+        "running_jobs_resumed": 0,
         "queued_publications_reconciled": 0,
     }
     assert db.query_one("SELECT logs FROM jobs WHERE id = ?", (job_a,))["logs"] == before_logs

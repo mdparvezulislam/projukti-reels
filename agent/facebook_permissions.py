@@ -40,6 +40,7 @@ import httpx
 from core.config import settings
 from core.db import sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
+from core.secrets import decrypt_token
 
 logger = logging.getLogger(__name__)
 
@@ -803,7 +804,7 @@ def scan_facebook_pages(
     for row in rows:
         destination_id = int(row["id"])
         name = str(row.get("name") or f"Page #{destination_id}")
-        row_token = str(row.get("access_token") or "").strip()
+        row_token = str(decrypt_token(row.get("access_token") or "")).strip()
         row_page_id = str(row.get("external_id") or "").strip()
         effective_token = row_token or runtime_token
         effective_page_id = row_page_id or runtime_page_id

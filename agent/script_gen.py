@@ -845,7 +845,18 @@ def generate_script_for_topic(
                 ),
             )
         sqlite_store.execute("UPDATE topics SET status = 'scripted' WHERE id = ?", (int(topic["id"]),))
-        return get_script_with_scenes(script_id)
+        return {
+            "script_id": script_id,
+            "topic_id": int(topic["id"]),
+            "title": bundle_data["title"],
+            "language": lang,
+            "genre": "health",
+            "hook_framework": "verified_tier_compare",
+            "source_mode": "verified_health_db",
+            "visual_style": "tier_compare",
+            "scene_count": len(bundle_data["scenes"]),
+            "provider": "usda_nih_verified_db",
+        }
 
     # Automatically fetch full article specs, pricing & facts before storyboarding when teaser is short
     try:
@@ -1058,6 +1069,7 @@ def _coerce_llm_script_dict(raw: dict[str, Any], language: Literal["bn", "en"]) 
     valid_tpl = {
         "explainer_stage", "hook_title_card", "news_headline_card", "code_diff_card",
         "metric_counter_card", "comparison_split_card", "cta_outro_card",
+        "geo_map_stage", "protocol_stage", "tier_compare_stage",
         "viral_hook_banner", "viral_hook_pill", "product_showcase_card", "split_reaction_hook",
     }
     valid_motion = {"zoom_in_fast", "zoom_in_slow", "pan_up", "slide_left", "pulse_glow", "static_clean"}

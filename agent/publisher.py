@@ -21,6 +21,7 @@ from core.config import settings
 from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.model_registry import get_model
 from core.runtime import resolve_youtube_secrets_path
+from core.secrets import decrypt_token
 from core.shop import get_default_cta_keyword
 
 
@@ -664,7 +665,7 @@ def publish_render(
                         "destination_id": int(row["id"]),
                         "name": row["name"],
                         "page_id": row["external_id"],
-                        "token": row["access_token"],
+                        "token": decrypt_token(row["access_token"]),
                         "niche": row.get("niche") or "ecommerce",
                         "daily_limit": min(30, int(row.get("daily_limit") or 5)),
                         "default_cta": row.get("default_cta") or "",
@@ -920,7 +921,7 @@ def sync_facebook_insights(limit: int = 25) -> dict[str, Any]:
                     "SELECT access_token FROM destinations WHERE id = ?", (int(pub["destination_id"]),)
                 )
                 if dest and dest.get("access_token"):
-                    token = str(dest["access_token"])
+                    token = decrypt_token(dest["access_token"])
             if not token:
                 continue
 

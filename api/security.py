@@ -35,6 +35,8 @@ def auth_enabled() -> bool:
 
 
 def _is_exempt(method: str, path: str) -> bool:
+    if method.upper() == "OPTIONS":
+        return True
     if (method.upper(), path) in _EXEMPT_PATHS:
         return True
     if method.upper() == "GET" and path == "/api/auth/youtube/callback":
