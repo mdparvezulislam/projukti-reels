@@ -330,6 +330,9 @@ def render_scene_visuals(
                                 "transition_fx",
                                 "punch_zoom",
                                 "sub_cues",
+                                "icons_3d",
+                                "icon_timeline",
+                                "cue_overlays",
                             ):
                                 if fld in explainer_plan[ono]:
                                     existing_st[fld] = explainer_plan[ono][fld]
@@ -637,12 +640,63 @@ def render_scene_visuals(
                             )
                         hud_page.goto(f"file://{html_path}", wait_until="load")
                         hud_page.evaluate("() => document.fonts.ready")
-                        hud_page.evaluate("() => { if (window.__setStageTime) window.__setStageTime(99); }")
-                        hud_page.wait_for_timeout(950)
-                        hud_page.screenshot(path=str(png_path), full_page=False, omit_background=True)
+                        stage_obj = (
+                            explainer_plan.get(order_no)
+                            if is_explainer_clone
+                            else (deep_dive_plan.get(order_no) if is_deep_dive_long else None)
+                        )
+                        icon_tl = (stage_obj.get("icon_timeline") or []) if isinstance(stage_obj, dict) else []
+                        if len(icon_tl) >= 2:
+                            # Capture one crisp transparent PNG per spoken-word icon beat (never freeze at t=99!)
+                            cue_overlays: list[dict[str, Any]] = []
+                            sc_len = float(scene.get("duration_sec") or 6.0)
+                            for c_idx, c_item in enumerate(icon_tl):
+                                t_start = float(c_item.get("at_sec") or 0.0)
+                                t_end = float(icon_tl[c_idx + 1].get("at_sec")) if (c_idx + 1 < len(icon_tl)) else (sc_len + 0.5)
+                                if t_end <= t_start:
+                                    continue
+                                sample_t = min(sc_len + 0.1, t_start + 0.12)
+                                hud_page.evaluate(
+                                    f"async () => {{ "
+                                    f"if (window.__setStageTime) window.__setStageTime({sample_t:.3f}); "
+                                    f"const imgs = Array.from(document.querySelectorAll('img')); "
+                                    f"await Promise.all(imgs.map(im => im.complete ? Promise.resolve() : new Promise(res => {{ im.onload = res; im.onerror = res; setTimeout(res, 600); }}))); "
+                                    f"}}"
+                                )
+                                hud_page.wait_for_timeout(120)
+                                ov_png = out_dir / f"scene_{order_no:02d}_cue_{c_idx}.png"
+                                hud_page.screenshot(path=str(ov_png), full_page=False, omit_background=True)
+                                cue_overlays.append(
+                                    {
+                                        "path": str(ov_png),
+                                        "start": round(t_start, 2),
+                                        "end": round(t_end, 2),
+                                        "key": str(c_item.get("key") or ""),
+                                        "word": str(c_item.get("word") or ""),
+                                    }
+                                )
+                            if cue_overlays:
+                                shutil.copyfile(cue_overlays[0]["path"], png_path)
+                                if isinstance(stage_obj, dict):
+                                    stage_obj["cue_overlays"] = cue_overlays
+                                try:
+                                    fresh_row = sqlite_store.query_one("SELECT stage_data_json FROM scenes WHERE id = ?", (int(scene["id"]),))
+                                    ex_st = json.loads(str((fresh_row or {}).get("stage_data_json") or "{}"))
+                                    if isinstance(ex_st, dict):
+                                        ex_st["cue_overlays"] = cue_overlays
+                                        ex_st["icon_timeline"] = icon_tl
+                                        sqlite_store.execute(
+                                            "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
+                                            (json.dumps(ex_st, ensure_ascii=False), int(scene["id"])),
+                                        )
+                                except Exception:
+                                    pass
+                        else:
+                            hud_page.evaluate("() => { if (window.__setStageTime) window.__setStageTime(99); }")
+                            hud_page.wait_for_timeout(450)
+                            hud_page.screenshot(path=str(png_path), full_page=False, omit_background=True)
                         # Capture tiny open-mouth host sprite so live HD video scenes show talking lip-sync
-                        stage_obj = explainer_plan.get(order_no) if is_explainer_clone else None
-                        if stage_obj and stage_obj.get("show_host_pip") and stage_obj.get("stage_mode") != "shield_summary":
+                        if is_explainer_clone and stage_obj and stage_obj.get("show_host_pip") and stage_obj.get("stage_mode") != "shield_summary":
                             try:
                                 talk_png = out_dir / f"host_talk_{order_no:02d}.png"
                                 dock_x = 44 if str(stage_obj.get("host_side") or "right") == "left" else 858

@@ -51,7 +51,7 @@ _CONCEPT_3D_MAP: dict[str, tuple[str, str, tuple[str, ...], str]] = {
     "video": ("Clapper board", "clapper_board_3d", ("video", "ভিডিও", "reel", "রিল", "সিনেমা", "movie", "edit", "এডিট", "অ্যানিমেশন", "animation", "ফ্রেম", "frame"), "#EC4899"),
     "lightning": ("High voltage", "high_voltage_3d", ("lightning", "দ্রুত", "instant", "তৎক্ষণাৎ", "শক্তি", "power", "energy", "বিদ্যুৎ", "ব্যাটারি", "battery", "turbo", "সুপার"), "#FACC15"),
     "idea": ("Light bulb", "light_bulb_3d", ("idea", "আইডিয়া", "আইডিয়া", "টিপস", "হ্যাক", "ট্রিক", "trick", "সমাধান", "solution", "নতুন", "উদ্ভাবন", "discovery", "আবিষ্কার"), "#FDE047"),
-    "tools": ("Hammer and wrench", "hammer_and_wrench_3d", ("tool", "টুল", "টুলস", "সেটআপ", "setup", "বানান", "build", "তৈরি", "diy", "esp32", "arduino", "ইঞ্জিনিয়ারিং", "মেকানিক্যাল"), "#94A3B8"),
+    "tools": ("Hammer and wrench", "hammer_and_wrench_3d", ("tool", "টুল", "টুলস", "সেটআপ", "setup", "বানান", "diy", "esp32", "arduino", "ইঞ্জিনিয়ারিং", "মেকানিক্যাল", "হাতুড়ি", "যন্ত্রপাতি"), "#94A3B8"),
     "heart": ("Red heart", "red_heart_3d", ("heart", "হেলথ", "স্বাস্থ্য", "health", "চিকিৎসা", "medicine", "ভালোবাসা", "পছন্দ", "like", "লাইক"), "#EF4444"),
     "search": ("Magnifying glass tilted left", "magnifying_glass_tilted_left_3d", ("search", "সার্চ", "খুঁজুন", "গবেষণা", "research", "তদন্ত", "check", "যাচাই", "audit", "শনাক্ত"), "#38BDF8"),
     "bookmark": ("Bookmark", "bookmark_3d", ("save", "সেভ", "bookmark", "রাখুন", "মনে রাখুন", "follow", "ফলো", "comment", "কমেন্ট", "share", "শেয়ার"), "#10B981"),
@@ -67,12 +67,33 @@ _CONCEPT_3D_MAP: dict[str, tuple[str, str, tuple[str, ...], str]] = {
     "energy": ("Battery", "battery_3d", ("solar", "সোলার", "সৌর", "চুল্লি", "fusion", "nuclear", "নিউক্লিয়ার", "ফিউশন", "পাওয়ার", "জ্বালানি"), "#22C55E"),
     "medicine": ("Microbe", "microbe_3d", ("medicine", "চিকিৎসা", "ওষুধ", "রোগ", "ক্যান্সার", "cancer", "ভ্যাকসিন", "dna", "ডিএনএ", "বায়োটেক", "biotech", "ভাইরাস", "virus"), "#14B8A6"),
     "weather": ("Volcano", "volcano_3d", ("earthquake", "ভূমিকম্প", "ঝড়", "storm", "সাইক্লোন", "আবহাওয়া", "weather", "ঘূর্ণিঝড়", "বিপর্যয়"), "#F97316"),
-    "star": ("Milky way", "milky_way_3d", ("star", "তারা", "রাতের আকাশ", "নক্ষত্র", "গ্যালাক্সি", "galaxy", "universe", "মহাবিশ্ব", "চাঁদ", "moon", "মঙ্গল", "mars"), "#818CF8"),
+    "star": ("Milky way", "milky_way_3d", ("তারা", "তারার", "নক্ষত্র", "গ্যালাক্সি", "galaxy", "রাতের আকাশ", "universe", "মহাবিশ্ব", "মঙ্গল", "mars"), "#818CF8"),
     "music": ("Musical notes", "musical_notes_3d", ("music", "মিউজিক", "গান", "song", "বিট", "melody", "স্পটিফাই", "spotify"), "#EC4899"),
     "message": ("Speech balloon", "speech_balloon_3d", ("chat", "চ্যাট", "মেসেজ", "message", "whatsapp", "হোয়াটসঅ্যাপ", "সোশ্যাল", "social media", "প্রশ্ন", "মতামত"), "#38BDF8"),
     "stop": ("No entry", "no_entry_3d", ("stop", "বন্ধ", "নিষিদ্ধ", "ব্যান", "বয়স", "১৮ বছর", "সতর্কবার্তা", "বর্জন", "বাদ"), "#EF4444"),
     "key": ("Key", "key_3d", ("key", "চাবি", "অ্যাক্সেস", "access", "লগইন", "login", "টোকেন", "token", "অনুমতি", "ওপেন সোর্স", "open-source", "open source"), "#FACC15"),
     "gift": ("Wrapped gift", "wrapped_gift_3d", ("gift", "উপহার", "অফার", "offer", "বোনাস", "bonus", "ডিসকাউন্ট", "ছাড়", "সাশ্রয়"), "#F43F5E"),
+    # Space, Science, Holiday, Education, Sports & Real-World Objects
+    "christmas_tree": ("Christmas tree", "christmas_tree_3d", ("ক্রিসমাস ট্রি", "ক্রিসমাস", "বড়দিন", "christmas", "xmas", "গাছ"), "#22C55E"),
+    "telescope": ("Telescope", "telescope_3d", ("টেলিস্কোপ", "telescope", "দূরবীন", "হাবল", "hubble", "james webb", "জ্যোতির্বিজ্ঞান", "astronomy"), "#38BDF8"),
+    "sparkles": ("Sparkles", "sparkles_3d", ("নেবুলা", "nebula", "ক্লাস্টার", "cluster", "লাইটিং", "আলোর", "আলো", "উজ্জ্বল", "রঙিন", "সৌন্দর্য", "sparkle", "glow"), "#FDE047"),
+    "planet": ("Ringed planet", "ringed_planet_3d", ("গ্রহ", "প্ল্যানেট", "planet", "শনি", "বৃহস্পতি", "সৌরজগৎ", "cosmos", "কসমস", "নাসা", "nasa"), "#A855F7"),
+    "moon": ("Crescent moon", "crescent_moon_3d", ("চাঁদ", "সুপারমুন", "moon", "পূর্ণিমা", "অমাবস্যা", "রাত"), "#FACC15"),
+    "sun": ("Sun", "sun_3d", ("সূর্য", "রোদ", "তাপ", "sun", "solar"), "#F59E0B"),
+    "eye": ("Eyes", "eyes_3d", ("খালি চোখে", "চোখে", "চোখ", "দৃষ্টি", "অদৃশ্য", "visible", "eye"), "#06B6D4"),
+    "city": ("Cityscape at dusk", "cityscape_at_dusk_3d", ("শহরের", "শহর", "নগর", "city", "metro", "বিল্ডিং", "ইমারত"), "#F97316"),
+    "student": ("Graduation cap", "graduation_cap_3d", ("শিক্ষার্থী", "ছাত্র", "ছাত্রী", "স্কুল", "কলেজ", "বিশ্ববিদ্যালয়", "ইউনিভার্সিটি", "শেখার", "student", "university"), "#60A5FA"),
+    "scientist": ("Microscope", "microscope_3d", ("বৈজ্ঞানিক", "বিজ্ঞানী", "গবেষক", "ল্যাব", "lab", "scientist", "microscope", "experiment", "পরীক্ষা"), "#10B981"),
+    "question": ("Red question mark", "red_question_mark_3d", ("কনফিউজড", "বিভ্রান্তি", "রহস্য", "কল্পনা", "confused", "mystery"), "#F43F5E"),
+    "distance": ("Straight ruler", "straight_ruler_3d", ("আলোকবর্ষ", "light year", "দূরত্বে", "দূরত্ব", "দূরে", "কিলোমিটার", "মিটার", "মাইল", "distance"), "#F59E0B"),
+    "celebration": ("Party popper", "party_popper_3d", ("শুভেচ্ছা", "উৎসব", "উৎসবের", "অভিনন্দন", "holiday", "festival", "party"), "#EC4899"),
+    "atom": ("Atom symbol", "atom_symbol_3d", ("কোয়ান্টাম", "quantum", "পরমাণু", "atom", "physics", "পদার্থ"), "#38BDF8"),
+    "dna": ("Dna", "dna_3d", ("ডিএনএ", "dna", "জিন", "gene", "genome", "জিনোম"), "#14B8A6"),
+    "cricket": ("Cricket game", "cricket_game_3d", ("ক্রিকেট", "cricket", "উইকেট", "সেঞ্চুরি", "টাইগার", "icc", "bpl", "ipl"), "#F97316"),
+    "football": ("Soccer ball", "soccer_ball_3d", ("ফুটবল", "football", "soccer", "fifa", "বিশ্বকাপ", "মেসি", "রোনালদো"), "#22C55E"),
+    "airplane": ("Airplane", "airplane_3d", ("বিমান", "প্লেন", "ফ্লাইট", "airplane", "flight", "airport"), "#38BDF8"),
+    "credit_card": ("Credit card", "credit_card_3d", ("কার্ড", "ক্রেডিট", "ব্যাংক কার্ড", "card", "visa", "mastercard", "atm"), "#10B981"),
+    "house": ("House", "house_3d", ("বাসা", "বাড়ি", "ঘর", "হোম", "house", "home"), "#F59E0B"),
 }
 
 
@@ -94,7 +115,7 @@ def build_icon_timeline(
     duration_sec: float = 6.0,
     stage_mode: str = "",
     scene_index: int = 1,
-    max_icons: int = 4,
+    max_icons: int = 8,
 ) -> list[dict[str, Any]]:
     """Return chronologically synced 3D icons timed to exact spoken concept positions."""
     raw = str(text or "").strip()
@@ -131,10 +152,10 @@ def build_icon_timeline(
         asset = resolve_3d_icon_asset(key)
         ratio = round(pos / total_len, 3)
         at_sec = 0.0 if i == 0 else round(max(0.8, min(dur - 0.8, ratio * dur)), 2)
-        # Ensure minimum 1.1s spacing between consecutive icon morphs
-        if out and at_sec < float(out[-1]["at_sec"]) + 1.1:
-            at_sec = round(min(dur - 0.4, float(out[-1]["at_sec"]) + 1.1), 2)
-        out.append({**asset, "word": trig, "pos_ratio": ratio, "at_sec": at_sec})
+        # Ensure clean readability spacing between consecutive icon morphs
+        if out and at_sec < float(out[-1]["at_sec"]) + 0.85:
+            at_sec = round(min(dur - 0.35, float(out[-1]["at_sec"]) + 0.85), 2)
+        out.append({**asset, "word": trig, "label": trig, "pos_ratio": ratio, "at_sec": at_sec})
     if not out and stage_mode:
         fb_pool = _STAGE_FALLBACK_CONCEPTS.get(stage_mode) or ("idea", "lightning", "ai", "rocket", "trophy")
         chosen_key = fb_pool[max(0, scene_index - 1) % len(fb_pool)]

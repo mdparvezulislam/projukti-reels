@@ -44,3 +44,8 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-25 | Hook Idea | বড়দিন আর নববর্ষের ছুটিতে এআই দিয়ে বড় ধরনের সাইবার হামলার মারাত্মক সতর্কতা জারি হয়েছে! | Script #125 |
 | 2026-12-25 | 3D Icon Candidate | Add 3D animated icon for: ছুটিতে আক্রমণ | Script #125 |
 | 2026-12-25 | Hook Idea | মহাকাশ থেকেও এল ক্রিসমাসের শুভেচ্ছা! নাসা প্রকাশ করল তারার তৈরি এক বিশাল ক্রিসমাস ট্রি ক্লাস্টার। | Script #129 |
+| 2026-12-25 | Tool / Source URL | জেনে নিন: ক্যালসিয়াম • ডায়েটারি ফাইবার • ওমেগা-৩ ফ্যাটি অ্ — https://fdc.nal.usda.gov/#bundle=calcium_per_100g,fiber_per_100g,omega3_per_100g,magnes | Script #130 |
+| 2026-12-25 | Hook Idea | ক্যালসিয়াম-এর জন্য কোন খাবার সবচেয়ে সেরা? যাচাইকৃত হিসাব জেনে নিন! | Script #130 |
+| 2026-12-25 | Mentioned Link | https://ods.od.nih.gov/factsheets/Calcium-HealthProfessional/ | Script #130 |
+| 2026-12-25 | Mentioned Link | https://ods.od.nih.gov/factsheets/Omega3FattyAcids-HealthProfessional/ | Script #130 |
+| 2026-12-25 | Mentioned Link | https://ods.od.nih.gov/factsheets/Magnesium-HealthProfessional/ | Script #130 |

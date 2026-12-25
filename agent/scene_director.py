@@ -1384,7 +1384,7 @@ def direct_explainer_clone_scenes(
             duration_sec=sc_dur_f,
             stage_mode=resolved_mode,
             scene_index=order_no,
-            max_icons=4,
+            max_icons=8,
         )
         icons_3d = icon_timeline[:2] if icon_timeline else ensure_scene_3d_icons(
             f"{sc.get('on_screen_headline') or ''} {sc.get('narration_text') or ''}",
@@ -2156,7 +2156,7 @@ def direct_deep_dive_long_scenes(
             duration_sec=dd_dur,
             stage_mode=mode,
             scene_index=order_no,
-            max_icons=4,
+            max_icons=8,
         )
         icons_3d_dd = icon_timeline_dd[:2] if icon_timeline_dd else ensure_scene_3d_icons(
             f"{headline} {narr}",

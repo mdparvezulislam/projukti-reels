@@ -380,14 +380,42 @@ def render_script_video(
                 )
             else:
                 hud_chain = "[1:v]format=rgba[hud]"
-            ff_cmd = [
-                "ffmpeg", "-y",
-                "-stream_loop", "-1", "-i", str(visual_src),
-                "-loop", "1", "-i", str(hud_png),
+            cue_ovs = [
+                ov for ov in (stage_meta.get("cue_overlays") or [])
+                if isinstance(ov, dict) and ov.get("path") and Path(str(ov["path"])).exists()
             ]
-            f_parts = [f"[0:v]{bg_chain}[bg]", hud_chain, "[bg][hud]overlay=0:0:shortest=1[bh]"]
-            last_lbl = "[bh]"
-            next_idx = 2
+            if len(cue_ovs) >= 2:
+                ff_cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(visual_src)]
+                f_parts = [f"[0:v]{bg_chain}[bg]"]
+                last_lbl = "[bg]"
+                next_idx = 1
+                for ci, ov in enumerate(cue_ovs):
+                    ff_cmd.extend(["-loop", "1", "-i", str(ov["path"])])
+                    st_t = max(0.0, float(ov.get("start") or 0.0))
+                    en_t = max(st_t + 0.1, float(ov.get("end") or clip_dur + 1.0))
+                    ov_lbl = f"[ov{ci}]"
+                    out_lbl = f"[bov{ci}]"
+                    # Crisp pop-in alpha fade (0.14s) per spoken-word icon transition (only for beats after 0.1s)
+                    if st_t > 0.1:
+                        f_parts.append(
+                            f"[{next_idx}:v]format=rgba,fade=t=in:st={st_t:.2f}:d=0.14:alpha=1{ov_lbl}"
+                        )
+                    else:
+                        f_parts.append(f"[{next_idx}:v]format=rgba{ov_lbl}")
+                    f_parts.append(
+                        f"{last_lbl}{ov_lbl}overlay=0:0:shortest=1:enable='between(t,{st_t:.2f},{en_t:.2f})'{out_lbl}"
+                    )
+                    last_lbl = out_lbl
+                    next_idx += 1
+            else:
+                ff_cmd = [
+                    "ffmpeg", "-y",
+                    "-stream_loop", "-1", "-i", str(visual_src),
+                    "-loop", "1", "-i", str(hud_png),
+                ]
+                f_parts = [f"[0:v]{bg_chain}[bg]", hud_chain, "[bg][hud]overlay=0:0:shortest=1[bh]"]
+                last_lbl = "[bh]"
+                next_idx = 2
             if has_anim_emoji and emoji_gif_path is not None and not is_deepdive and not stage_meta.get("icons_3d"):
                 ff_cmd.extend(["-ignore_loop", "0", "-i", str(emoji_gif_path)])
                 f_parts.append(

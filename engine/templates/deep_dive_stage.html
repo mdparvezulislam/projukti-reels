@@ -493,7 +493,7 @@
   let _lastDdIconKey = "";
 
   function syncDdIconTimeline(tSec) {
-    if (!ICON_TIMELINE || ICON_TIMELINE.length < 3) return;
+    if (!ICON_TIMELINE || ICON_TIMELINE.length < 2) return;
     let active = ICON_TIMELINE[0];
     for (let i = 0; i < ICON_TIMELINE.length; i++) {
       if (tSec >= (ICON_TIMELINE[i].at_sec || 0)) active = ICON_TIMELINE[i];
@@ -535,12 +535,19 @@
   }
   window.__setStageTime = applyAt;
   let t0 = null;
+  let ddRaf = null;
   function tick(now) {
     if (t0 === null) t0 = now;
     const s = (now - t0) / 1000.0;
     applyAt(s);
-    if (s < 35.0) requestAnimationFrame(tick);
+    if (s < 35.0) ddRaf = requestAnimationFrame(tick);
   }
+  window.__startStageClock = function() {
+    if (ddRaf) cancelAnimationFrame(ddRaf);
+    t0 = performance.now();
+    applyAt(0);
+    ddRaf = requestAnimationFrame(tick);
+  };
   document.fonts.ready.then(() => { applyAt(0); requestAnimationFrame(tick); });
 
   // Multi-shader VFX canvas matched to stage.vfx_preset + semantic stage.accent_hex (zero static empty background!)
