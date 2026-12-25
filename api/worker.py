@@ -8,7 +8,9 @@ import logging
 import os
 import re
 import subprocess
+import threading
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -32,6 +34,7 @@ from agent.script_gen import (
     generate_scripts_from_ingest,
 )
 from agent.video_ingestor import ingest_local_video_file, ingest_video_link
+from core import job_resilience
 from core.ai_router import get_runtime_setting
 from core.categories import normalize_category_key
 from core.config import settings
@@ -48,6 +51,48 @@ logger = logging.getLogger(__name__)
 # fell inside this short grace window; idempotency keys make the wider window safe.
 AUTOPILOT_SLOT_GRACE_MINUTES = 15
 SCHEDULED_PUBLISH_MAX_ATTEMPTS = 3
+
+# Job heartbeats are written from a small daemon thread while the job body runs
+# in a worker thread. The interval is clamped so a bad env value cannot cause a
+# tight write loop or a heartbeat that looks dead almost immediately.
+JOB_HEARTBEAT_INTERVAL_SECONDS = 10.0
+JOB_HEARTBEAT_MIN_INTERVAL_SECONDS = 0.05
+JOB_HEARTBEAT_MAX_INTERVAL_SECONDS = 300.0
+
+# A finished render job may be restarted at most this many times. A hard crash
+# (process death) leaves the runtime row intact so the count survives restarts;
+# a normal completion/failure clears it.
+MAX_JOB_RESUME_ATTEMPTS = 3
+
+# Only idempotent, locally owned work may be auto-resumed. Publishing, ingests,
+# autopilot runs and QC jobs have external side effects or no checkpointed stage
+# and keep the Phase 11 "fail on restart" behaviour.
+RESUMABLE_JOB_TYPES: frozenset[str] = frozenset(
+    {"generate_script", "auto_produce_viral", "generate_custom", "render_script"}
+)
+_RENDER_RESUME_STAGES: frozenset[str] = frozenset(
+    {"tts_ready", "visuals_ready", "render_created", "qc_completed"}
+)
+_SCRIPT_RESUME_STAGES: frozenset[str] = frozenset({"script_generated"} | _RENDER_RESUME_STAGES)
+_RESUMABLE_STAGES_BY_JOB_TYPE: dict[str, frozenset[str]] = {
+    "generate_script": _SCRIPT_RESUME_STAGES,
+    "auto_produce_viral": _SCRIPT_RESUME_STAGES,
+    "generate_custom": _SCRIPT_RESUME_STAGES,
+    "render_script": _RENDER_RESUME_STAGES,
+}
+
+
+def _job_heartbeat_interval_seconds() -> float:
+    """Heartbeat cadence: env override (if valid) else module constant, clamped."""
+    raw = os.environ.get("JOB_HEARTBEAT_INTERVAL_SECONDS")
+    try:
+        value = float(raw) if raw not in (None, "") else float(JOB_HEARTBEAT_INTERVAL_SECONDS)
+    except (TypeError, ValueError):
+        value = float(JOB_HEARTBEAT_INTERVAL_SECONDS)
+    return max(
+        JOB_HEARTBEAT_MIN_INTERVAL_SECONDS,
+        min(JOB_HEARTBEAT_MAX_INTERVAL_SECONDS, value),
+    )
 
 
 def autopilot_slot_in_grace_window(

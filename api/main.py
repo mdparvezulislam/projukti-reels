@@ -56,6 +56,8 @@ from agent.voice_stylist import (
     list_voice_profiles,
     replicate_own_voice,
 )
+from api.automation_status import router as automation_status_router
+from api.security import ensure_token_available, install_auth_middleware
 from api.worker import worker
 from core.ai_router import ai_router
 from core.categories import CATEGORY_BY_KEY, list_categories_payload, normalize_category_key
@@ -123,21 +125,31 @@ def _cors_origins() -> list[str]:
 async def lifespan(app: FastAPI):
     sqlite_store.init_schema()
     analytics_db.init_schema()
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            from core.secrets import migrate_legacy_secrets
+
+            migrate_legacy_secrets(store=sqlite_store)
+        except Exception:
+            pass
+        ensure_token_available()
     worker.start()
     yield
     await worker.stop()
 
 
 app = FastAPI(title="Projukti Reels Studio API", version="0.1.0", lifespan=lifespan)
+app.include_router(automation_status_router)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins(),
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$",
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-Studio-Token"],
 )
+
+install_auth_middleware(app)
 
 
 @app.get("/", include_in_schema=False)
@@ -1663,7 +1675,13 @@ def test_destination_token(dest_id: int) -> dict[str, Any]:
                 return {"ok": True, "channel": items[0].get("snippet", {}).get("title") if items else "Connected"}
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"YouTube OAuth check failed: {exc}") from exc
-    token = str(row.get("access_token") or "").strip()
+    try:
+        from core.secrets import decrypt_token
+
+        token = decrypt_token(row.get("access_token") or "")
+    except Exception:
+        token = str(row.get("access_token") or "").strip()
+    token = token.strip()
     page_id = str(row.get("external_id") or "").strip()
     if not token or not page_id:
         raise HTTPException(status_code=400, detail="Page ID and Page Access Token are required.")
@@ -1844,6 +1862,8 @@ def facebook_exchange_token(payload: dict[str, Any]) -> dict[str, Any]:
         )
 
     saved: list[dict[str, Any]] = []
+    from core.secrets import encrypt_token
+
     for idx, pg in enumerate(pages):
         pid = str(pg.get("id") or "").strip()
         pname = str(pg.get("name") or f"Page {pid}").strip()
@@ -1860,7 +1880,7 @@ def facebook_exchange_token(payload: dict[str, Any]) -> dict[str, Any]:
         if existing:
             sqlite_store.execute(
                 "UPDATE destinations SET name = ?, access_token = ?, enabled = 1 WHERE id = ?",
-                (pname, ptoken, int(existing["id"])),
+                (pname, encrypt_token(ptoken), int(existing["id"])),
             )
             did = int(existing["id"])
         else:
@@ -1871,7 +1891,7 @@ def facebook_exchange_token(payload: dict[str, Any]) -> dict[str, Any]:
                     daily_limit, default_cta, enabled, created_at
                 ) VALUES (?, 'facebook_page', ?, ?, 'tech', 'bn', 25, '', 1, ?)
                 """,
-                (pname, pid, ptoken, utcnow_iso()),
+                (pname, pid, encrypt_token(ptoken), utcnow_iso()),
             )
         _include_in_default_destinations(did)
         saved.append({"id": did, "name": pname, "page_id": pid})

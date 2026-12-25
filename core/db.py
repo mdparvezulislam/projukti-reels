@@ -507,11 +507,25 @@ class SQLiteStore:
             return int(cur.lastrowid or 0)
 
     def get_setting(self, key: str, default: str = "") -> str:
-        row = self.query_one("SELECT value FROM settings WHERE key = ?", (key,))
-        return str(row["value"]) if row and row["value"] is not None else default
+        row = self.query_one(
+            "SELECT value, is_secret FROM settings WHERE key = ?", (key,)
+        )
+        if not row or row["value"] is None:
+            return default
+        raw = str(row["value"])
+        if row["is_secret"] and raw:
+            from core.secrets import decrypt_value
+
+            raw = decrypt_value(raw, default)
+        return raw
 
     def set_setting(self, key: str, value: str, is_secret: bool = False) -> None:
         now = utcnow_iso()
+        stored = value
+        if is_secret and stored:
+            from core.secrets import encrypt_value
+
+            stored = encrypt_value(stored)
         with self.write_conn() as conn:
             conn.execute(
                 """
@@ -522,7 +536,7 @@ class SQLiteStore:
                     is_secret = excluded.is_secret,
                     updated_at = excluded.updated_at
                 """,
-                (key, value, 1 if is_secret else 0, now),
+                (key, stored, 1 if is_secret else 0, now),
             )
 
     def get_all_settings(self, mask_secrets: bool = True) -> dict[str, Any]:
@@ -530,10 +544,14 @@ class SQLiteStore:
         result: dict[str, Any] = {}
         for row in rows:
             val = row["value"]
+            if row["is_secret"] and val:
+                from core.secrets import decrypt_value
+
+                val = decrypt_value(val, "")
             if mask_secrets and row["is_secret"] and val:
                 val = f"{val[:4]}...{val[-4:]}" if len(val) > 8 else "••••••••"
             result[row["key"]] = {
-                "value": val,
+                "value": str(val),
                 "is_secret": bool(row["is_secret"]),
                 "updated_at": row["updated_at"],
             }
