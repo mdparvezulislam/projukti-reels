@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import {
   apiFetch,
-  getApiBase,
+  getApiUrl,
   outMediaUrl,
   type SettingEntry,
   type SettingsMap,
@@ -466,7 +466,7 @@ export default function SettingsPage() {
     try {
       const fd = new FormData();
       fd.append("file", refUploadFile);
-      const resp = await fetch(`${getApiBase()}/api/voices/reference-sample`, {
+      const resp = await fetch(getApiUrl("/api/voices/reference-sample"), {
         method: "POST",
         body: fd,
       });

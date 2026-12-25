@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import {
   apiFetch,
-  getApiBase,
+  getJobsStreamUrl,
   type JobItem,
   type TrendCategoryItem,
   type TrendsSummaryResponse,
@@ -39,6 +39,14 @@ function formatSourceLabel(src: string): string {
     gnews_bn_tech: "Google News BN",
     gnews_bd_top: "BD Tech News",
     gnews_bd_viral: "BD Viral News",
+    verified_health_db: "USDA / NIH Verified",
+    gnews_health_verified: "Health Science",
+    gnews_health_bn: "BD Health News",
+    gnews_sports_bd: "BD Sports & Cricket",
+    gnews_sports_global: "Global Sports",
+    gnews_geo_world: "World Map & Geo",
+    gnews_geo_bn: "BD Geo & Map",
+    gnews_protocol_en: "Protocol & Habits",
     gsmarena: "GSMArena",
     "9to5mac": "9to5Mac",
     androidauthority: "Android Authority",
@@ -78,7 +86,7 @@ function formatAgeLabel(iso: string): string {
 
 function isBangladeshTrend(src: string, title: string): boolean {
   const s = (src || "").toLowerCase();
-  if (["gtrends_bd", "gnews_bd_top", "gnews_bd_viral", "gnews_bn_tech"].includes(s)) {
+  if (["gtrends_bd", "gnews_bd_top", "gnews_bd_viral", "gnews_bn_tech", "gnews_sports_bd", "gnews_health_bn", "verified_health_db"].includes(s)) {
     return true;
   }
   return /[\u0980-\u09FF]/.test(title) || title.toLowerCase().includes("bangladesh");
@@ -163,7 +171,7 @@ export default function TrendsPage() {
     const completedSeen = new Set<number>();
     let hydratedOnce = false;
     try {
-      source = new EventSource(`${getApiBase()}/api/jobs/stream`);
+      source = new EventSource(getJobsStreamUrl());
       const handleStream = (ev: MessageEvent<string>) => {
         try {
           const list = JSON.parse(ev.data) as JobItem[];
@@ -548,7 +556,7 @@ export default function TrendsPage() {
               id="trend-search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search iPhone, Gemini, ESP32, Samsung, security..."
+              placeholder="Search Gemini, protein, cricket, ESP32, security..."
               className="h-11 bg-background border-border pl-9 text-sm text-foreground"
             />
           </div>

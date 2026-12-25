@@ -259,6 +259,9 @@ def classify_topic_category(
             if kw in hay:
                 # Longer phrases & title matches carry extra weight
                 weight = 3 if kw in (title or "").lower() else 1
+                # Avoid generic country names ('বাংলাদেশ') hijacking sports/health/tech stories
+                if spec.key in {"geo_map_whatif", "global_viral"} and kw in {"বাংলাদেশ", "bangladesh", "দেশ", "বিশ্ব", "world"}:
+                    weight = 1
                 scores[spec.key] += weight
 
     if src == "github_trending":

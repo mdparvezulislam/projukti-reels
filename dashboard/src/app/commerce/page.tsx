@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   apiFetch,
-  getApiBase,
+  getApiUrl,
   type AutopilotRuleItem,
   type DestinationItem,
   type HealthInfo,
@@ -175,7 +175,7 @@ export default function CommercePage() {
         const fd = new FormData();
         fd.append("file", pFile);
         const res = await fetch(
-          `${getApiBase()}/api/products/${created.id}/image`,
+          getApiUrl(`/api/products/${created.id}/image`),
           { method: "POST", body: fd }
         );
         if (!res.ok) {

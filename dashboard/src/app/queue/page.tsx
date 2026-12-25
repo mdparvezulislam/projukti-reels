@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import {
   apiFetch,
-  getApiBase,
+  getApiUrl,
+  getJobsStreamUrl,
   type HealthInfo,
   type JobItem,
   type ProductItem,
@@ -332,7 +333,7 @@ export default function QueuePage() {
     };
 
     try {
-      source = new EventSource(`${getApiBase()}/api/jobs/stream`);
+      source = new EventSource(getJobsStreamUrl());
       const handleStream = (ev: MessageEvent<string>) => {
         try {
           const list = JSON.parse(ev.data) as JobItem[];
@@ -589,7 +590,7 @@ export default function QueuePage() {
       fd.append("title", uploadTitle.trim());
       fd.append("use_mlx_whisper", String(linkUseWhisper));
       if (linkProductId) fd.append("product_id", linkProductId);
-      const res = await fetch(`${getApiBase()}/api/ingest/upload-video`, {
+      const res = await fetch(getApiUrl("/api/ingest/upload-video"), {
         method: "POST",
         body: fd,
       });

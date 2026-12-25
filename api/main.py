@@ -291,9 +291,11 @@ def _topic_priority_score(row: dict[str, Any], now_utc: Any) -> float:
                 fresh_boost = -8.0
         except Exception:
             pass
-    # Bangladesh local trending & Bangla content priority boost
+    # Bangladesh local trending & verified high-reach priority boosts
     bd_boost = 0.0
-    if src in {"gtrends_bd", "gnews_bd_top", "gnews_bd_viral", "gnews_bn_tech"}:
+    if src == "verified_health_db":
+        bd_boost = 10.0
+    elif src in {"gtrends_bd", "gnews_bd_top", "gnews_bd_viral", "gnews_bn_tech", "gnews_sports_bd", "gnews_health_bn"}:
         bd_boost = 8.0
     elif any("\u0980" <= ch <= "\u09FF" for ch in title) or "bangladesh" in title.lower():
         bd_boost = 6.0
@@ -301,24 +303,31 @@ def _topic_priority_score(row: dict[str, Any], now_utc: Any) -> float:
 
 
 def _dedupe_topic_rows(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
-    """Collapse near-duplicate breaking headlines so the same story does not repeat."""
+    """Collapse near-duplicate breaking headlines across Bangla/English outlets."""
     import re as _re
 
-    stop = {"the", "and", "for", "with", "from", "into", "over", "after", "new", "in", "of", "to", "on", "at", "by", "is", "are", "how", "why", "what"}
+    stop = {
+        "the", "and", "for", "with", "from", "into", "over", "after", "new", "in", "of", "to", "on", "at", "by", "is", "are", "how", "why", "what",
+        "news", "live", "newspaper", "report", "reports", "today", "latest", "এখন", "হচ্ছে", "করা", "করেছে", "জানা", "যায়", "থেকে",
+    }
     seen_sets: list[set[str]] = []
     seen_events: set[str] = set()
     out: list[dict[str, Any]] = []
     for r in rows:
-        title = str(r.get("title") or "").lower()
-        toks = {t for t in _re.findall(r"[\w\u0980-\u09FF]{3,}", title) if t not in stop}
-        # Collapse same major event across English/Bangla pairs (e.g., earthquake/ভূমিকম্প)
+        raw_title = str(r.get("title") or "")
+        # Strip trailing newspaper/site attribution (" - 24 Live Newspaper", " | Prothom Alo")
+        clean_title = _re.split(r"\s+[-–—|]\s+(?=[^-–—|]{2,40}$)", raw_title)[0].lower().strip()
+        toks = {t for t in _re.findall(r"[\w\u0980-\u09FF]{3,}", clean_title) if t not in stop}
+        # Collapse same major event across English/Bangla pairs
         event_key = ""
-        if "earthquake" in title or "ভূমিকম্প" in title:
+        if "earthquake" in clean_title or "ভূমিকম্প" in clean_title:
             event_key = "quake_bd"
+        elif ("সিঙ্গাপুর" in clean_title or "singapore" in clean_title) and ("সাইবার" in clean_title or "cyber" in clean_title):
+            event_key = "sg_cyber_breach"
         if event_key and event_key in seen_events:
             continue
         if toks and any(
-            len(toks & prev) >= max(2, int(0.55 * min(len(toks), len(prev))))
+            len(toks & prev) >= max(2, int(0.42 * min(len(toks), len(prev))))
             for prev in seen_sets
         ):
             continue
@@ -329,6 +338,35 @@ def _dedupe_topic_rows(rows: list[dict[str, Any]], limit: int) -> list[dict[str,
         out.append(r)
         if len(out) >= limit:
             break
+    return out
+
+
+def _balance_rows_across_categories(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Round-robin interleave highest-priority stories across all active categories for feed variety."""
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        ck = str(r.get("category") or "global_viral")
+        buckets.setdefault(ck, []).append(r)
+    if len(buckets) <= 1:
+        return rows[:limit]
+    ordered_cats = sorted(
+        buckets.keys(),
+        key=lambda k: float(buckets[k][0].get("priority_score") or 0.0),
+        reverse=True,
+    )
+    out: list[dict[str, Any]] = []
+    idx = 0
+    while len(out) < limit:
+        added_any = False
+        for ck in ordered_cats:
+            if idx < len(buckets[ck]):
+                out.append(buckets[ck][idx])
+                added_any = True
+                if len(out) >= limit:
+                    break
+        if not added_any:
+            break
+        idx += 1
     return out
 
 
@@ -372,7 +410,10 @@ def list_topics(
     for r in rows:
         r["priority_score"] = _topic_priority_score(r, now_utc)
     rows.sort(key=lambda x: (float(x.get("priority_score") or 0.0), str(x.get("created_at") or "")), reverse=True)
-    return _dedupe_topic_rows(rows, limit)
+    deduped = _dedupe_topic_rows(rows, fetch_cap)
+    if (not category or cat == "all") and not q:
+        return _balance_rows_across_categories(deduped, limit)
+    return deduped[:limit]
 
 
 @app.post("/api/topics/cleanup")

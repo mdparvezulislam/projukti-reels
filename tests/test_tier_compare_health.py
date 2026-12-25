@@ -89,3 +89,34 @@ def test_tier_compare_director_and_template_render() -> None:
         stage=plan[4],
     )
     assert "ফলো করুন" in html_cta
+
+
+def test_trending_dedupe_and_category_balance() -> None:
+    from api.main import _balance_rows_across_categories, _dedupe_topic_rows
+
+    dup_rows = [
+        {"id": 1, "title": "সিঙ্গাপুরে এআই-সংশ্লিষ্ট সাইবার হামলা, ঝুঁকিতে ১১ লাখের তথ্য - প্রবাসীর দিগন্ত", "category": "cyber_security", "priority_score": 105.0},
+        {"id": 2, "title": "সিঙ্গাপুরে সাইবার হামলায় ১১ লাখ মানুষের তথ্য ফাঁস - 24 Live Newspaper", "category": "cyber_security", "priority_score": 98.0},
+        {"id": 3, "title": "বাংলাদেশ ক্রিকেট দলের নতুন রেকর্ড", "category": "sports_viral", "priority_score": 96.0},
+        {"id": 4, "title": "জেনে নিন: প্রোটিন ও ভিটামিন সি", "category": "health_facts", "priority_score": 99.0},
+        {"id": 5, "title": "OpenAI launches faster coding agent", "category": "ai_tech", "priority_score": 95.0},
+    ]
+    deduped = _dedupe_topic_rows(dup_rows, 10)
+    assert len(deduped) == 4  # Singapore cyber breach collapsed to 1!
+    balanced = _balance_rows_across_categories(deduped, 4)
+    cats = [r["category"] for r in balanced]
+    assert len(set(cats)) == 4  # All 4 categories represented!
+    assert classify_topic_category("বাংলাদেশ ক্রিকেট দলের নতুন রেকর্ড", "", "") == "sports_viral"
+
+
+def test_seed_verified_health_topics_real_schema(tmp_path: Path, monkeypatch) -> None:
+    from core.db import SQLiteStore
+    from core.verified_health_facts import seed_verified_health_topics
+
+    db = SQLiteStore(tmp_path / "health.db")
+    db.init_schema()
+    monkeypatch.setattr("core.verified_health_facts.sqlite_store", db)
+    res1 = seed_verified_health_topics()
+    assert res1["health_bundles_seeded"] == 3
+    res2 = seed_verified_health_topics()
+    assert res2["health_bundles_seeded"] == 0

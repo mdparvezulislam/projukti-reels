@@ -539,13 +539,13 @@ def seed_verified_health_topics() -> dict[str, int]:
                 (int(exists["id"]),),
             ):
                 sqlite_store.execute(
-                    "UPDATE topics SET status = 'ranked', viral_score = 94.0, risk_score = 2.0, created_at = ? WHERE id = ?",
+                    "UPDATE topics SET status = 'ranked', viral_score = 94.0, copyright_risk = 2.0, created_at = ? WHERE id = ?",
                     (utcnow_iso(), int(exists["id"])),
                 )
             continue
         sqlite_store.execute(
             """
-            INSERT INTO topics (source, title, url, raw_text, category, viral_score, risk_score, hook_angle, status, created_at)
+            INSERT INTO topics (source, title, url, raw_text, category, viral_score, copyright_risk, recommended_angle, status, created_at)
             VALUES (?, ?, ?, ?, ?, 94.0, 2.0, ?, 'ranked', ?)
             """,
             (
