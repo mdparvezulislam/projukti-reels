@@ -267,7 +267,6 @@
 
   <div class="overlay-stage layout-{{ stage.layout }}">
     {% if stage.layout == 'hero_low' %}
-      <div class="chapter-num" id="el-num">{{ stage.order_label }}</div>
       <div class="eyebrow-row" id="el-eye"><span class="eyebrow-line"></span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
       <div class="main-headline" id="el-head">
         {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
@@ -276,7 +275,7 @@
 
     {% elif stage.layout == 'editorial_top' %}
       <div style="display:flex;flex-direction:column;gap:18px;">
-        <div class="eyebrow-row" id="el-eye"><span class="num-chip">{{ stage.order_label }}</span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
+        <div class="eyebrow-row" id="el-eye"><span class="eyebrow-line"></span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
         <div class="main-headline" style="font-size:74px;" id="el-head">
           {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
         </div>
@@ -292,15 +291,14 @@
         </div>
       </div>
       <div class="stat-bar-box" id="el-sub">
-        <div style="display:flex;justify-content:space-between;font-size:25px;font-weight:800;color:var(--muted);">
+        <div style="display:flex;justify-content:flex-start;font-size:25px;font-weight:800;color:var(--muted);">
           <span>{{ stage.eyebrow }}</span>
-          <span style="color:var(--ink);">{{ stage.order_label }}/{{ stage.total_label }}</span>
         </div>
         <div class="stat-bar-track"><div class="stat-bar-fill" id="el-bar"></div></div>
       </div>
 
     {% elif stage.layout == 'quote_float' %}
-      <div class="eyebrow-row" id="el-eye"><span class="num-chip">{{ stage.order_label }}</span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
+      <div class="eyebrow-row" id="el-eye"><span class="eyebrow-line"></span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
       <div class="quote-box" id="el-head">
         <div class="quote-glyph">“</div>
         <div class="quote-txt">{{ stage.quote_line or stage.headline }}</div>
@@ -308,7 +306,7 @@
 
     {% elif stage.layout == 'steps_rail' %}
       <div style="display:flex;flex-direction:column;gap:14px;">
-        <div class="eyebrow-row" id="el-eye"><span class="num-chip">{{ stage.order_label }}</span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
+        <div class="eyebrow-row" id="el-eye"><span class="eyebrow-line"></span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
         <div class="main-headline" style="font-size:64px;" id="el-head">
           {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
         </div>

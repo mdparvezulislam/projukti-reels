@@ -1,0 +1,720 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "ai_tech",
+    "camera_rig": "crane_reveal",
+    "accent": "#00f3ff",
+    "accent2": "#7000ff",
+    "mood_label": "Efficiency Magic",
+    "hero_icon": {
+      "name": "Magic Wand",
+      "paths": [
+        {
+          "d": "M60 20 L68 28 L32 64 L24 56 Z",
+          "fill": "#00f3ff"
+        },
+        {
+          "d": "M72 12 L76 24 L88 28 L76 32 L72 44 L68 32 L56 28 L68 24 Z",
+          "fill": "#ffffff"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.2,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          2.1,
+          1.2,
+          -1.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#00f3ff",
+        "emissive": "#00f3ff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.2,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "box",
+        "pos": [
+          -2.2,
+          -1.0,
+          -1.0
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.0
+        ],
+        "color": "#7000ff",
+        "emissive": "#7000ff",
+        "emissive_intensity": 0.4,
+        "metalness": 0.8,
+        "roughness": 0.3,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          0.0,
+          2.5,
+          -2.0
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          1.2,
+          0.0,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#00ffff",
+        "emissive_intensity": 0.6,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.8,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "chatgpt ai productivity",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M60 20 L68 28 L32 64 L24 56 Z\" fill=\"#00f3ff\" stroke=\"none\"/><path d=\"M72 12 L76 24 L88 28 L76 32 L72 44 L68 32 L56 28 L68 24 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg>"
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "protocol_discipline",
+    "camera_rig": "dolly_side",
+    "accent": "#ff3366",
+    "accent2": "#ff9900",
+    "mood_label": "Work Stress",
+    "hero_icon": {
+      "name": "Hourglass",
+      "paths": [
+        {
+          "d": "M36 24 H92 V36 L68 64 L92 92 V104 H36 V92 L60 64 L36 36 Z",
+          "fill": "#ff3366"
+        }
+      ],
+      "finish": "metal",
+      "depth": 18.0,
+      "bevel": 1.0,
+      "spin_mode": "pendulum"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          2.4,
+          -0.5,
+          -1.2
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.2,
+          0.8,
+          0.0
+        ],
+        "color": "#ff3366",
+        "emissive": "#ff3366",
+        "emissive_intensity": 0.3,
+        "metalness": 0.5,
+        "roughness": 0.4,
+        "orbit_speed": 0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "cylinder",
+        "pos": [
+          -2.0,
+          1.5,
+          -1.8
+        ],
+        "scale": [
+          0.4,
+          0.8,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          1.2
+        ],
+        "color": "#ff9900",
+        "emissive": "#ff9900",
+        "emissive_intensity": 0.2,
+        "metalness": 0.3,
+        "roughness": 0.5,
+        "orbit_speed": -0.5,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "octahedron",
+        "pos": [
+          1.0,
+          2.2,
+          -2.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.1,
+        "metalness": 0.7,
+        "roughness": 0.2,
+        "orbit_speed": 0.3,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "stressed office worker tired",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M36 24 H92 V36 L68 64 L92 92 V104 H36 V92 L60 64 L36 36 Z\" fill=\"#ff3366\" stroke=\"none\"/></svg>"
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "coding_diy",
+    "camera_rig": "iso_sweep",
+    "accent": "#00ff66",
+    "accent2": "#0066ff",
+    "mood_label": "Modern Tech Speed",
+    "hero_icon": {
+      "name": "Lightning",
+      "paths": [
+        {
+          "d": "M72 16 L36 68 H64 L56 112 L92 60 H64 Z",
+          "fill": "#00ff66"
+        }
+      ],
+      "finish": "neon",
+      "depth": 20.0,
+      "bevel": 1.5,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "ring",
+        "pos": [
+          0.0,
+          -2.2,
+          -1.5
+        ],
+        "scale": [
+          0.8,
+          0.8,
+          0.8
+        ],
+        "rot": [
+          1.5,
+          0.0,
+          0.0
+        ],
+        "color": "#00ff66",
+        "emissive": "#00ff66",
+        "emissive_intensity": 0.8,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.7,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "box",
+        "pos": [
+          2.2,
+          1.0,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.4,
+          0.6,
+          0.2
+        ],
+        "color": "#0066ff",
+        "emissive": "#0066ff",
+        "emissive_intensity": 0.4,
+        "metalness": 0.5,
+        "roughness": 0.3,
+        "orbit_speed": -0.6,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "cone",
+        "pos": [
+          -2.4,
+          -0.2,
+          -2.0
+        ],
+        "scale": [
+          0.5,
+          0.7,
+          0.5
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.8
+        ],
+        "color": "#ffffff",
+        "emissive": "#00ff66",
+        "emissive_intensity": 0.3,
+        "metalness": 0.2,
+        "roughness": 0.4,
+        "orbit_speed": 0.4,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "futuristic technology abstract",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M72 16 L36 68 H64 L56 112 L92 60 H64 Z\" fill=\"#00ff66\" stroke=\"none\"/></svg>"
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "editorial_news",
+    "camera_rig": "spiral_rise",
+    "accent": "#ffcc00",
+    "accent2": "#ff3300",
+    "mood_label": "News Report",
+    "hero_icon": {
+      "name": "Newspaper",
+      "paths": [
+        {
+          "d": "M24 20 H104 V108 H24 Z M36 36 H60 V60 H36 Z M72 36 H92 V44 H72 Z M72 52 H92 V60 H72 Z M36 76 H92 V84 H36 Z M36 92 H76 V100 H36 Z",
+          "fill": "#ffcc00"
+        }
+      ],
+      "finish": "matte",
+      "depth": 10.0,
+      "bevel": 0.6,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.0,
+          1.8,
+          -1.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ffcc00",
+        "emissive": "#ffcc00",
+        "emissive_intensity": 0.4,
+        "metalness": 0.1,
+        "roughness": 0.7,
+        "orbit_speed": -0.5,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          2.2,
+          -1.2,
+          -1.2
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          0.8,
+          1.0,
+          0.0
+        ],
+        "color": "#ff3300",
+        "emissive": "#ff3300",
+        "emissive_intensity": 0.5,
+        "metalness": 0.6,
+        "roughness": 0.3,
+        "orbit_speed": 0.6,
+        "float_amp": 0.1
+      },
+      {
+        "kind": "box",
+        "pos": [
+          0.0,
+          2.5,
+          -2.2
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.2,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": -0.3,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "news broadcast report screen",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M24 20 H104 V108 H24 Z M36 36 H60 V60 H36 Z M72 36 H92 V44 H72 Z M72 52 H92 V60 H72 Z M36 76 H92 V84 H36 Z M36 92 H76 V100 H36 Z\" fill=\"#ffcc00\" stroke=\"none\"/></svg>"
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "cyber_security",
+    "camera_rig": "hero_pullback",
+    "accent": "#9900ff",
+    "accent2": "#00f3ff",
+    "mood_label": "Prompt Puzzle",
+    "hero_icon": {
+      "name": "Question Mark",
+      "paths": [
+        {
+          "d": "M44 44 C44 28 84 28 84 48 C84 64 64 64 64 80 H84 V96 H44 V80 C44 64 64 64 64 48 C64 40 52 40 52 44 Z M64 104 H84 V120 H64 Z",
+          "fill": "#9900ff"
+        }
+      ],
+      "finish": "glass",
+      "depth": 16.0,
+      "bevel": 1.4,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "octahedron",
+        "pos": [
+          2.5,
+          0.0,
+          -1.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.5,
+          0.2,
+          0.0
+        ],
+        "color": "#9900ff",
+        "emissive": "#9900ff",
+        "emissive_intensity": 0.6,
+        "metalness": 0.4,
+        "roughness": 0.1,
+        "orbit_speed": 0.7,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "cylinder",
+        "pos": [
+          -2.2,
+          -1.5,
+          -1.2
+        ],
+        "scale": [
+          0.4,
+          0.6,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "color": "#00f3ff",
+        "emissive": "#00f3ff",
+        "emissive_intensity": 0.4,
+        "metalness": 0.7,
+        "roughness": 0.2,
+        "orbit_speed": -0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "icosahedron",
+        "pos": [
+          0.0,
+          -2.5,
+          -2.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          1.0,
+          1.0,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#9900ff",
+        "emissive_intensity": 0.3,
+        "metalness": 0.5,
+        "roughness": 0.3,
+        "orbit_speed": 0.4,
+        "float_amp": 0.4
+      }
+    ],
+    "photo_query": "confused programmer debugging code",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M44 44 C44 28 84 28 84 48 C84 64 64 64 64 80 H84 V96 H44 V80 C44 64 64 64 64 48 C64 40 52 40 52 44 Z M64 104 H84 V120 H64 Z\" fill=\"#9900ff\" stroke=\"none\"/></svg>"
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "ai_tech",
+    "camera_rig": "orbit_push",
+    "accent": "#00ffff",
+    "accent2": "#00ff88",
+    "mood_label": "Target Beneficiaries",
+    "hero_icon": {
+      "name": "Target Star",
+      "paths": [
+        {
+          "d": "M64 16 L76 52 H112 L84 72 L94 108 L64 88 L34 108 L44 72 L16 52 H52 Z",
+          "fill": "#00ffff"
+        }
+      ],
+      "finish": "metal",
+      "depth": 22.0,
+      "bevel": 2.0,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "box",
+        "pos": [
+          -2.0,
+          1.5,
+          -1.8
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.6,
+          0.6,
+          0.0
+        ],
+        "color": "#00ffff",
+        "emissive": "#00ffff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          2.2,
+          -1.0,
+          -1.2
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#00ff88",
+        "emissive": "#00ff88",
+        "emissive_intensity": 0.4,
+        "metalness": 0.3,
+        "roughness": 0.4,
+        "orbit_speed": -0.7,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          0.0,
+          2.2,
+          -2.5
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          1.5,
+          0.5,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#00ffff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "software developer working laptop",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16 L76 52 H112 L84 72 L94 108 L64 88 L34 108 L44 72 L16 52 H52 Z\" fill=\"#00ffff\" stroke=\"none\"/></svg>"
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "editorial_news",
+    "camera_rig": "dolly_side",
+    "accent": "#ff0066",
+    "accent2": "#ffcc00",
+    "mood_label": "Community Feedback",
+    "hero_icon": {
+      "name": "Chat Bubble",
+      "paths": [
+        {
+          "d": "M24 24 H104 V92 H76 L52 112 V92 H24 Z",
+          "fill": "#ff0066"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.0,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          2.2,
+          1.5,
+          -1.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.4,
+          0.8,
+          0.0
+        ],
+        "color": "#ff0066",
+        "emissive": "#ff0066",
+        "emissive_intensity": 0.6,
+        "metalness": 0.4,
+        "roughness": 0.3,
+        "orbit_speed": -0.5,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.4,
+          -1.0,
+          -1.2
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ffcc00",
+        "emissive": "#ffcc00",
+        "emissive_intensity": 0.5,
+        "metalness": 0.2,
+        "roughness": 0.4,
+        "orbit_speed": 0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          0.0,
+          -2.2,
+          -2.0
+        ],
+        "scale": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "rot": [
+          1.2,
+          0.0,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#ff0066",
+        "emissive_intensity": 0.3,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.4,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "social media comments engagement",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M24 24 H104 V92 H76 L52 112 V92 H24 Z\" fill=\"#ff0066\" stroke=\"none\"/></svg>"
+  }
+}

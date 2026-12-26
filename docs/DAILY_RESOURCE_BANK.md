@@ -56,3 +56,6 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-26 | Hook Idea | ম্যাগনেসিয়াম-এর জন্য কোন খাবার সবচেয়ে সেরা? যাচাইকৃত হিসাব জেনে নিন! | Script #136 |
 | 2026-12-26 | Mentioned Link | https://ods.od.nih.gov/factsheets/VitaminA-HealthProfessional/ | Script #136 |
 | 2026-12-26 | Mentioned Link | https://ods.od.nih.gov/factsheets/Zinc-HealthProfessional/ | Script #136 |
+| 2026-12-26 | Hook Idea | অফিসের পাহাড়সমান কাজ আর পড়াশোনার চাপ কমাতে চ্যাটজিপিটি বা ক্লডি কীভাবে ম্যাজিকের মতো সাহায্য করে? | Script #137 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: জটিল পড়াশোনা ও কাজ | Script #137 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: সঠিক প্রম্পটের অভাব | Script #137 |
