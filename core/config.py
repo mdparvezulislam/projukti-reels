@@ -105,7 +105,7 @@ class Settings(BaseSettings):
     banglabox_exaggeration: str = "0.62"
     sarvam_api_key: str = ""
     sarvam_speaker: str = "shubh"
-    default_visual_style: Literal["vox_editorial", "explainer_clone", "blueprint_workbench", "deep_dive_long", "geo_map_story", "protocol_blueprint", "tier_compare", "cinematic_cards"] = "vox_editorial"
+    default_visual_style: Literal["threejs_3d", "vox_editorial", "explainer_clone", "blueprint_workbench", "deep_dive_long", "geo_map_story", "protocol_blueprint", "tier_compare", "cinematic_cards"] = "threejs_3d"
     auto_long_daily_target: str = "1"
     auto_long_interval_hours: str = "12"
     auto_cleanup_after_publish: bool = True

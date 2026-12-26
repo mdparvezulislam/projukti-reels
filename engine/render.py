@@ -222,10 +222,11 @@ def render_script_video(
     is_protocol = visual_style == "protocol_blueprint" and not clean_cinema
     is_tier_compare = visual_style == "tier_compare" and not clean_cinema
     is_vox_editorial = visual_style == "vox_editorial" and not clean_cinema
+    is_threejs_3d = visual_style == "threejs_3d" and not clean_cinema
     if is_geomap or is_protocol or is_tier_compare:
         # These templates render their own timed karaoke/comparison captions natively; skip duplicate overlay pass
         effective_burn_captions = False
-    xfade_sec = 0.25 if (is_blueprint or is_geomap or is_protocol) else (0.34 if is_vox_editorial else (0.38 if is_tier_compare else (0.30 if is_deepdive else (0.35 if is_explainer else XFADE_SEC))))
+    xfade_sec = 0.25 if (is_blueprint or is_geomap or is_protocol) else (0.34 if (is_vox_editorial or is_threejs_3d) else (0.38 if is_tier_compare else (0.30 if is_deepdive else (0.35 if is_explainer else XFADE_SEC))))
 
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
@@ -292,7 +293,7 @@ def render_script_video(
         scene_trans = ""
         if idx > 0:
             transition_offsets_ms.append(int(round(total_duration * 1000)))
-        if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and scene.get("stage_data_json"):
+        if (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and scene.get("stage_data_json"):
             try:
                 st = json.loads(str(scene["stage_data_json"]))
                 scene_trans = str(st.get("transition_fx") or "")
@@ -362,7 +363,19 @@ def render_script_video(
                 f":eval=frame,crop=1080:1920:(iw-1080)/2:(ih-1920)/2,vignette=PI/6.2"
             )
 
-        if visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
+        if is_threejs_3d and visual_src.suffix.lower() == ".mp4" and not is_source_clip:
+            # Finished full-bleed Three.js WebGL2 MP4 clip — pass through 1:1 with zero double HUD/vignette!
+            _run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-stream_loop", "-1",
+                    "-i", str(visual_src),
+                    "-t", f"{clip_dur:.3f}",
+                    "-vf", "scale=1080:1920,setsar=1,fps=30,format=yuv420p",
+                    "-an", "-c:v", "h264_videotoolbox", "-b:v", preset["clip"],
+                    str(clip_mp4),
+                ]
+            )
+        elif visual_src.suffix.lower() in {".mp4", ".mov"} and hud_png.exists():
             bg_chain = (
                 f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
                 f"{ae_motion},fps=30"
@@ -542,7 +555,7 @@ def render_script_video(
             )
 
         poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
-        if order_no == 1 and not (is_vox_editorial or is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and poster_png.exists():
+        if order_no == 1 and not (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and poster_png.exists():
             poster_clip = clips_dir / "poster_intro.mp4"
             clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
             _run_ffmpeg(
@@ -682,34 +695,38 @@ def render_script_video(
 
         # Build audio master: voice + sidechain-ducked mood-matched BGM + auto-synthesized transition SFX + loudnorm
         bgm_track = _select_bgm_track(
-            visual_style="vox_editorial"
-            if is_vox_editorial
+            visual_style="threejs_3d"
+            if is_threejs_3d
             else (
-                "blueprint_workbench"
-                if is_blueprint
+                "vox_editorial"
+                if is_vox_editorial
                 else (
-                    "protocol_blueprint"
-                    if is_protocol
+                    "blueprint_workbench"
+                    if is_blueprint
                     else (
-                        "geo_map_story"
-                        if is_geomap
+                        "protocol_blueprint"
+                        if is_protocol
                         else (
-                            "tier_compare"
-                            if is_tier_compare
-                            else ("deep_dive_long" if is_deepdive else ("explainer_clone" if is_explainer else "cinematic_cards"))
+                            "geo_map_story"
+                            if is_geomap
+                            else (
+                                "tier_compare"
+                                if is_tier_compare
+                                else ("deep_dive_long" if is_deepdive else ("explainer_clone" if is_explainer else "cinematic_cards"))
+                            )
                         )
                     )
                 )
             ),
             visual_pack=detected_visual_pack,
         )
-        sfx_key = "page_flip" if is_vox_editorial else ("pop" if (is_blueprint or is_tier_compare) else ("click" if is_protocol else ("whoosh" if is_geomap else ("woosh" if (is_explainer or is_deepdive) else "whoosh"))))
+        sfx_key = "space_whoosh" if is_threejs_3d else ("page_flip" if is_vox_editorial else ("pop" if (is_blueprint or is_tier_compare) else ("click" if is_protocol else ("whoosh" if is_geomap else ("woosh" if (is_explainer or is_deepdive) else "whoosh")))))
         whoosh_sfx, _ = ensure_sfx_wav(sfx_key)
         if whoosh_sfx is None:
             whoosh_sfx, _ = ensure_sfx_wav("whoosh")
-        bgm_vol = "0.10" if is_blueprint else ("0.10" if is_vox_editorial else ("0.11" if (is_protocol or is_tier_compare) else ("0.12" if is_geomap else ("0.11" if is_deepdive else ("0.14" if is_explainer else "0.26")))))
-        sfx_vol = "0.12" if is_vox_editorial else ("0.22" if is_blueprint else ("0.18" if is_tier_compare else ("0.15" if is_protocol else ("0.18" if is_geomap else ("0.16" if is_deepdive else ("0.14" if is_explainer else "0.35"))))))
-        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive) else "loudnorm=I=-14:LRA=11:TP=-1.5"
+        bgm_vol = "0.10" if (is_blueprint or is_vox_editorial or is_threejs_3d) else ("0.11" if (is_protocol or is_tier_compare) else ("0.12" if is_geomap else ("0.11" if is_deepdive else ("0.14" if is_explainer else "0.26"))))
+        sfx_vol = "0.12" if (is_vox_editorial or is_threejs_3d) else ("0.22" if is_blueprint else ("0.18" if is_tier_compare else ("0.15" if is_protocol else ("0.18" if is_geomap else ("0.16" if is_deepdive else ("0.14" if is_explainer else "0.35"))))))
+        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive) else "loudnorm=I=-14:LRA=11:TP=-1.5"
         mixed_audio = work_dir / "audio_master.wav"
 
         audio_cmd = ["ffmpeg", "-y", "-i", str(voice_mix)]
@@ -735,7 +752,7 @@ def render_script_video(
                 mix_inputs.append(f"[sfx{s_idx}]")
                 next_in += 1
 
-        if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and micro_cue_events:
+        if (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and micro_cue_events:
             for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:28]):
                 sfx_file, s_vol_f = ensure_sfx_wav(sfx_k)
                 if sfx_file and sfx_file.exists():
@@ -775,7 +792,7 @@ def render_script_video(
                 use_mlx_whisper=effective_whisper,
                 style_mode=(
                     "vox_editorial_bottom"
-                    if is_vox_editorial
+                    if (is_vox_editorial or is_threejs_3d)
                     else (
                         "crimson_deepdive_bottom"
                         if (is_deepdive or is_explainer)
@@ -785,7 +802,7 @@ def render_script_video(
             )
             overlay_y = (
                 1485
-                if is_vox_editorial
+                if (is_vox_editorial or is_threejs_3d)
                 else (
                     1425
                     if is_deepdive
@@ -794,7 +811,7 @@ def render_script_video(
             )
             post_grade = (
                 "unsharp=3:3:0.18:3:3:0.0,eq=contrast=1.02:saturation=1.03,"
-                if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive)
+                if (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive)
                 else preset["grade"]
             )
             _run_ffmpeg(

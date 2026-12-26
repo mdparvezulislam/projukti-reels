@@ -237,7 +237,7 @@ export interface HealthInfo {
     language: "bn" | "en";
     tts_provider: "auto" | "gemini" | "edge";
     active_voice: string;
-    visual_style?: "vox_editorial" | "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards";
+    visual_style?: "threejs_3d" | "vox_editorial" | "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards";
     quality?: "standard" | "high" | "ultra";
     video_realism_tier?: "stock_free" | "hybrid_cinema_hook" | "full_omni_ai";
     voice_realism_tier?:

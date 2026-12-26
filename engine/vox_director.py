@@ -17,6 +17,10 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import httpx
+
+from core.config import settings
+from core.runtime import get_runtime_setting
 from engine.captions import _align_words_energy_aware
 
 BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
@@ -65,6 +69,139 @@ def _file_to_uri(path: Path) -> str:
     return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
 
 
+_PHOTO_STOP_WORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "showing", "show", "scene", "image",
+    "photo", "view", "close", "closeup", "shot", "dark", "light", "bright", "screen", "graphic",
+    "person", "people", "using", "into", "over", "under", "very", "new", "modern", "while",
+    "inside", "outside", "outdoors", "indoors", "section", "bubble", "notification", "alert",
+    "locked", "securely", "flashing", "long", "heavy", "digital", "error", "loss",
+}
+
+_TOPIC_PHOTO_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("bank", "branch", "queue", "counter", "ব্যাংক", "শাখা", "নগদ", "বিকাশ"), "modern office building finance"),
+    (("atm", "cash", "card", "এটিএম", "টাকা", "বুথ", "লেনদেন"), "atm cash machine"),
+    (("server", "data center", "rack", "সার্ভার", "ডেটা"), "server room data center"),
+    (("vault", "lock", "door", "security", "cyber", "hack", "ব্যাগ", "সাইবার", "হ্যাকার", "হামলা", "পাসওয়ার্ড", "তালা"), "cybersecurity padlock"),
+    (("smartphone", "mobile", "phone", "app", "মোবাইল", "ফোন", "অ্যাপ"), "smartphone app"),
+    (("space", "nasa", "galaxy", "star", "মহাকাশ", "নাসা", "তারা"), "galaxy space telescope"),
+    (("ai", "robot", "neural", "artificial", "এআই", "রোবট", "বুদ্ধিমত্তা"), "artificial intelligence computer"),
+    (("health", "food", "vitamin", "স্বাস্থ্য", "পুষ্টি", "খাবার"), "healthy food nutrition"),
+    (("cricket", "football", "sport", "ক্রিকেট", "ফুটবল", "খেলা"), "stadium sports match"),
+)
+
+_NATURE_MISMATCH_TAGS = {"river", "lake", "boat", "forest", "nature", "pond", "marsh", "canoe", "duck", "grass", "meadow"}
+
+
+def _photo_queries_from_prompt(prompt: str, narration: str = "") -> list[str]:
+    """Build concise, high-precision Pixabay photo search queries from a scene prompt."""
+    clean = re.sub(r"[^A-Za-z0-9\s]", " ", str(prompt or "")).lower()
+    words = [w for w in clean.split() if len(w) >= 3 and w not in _PHOTO_STOP_WORDS]
+    queries: list[str] = []
+    blob = f"{prompt} {narration}".lower()
+    for keys, fallback_q in _TOPIC_PHOTO_HINTS:
+        if any(k in blob for k in keys) and fallback_q not in queries:
+            queries.append(fallback_q)
+    if len(words) >= 2:
+        q_raw = " ".join(words[:3])
+        if q_raw not in queries and not (words[0] == "bank" or "bank" in words):
+            queries.append(q_raw)
+    elif words and words[0] != "bank":
+        queries.append(words[0])
+    if "technology office" not in queries:
+        queries.append("technology office")
+    return queries[:4]
+
+
+def fetch_editorial_photo_uri(
+    visual_prompt: str,
+    narration: str,
+    cache_dir: Path,
+    *,
+    tag: str = "s01",
+    used_urls: set[str] | None = None,
+) -> str:
+    """Fetch a unique, razor-sharp, topic-accurate real photograph from Pixabay for Vox paper clippings."""
+    api_key = get_runtime_setting("PIXABAY_API_KEY", settings.pixabay_api_key).strip()
+    if not api_key:
+        return ""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    seen = used_urls if used_urls is not None else set()
+    queries = _photo_queries_from_prompt(visual_prompt, narration)
+    try:
+        with httpx.Client(timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=True) as client:
+            for q in queries:
+                resp = client.get(
+                    "https://pixabay.com/api/",
+                    params={
+                        "key": api_key,
+                        "q": q,
+                        "image_type": "photo",
+                        "per_page": 12,
+                        "safesearch": "true",
+                        "editors_choice": "false",
+                    },
+                )
+                if resp.status_code != 200:
+                    continue
+                hits = (resp.json() or {}).get("hits") or []
+                for hit in hits:
+                    img_url = str(hit.get("largeImageURL") or hit.get("webformatURL") or "").strip()
+                    if not img_url or img_url in seen:
+                        continue
+                    # Avoid tiny thumbnails or illustrations/vectors that look cartoonish
+                    if str(hit.get("type") or "photo") not in {"photo", ""}:
+                        continue
+                    if int(hit.get("imageWidth") or 0) < 640:
+                        continue
+                    tags_set = {t.strip().lower() for t in str(hit.get("tags") or "").split(",")}
+                    if tags_set & _NATURE_MISMATCH_TAGS and any(k in q for k in ("finance", "bank", "office", "atm", "cyber", "server")):
+                        continue
+                    out_jpg = cache_dir / f"pixphoto_{hit.get('id')}_{tag}.jpg"
+                    if not out_jpg.exists() or out_jpg.stat().st_size < 4000:
+                        img_r = client.get(img_url)
+                        if img_r.status_code != 200 or len(img_r.content) < 4000:
+                            continue
+                        out_jpg.write_bytes(img_r.content)
+                    if _is_bad_clip_frame(out_jpg):
+                        out_jpg.unlink(missing_ok=True)
+                        continue
+                    seen.add(img_url)
+                    return _file_to_uri(out_jpg)
+    except Exception:
+        return ""
+    return ""
+
+
+def _is_bad_clip_frame(img_path: Path) -> bool:
+    """Reject chroma-key green screens, flat single-color graphics, or near-blank frames."""
+    try:
+        from PIL import Image, ImageStat
+
+        with Image.open(img_path) as im:
+            rgb = im.convert("RGB").resize((96, 96))
+            stat = ImageStat.Stat(rgb)
+            stddev = sum(stat.stddev) / 3.0
+            if stddev < 16.0:
+                return True
+            pixels = list(rgb.get_flattened_data() if hasattr(rgb, "get_flattened_data") else rgb.getdata())
+            total = len(pixels)
+            green_screen = sum(
+                1 for r, g, b in pixels if g > 145 and g - r > 55 and g - b > 55
+            )
+            if green_screen / total > 0.22:
+                return True
+            # Reject overly flat dominant single-color vectors (e.g., solid red/white slides)
+            bins: dict[tuple[int, int, int], int] = {}
+            for r, g, b in pixels:
+                k = (r // 24, g // 24, b // 24)
+                bins[k] = bins.get(k, 0) + 1
+            if max(bins.values()) / total > 0.68:
+                return True
+    except Exception:
+        return False
+    return False
+
+
 def extract_clip_photo_uri(
     video_path: str | Path | None,
     cache_dir: Path,
@@ -80,12 +217,15 @@ def extract_clip_photo_uri(
         return ""
     cache_dir.mkdir(parents=True, exist_ok=True)
     if vp.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-        return _file_to_uri(vp)
+        return "" if _is_bad_clip_frame(vp) else _file_to_uri(vp)
     out_jpg = cache_dir / f"{vp.stem}_{tag}.jpg"
-    if not out_jpg.exists() or out_jpg.stat().st_size < 2000:
+    for candidate_seek in (max(0.0, seek_sec), 2.1, 0.12):
+        if out_jpg.exists() and out_jpg.stat().st_size >= 2000 and candidate_seek == max(0.0, seek_sec):
+            if not _is_bad_clip_frame(out_jpg):
+                return _file_to_uri(out_jpg)
         cmd = [
             "ffmpeg", "-y", "-loglevel", "error",
-            "-ss", f"{max(0.0, seek_sec):.2f}",
+            "-ss", f"{candidate_seek:.2f}",
             "-i", str(vp),
             "-frames:v", "1",
             "-vf", "scale=1080:-2:force_original_aspect_ratio=decrease",
@@ -94,14 +234,12 @@ def extract_clip_photo_uri(
         ]
         try:
             res = subprocess.run(cmd, capture_output=True, timeout=15)
-            if res.returncode != 0 or not out_jpg.exists() or out_jpg.stat().st_size < 2000:
-                # Retry from 0.1s for very short clips
-                cmd_retry = list(cmd)
-                cmd_retry[5] = "0.10"
-                subprocess.run(cmd_retry, capture_output=True, timeout=15)
+            if res.returncode == 0 and out_jpg.exists() and out_jpg.stat().st_size >= 2000:
+                if not _is_bad_clip_frame(out_jpg):
+                    return _file_to_uri(out_jpg)
         except Exception:
-            return ""
-    return _file_to_uri(out_jpg)
+            continue
+    return ""
 
 
 def _split_highlight_headline(headline: str) -> dict[str, str]:
@@ -129,13 +267,15 @@ def _split_highlight_headline(headline: str) -> dict[str, str]:
 def _extract_stat_token(headline: str, subtext: str, narration: str, order_no: int, language: str) -> dict[str, str]:
     """Pull a genuine numeric stat from the scene text, or fall back to an editorial chapter number."""
     blob = f"{headline} {subtext} {narration}"
+    # Strip news channel brand names containing '24' / '২৪' so they are never treated as statistics
+    blob = re.sub(r"(?:নিউজ\s*২৪|News\s*24|24\s*Live)", " ", blob, flags=re.IGNORECASE)
     norm = blob.translate(EN_DIGITS)
     patterns = [
         r"(\d+(?:\.\d+)?\s*(?:%|শতাংশ))",
         r"((?:20\d{2}|19\d{2}))",
         r"(\$\s*\d+(?:\.\d+)?\s*[MBKmbk]?)",
         r"(\d+(?:\.\d+)?\s*(?:মিলিয়ন|বিলিয়ন|কোটি|লাখ|হাজার|গুণ|দিন|মাস|বছর|ঘণ্টা|মিনিট|সেকেন্ড))",
-        r"(\d+(?:,\d+)*(?:\.\d+)?\+?\s*(?:mg|g|km|MB|GB|TB|Hz|mAh|x|X)?)",
+        r"(\d+(?:,\d+)*(?:\.\d+)?\+?\s*(?:mg|g|km|MB|GB|TB|Hz|mAh|x|X))",
     ]
     for pat in patterns:
         m = re.search(pat, norm)
@@ -164,7 +304,10 @@ def _extract_concise_points(narration: str, headline: str, subtext: str, max_ite
         ws = ch.split()
         if len(ws) < 3:
             continue
-        snippet = " ".join(ws[:7]).strip(" ,;—-")
+        snippet = " ".join(ws[:8]).strip(" ,;—-")
+        # Avoid repeating the exact headline inside body cards/sub-strips
+        if snippet.lower() == headline.strip(" .।,").lower():
+            continue
         if snippet and snippet.lower() not in {p.lower() for p in points}:
             points.append(snippet)
         if len(points) >= max_items:
@@ -242,9 +385,11 @@ def _choose_scene_mode(
     scene: dict[str, Any],
     prev_mode: str,
     paper_cursor: int,
+    used_modes: set[str] | None = None,
 ) -> tuple[str, int]:
-    """Select hybrid Demo 2 (cinema) + Demo 1 (Vox paper) mode with zero adjacent repeats."""
+    """Select hybrid Demo 2 (cinema) + Demo 1 (Vox paper) mode with maximum variety & zero adjacent repeats."""
     tpl = str(scene.get("template_type") or "")
+    used = used_modes if used_modes is not None else set()
     if idx == 0:
         return "cinema_hook", paper_cursor
     if idx == total - 1 and total >= 3:
@@ -252,18 +397,25 @@ def _choose_scene_mode(
     if total >= 5 and idx == total // 2:
         return "cinema_peak", paper_cursor
 
-    # Semantic hints first (only if it does not repeat previous layout)
+    # Semantic hints first (prefer layouts not already used in this Reel!)
     preferred = ""
     head_low = f"{scene.get('on_screen_headline') or ''} {scene.get('on_screen_subtext') or ''}".lower()
-    if tpl == "comparison_split_card" or any(w in head_low for w in ("বনাম", "vs", "ঝুঁকি", "সতর্ক", "চ্যালেঞ্জ", "আগে")):
+    if idx == 1:
+        preferred = "paper_lead"
+    elif idx == total - 2 and total >= 6:
+        preferred = "paper_timeline" if "paper_timeline" not in used else "paper_quote"
+    elif tpl == "comparison_split_card" or any(w in head_low for w in ("বনাম", "vs", "ঝুঁকি", "সতর্ক", "চ্যালেঞ্জ", "আগে")):
         preferred = "paper_split"
     elif tpl == "metric_counter_card" or re.search(r"[\d০-৯]{2,}|%", head_low):
         preferred = "paper_stat"
-    elif idx == 1:
-        preferred = "paper_lead"
 
-    if preferred and preferred != prev_mode:
+    if preferred and preferred != prev_mode and preferred not in used:
         return preferred, paper_cursor
+
+    # Prefer unused paper modes first so an 8-scene reel uses ALL distinct editorial layouts!
+    for cand in PAPER_ROTATION:
+        if cand != prev_mode and cand not in used:
+            return cand, paper_cursor + 1
 
     for _ in range(len(PAPER_ROTATION)):
         cand = PAPER_ROTATION[paper_cursor % len(PAPER_ROTATION)]
@@ -271,6 +423,23 @@ def _choose_scene_mode(
         if cand != prev_mode:
             return cand, paper_cursor
     return "paper_lead", paper_cursor + 1
+
+
+def _resolve_smart_category_label(title: str, genre: str, language: str) -> str:
+    """Pick an accurate editorial desk badge from the actual story subject."""
+    low = str(title or "").lower()
+    if any(k in low for k in ("সাইবার", "হ্যাকার", "হামলা", "তথ্য ফাঁস", "পাসওয়ার্ড", "cyber", "hack", "breach", "backdoor")):
+        return "সাইবার অ্যালার্ট" if language == "bn" else "CYBER ALERT"
+    if any(k in low for k in ("নাসা", "মহাকাশ", "স্পেসএক্স", "গ্রহাণু", "nasa", "space", "webb", "roman")):
+        return "বিজ্ঞান ও মহাকাশ" if language == "bn" else "SPACE DESK"
+    if any(k in low for k in ("ব্যাংক", "নগদ", "বিকাশ", "অর্থনীতি", "bank", "economy", "payment")):
+        return "অর্থ ও সাইবার" if language == "bn" else "FINANCE DESK"
+    if any(k in low for k in ("ক্রিকেট", "ফুটবল", "খেলা", "cricket", "football", "sports")):
+        return "স্পোর্টস ডেস্ক" if language == "bn" else "SPORTS DESK"
+    if any(k in low for k in ("এআই", "জেমিনি", "চ্যাটজিপিটি", "ক্লড", "gemini", "claude", "openai", "chatgpt")):
+        return "এআই ও প্রযুক্তি" if language == "bn" else "AI BRIEFING"
+    cat_map = CATEGORY_LABELS_BN if language == "bn" else CATEGORY_LABELS_EN
+    return cat_map.get(genre, "টেক ব্রিফিং" if language == "bn" else "TECH BRIEFING")
 
 
 def direct_vox_editorial_scenes(
@@ -282,15 +451,17 @@ def direct_vox_editorial_scenes(
     studio_name: str = "PROJUKTI REELS",
     issue_no: int = 1,
     photo_cache_dir: Path | None = None,
+    fetch_photos: bool = False,
 ) -> dict[int, dict[str, Any]]:
     """Build complete scene-by-scene stage payloads for `vox_editorial` hybrid reels."""
     total = len(scenes)
-    cat_map = CATEGORY_LABELS_BN if language == "bn" else CATEGORY_LABELS_EN
-    category_label = cat_map.get(genre, "টেক ব্রিফিং" if language == "bn" else "TECH BRIEFING")
+    category_label = _resolve_smart_category_label(title, genre, language)
 
     plan: dict[int, dict[str, Any]] = {}
     prev_mode = ""
     paper_cursor = 0
+    used_modes: set[str] = set()
+    used_photo_urls: set[str] = set()
     trans_cycle = ("smoothleft", "dissolve", "wiperight", "smoothup", "smoothleft")
 
     for idx, sc in enumerate(scenes):
@@ -302,8 +473,9 @@ def direct_vox_editorial_scenes(
         audio_p = Path(str(sc["audio_path"])) if sc.get("audio_path") else None
         word_events = _align_words_energy_aware(narr, audio_p, dur)
 
-        mode, paper_cursor = _choose_scene_mode(idx, total, sc, prev_mode, paper_cursor)
+        mode, paper_cursor = _choose_scene_mode(idx, total, sc, prev_mode, paper_cursor, used_modes=used_modes)
         prev_mode = mode
+        used_modes.add(mode)
         is_cinema = mode in {"cinema_hook", "cinema_peak"}
         hl_parts = _split_highlight_headline(head or title)
         eyebrow = _short_eyebrow(sub, category_label)
@@ -317,10 +489,19 @@ def direct_vox_editorial_scenes(
         photo_tilt = -2.4 if order_no % 2 == 0 else 2.2
         photo_uri = ""
         if photo_cache_dir is not None and not is_cinema:
-            seek_a = 0.65 + (idx % 3) * 0.75
-            src_vis = sc.get("source_clip_path") or sc.get("visual_path")
-            if src_vis and str(src_vis).endswith((".mp4", ".mov", ".jpg", ".jpeg", ".png")):
-                photo_uri = extract_clip_photo_uri(src_vis, photo_cache_dir, tag=f"s{order_no:02d}", seek_sec=seek_a)
+            if fetch_photos:
+                photo_uri = fetch_editorial_photo_uri(
+                    str(sc.get("visual_prompt") or head or title),
+                    narr,
+                    photo_cache_dir,
+                    tag=f"s{order_no:02d}",
+                    used_urls=used_photo_urls,
+                )
+            if not photo_uri:
+                seek_a = 0.65 + (idx % 3) * 0.75
+                src_vis = sc.get("source_clip_path") or sc.get("visual_path")
+                if src_vis and str(src_vis).endswith((".mp4", ".mov", ".jpg", ".jpeg", ".png")):
+                    photo_uri = extract_clip_photo_uri(src_vis, photo_cache_dir, tag=f"s{order_no:02d}", seek_sec=seek_a)
 
         n_items = 3 if mode == "paper_timeline" else (2 if mode == "paper_split" else 1)
         sub_cues = _build_vox_sub_cues(mode, dur, n_items, word_events)
@@ -346,6 +527,24 @@ def direct_vox_editorial_scenes(
         if is_cinema:
             accent_hex = "#F5B841" if mode == "cinema_hook" else "#F2543D"
 
+        # Build a clean non-duplicate lead line for paper_lead / paper_stat
+        lead_line = next(
+            (p for p in points if p.strip().lower() != (head or "").strip().lower()),
+            sub if (sub and sub.strip().lower() != (head or "").strip().lower()) else "",
+        )
+        if not lead_line:
+            lead_line = " ".join(narr.split()[:8]).strip(" .।,")
+
+        # Clean complete clause for pull-quote (never leave hanging word like "সবচেয়ে")
+        first_sent = (narr.split("।")[0] if "।" in narr else narr).strip(" .।,")
+        sent_words = first_sent.split()
+        if len(sent_words) <= 13:
+            quote_clean = first_sent
+        elif "," in first_sent and 4 <= len(first_sent.split(",")[0].split()) <= 12:
+            quote_clean = first_sent.split(",")[0].strip()
+        else:
+            quote_clean = " ".join(sent_words[:10]).rstrip(",") + "…"
+
         plan[order_no] = {
             "stage_mode": mode,
             "is_cinema": is_cinema,
@@ -363,8 +562,8 @@ def direct_vox_editorial_scenes(
             "hl_mark": hl_parts["mark"],
             "hl_tail": hl_parts["tail"],
             "subtext": sub if sub and sub != head else "",
-            "lead_line": points[0] if points else (sub or head),
-            "quote_line": " ".join((narr.split("।")[0] if "।" in narr else narr).split()[:12]).strip(),
+            "lead_line": lead_line,
+            "quote_line": quote_clean,
             "stat": stat,
             "bar_pct": bar_pct,
             "points": points,

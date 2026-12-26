@@ -179,7 +179,7 @@ export default function QueuePage() {
   const [customInputMode, setCustomInputMode] = useState<"brief" | "full_script">("brief");
   const [customAiEngine, setCustomAiEngine] = useState<"auto" | "ollama" | "gemini">("auto");
   const [customVisualStyle, setCustomVisualStyle] = useState<
-    "vox_editorial" | "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards"
+    "threejs_3d" | "vox_editorial" | "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards"
   >("explainer_clone");
   const [customRealismTier, setCustomRealismTier] = useState<
     "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
@@ -1558,11 +1558,14 @@ export default function QueuePage() {
                                   ? "tier_compare"
                                   : v === "vox_editorial"
                                     ? "vox_editorial"
-                                    : "explainer_clone"
+                                    : v === "threejs_3d"
+                                      ? "threejs_3d"
+                                      : "explainer_clone"
                     );
                   }}
                   className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
+                  <option value="threejs_3d">Three.js 3D Worlds (Apple M1 Metal — New!)</option>
                   <option value="vox_editorial">Vox Warm Paper + Cinema Hook (Recommended)</option>
                   <option value="explainer_clone">Explainer Clone (Top Karaoke + Progress HUD)</option>
                   <option value="tier_compare">Good • Better • Best (Verified Health & Facts)</option>

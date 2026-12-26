@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8" />
+<style>
+  {% if fonts.display %}
+  @font-face {
+    font-family: 'T3Display';
+    src: url('{{ fonts.display_url }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.bengali %}
+  @font-face {
+    font-family: 'T3Bengali';
+    src: url('{{ fonts.bengali_url }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.mono %}
+  @font-face {
+    font-family: 'T3Mono';
+    src: url('{{ fonts.mono_url }}') format('truetype');
+    font-weight: 400 700;
+    font-display: block;
+  }
+  {% endif %}
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --accent: {{ stage.palette.accent }};
+    --accent2: {{ stage.palette.accent2 }};
+    --ink: {{ stage.palette.text_color }};
+    --muted: {{ stage.palette.muted_color }};
+    --is-light: {{ '1' if stage.is_light else '0' }};
+  }
+
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: {{ stage.palette.bg_a }};
+    font-family: 'T3Bengali', 'T3Display', 'Bangla MN', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink);
+  }
+
+  #webgl-canvas {
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    display: block;
+    z-index: 1;
+  }
+
+  /* Subtle readability scrim matching dark vs bright daylight 3D worlds */
+  .scrim-top {
+    position: absolute; inset: 0 0 auto 0; height: 280px; z-index: 2; pointer-events: none;
+    background: {% if stage.is_light %}linear-gradient(180deg, rgba(244,239,230,0.82) 0%, rgba(244,239,230,0) 100%){% else %}linear-gradient(180deg, rgba(4,7,14,0.72) 0%, rgba(4,7,14,0) 100%){% endif %};
+  }
+  .scrim-bot {
+    position: absolute; inset: auto 0 0 0; height: 900px; z-index: 2; pointer-events: none;
+    background: {% if stage.is_light %}linear-gradient(0deg, rgba(244,239,230,0.92) 0%, rgba(244,239,230,0.52) 48%, rgba(244,239,230,0) 100%){% else %}linear-gradient(0deg, rgba(4,7,14,0.92) 0%, rgba(4,7,14,0.55) 48%, rgba(4,7,14,0) 100%){% endif %};
+  }
+
+  /* Crisp top micro chrome */
+  .hud-top {
+    position: absolute; top: 76px; left: 64px; right: 64px; z-index: 5;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .hud-brand {
+    font-family: 'T3Mono', monospace;
+    font-size: 22px; font-weight: 700; letter-spacing: 0.2em;
+    display: flex; align-items: center; gap: 12px;
+    color: var(--ink);
+  }
+  .hud-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 18px var(--accent);
+  }
+  .hud-badge {
+    padding: 9px 20px; border-radius: {% if stage.is_light %}4px{% else %}999px{% endif %};
+    font-size: 22px; font-weight: 800;
+    {% if stage.is_light %}
+      background: #151412; color: #F4EFE6;
+    {% else %}
+      background: rgba(8, 12, 22, 0.62); color: #F8FAFC;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+    {% endif %}
+  }
+  .hud-progress {
+    position: absolute; top: 148px; left: 64px; right: 64px; height: 4px; z-index: 5;
+    background: {% if stage.is_light %}rgba(21,20,18,0.14){% else %}rgba(255,255,255,0.18){% endif %};
+    border-radius: 99px; overflow: hidden;
+  }
+  .hud-progress-fill {
+    height: 100%; background: var(--accent);
+    width: {{ stage.prev_progress_pct }}%;
+  }
+
+  /* Overlay typography safe region (never collides with bottom caption pill y=1485!) */
+  .overlay-stage {
+    position: absolute; top: 184px; left: 64px; right: 64px; bottom: 480px;
+    z-index: 6;
+    display: flex; flex-direction: column;
+    pointer-events: none;
+  }
+  .layout-hero_low { justify-content: flex-end; gap: 18px; padding-bottom: 18px; }
+  .layout-editorial_top { justify-content: space-between; }
+  .layout-stat_split { justify-content: space-between; }
+  .layout-quote_float { justify-content: space-between; }
+  .layout-steps_rail { justify-content: space-between; }
+  .layout-cta_outro { justify-content: center; gap: 30px; }
+
+  .eyebrow-row {
+    display: inline-flex; align-items: center; gap: 14px; align-self: flex-start;
+  }
+  .chapter-num {
+    font-family: 'T3Display', 'T3Mono', sans-serif;
+    font-size: 168px; line-height: 0.86; font-weight: 800;
+    color: var(--accent); letter-spacing: -0.04em;
+    {% if not stage.is_light %}text-shadow: 0 12px 42px rgba(0,0,0,0.65);{% endif %}
+  }
+  .num-chip {
+    background: var(--accent);
+    color: {% if stage.is_light %}#FFFFFF{% else %}#070B14{% endif %};
+    font-family: 'T3Mono', 'T3Display', sans-serif;
+    font-size: 26px; font-weight: 800; padding: 7px 16px; border-radius: 6px;
+  }
+  .eyebrow-txt {
+    font-size: 25px; font-weight: 800; color: var(--muted); letter-spacing: 0.04em;
+  }
+  .eyebrow-line {
+    width: 44px; height: 4px; background: var(--accent); display: inline-block;
+  }
+
+  .main-headline {
+    font-family: 'T3Display', 'T3Bengali', sans-serif;
+    font-size: 80px; line-height: 1.14; font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.015em;
+    {% if not stage.is_light %}text-shadow: 0 8px 34px rgba(0,0,0,0.86);{% endif %}
+  }
+  .hl-accent {
+    {% if stage.is_light %}
+      background: linear-gradient(#FFE033, #FFE033) no-repeat 0 86% / 100% 76%;
+      padding: 0 10px 4px;
+      color: #151412;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    {% else %}
+      color: var(--accent);
+    {% endif %}
+  }
+  .sub-strip {
+    max-width: 880px;
+    padding: 16px 22px;
+    border-left: 6px solid var(--accent);
+    font-size: 31px; line-height: 1.32; font-weight: 700;
+    color: var(--ink);
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.82);
+    {% else %}
+      background: rgba(7, 11, 22, 0.62);
+      border-radius: 0 12px 12px 0;
+    {% endif %}
+  }
+
+  /* Stat layout */
+  .stat-hero-val {
+    font-family: 'T3Display', sans-serif;
+    font-size: 168px; line-height: 0.90; font-weight: 800;
+    color: var(--accent); letter-spacing: -0.04em;
+    {% if stage.is_light %}text-shadow: 8px 8px 0 #FFE033;{% else %}text-shadow: 0 10px 38px rgba(0,0,0,0.68);{% endif %}
+  }
+  .stat-bar-box {
+    padding: 26px 30px;
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.92); border: 3px solid #151412; box-shadow: 10px 10px 0 #151412;
+    {% else %}
+      background: rgba(8,14,28,0.72); border: 1.5px solid rgba(255,255,255,0.22); border-radius: 16px;
+    {% endif %}
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .stat-bar-track {
+    width: 100%; height: 22px; border-radius: 6px; overflow: hidden;
+    background: {% if stage.is_light %}#E5DDD0{% else %}rgba(255,255,255,0.14){% endif %};
+  }
+  .stat-bar-fill {
+    height: 100%; background: var(--accent); width: 0%;
+  }
+
+  /* Quote float */
+  .quote-box {
+    padding: 36px 40px;
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.92); border: 3.5px solid #151412; box-shadow: 12px 12px 0 #151412;
+    {% else %}
+      background: rgba(8,14,28,0.68); border: 1.5px solid rgba(255,255,255,0.24); border-left: 8px solid var(--accent); border-radius: 16px;
+    {% endif %}
+  }
+  .quote-glyph {
+    font-family: Georgia, serif; font-size: 128px; line-height: 0.7; color: var(--accent);
+  }
+  .quote-txt {
+    font-size: 48px; line-height: 1.28; font-weight: 800; color: var(--ink);
+  }
+
+  /* Steps rail */
+  .steps-wrap { display: flex; flex-direction: column; gap: 18px; }
+  .step-card {
+    display: flex; align-items: center; gap: 22px; padding: 22px 26px;
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.92); border: 3px solid #151412; box-shadow: 8px 8px 0 #151412;
+    {% else %}
+      background: rgba(8,14,28,0.74); border: 1.5px solid rgba(255,255,255,0.22); border-radius: 14px;
+    {% endif %}
+  }
+  .step-num {
+    width: 60px; height: 60px; flex-shrink: 0; border-radius: 8px;
+    background: var(--accent);
+    color: {% if stage.is_light %}#FFFFFF{% else %}#070B14{% endif %};
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'T3Mono', sans-serif; font-size: 28px; font-weight: 800;
+  }
+  .step-txt { font-size: 32px; font-weight: 800; line-height: 1.26; color: var(--ink); }
+
+  /* CTA Outro */
+  .cta-panel {
+    padding: 38px 42px;
+    {% if stage.is_light %}
+      background: #151412; color: #F4EFE6; box-shadow: 12px 12px 0 #FFE033;
+    {% else %}
+      background: rgba(8,14,28,0.82); border: 2px solid var(--accent); border-radius: 20px;
+    {% endif %}
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .cta-prompt { font-size: 40px; font-weight: 800; color: {% if stage.is_light %}#FFE033{% else %}var(--accent){% endif %}; }
+  .cta-sub { font-size: 29px; font-weight: 600; color: rgba(248,250,252,0.88); }
+  .cta-pill {
+    align-self: flex-start; padding: 20px 36px; font-size: 32px; font-weight: 800;
+    background: var(--accent); color: {% if stage.is_light %}#FFFFFF{% else %}#070B14{% endif %};
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+  <canvas id="webgl-canvas" width="1080" height="1920"></canvas>
+  <div class="scrim-top"></div>
+  <div class="scrim-bot"></div>
+
+  <div class="hud-top">
+    <div class="hud-brand"><span class="hud-dot"></span>{{ stage.studio_name }}</div>
+    <div class="hud-badge">{{ stage.category_label }}</div>
+  </div>
+  <div class="hud-progress"><div class="hud-progress-fill" id="el-prog"></div></div>
+
+  <div class="overlay-stage layout-{{ stage.layout }}">
+    {% if stage.layout == 'hero_low' %}
+      <div class="chapter-num" id="el-num">{{ stage.order_label }}</div>
+      <div class="eyebrow-row" id="el-eye"><span class="eyebrow-line"></span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
+      <div class="main-headline" id="el-head">
+        {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+      </div>
+      {% if stage.lead_line %}<div class="sub-strip" id="el-sub">{{ stage.lead_line }}</div>{% endif %}
+
+    {% elif stage.layout == 'editorial_top' %}
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <div class="eyebrow-row" id="el-eye"><span class="num-chip">{{ stage.order_label }}</span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
+        <div class="main-headline" style="font-size:74px;" id="el-head">
+          {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+        </div>
+      </div>
+      {% if stage.lead_line %}<div class="sub-strip" id="el-sub">{{ stage.lead_line }}</div>{% endif %}
+
+    {% elif stage.layout == 'stat_split' %}
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="eyebrow-row" id="el-eye"><span class="eyebrow-line"></span><span class="eyebrow-txt">{{ stage.stat.label }}</span></div>
+        <div class="stat-hero-val" id="el-num">{{ stage.stat.value }}</div>
+        <div class="main-headline" style="font-size:64px;" id="el-head">
+          {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+        </div>
+      </div>
+      <div class="stat-bar-box" id="el-sub">
+        <div style="display:flex;justify-content:space-between;font-size:25px;font-weight:800;color:var(--muted);">
+          <span>{{ stage.eyebrow }}</span>
+          <span style="color:var(--ink);">{{ stage.order_label }}/{{ stage.total_label }}</span>
+        </div>
+        <div class="stat-bar-track"><div class="stat-bar-fill" id="el-bar"></div></div>
+      </div>
+
+    {% elif stage.layout == 'quote_float' %}
+      <div class="eyebrow-row" id="el-eye"><span class="num-chip">{{ stage.order_label }}</span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
+      <div class="quote-box" id="el-head">
+        <div class="quote-glyph">“</div>
+        <div class="quote-txt">{{ stage.quote_line or stage.headline }}</div>
+      </div>
+
+    {% elif stage.layout == 'steps_rail' %}
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="eyebrow-row" id="el-eye"><span class="num-chip">{{ stage.order_label }}</span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
+        <div class="main-headline" style="font-size:64px;" id="el-head">
+          {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+        </div>
+      </div>
+      <div class="steps-wrap">
+        {% for pt in stage.points %}
+          <div class="step-card" id="el-step-{{ loop.index0 }}">
+            <div class="step-num">0{{ loop.index }}</div>
+            <div class="step-txt">{{ pt }}</div>
+          </div>
+        {% endfor %}
+      </div>
+
+    {% else %}
+      <div class="eyebrow-row" id="el-eye"><span class="num-chip">{{ stage.category_label }}</span></div>
+      <div class="main-headline" id="el-head">
+        {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-accent">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+      </div>
+      <div class="cta-panel" id="el-sub">
+        <div class="cta-prompt">{{ stage.cta_prompt }}</div>
+        <div class="cta-sub">{{ stage.cta_sub }}</div>
+      </div>
+      <div class="cta-pill" id="el-cta">{{ stage.studio_name }} ★</div>
+    {% endif %}
+  </div>
+
+<script type="module">
+  import * as THREE from '{{ three_url }}';
+
+  const STAGE = {{ stage_json | safe }};
+  const canvas = document.getElementById('webgl-canvas');
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+  });
+  renderer.setSize(1080, 1920, false);
+  renderer.setPixelRatio(1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = STAGE.palette.exposure || 1.12;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(46, 1080 / 1920, 0.1, 160);
+  camera.position.set(0, 1.2, 8.8);
+
+  const pal = STAGE.palette;
+  const colA = new THREE.Color(pal.bg_a);
+  const colB = new THREE.Color(pal.bg_b);
+  const colC = new THREE.Color(pal.bg_c);
+  const acc1 = new THREE.Color(pal.accent);
+  const acc2 = new THREE.Color(pal.accent2);
+
+  // Deterministic PRNG seeded per scene
+  let _seed = (STAGE.seed || 42) + 1;
+  function rand() {
+    _seed = (_seed * 16807) % 2147483647;
+    return (_seed - 1) / 2147483646;
+  }
+
+  // 1. Custom GLSL Sky / Nebula Gradient Dome
+  const skyUniforms = {
+    uTime: { value: 0 },
+    uColA: { value: colA },
+    uColB: { value: colB },
+    uColC: { value: colC },
+    uAccent: { value: acc1 },
+    uLight: { value: STAGE.is_light ? 1.0 : 0.0 },
+  };
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vPos;
+      void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vPos;
+      uniform float uTime;
+      uniform vec3 uColA, uColB, uColC, uAccent;
+      uniform float uLight;
+      void main() {
+        vec3 n = normalize(vPos);
+        float h = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+        float wave = sin(n.x * 3.1 + uTime * 0.35) * cos(n.z * 2.7 - uTime * 0.25) * 0.5 + 0.5;
+        vec3 base = mix(uColA, uColB, smoothstep(0.1, 0.8, h));
+        base = mix(base, uColC, wave * (uLight > 0.5 ? 0.28 : 0.42));
+        float glow = smoothstep(0.55, 1.0, wave) * smoothstep(0.15, 0.65, h);
+        base += uAccent * glow * (uLight > 0.5 ? 0.05 : 0.14);
+        gl_FragColor = vec4(base, 1.0);
+      }
+    `,
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 24), skyMat));
+
+  // Fog adds instant cinematic depth
+  scene.fog = new THREE.FogExp2(colB.getHex(), STAGE.is_light ? 0.022 : 0.032);
+
+  // Lighting rig
+  const amb = new THREE.AmbientLight(STAGE.is_light ? 0xfff8f0 : 0xdbeafe, STAGE.is_light ? 1.25 : 0.65);
+  scene.add(amb);
+  const key = new THREE.DirectionalLight(0xffffff, STAGE.is_light ? 1.8 : 2.3);
+  key.position.set(5.5, 8.0, 7.0);
+  scene.add(key);
+  const rim1 = new THREE.PointLight(acc1.getHex(), STAGE.is_light ? 6.0 : 28.0, 32);
+  rim1.position.set(-4.8, 3.2, 4.5);
+  scene.add(rim1);
+  const rim2 = new THREE.PointLight(acc2.getHex(), STAGE.is_light ? 4.5 : 22.0, 32);
+  rim2.position.set(5.2, -1.8, 3.8);
+  scene.add(rim2);
+
+  // Root hero group centered slightly high to leave clean space for lower headline/captions
+  const hero = new THREE.Group();
+  hero.position.set(0, 1.15, 0);
+  scene.add(hero);
+
+  // Shared Volumetric Particle Field
+  const pCount = STAGE.world === 'science_space' ? 1400 : 520;
+  const pPos = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount; i++) {
+    const r = (STAGE.world === 'science_space' ? 8 : 5) + rand() * 14;
+    const th = rand() * Math.PI * 2;
+    const ph = Math.acos(2 * rand() - 1);
+    pPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pPos[i * 3 + 1] = r * Math.cos(ph) + 0.8;
+    pPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th) - 2.0;
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({
+    color: STAGE.is_light ? acc1 : 0xffffff,
+    size: STAGE.world === 'science_space' ? 0.11 : 0.085,
+    transparent: true,
+    opacity: STAGE.is_light ? 0.28 : 0.72,
+    depthWrite: false,
+  });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  // Dynamic animatable handles
+  const animated = { core: null, rings: [], layers: [], laser: null, arcs: [], nodes: [], photoPlane: null, pillars: [], steps: [] };
+
+  function addGridFloor(y, color, opacity) {
+    const grid = new THREE.GridHelper(32, 32, color, color);
+    grid.position.y = y;
+    grid.material.transparent = true;
+    grid.material.opacity = opacity;
+    scene.add(grid);
+  }
+
+  // ===== WORLD BUILDERS (ALL 9 CATEGORIES!) =====
+  const W = STAGE.world;
+  if (W === 'ai_tech') {
+    addGridFloor(-2.4, acc1.getHex(), 0.22);
+    const core = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.45, 1),
+      new THREE.MeshPhysicalMaterial({
+        color: acc1, metalness: 0.25, roughness: 0.12, transmission: 0.35,
+        emissive: acc2, emissiveIntensity: 0.42, clearcoat: 1.0,
+      })
+    );
+    const wire = new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.85, 2)),
+      new THREE.LineBasicMaterial({ color: acc1, transparent: true, opacity: 0.65 })
+    );
+    const grp = new THREE.Group();
+    grp.add(core, wire);
+    hero.add(grp);
+    animated.core = grp;
+
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(
+        new THREE.TorusGeometry(2.35 + i * 0.55, 0.032, 16, 96),
+        new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? acc1 : acc2, emissive: i % 2 === 0 ? acc1 : acc2, emissiveIntensity: 1.2 })
+      );
+      r.rotation.x = Math.PI * (0.28 + i * 0.18);
+      r.rotation.y = i * 0.5;
+      hero.add(r);
+      animated.rings.push(r);
+    }
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const node = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.18 + (i % 3) * 0.06, 0),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: i % 2 === 0 ? acc1 : acc2, emissiveIntensity: 1.5, metalness: 0.4, roughness: 0.2 })
+      );
+      node.userData = { ang, rad: 2.6 + (i % 3) * 0.55, yOff: (rand() - 0.5) * 2.4, spd: 0.4 + rand() * 0.35 };
+      hero.add(node);
+      animated.nodes.push(node);
+    }
+  } else if (W === 'cyber_security') {
+    addGridFloor(-2.6, acc1.getHex(), 0.35);
+    const vault = new THREE.Mesh(
+      new THREE.BoxGeometry(2.3, 2.3, 2.3),
+      new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.88, roughness: 0.22, emissive: acc1, emissiveIntensity: 0.18 })
+    );
+    const cage = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(2.75, 2.75, 2.75)),
+      new THREE.LineBasicMaterial({ color: acc1 })
+    );
+    const inner = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.0, 0),
+      new THREE.MeshStandardMaterial({ color: acc2, emissive: acc2, emissiveIntensity: 1.4, metalness: 0.3, roughness: 0.2 })
+    );
+    const grp = new THREE.Group();
+    grp.add(vault, cage, inner);
+    hero.add(grp);
+    animated.core = grp;
+
+    const laser = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.0, 0.08),
+      new THREE.MeshBasicMaterial({ color: acc1, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    laser.rotation.x = 0;
+    hero.add(laser);
+    animated.laser = laser;
+
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.2 + i * 0.72, 0.03, 12, 80),
+        new THREE.MeshBasicMaterial({ color: i === 1 ? acc2 : acc1, transparent: true, opacity: 0.72 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -2.2 + i * 0.1;
+      hero.add(ring);
+      animated.rings.push(ring);
+    }
+  } else if (W === 'science_space') {
+    const planetMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uA: { value: new THREE.Color('#1d4ed8') }, uB: { value: new THREE.Color('#f59e0b') }, uC: { value: new THREE.Color('#7c3aed') } },
+      vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN=normalize(normalMatrix*normal); vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+      fragmentShader: `
+        varying vec3 vN; varying vec3 vP; uniform float uTime; uniform vec3 uA,uB,uC;
+        void main(){
+          float band = sin(vP.y * 5.2 + sin(vP.x * 2.5 + uTime * 0.3) * 0.8) * 0.5 + 0.5;
+          vec3 col = mix(uA, uC, band);
+          col = mix(col, uB, smoothstep(0.68, 0.95, band));
+          float light = max(0.18, dot(vN, normalize(vec3(0.6, 0.7, 0.8))));
+          float fres = pow(1.0 - max(0.0, vN.z), 3.0);
+          gl_FragColor = vec4(col * light + uB * fres * 0.45, 1.0);
+        }
+      `,
+    });
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(1.75, 48, 36), planetMat);
+    const grp = new THREE.Group();
+    grp.add(planet);
+    const satRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.35, 3.65, 96),
+      new THREE.MeshBasicMaterial({ color: acc1, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+    );
+    satRing.rotation.x = Math.PI * 0.42;
+    satRing.rotation.y = 0.25;
+    grp.add(satRing);
+    const sat = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 24, 24),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: acc2, emissiveIntensity: 1.5 })
+    );
+    grp.add(sat);
+    hero.add(grp);
+    animated.core = grp;
+    animated.nodes.push(sat);
+    sat.userData = { ang: 0.2, rad: 3.1, yOff: 0.55, spd: 0.85 };
+    animated.planetUniforms = planetMat.uniforms;
+  } else if (W === 'coding_diy') {
+    addGridFloor(-2.4, acc2.getHex(), 0.26);
+    const grp = new THREE.Group();
+    const colors = [0x0f766e, 0x1e293b, 0xfb923c];
+    for (let i = 0; i < 3; i++) {
+      const slab = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4 - i * 0.65, 0.16, 2.4 - i * 0.45),
+        new THREE.MeshStandardMaterial({ color: colors[i], metalness: 0.65, roughness: 0.28, emissive: i === 2 ? acc1 : acc2, emissiveIntensity: i === 2 ? 0.55 : 0.18 })
+      );
+      slab.userData = { baseY: (i - 1) * 0.85 };
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(slab.geometry),
+        new THREE.LineBasicMaterial({ color: i === 2 ? 0xfef3c7 : acc2 })
+      );
+      slab.add(edges);
+      grp.add(slab);
+      animated.layers.push(slab);
+    }
+    grp.rotation.x = 0.42;
+    hero.add(grp);
+    animated.core = grp;
+  } else if (W === 'geo_map_whatif') {
+    const globe = new THREE.Group();
+    globe.add(new THREE.Mesh(
+      new THREE.SphereGeometry(2.05, 40, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0c4a6e, metalness: 0.35, roughness: 0.45, emissive: 0x0284c7, emissiveIntensity: 0.22 })
+    ));
+    globe.add(new THREE.LineSegments(
+      new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(2.12, 3)),
+      new THREE.LineBasicMaterial({ color: acc1, transparent: true, opacity: 0.48 })
+    ));
+    for (let i = 0; i < 4; i++) {
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-1.4 + i * 0.3, 0.8 - i * 0.2, 1.4),
+        new THREE.Vector3(0, 2.9 + i * 0.25, 2.2 - i * 0.3),
+        new THREE.Vector3(1.5 - i * 0.2, -0.5 + i * 0.3, 1.2)
+      );
+      const arc = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 36, 0.035, 8, false),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? acc2 : acc1 })
+      );
+      globe.add(arc);
+      animated.arcs.push(arc);
+    }
+    hero.add(globe);
+    animated.core = globe;
+  } else if (W === 'health_facts') {
+    addGridFloor(-2.1, 0x0f766e, 0.10);
+    const heights = [1.5, 2.35, 3.25];
+    const pCols = [0x94a3b8, 0x2dd4bf, 0xea580c];
+    for (let i = 0; i < 3; i++) {
+      const colMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, heights[i], 1.15),
+        new THREE.MeshStandardMaterial({ color: pCols[i], metalness: 0.12, roughness: 0.25 })
+      );
+      colMesh.position.set((i - 1) * 1.65, -2.0 + heights[i] / 2, 0);
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 32, 32),
+        new THREE.MeshStandardMaterial({ color: pCols[i], metalness: 0.22, roughness: 0.15 })
+      );
+      orb.position.set(0, heights[i] / 2 + 0.72, 0);
+      colMesh.add(orb);
+      hero.add(colMesh);
+      animated.pillars.push(colMesh);
+    }
+  } else if (W === 'sports_viral') {
+    addGridFloor(-2.2, acc2.getHex(), 0.24);
+    const grp = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const arch = new THREE.Mesh(
+        new THREE.TorusGeometry(2.6 + i * 0.45, 0.06, 12, 64, Math.PI),
+        new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? acc1 : acc2, emissive: i % 2 === 0 ? acc1 : acc2, emissiveIntensity: 0.9 })
+      );
+      arch.position.y = -1.1;
+      arch.rotation.y = (i - 1.5) * 0.26;
+      grp.add(arch);
+      animated.rings.push(arch);
+    }
+    const trophy = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.05, 0),
+      new THREE.MeshStandardMaterial({ color: acc1, metalness: 0.85, roughness: 0.18, emissive: acc1, emissiveIntensity: 0.35 })
+    );
+    grp.add(trophy);
+    hero.add(grp);
+    animated.core = grp;
+  } else if (W === 'protocol_discipline') {
+    addGridFloor(-2.2, 0x52525b, 0.28);
+    for (let i = 0; i < 5; i++) {
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8 - i * 0.34, 0.34, 1.25),
+        new THREE.MeshStandardMaterial({ color: i === 4 ? acc1 : 0x27272a, emissive: i === 4 ? acc1 : 0x000000, emissiveIntensity: i === 4 ? 0.65 : 0, metalness: 0.5, roughness: 0.28 })
+      );
+      step.position.set(0, -1.6 + i * 0.68, -i * 0.22);
+      hero.add(step);
+      animated.steps.push(step);
+    }
+  } else {
+    // editorial_news: Vox 3D Editorial Paper Studio with extruded accent bars & halftone grid
+    addGridFloor(-2.1, 0x151412, 0.08);
+    const bar1 = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.42, 0.35),
+      new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.4, metalness: 0.1 })
+    );
+    bar1.position.set(-0.35, -1.25, -0.7);
+    const bar2 = new THREE.Mesh(
+      new THREE.BoxGeometry(3.6, 0.55, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0xffe033, roughness: 0.45, metalness: 0.05 })
+    );
+    bar2.position.set(0.55, 1.75, -0.9);
+    hero.add(bar1, bar2);
+    animated.layers.push(bar1, bar2);
+  }
+
+  // Optional floating 3D bevel-framed gallery card displaying real topic-matched Pixabay photo!
+  function buildPhotoCard(tex) {
+    const img = tex.image;
+    const asp = img && img.width && img.height ? Math.max(0.75, Math.min(1.6, img.width / img.height)) : 1.33;
+    const cw = W === 'editorial_news' ? 4.15 : 2.95;
+    const ch = cw / asp;
+    const cardGrp = new THREE.Group();
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(cw + 0.24, ch + 0.28, 0.14),
+      new THREE.MeshStandardMaterial({
+        color: STAGE.is_light ? 0xffffff : 0x0f172a,
+        roughness: 0.32,
+        metalness: STAGE.is_light ? 0.05 : 0.6,
+      })
+    );
+    const borderShadow = new THREE.Mesh(
+      new THREE.BoxGeometry(cw + 0.24, ch + 0.28, 0.08),
+      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0x151412 : acc1, transparent: true, opacity: STAGE.is_light ? 0.92 : 0.55 })
+    );
+    borderShadow.position.set(0.14, -0.14, -0.09);
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(cw, ch),
+      new THREE.MeshBasicMaterial({ map: tex })
+    );
+    face.position.z = 0.075;
+    cardGrp.add(borderShadow, frame, face);
+    if (W === 'editorial_news') {
+      cardGrp.position.set(0, 0.05, 0.45);
+    } else {
+      cardGrp.position.set(0, 0.35, 1.55);
+    }
+    hero.add(cardGrp);
+    animated.photoPlane = cardGrp;
+  }
+
+  // Deterministic Camera Choreography
+  function updateCamera(t) {
+    const dur = Math.max(2.5, Number(STAGE.duration_sec) || 6.0);
+    const p = Math.min(1, Math.max(0, t / dur));
+    const ease = p * p * (3 - 2 * p);
+    const rig = STAGE.camera_rig;
+    let cx = 0, cy = 1.2, cz = 8.6;
+    if (rig === 'orbit_push') {
+      const ang = -0.35 + ease * 0.72;
+      const rad = 9.4 - ease * 1.9;
+      cx = Math.sin(ang) * rad;
+      cz = Math.cos(ang) * rad;
+      cy = 1.65 - ease * 0.55;
+    } else if (rig === 'crane_reveal') {
+      cx = Math.sin(ease * 0.6) * 1.6;
+      cy = -0.4 + ease * 2.4;
+      cz = 8.8 - ease * 0.9;
+    } else if (rig === 'iso_sweep') {
+      const ang = 0.45 - ease * 0.9;
+      cx = Math.sin(ang) * 8.2;
+      cz = Math.cos(ang) * 8.2;
+      cy = 2.6 - ease * 0.6;
+    } else if (rig === 'dolly_side') {
+      cx = -1.8 + ease * 3.6;
+      cy = 1.25 + Math.sin(ease * Math.PI) * 0.5;
+      cz = 7.9;
+    } else if (rig === 'spiral_rise') {
+      const ang = ease * 1.05 - 0.5;
+      cx = Math.sin(ang) * 7.8;
+      cz = Math.cos(ang) * 8.5 - ease * 0.9;
+      cy = 0.4 + ease * 1.9;
+    } else {
+      cx = Math.sin(ease * 0.4) * 1.2;
+      cy = 1.45;
+      cz = 7.4 + ease * 2.4;
+    }
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(0, 0.9, 0);
+  }
+
+  // Deterministic DOM element reveal
+  function updateDOM(t) {
+    const dur = Math.max(2.5, Number(STAGE.duration_sec) || 6.0);
+    const p = Math.min(1, Math.max(0, t / dur));
+    const prog = document.getElementById('el-prog');
+    if (prog) {
+      prog.style.width = (STAGE.prev_progress_pct + (STAGE.progress_pct - STAGE.prev_progress_pct) * Math.min(1, t / 1.2)) + '%';
+    }
+    const animIn = (id, startAt, dy = 26) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const k = Math.max(0, Math.min(1, (t - startAt) / 0.45));
+      const e = 1 - Math.pow(1 - k, 3);
+      el.style.opacity = e.toFixed(3);
+      el.style.transform = `translateY(${((1 - e) * dy).toFixed(1)}px)`;
+    };
+    animIn('el-num', 0.04, 34);
+    animIn('el-eye', 0.12, 20);
+    animIn('el-head', 0.20, 28);
+    animIn('el-sub', 0.52, 22);
+    animIn('el-cta', 0.72, 18);
+    const bar = document.getElementById('el-bar');
+    if (bar) {
+      const kb = Math.max(0, Math.min(1, (t - 0.55) / 1.05));
+      bar.style.width = ((1 - Math.pow(1 - kb, 3)) * STAGE.bar_pct).toFixed(1) + '%';
+    }
+    for (let i = 0; i < 3; i++) {
+      animIn(`el-step-${i}`, (STAGE.reveal_times[i] ?? (0.4 + i * 0.9)) * 0.8, 22);
+    }
+    void p;
+  }
+
+  // Master Deterministic Render Step
+  window.__seek3D = function(sec) {
+    const t = Math.max(0, Number(sec) || 0);
+    skyUniforms.uTime.value = t;
+    if (animated.planetUniforms) animated.planetUniforms.uTime.value = t;
+
+    particles.rotation.y = t * 0.06;
+    particles.rotation.x = Math.sin(t * 0.18) * 0.05;
+
+    if (animated.core) {
+      animated.core.rotation.y = t * 0.42;
+      animated.core.rotation.x = Math.sin(t * 0.55) * 0.16 + (W === 'coding_diy' ? 0.42 : 0);
+      animated.core.position.y = Math.sin(t * 1.15) * 0.14;
+    }
+    animated.rings.forEach((r, i) => {
+      r.rotation.z = t * (i % 2 === 0 ? 0.45 : -0.35) + i;
+      if (W === 'cyber_security') {
+        const sc = 1 + 0.08 * Math.sin(t * 2.2 + i * 1.4);
+        r.scale.set(sc, sc, 1);
+      }
+    });
+    animated.nodes.forEach((n) => {
+      const u = n.userData;
+      const a = u.ang + t * u.spd;
+      n.position.set(Math.cos(a) * u.rad, u.yOff + Math.sin(t * 1.4 + u.ang) * 0.25, Math.sin(a) * u.rad);
+      n.rotation.y = t * 1.2;
+    });
+    animated.layers.forEach((ly, i) => {
+      if (W === 'coding_diy') {
+        ly.position.y = ly.userData.baseY + Math.sin(t * 1.2 + i * 0.9) * 0.16;
+      } else {
+        ly.position.x = (i === 0 ? -0.35 : 0.55) + Math.sin(t * 0.7 + i) * 0.18;
+      }
+    });
+    if (animated.laser) {
+      animated.laser.position.y = Math.sin(t * 2.1) * 1.55;
+      animated.laser.rotation.y = Math.sin(t * 0.5) * 0.25;
+    }
+    animated.pillars.forEach((pl, i) => {
+      const enter = Math.max(0.08, Math.min(1, (t - i * 0.22) / 0.75));
+      const e = 1 - Math.pow(1 - enter, 3);
+      pl.scale.y = e;
+      pl.rotation.y = Math.sin(t * 0.6 + i) * 0.14;
+    });
+    animated.steps.forEach((st, i) => {
+      const enter = Math.max(0, Math.min(1, (t - i * 0.18) / 0.6));
+      const e = 1 - Math.pow(1 - enter, 3);
+      st.position.x = (1 - e) * (i % 2 === 0 ? -1.8 : 1.8);
+    });
+    if (animated.photoPlane) {
+      const k = Math.max(0, Math.min(1, t / 0.8));
+      const e = 1 - Math.pow(1 - k, 3);
+      animated.photoPlane.scale.setScalar(0.86 + 0.14 * e);
+      animated.photoPlane.rotation.y = Math.sin(t * 0.55) * (W === 'editorial_news' ? 0.14 : 0.22);
+      animated.photoPlane.rotation.z = Math.sin(t * 0.4) * 0.035 - 0.03;
+      animated.photoPlane.position.y = (W === 'editorial_news' ? 0.05 : 0.28) + Math.sin(t * 0.95) * 0.10;
+    }
+
+    updateCamera(t);
+    updateDOM(t);
+    renderer.render(scene, camera);
+  };
+
+  async function init() {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+    if (STAGE.photo_uri) {
+      await new Promise((resolve) => {
+        const loader = new THREE.TextureLoader();
+        loader.load(
+          STAGE.photo_uri,
+          (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace;
+            buildPhotoCard(tex);
+            resolve();
+          },
+          undefined,
+          () => resolve()
+        );
+      });
+    }
+    window.__seek3D(0.0);
+    window.__ready3D = true;
+  }
+
+  init();
+</script>
+</body>
+</html>

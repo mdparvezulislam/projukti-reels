@@ -578,6 +578,7 @@ def build_caption_overlay_concat(
           font-size: {font_px}px;
           line-height: 1.32;
           font-weight: 800;
+          color: #F4EFE6;
           text-align: center;
         }}
         .spoken {{ color: #F4EFE6; }}
@@ -589,7 +590,7 @@ def build_caption_overlay_concat(
           border-radius: 8px;
           transform: rotate(-0.6deg);
         }}
-        .upcoming {{ color: rgba(244, 239, 230, 0.45); }}
+        .upcoming {{ color: rgba(244, 239, 230, 0.72); }}
         .cmd-chip {{
           display: inline-block;
           font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
@@ -840,7 +841,7 @@ def build_caption_overlay_concat(
                 for t_idx, tok in enumerate(frame["tokens"]):
                     if t_idx == frame["active_idx"]:
                         spans.append(_format_caption_token_html(tok, "active", is_bn_cap))
-                    elif is_top or is_deepdive:
+                    elif is_top or is_deepdive or is_vox_cap:
                         cls = "spoken" if t_idx < frame["active_idx"] else "upcoming"
                         spans.append(_format_caption_token_html(tok, cls, is_bn_cap))
                     else:

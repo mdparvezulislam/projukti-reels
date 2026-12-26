@@ -1069,7 +1069,7 @@ def _coerce_llm_script_dict(raw: dict[str, Any], language: Literal["bn", "en"]) 
     valid_tpl = {
         "explainer_stage", "hook_title_card", "news_headline_card", "code_diff_card",
         "metric_counter_card", "comparison_split_card", "cta_outro_card",
-        "geo_map_stage", "protocol_stage", "tier_compare_stage", "vox_editorial_stage",
+        "geo_map_stage", "protocol_stage", "tier_compare_stage", "vox_editorial_stage", "threejs_stage",
         "viral_hook_banner", "viral_hook_pill", "product_showcase_card", "split_reaction_hook",
     }
     valid_motion = {"zoom_in_fast", "zoom_in_slow", "pan_up", "slide_left", "pulse_glow", "static_clean"}

@@ -34,6 +34,8 @@ from core.runtime import get_runtime_setting
 from core.shop import get_default_cta_keyword, get_shop_name, get_studio_name
 from engine.captions import _align_words_energy_aware
 from engine.stock import _cinematic_studio_backdrop, fetch_scene_broll_pack, recent_used_asset_urls
+from engine.three_director import direct_threejs_scenes
+from engine.three_renderer import launch_metal_browser, render_three_scene_to_mp4
 from engine.vox_director import direct_vox_editorial_scenes, extract_clip_photo_uri
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -122,6 +124,9 @@ def render_scene_visuals(
     is_vox_editorial = visual_style == "vox_editorial" and not clean_cinema and (
         TEMPLATES_DIR / "vox_editorial_stage.html"
     ).exists()
+    is_threejs_3d = visual_style == "threejs_3d" and not clean_cinema and (
+        TEMPLATES_DIR / "three_stage.html"
+    ).exists()
     effective_realism_tier = (
         video_realism_tier
         or get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier)
@@ -175,7 +180,32 @@ def render_scene_visuals(
     protocol_plan: dict[int, dict[str, Any]] = {}
     tier_compare_plan: dict[int, dict[str, Any]] = {}
     vox_plan: dict[int, dict[str, Any]] = {}
-    if is_vox_editorial:
+    three_plan: dict[int, dict[str, Any]] = {}
+    if is_threejs_3d:
+        topic_cat = ""
+        if script.get("topic_id"):
+            t_row = sqlite_store.query_one("SELECT category FROM topics WHERE id = ?", (int(script["topic_id"]),))
+            topic_cat = str((t_row or {}).get("category") or "")
+        three_plan = direct_threejs_scenes(
+            all_scenes,
+            str(script.get("title") or ""),
+            genre=genre,
+            language=str(script.get("language") or "bn"),
+            category=topic_cat,
+            studio_name=studio_name,
+            issue_no=script_id,
+            photo_cache_dir=stock_dir / "three_photos",
+            fetch_photos=True,
+        )
+        for s_row in all_scenes:
+            ono = int(s_row["order_no"])
+            if ono in three_plan:
+                compact = {k: v for k, v in three_plan[ono].items() if k != "photo_uri"}
+                sqlite_store.execute(
+                    "UPDATE scenes SET stage_data_json = ? WHERE id = ?",
+                    (json.dumps(compact, ensure_ascii=False), int(s_row["id"])),
+                )
+    elif is_vox_editorial:
         vox_plan = direct_vox_editorial_scenes(
             all_scenes,
             str(script.get("title") or ""),
@@ -386,6 +416,8 @@ def render_scene_visuals(
             continue
         if is_tier_compare and ono in tier_compare_plan:
             continue
+        if is_threejs_3d and ono in three_plan:
+            continue
         if is_vox_editorial and ono in vox_plan:
             # Reuse existing real stock clip if already cached on disk; otherwise fetch fresh HD B-roll
             existing_vis = str(scene.get("visual_path") or "").strip()
@@ -453,7 +485,7 @@ def render_scene_visuals(
 
     with heavy_stage_lock:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = launch_metal_browser(p) if is_threejs_3d else p.chromium.launch(headless=True)
             hud_page = None
             try:
                 for idx_s, scene in enumerate(scenes, start=1):
@@ -535,6 +567,9 @@ def render_scene_visuals(
                         template_name = "geo_map_stage.html"
                     elif is_protocol_blueprint and order_no in protocol_plan:
                         template_name = "protocol_stage.html"
+                    elif is_threejs_3d and order_no in three_plan:
+                        template_name = "three_stage.html"
+                        transparent_hud = False
                     elif is_vox_editorial and order_no in vox_plan:
                         template_name = "vox_editorial_stage.html"
                         existing_vis = str(scene.get("visual_path") or "").strip()
@@ -664,11 +699,25 @@ def render_scene_visuals(
                         poster_bg_uri = broll_uris[0]
 
                     tpl = env.get_template(template_name)
+                    project_root = Path(__file__).resolve().parent.parent
+                    font_urls: dict[str, str] = {}
+                    for fk, fpath in fonts.items():
+                        font_urls[fk] = fpath
+                        if fpath:
+                            try:
+                                rel = Path(fpath).resolve().relative_to(project_root).as_posix()
+                                font_urls[f"{fk}_url"] = f"/{rel}"
+                            except Exception:
+                                font_urls[f"{fk}_url"] = f"file://{fpath}"
+                        else:
+                            font_urls[f"{fk}_url"] = ""
                     html = tpl.render(
                         language=script["language"],
                         genre=genre,
                         emotion=str(scene.get("emotion") or "neutral"),
-                        fonts=fonts,
+                        fonts=font_urls,
+                        three_url="/engine/vendor/three/three.module.min.js",
+                        stage_json=json.dumps(three_plan.get(order_no) or {}, ensure_ascii=False) if is_threejs_3d else "{}",
                         order_no=order_no,
                         total_scenes=total_scenes,
                         headline=scene.get("on_screen_headline") or script["title"],
@@ -681,24 +730,28 @@ def render_scene_visuals(
                         studio_name=studio_name,
                         art=art,
                         stage=(
-                            vox_plan.get(order_no)
-                            if is_vox_editorial
+                            three_plan.get(order_no)
+                            if is_threejs_3d
                             else (
-                                tier_compare_plan.get(order_no)
-                                if is_tier_compare
+                                vox_plan.get(order_no)
+                                if is_vox_editorial
                                 else (
-                                    protocol_plan.get(order_no)
-                                    if is_protocol_blueprint
+                                    tier_compare_plan.get(order_no)
+                                    if is_tier_compare
                                     else (
-                                        geo_map_plan.get(order_no)
-                                        if is_geo_map_story
+                                        protocol_plan.get(order_no)
+                                        if is_protocol_blueprint
                                         else (
-                                            deep_dive_plan.get(order_no)
-                                            if is_deep_dive_long
+                                            geo_map_plan.get(order_no)
+                                            if is_geo_map_story
                                             else (
-                                                blueprint_plan.get(order_no)
-                                                if is_blueprint_workbench
-                                                else (explainer_plan.get(order_no) if is_explainer_clone else None)
+                                                deep_dive_plan.get(order_no)
+                                                if is_deep_dive_long
+                                                else (
+                                                    blueprint_plan.get(order_no)
+                                                    if is_blueprint_workbench
+                                                    else (explainer_plan.get(order_no) if is_explainer_clone else None)
+                                                )
                                             )
                                         )
                                     )
@@ -794,6 +847,20 @@ def render_scene_visuals(
                             except Exception:
                                 pass
                         final_visual = broll_video_path
+                    elif is_threejs_3d and order_no in three_plan:
+                        three_mp4 = out_dir / f"scene_{order_no:02d}_3d.mp4"
+                        sc_dur_3d = float(scene.get("duration_sec") or 6.0) + 0.36
+                        render_three_scene_to_mp4(
+                            html_path=html_path,
+                            out_mp4=three_mp4,
+                            out_preview_png=png_path,
+                            duration_sec=sc_dur_3d,
+                            serve_root=Path(__file__).resolve().parent.parent,
+                            fps=30,
+                            bitrate="7M",
+                            browser=browser,
+                        )
+                        final_visual = str(three_mp4)
                     else:
                         with tempfile.TemporaryDirectory() as rec_dir:
                             ctx = browser.new_context(
@@ -834,7 +901,7 @@ def render_scene_visuals(
                         """,
                         (
                             int(scene["id"]),
-                            "video" if final_visual.endswith(".webm") else "image",
+                            "video" if final_visual.endswith((".webm", ".mp4")) else "image",
                             final_visual,
                             f"template://{template_name}",
                             utcnow_iso(),
@@ -853,7 +920,7 @@ def render_scene_visuals(
                         progress_cb(idx_s, len(scenes), f"Visuals {idx_s}/{len(scenes)}")
 
                 # Generate bespoke 1080x1920 high-CTR cover poster for non-explainer reels
-                if scene_id is None and not is_vox_editorial and not is_explainer_clone and not is_blueprint_workbench and not is_deep_dive_long and not is_geo_map_story and not is_protocol_blueprint and not is_tier_compare and (TEMPLATES_DIR / "poster_cover.html").exists():
+                if scene_id is None and not is_threejs_3d and not is_vox_editorial and not is_explainer_clone and not is_blueprint_workbench and not is_deep_dive_long and not is_geo_map_story and not is_protocol_blueprint and not is_tier_compare and (TEMPLATES_DIR / "poster_cover.html").exists():
                     art1 = art_plan.get(1) or next(iter(art_plan.values()))
                     if not poster_bg_uri:
                         fallback_bg = _cinematic_studio_backdrop(
