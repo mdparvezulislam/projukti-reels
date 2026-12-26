@@ -103,6 +103,7 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
         options=("shubh", "aditya", "rahul", "rohan", "ritu", "priya", "neha", "pooja"),
     ),
     SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("threejs_3d", "vox_editorial", "explainer_clone", "blueprint_workbench", "deep_dive_long", "geo_map_story", "protocol_blueprint", "tier_compare", "cinematic_cards")),
+    SettingFieldSpec("THREE_DIRECTOR_MODE", "Three.js Dynamic 3D Icon & Scene AI Mode", "ai", options=("auto", "ollama", "gemini", "off")),
     SettingFieldSpec(
         "DEFAULT_CONTENT_CATEGORY",
         "Auto-Reel Priority Category",

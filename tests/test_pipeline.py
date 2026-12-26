@@ -985,7 +985,7 @@ def test_explainer_clone_director_captions_and_template(
     )
 
     assert settings.default_gemini_voice == "voice_s96wfse3hn7k"
-    assert settings.default_visual_style == "explainer_clone"
+    assert settings.default_visual_style == "threejs_3d"
     assert format_locale_digits(100, "bn") == "১০০"
 
     test_store = SQLiteStore(tmp_path / "exp_clone.db")
@@ -1006,11 +1006,11 @@ def test_explainer_clone_director_captions_and_template(
         scene_count=4,
         ai_engine="auto",
     )
-    assert created["visual_style"] == "explainer_clone"
+    assert created["visual_style"] == "threejs_3d"
     sid = int(created["script_id"])
     script_row = test_store.query_one("SELECT * FROM scripts WHERE id = ?", (sid,))
     assert script_row is not None
-    assert script_row["visual_style"] == "explainer_clone"
+    assert script_row["visual_style"] == "threejs_3d"
 
     scenes = test_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (sid,)

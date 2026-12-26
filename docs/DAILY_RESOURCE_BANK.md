@@ -51,3 +51,5 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-25 | Mentioned Link | https://ods.od.nih.gov/factsheets/Magnesium-HealthProfessional/ | Script #130 |
 | 2026-12-26 | Tool / Source URL | Show HN: Rogue edits open-weight language models without usi — https://github.com/italianconcerto/roguelm | Script #131 |
 | 2026-12-26 | Hook Idea | ওপেন-ওয়েট এআই মডেল থেকে রিফিউসাল সরাতে দরকার নেই কোনো ফাইন-টিউনিং, ম্যাট্রিক্স রোটেশনেই কাজ শেষ! | Script #131 |
+| 2026-12-26 | Hook Idea | বাড়িতে চোর ঢোকার আগেই অ্যালার্ম বাজার মতো ক্যাসপারস্কি নিয়ে এল দারুণ এক সাইবার সিকিউরিটি সেবা! | Script #135 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: কারা এড়িয়ে চলবেন | Script #135 |

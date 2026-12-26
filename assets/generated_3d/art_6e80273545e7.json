@@ -1,0 +1,569 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "cyber_security",
+    "camera_rig": "crane_reveal",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "New Cybersecurity Launch",
+    "hero_icon": {
+      "name": "shield_alarm",
+      "paths": [
+        {
+          "d": "M64 16 L104 32 V64 C104 90 84 108 64 114 C44 108 24 90 24 64 V32 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 42 L64 74 M64 84 L64 88 Z",
+          "fill": "#22D3EE"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.2,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          2.2,
+          1.2,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.2,
+          0.5,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.8,
+        "metalness": 0.9,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.4,
+          -0.8,
+          0.5
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          1.2,
+          0.2,
+          0.5
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.4,
+        "metalness": 0.8,
+        "roughness": 0.3,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "cybersecurity alarm shield",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16 L104 32 V64 C104 90 84 108 64 114 C44 108 24 90 24 64 V32 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 42 L64 74 M64 84 L64 88 Z\" fill=\"#22D3EE\" stroke=\"none\"/></svg>"
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "protocol_discipline",
+    "camera_rig": "dolly_side",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Rising Security Threats",
+    "hero_icon": {
+      "name": "warning_skull",
+      "paths": [
+        {
+          "d": "M64 20 C40 20 28 36 28 54 C28 72 40 82 48 90 H80 C88 82 100 72 100 54 C100 36 88 20 64 20 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M48 68 A10 10 0 1 0 68 68 A10 10 0 1 0 48 68 Z M60 68 A4 4 0 1 1 68 68 A4 4 0 1 1 60 68 Z",
+          "fill": "#22D3EE"
+        }
+      ],
+      "finish": "metal",
+      "depth": 16.0,
+      "bevel": 1.5,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "octahedron",
+        "pos": [
+          -2.0,
+          1.5,
+          -0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.5,
+          1.0,
+          0.2
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 1.0,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.6,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "box",
+        "pos": [
+          2.2,
+          -1.2,
+          0.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.8,
+          0.3,
+          0.9
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.2,
+        "metalness": 0.5,
+        "roughness": 0.5,
+        "orbit_speed": -0.3,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "cyber attack danger warning",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20 C40 20 28 36 28 54 C28 72 40 82 48 90 H80 C88 82 100 72 100 54 C100 36 88 20 64 20 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M48 68 A10 10 0 1 0 68 68 A10 10 0 1 0 48 68 Z M60 68 A4 4 0 1 1 68 68 A4 4 0 1 1 60 68 Z\" fill=\"#22D3EE\" stroke=\"none\"/></svg>"
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "ai_tech",
+    "camera_rig": "spiral_rise",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Attack Detector Tool",
+    "hero_icon": {
+      "name": "search_radar",
+      "paths": [
+        {
+          "d": "M64 24 C42 24 24 42 24 64 C24 86 42 104 64 104 C86 104 104 86 104 64 C104 42 86 24 64 24 Z M64 36 C79 36 92 49 92 64 C92 79 79 92 64 92 C49 92 36 79 36 64 C36 49 49 36 64 36 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 48 L64 64 L76 76 L80 72 L68 60 L68 48 Z",
+          "fill": "#22D3EE"
+        }
+      ],
+      "finish": "glass",
+      "depth": 10.0,
+      "bevel": 0.8,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          1.8,
+          1.8,
+          -0.8
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.9,
+        "metalness": 0.2,
+        "roughness": 0.1,
+        "orbit_speed": -0.8,
+        "float_amp": 0.5
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          -2.2,
+          -1.0,
+          0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.5,
+          0.2,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "security scanner radar technology",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 24 C42 24 24 42 24 64 C24 86 42 104 64 104 C86 104 104 86 104 64 C104 42 86 24 64 24 Z M64 36 C79 36 92 49 92 64 C92 79 79 92 64 92 C49 92 36 79 36 64 C36 49 49 36 64 36 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 48 L64 64 L76 76 L80 72 L68 60 L68 48 Z\" fill=\"#22D3EE\" stroke=\"none\"/></svg>"
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "cyber_security",
+    "camera_rig": "iso_sweep",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Precise Threat Detection",
+    "hero_icon": {
+      "name": "target_check",
+      "paths": [
+        {
+          "d": "M64 20 C40 20 20 40 20 64 C20 88 40 108 64 108 C88 108 108 88 108 64 C108 40 88 20 64 20 Z M64 32 C81 32 96 47 96 64 C96 81 81 96 64 96 C47 96 32 81 32 64 C32 47 47 32 64 32 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M44 64 L56 76 L84 48 L76 40 L56 60 L52 56 Z",
+          "fill": "#22D3EE"
+        }
+      ],
+      "finish": "metal",
+      "depth": 18.0,
+      "bevel": 2.0,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "cylinder",
+        "pos": [
+          2.5,
+          -0.5,
+          -1.0
+        ],
+        "scale": [
+          0.3,
+          0.8,
+          0.3
+        ],
+        "rot": [
+          0.2,
+          0.5,
+          1.2
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.6,
+        "metalness": 0.9,
+        "roughness": 0.15,
+        "orbit_speed": 0.4,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "icosahedron",
+        "pos": [
+          -2.0,
+          1.8,
+          0.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.5,
+          0.2,
+          0.8
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.7,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": -0.5,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "threat detection analytics software",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20 C40 20 20 40 20 64 C20 88 40 108 64 108 C88 108 108 88 108 64 C108 40 88 20 64 20 Z M64 32 C81 32 96 47 96 64 C96 81 81 96 64 96 C47 96 32 81 32 64 C32 47 47 32 64 32 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M44 64 L56 76 L84 48 L76 40 L56 60 L52 56 Z\" fill=\"#22D3EE\" stroke=\"none\"/></svg>"
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "ai_tech",
+    "camera_rig": "orbit_push",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Who Is It For",
+    "hero_icon": {
+      "name": "user_check",
+      "paths": [
+        {
+          "d": "M64 24 C50 24 38 36 38 50 C38 64 50 76 64 76 C78 76 90 64 90 50 C90 36 78 24 64 24 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M28 104 C28 84 44 76 64 76 C84 76 100 84 100 104 Z",
+          "fill": "#22D3EE"
+        }
+      ],
+      "finish": "matte",
+      "depth": 14.0,
+      "bevel": 1.0,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.0,
+          1.2,
+          -0.5
+        ],
+        "scale": [
+          0.4,
+          0.8,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.5,
+        "metalness": 0.3,
+        "roughness": 0.6,
+        "orbit_speed": 0.6,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "box",
+        "pos": [
+          -2.2,
+          -1.2,
+          0.2
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.5,
+          0.8,
+          0.2
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.4,
+        "metalness": 0.7,
+        "roughness": 0.3,
+        "orbit_speed": -0.3,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "digital security user protection",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 24 C50 24 38 36 38 50 C38 64 50 76 64 76 C78 76 90 64 90 50 C90 36 78 24 64 24 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M28 104 C28 84 44 76 64 76 C84 76 100 84 100 104 Z\" fill=\"#22D3EE\" stroke=\"none\"/></svg>"
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "protocol_discipline",
+    "camera_rig": "hero_pullback",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Who Can Skip",
+    "hero_icon": {
+      "name": "skip_forward",
+      "paths": [
+        {
+          "d": "M36 32 L72 64 L36 96 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M72 32 L108 64 L72 96 Z",
+          "fill": "#22D3EE"
+        }
+      ],
+      "finish": "neon",
+      "depth": 12.0,
+      "bevel": 0.6,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "torus",
+        "pos": [
+          2.4,
+          0.5,
+          -1.0
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.0,
+          1.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.8,
+        "metalness": 0.5,
+        "roughness": 0.4,
+        "orbit_speed": -0.5,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "octahedron",
+        "pos": [
+          -2.2,
+          -1.5,
+          0.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.3,
+          0.7,
+          0.4
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.3,
+        "metalness": 0.8,
+        "roughness": 0.3,
+        "orbit_speed": 0.4,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "casual internet browsing minimalist",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M36 32 L72 64 L36 96 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M72 32 L108 64 L72 96 Z\" fill=\"#22D3EE\" stroke=\"none\"/></svg>"
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "editorial_news",
+    "camera_rig": "crane_reveal",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Your Opinion & Feedback",
+    "hero_icon": {
+      "name": "chat_bubble",
+      "paths": [
+        {
+          "d": "M24 36 C24 24 34 16 48 16 H80 C94 16 104 24 104 36 V72 C104 84 94 92 80 92 H56 L36 108 V92 H48 C34 92 24 84 24 72 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M48 48 H80 V56 H48 Z M48 64 H68 V72 H48 Z",
+          "fill": "#22D3EE"
+        }
+      ],
+      "finish": "glass",
+      "depth": 16.0,
+      "bevel": 1.4,
+      "spin_mode": "pendulum"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          2.0,
+          1.8,
+          -0.5
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.9,
+        "metalness": 0.1,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "box",
+        "pos": [
+          -2.2,
+          -1.0,
+          0.2
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.6,
+          0.4,
+          0.8
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.4,
+        "metalness": 0.6,
+        "roughness": 0.4,
+        "orbit_speed": -0.6,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "online discussion social feedback",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M24 36 C24 24 34 16 48 16 H80 C94 16 104 24 104 36 V72 C104 84 94 92 80 92 H56 L36 108 V92 H48 C34 92 24 84 24 72 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M48 48 H80 V56 H48 Z M48 64 H68 V72 H48 Z\" fill=\"#22D3EE\" stroke=\"none\"/></svg>"
+  }
+}

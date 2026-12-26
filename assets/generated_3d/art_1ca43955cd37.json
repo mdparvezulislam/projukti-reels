@@ -1,0 +1,104 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "cyber_security",
+    "camera_rig": "crane_reveal",
+    "accent": "#00f0ff",
+    "accent2": "#7000ff",
+    "mood_label": "Next-Gen Cyber Shield 2026",
+    "hero_icon": {
+      "name": "cyber_shield",
+      "paths": [
+        {
+          "d": "M64 16 L104 32 V64 C104 90 84 106 64 112 C44 106 24 90 24 64 V32 Z",
+          "fill": "#00f0ff"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.2,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          2.2,
+          0.5,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.2,
+          0.5,
+          0.1
+        ],
+        "color": "#00f0ff",
+        "emissive": "#00f0ff",
+        "emissive_intensity": 0.8,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          -2.0,
+          -1.0,
+          0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.2,
+          0.1,
+          0.4
+        ],
+        "color": "#7000ff",
+        "emissive": "#7000ff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "octahedron",
+        "pos": [
+          0.0,
+          2.5,
+          -1.5
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.5,
+          1.0,
+          0.2
+        ],
+        "color": "#ffffff",
+        "emissive": "#00f0ff",
+        "emissive_intensity": 0.4,
+        "metalness": 1.0,
+        "roughness": 0.05,
+        "orbit_speed": 0.8,
+        "float_amp": 0.4
+      }
+    ],
+    "photo_query": "cyber security shield artificial intelligence",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16 L104 32 V64 C104 90 84 106 64 112 C44 106 24 90 24 64 V32 Z\" fill=\"#00f0ff\" stroke=\"none\"/></svg>"
+  }
+}

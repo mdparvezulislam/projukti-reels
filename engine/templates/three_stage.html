@@ -67,10 +67,15 @@
     background: {% if stage.is_light %}linear-gradient(0deg, rgba(244,239,230,0.95) 0%, rgba(244,239,230,0.62) 48%, rgba(244,239,230,0) 100%){% else %}linear-gradient(0deg, rgba(4,7,14,0.95) 0%, rgba(4,7,14,0.72) 52%, rgba(4,7,14,0) 100%){% endif %};
   }
 
-  /* Crisp top micro chrome */
+  /* Subtle cinematic vignette for realistic depth-of-field framing */
+  .vignette {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: {% if stage.is_light %}radial-gradient(ellipse at 50% 42%, rgba(244,239,230,0) 58%, rgba(21,20,18,0.14) 100%){% else %}radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 48%, rgba(2,4,10,0.62) 100%){% endif %};
+  }
+  /* Crisp top micro chrome (clean right-aligned category badge, no brand text clutter) */
   .hud-top {
-    position: absolute; top: 76px; left: 64px; right: 64px; z-index: 5;
-    display: flex; align-items: center; justify-content: space-between;
+    position: absolute; top: 72px; left: 64px; right: 64px; z-index: 5;
+    display: flex; align-items: center; justify-content: flex-end;
   }
   .hud-brand {
     font-family: 'T3Mono', monospace;
@@ -252,10 +257,10 @@
 <body>
   <canvas id="webgl-canvas" width="1080" height="1920"></canvas>
   <div class="scrim-top"></div>
+  <div class="vignette"></div>
   <div class="scrim-bot"></div>
 
   <div class="hud-top">
-    <div class="hud-brand"><span class="hud-dot"></span>{{ stage.studio_name }}</div>
     <div class="hud-badge">{{ stage.category_label }}</div>
   </div>
   <div class="hud-progress"><div class="hud-progress-fill" id="el-prog"></div></div>
@@ -408,22 +413,52 @@
   // Fog adds instant cinematic depth
   scene.fog = new THREE.FogExp2(colB.getHex(), STAGE.is_light ? 0.022 : 0.032);
 
-  // Lighting rig
-  const amb = new THREE.AmbientLight(STAGE.is_light ? 0xfff8f0 : 0xdbeafe, STAGE.is_light ? 1.25 : 0.65);
+  // Procedural Studio Environment Reflection Map (makes metal/glass 3D icons look genuinely photoreal!)
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(STAGE.is_light ? 0xf5efe6 : 0x0b1224);
+    const soft1 = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 10),
+      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0xffffff : acc1, side: THREE.DoubleSide })
+    );
+    soft1.position.set(-8, 6, 4);
+    soft1.lookAt(0, 0, 0);
+    const soft2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+    );
+    soft2.position.set(8, 8, 6);
+    soft2.lookAt(0, 0, 0);
+    const soft3 = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 6),
+      new THREE.MeshBasicMaterial({ color: acc2, side: THREE.DoubleSide })
+    );
+    soft3.position.set(0, -6, 6);
+    soft3.lookAt(0, 0, 0);
+    envScene.add(soft1, soft2, soft3);
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    pmrem.dispose();
+  } catch (_envErr) {}
+
+  // Soft cinematic 3-point lighting rig + realistic floor bounce
+  const amb = new THREE.AmbientLight(STAGE.is_light ? 0xfff8f0 : 0xdbeafe, STAGE.is_light ? 1.15 : 0.45);
   scene.add(amb);
-  const key = new THREE.DirectionalLight(0xffffff, STAGE.is_light ? 1.8 : 2.3);
-  key.position.set(5.5, 8.0, 7.0);
+  const hemi = new THREE.HemisphereLight(STAGE.is_light ? 0xffffff : acc1.getHex(), STAGE.is_light ? 0xe5d8c5 : 0x050814, STAGE.is_light ? 0.65 : 0.55);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff, STAGE.is_light ? 2.0 : 2.8);
+  key.position.set(5.5, 8.5, 7.2);
   scene.add(key);
-  const rim1 = new THREE.PointLight(acc1.getHex(), STAGE.is_light ? 6.0 : 28.0, 32);
-  rim1.position.set(-4.8, 3.2, 4.5);
+  const rim1 = new THREE.PointLight(acc1.getHex(), STAGE.is_light ? 8.0 : 34.0, 34);
+  rim1.position.set(-4.8, 3.6, 4.8);
   scene.add(rim1);
-  const rim2 = new THREE.PointLight(acc2.getHex(), STAGE.is_light ? 4.5 : 22.0, 32);
-  rim2.position.set(5.2, -1.8, 3.8);
+  const rim2 = new THREE.PointLight(acc2.getHex(), STAGE.is_light ? 6.0 : 26.0, 34);
+  rim2.position.set(5.2, -1.6, 4.2);
   scene.add(rim2);
 
   // Root hero group centered slightly high to leave clean space for lower headline/captions
   const hero = new THREE.Group();
-  hero.position.set(0, 1.52, 0);
+  hero.position.set(0, 1.38, 0);
   scene.add(hero);
 
   // Shared Soft Glowing Circular Particle Texture (NO ugly square pixels!)
@@ -769,28 +804,34 @@
             side: THREE.DoubleSide,
           });
         } else if (finish === 'neon') {
-          mat = new THREE.MeshStandardMaterial({
+          mat = new THREE.MeshPhysicalMaterial({
             color: baseColor,
             emissive: baseColor,
-            emissiveIntensity: 0.85,
-            metalness: 0.35,
-            roughness: 0.22,
+            emissiveIntensity: 0.62,
+            metalness: 0.45,
+            roughness: 0.16,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.06,
             side: THREE.DoubleSide,
           });
         } else if (finish === 'matte') {
-          mat = new THREE.MeshStandardMaterial({
+          mat = new THREE.MeshPhysicalMaterial({
             color: baseColor,
-            metalness: 0.08,
-            roughness: 0.68,
+            metalness: 0.12,
+            roughness: 0.54,
+            clearcoat: 0.28,
+            clearcoatRoughness: 0.4,
             side: THREE.DoubleSide,
           });
         } else {
-          mat = new THREE.MeshStandardMaterial({
+          mat = new THREE.MeshPhysicalMaterial({
             color: baseColor,
-            metalness: 0.82,
-            roughness: 0.18,
+            metalness: 0.92,
+            roughness: 0.14,
+            clearcoat: 0.85,
+            clearcoatRoughness: 0.08,
             emissive: baseColor,
-            emissiveIntensity: 0.22,
+            emissiveIntensity: 0.14,
             side: THREE.DoubleSide,
           });
         }
@@ -823,7 +864,7 @@
       box.getCenter(center);
 
       const maxDim = Math.max(size.x, size.y, size.z, 1e-3);
-      const targetSize = STAGE.photo_uri ? 1.25 : 1.72;
+      const targetSize = STAGE.photo_uri ? 1.25 : 1.52;
       const normScale = targetSize / maxDim;
 
       inner.position.set(-center.x, -center.y, -center.z);
@@ -834,10 +875,10 @@
 
       if (STAGE.photo_uri) {
         // Place as sleek floating 3D emblem accenting the photo card without covering it
-        pivot.position.set(1.85, 1.85, 2.1);
+        pivot.position.set(1.85, 1.45, 2.1);
       } else {
-        // Elevate cleanly into upper focal zone above headline & eyebrow
-        pivot.position.set(0, 1.28, 1.95);
+        // Center cleanly in the golden middle zone between HUD bar and lower headline
+        pivot.position.set(0, 0.52, 1.85);
       }
       pivot.userData = {
         baseY: pivot.position.y,

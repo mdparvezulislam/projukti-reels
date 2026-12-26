@@ -791,12 +791,16 @@ def render_script_video(
                 font_scale=font_scale,
                 use_mlx_whisper=effective_whisper,
                 style_mode=(
-                    "vox_editorial_bottom"
-                    if (is_vox_editorial or is_threejs_3d)
+                    "threejs_3d_cinema_bottom"
+                    if is_threejs_3d
                     else (
-                        "crimson_deepdive_bottom"
-                        if (is_deepdive or is_explainer)
-                        else "classic_bottom"
+                        "vox_editorial_bottom"
+                        if is_vox_editorial
+                        else (
+                            "crimson_deepdive_bottom"
+                            if (is_deepdive or is_explainer)
+                            else "classic_bottom"
+                        )
                     )
                 ),
             )

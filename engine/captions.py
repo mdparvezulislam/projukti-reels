@@ -507,7 +507,7 @@ def build_caption_overlay_concat(
     total_duration: float,
     font_scale: float = 1.0,
     use_mlx_whisper: bool = False,
-    style_mode: Literal["classic_bottom", "explainer_top", "crimson_deepdive_bottom", "vox_editorial_bottom"] = "classic_bottom",
+    style_mode: Literal["classic_bottom", "explainer_top", "crimson_deepdive_bottom", "vox_editorial_bottom", "threejs_3d_cinema_bottom"] = "classic_bottom",
 ) -> Path:
     """Render transparent PNG caption frames via Chromium & emit ffconcat."""
     words, lang = collect_timeline_words(script_id, use_mlx_whisper=use_mlx_whisper)
@@ -530,13 +530,13 @@ def build_caption_overlay_concat(
             merged_words.append(w_cur)
             i += 1
         words = merged_words
-    chunks = _build_caption_chunks(words, style_mode="explainer_top" if style_mode in {"crimson_deepdive_bottom", "vox_editorial_bottom"} else style_mode)
+    chunks = _build_caption_chunks(words, style_mode="explainer_top" if style_mode in {"crimson_deepdive_bottom", "vox_editorial_bottom", "threejs_3d_cinema_bottom"} else style_mode)
     cap_theme = _select_caption_theme(script_id)
     frames_dir = out_dir / "caption_frames"
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     fonts_dir = settings.assets_dir / "fonts"
-    bn_font = fonts_dir / "HindSiliguri-Bold.ttf" if style_mode in {"explainer_top", "crimson_deepdive_bottom", "vox_editorial_bottom"} else fonts_dir / "AnekBangla-Variable.ttf"
+    bn_font = fonts_dir / "HindSiliguri-Bold.ttf" if style_mode in {"explainer_top", "crimson_deepdive_bottom", "vox_editorial_bottom", "threejs_3d_cinema_bottom"} else fonts_dir / "AnekBangla-Variable.ttf"
     if not bn_font.exists():
         bn_font = fonts_dir / "HindSiliguri-Bold.ttf"
     en_font = fonts_dir / "Inter-Variable.ttf"
@@ -545,10 +545,95 @@ def build_caption_overlay_concat(
     is_top = style_mode == "explainer_top"
     is_deepdive = style_mode == "crimson_deepdive_bottom"
     is_vox_cap = style_mode == "vox_editorial_bottom"
-    canvas_h = 380 if is_deepdive else (290 if is_top else (320 if is_vox_cap else 260))
-    font_px = int(round((58 if is_deepdive else (52 if is_vox_cap else (50 if is_top else 54))) * font_scale))
+    is_three_cap = style_mode == "threejs_3d_cinema_bottom"
+    canvas_h = 380 if is_deepdive else (290 if is_top else (330 if is_three_cap else (320 if is_vox_cap else 260)))
+    font_px = int(round((58 if is_deepdive else (54 if is_three_cap else (52 if is_vox_cap else (50 if is_top else 54)))) * font_scale))
 
-    if is_vox_cap:
+    if is_three_cap:
+        cap_accent = str(cap_theme.get("active") or "#22D3EE")
+        if cap_accent.upper() in {"#FFE033", "#FFFFFF"}:
+            cap_accent = "#22D3EE"
+        base_css = f"""
+        @font-face {{
+          font-family: 'CapBN';
+          src: url('{bn_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        @font-face {{
+          font-family: 'CapEN';
+          src: url('{en_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        html, body {{
+          margin: 0; padding: 0;
+          width: 1080px; height: {canvas_h}px;
+          background: transparent;
+          display: flex; align-items: center; justify-content: center;
+          font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
+        }}
+        .pill {{
+          max-width: 948px;
+          padding: 22px 36px;
+          background: linear-gradient(145deg, rgba(8, 13, 26, 0.88) 0%, rgba(12, 20, 38, 0.82) 100%);
+          border: 1.75px solid rgba(255, 255, 255, 0.22);
+          border-radius: 26px;
+          box-shadow:
+            0 18px 46px rgba(0, 0, 0, 0.62),
+            0 0 34px rgba(34, 211, 238, 0.16),
+            inset 0 1px 0 rgba(255, 255, 255, 0.18);
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 14px;
+          font-size: {font_px}px;
+          line-height: 1.32;
+          font-weight: 800;
+          color: #F8FAFC;
+          text-align: center;
+        }}
+        .spoken {{
+          color: #FFFFFF;
+          text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+        }}
+        .active {{
+          display: inline-block;
+          background: linear-gradient(135deg, {cap_accent} 0%, #38BDF8 100%);
+          color: #060B16;
+          padding: 2px 16px 4px;
+          border-radius: 12px;
+          transform: scale(1.06) translateY(-1px);
+          box-shadow: 0 6px 24px rgba(34, 211, 238, 0.45);
+        }}
+        .upcoming {{
+          color: rgba(241, 245, 249, 0.56);
+        }}
+        .cmd-chip {{
+          display: inline-block;
+          font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
+          font-size: 0.88em;
+          font-weight: 800;
+          color: {cap_accent};
+          background: rgba(34, 211, 238, 0.14);
+          border: 1.5px solid {cap_accent};
+          border-radius: 10px;
+          padding: 0 10px 2px;
+        }}
+        .cmd-chip.active {{
+          background: linear-gradient(135deg, {cap_accent} 0%, #38BDF8 100%);
+          color: #060B16;
+        }}
+        .en-kw {{
+          display: inline-block;
+          font-family: 'CapEN', sans-serif;
+          font-size: 0.90em;
+          font-weight: 800;
+          color: #38BDF8;
+        }}
+        .en-kw.active {{
+          color: #060B16;
+          background: linear-gradient(135deg, {cap_accent} 0%, #38BDF8 100%);
+          padding: 0 12px 2px;
+          border-radius: 10px;
+        }}
+        """
+    elif is_vox_cap:
         base_css = f"""
         @font-face {{
           font-family: 'CapBN';
