@@ -683,7 +683,8 @@ def render_script_video(
         a_list = work_dir / "voice_concat.txt"
         a_list.write_text("\n".join(f"file '{a.resolve()}'" for a in voice_clips), encoding="utf-8")
         voice_mix = work_dir / "voice_full.wav"
-        vocal_af = "highpass=f=70,lowpass=f=9400,aresample=44100"
+        # Steep 2-stage lowpass (-24 dB/oct brick wall) physically kills any 9-22kHz TTS 'chin-chin' chirp/screech!
+        vocal_af = "highpass=f=72,lowpass=f=7600,lowpass=f=7600,aresample=44100"
         _run_ffmpeg(
             [
                 "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list),

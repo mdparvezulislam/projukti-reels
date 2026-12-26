@@ -242,16 +242,14 @@ function PublishWorkspace() {
     );
   }
 
-  async function handlePublish(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitPublish(forceDirect: boolean) {
+    if (!selectedRenderId || !activeRender || !mp4Url) {
+      setError("Pick a Reel with a ready MP4 file first.");
+      return;
+    }
     const platforms: Array<"youtube" | "facebook"> = [];
     if (ytChecked) platforms.push("youtube");
     if (fbChecked) platforms.push("facebook");
-
-    if (!selectedRenderId) {
-      setError("Select a QC-passed render first.");
-      return;
-    }
     if (postableDests.length > 0 && selectedDestIds.length === 0 && platforms.length === 0) {
       setError("Select at least one Page or YouTube Channel.");
       return;
@@ -260,7 +258,7 @@ function PublishWorkspace() {
     setBusy(true);
     setNotice("");
     setError("");
-    const isScheduled = Boolean(scheduledFor.trim());
+    const isScheduled = !forceDirect && Boolean(scheduledFor.trim());
     try {
       const res = await apiFetch<{
         status?: string;
@@ -284,12 +282,10 @@ function PublishWorkspace() {
       });
       if (res.job_id) {
         setNotice(
-          `Upload Job #${res.job_id} queued in background (${mode.toUpperCase()}). Safe to refresh or close browser — upload completes automatically.`
+          `Upload Job #${res.job_id} queued in background (${mode.toUpperCase()} — Direct Publish). Safe to refresh or close browser.`
         );
       } else if (res.results) {
-        setNotice(
-          `Scheduled ${res.results.length} post(s) cleanly.`
-        );
+        setNotice(`Scheduled ${res.results.length} post(s) cleanly.`);
       }
       await load();
     } catch (err) {
@@ -297,6 +293,11 @@ function PublishWorkspace() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handlePublish(e: React.FormEvent) {
+    e.preventDefault();
+    await submitPublish(false);
   }
 
   async function handleSyncInsights() {
@@ -744,22 +745,27 @@ function PublishWorkspace() {
               </label>
             </div>
 
-            <Button
-              type="submit"
-              disabled={busy || !activeRender || !mp4Url}
-              className="min-h-[44px] bg-primary px-6 font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
-            >
-              {scheduledFor ? (
-                <>
-                  <Calendar className="mr-2 h-4 w-4" /> Schedule Reel
-                </>
-              ) : (
-                <>
-                  <Send className="mr-2 h-4 w-4" />{" "}
-                  {busy ? "Queuing…" : `Publish Reel (${mode.toUpperCase()})`}
-                </>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {scheduledFor.trim() && (
+                <Button
+                  type="submit"
+                  disabled={busy || !activeRender || !mp4Url}
+                  variant="outline"
+                  className="min-h-[44px] border-primary/50 px-5 font-semibold text-foreground hover:bg-[var(--primary-soft)]"
+                >
+                  <Calendar className="mr-2 h-4 w-4 text-primary" /> Schedule Reel
+                </Button>
               )}
-            </Button>
+              <Button
+                type="button"
+                onClick={() => void submitPublish(true)}
+                disabled={busy || !activeRender || !mp4Url}
+                className="min-h-[44px] bg-primary px-6 font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
+              >
+                <Send className="mr-2 h-4 w-4" />{" "}
+                {busy ? "Queuing…" : `Publish Now (${mode.toUpperCase()})`}
+              </Button>
+            </div>
           </div>
         </div>
       </form>

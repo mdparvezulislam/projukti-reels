@@ -66,3 +66,6 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: যেভাবে কাজ করে | Script #141 |
 | 2026-12-26 | Hook Idea | ডিজিটাল ব্যাংকিং ও ফিনটেক যত বাড়ছে, সাইবার নিরাপত্তার ঝুঁকি ততই ভয়ংকর রূপ নিচ্ছে। | Script #142 |
 | 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: নিয়মিত ব্যবহারকারীদের প্রস্তুতি | Script #142 |
+| 2026-12-26 | Hook Idea | ডিপসিকের এআই সার্চ এপিআইয়ে এবার শুধু টেক্সট নয়, ছবি দিয়েও সরাসরি সার্চ করা যাবে! | Script #143 |
+| 2026-12-26 | Hook Idea | ঘুটঘুটে অন্ধকারে শক্তিশালী টর্চলাইট ফেললে যা হয়, মহাকাশে ঠিক সেটাই করে চলেছে জেমস ওয়েব! | Script #144 |
+| 2026-12-26 | Hook Idea | ঘুম থেকে চোখ খুলেই আগে এক গ্লাস পানি খাবেন, নাকি জুতো পরে সোজা হাঁটতে বেরোবেন? | Script #145 |

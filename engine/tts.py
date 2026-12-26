@@ -302,7 +302,7 @@ def _apply_condenser_mic_polish(
         if trim_long_gaps
         else ""
     )
-    ceiling = "lowpass=f=7400," if chirp_bad else "lowpass=f=9200,"
+    ceiling = "lowpass=f=7200,lowpass=f=7200," if chirp_bad else "lowpass=f=8200,lowpass=f=8200,"
     if vocal_mode == "strong_mystery":
         mastering = (
             f"{sil_filter}"
