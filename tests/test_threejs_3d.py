@@ -139,4 +139,83 @@ def test_dynamic_3d_svg_sanitizer_and_fallback() -> None:
     )
     assert len(art) == 2
     assert "<svg " in art[1]["hero_svg"]
+    assert "<svg " in art[1]["rich_svg"]
     assert len(art[1]["props"]) >= 3
+
+
+def test_title_keywords_beat_stale_category_and_rich_svg_sanitization() -> None:
+    from engine.dynamic_3d_assets import sanitize_rich_svg
+    from engine.vox_director import _extract_concise_points
+
+    # Space story tagged as ai_tech must STILL route to science_space!
+    assert resolve_three_world_key("জেমস ওয়েবের ৫ বছর: মহাবিশ্বের নতুন রহস্য", "tech", category="ai_tech") == "science_space"
+    assert resolve_three_world_key("ব্যাংক অ্যাকাউন্ট হ্যাকিং থেকে বাঁচুন", "tech", category="ai_tech") == "cyber_security"
+
+    # Rich SVG sanitizer removes scripts & external URLs while keeping rich multi-layer gradients
+    dirty = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300">'
+        '<script>alert(1)</script>'
+        '<defs><linearGradient id="g1"><stop offset="0%" stop-color="#22D3EE"/></linearGradient></defs>'
+        '<circle cx="210" cy="150" r="80" fill="url(#g1)" onclick="evil()"/>'
+        '<circle cx="120" cy="90" r="12" fill="#22D3EE"/><circle cx="300" cy="90" r="12" fill="#A78BFA"/>'
+        '<rect x="160" y="100" width="100" height="100" rx="16" stroke="#fff"/>'
+        '<line x1="120" y1="90" x2="210" y2="150" stroke="#22D3EE"/>'
+        '<line x1="300" y1="90" x2="210" y2="150" stroke="#A78BFA"/>'
+        '<image href="https://evil.example/x.png"/></svg>'
+    )
+    cleaned = sanitize_rich_svg(dirty, "ai_tech", "#22D3EE", "#A78BFA")
+    assert "<script" not in cleaned.lower()
+    assert "onclick" not in cleaned.lower()
+    assert "evil.example" not in cleaned.lower()
+    assert "url(#g1)" in cleaned
+
+    # Sparse 1-2 primitive SVG falls back to rich layered category vector illustration
+    sparse = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300"><rect x="10" y="10" width="100" height="100"/></svg>'
+    upgraded = sanitize_rich_svg(sparse, "cyber_security", "#FF4D4D", "#FBBF24")
+    assert 'id="cs"' in upgraded
+
+    # Concise points must never duplicate headline or end with dangling Bangla token 'আজ তাক'
+    pts = _extract_concise_points(
+        "নতুন কার্যক্ষমতা। ইউজাররা এখন খুব সহজেই ছবি আপলোড করে সঠিক তথ্য খুঁজে পান। মহাকাশে ঠিক পাঁচ বছর পূর্ণ করে আজ তাক।",
+        headline="নতুন কার্যক্ষমতা",
+        subtext="ছবি আপলোড",
+        max_items=3,
+    )
+    assert all("নতুন কার্যক্ষমতা" != p.strip() for p in pts)
+    assert all(not p.endswith("আজ তাক") for p in pts)
+
+
+def test_dynamic_visual_modes_and_transitions_never_repeat() -> None:
+    scenes = [
+        {
+            "order_no": i,
+            "duration_sec": 5.5,
+            "template_type": "cta_outro_card" if i == 7 else "news_headline_card",
+            "on_screen_headline": f"দৃশ্য {i} তথ্য",
+            "on_screen_subtext": "মহাকাশ",
+            "narration_text": f"জেমস ওয়েব টেলিস্কোপের {i} নম্বর গুরুত্বপূর্ণ আবিষ্কার এটি।",
+        }
+        for i in range(1, 8)
+    ]
+    plan = direct_threejs_scenes(scenes, "জেমস ওয়েবের ৫ বছর", genre="tech", language="bn", category="ai_tech", issue_no=305)
+    assert plan[1]["world"] == "science_space"
+    assert plan[1]["category_label"] == "বিজ্ঞান ও মহাকাশ"
+    assert plan[1]["visual_mode"] == "cinema_live_bleed"
+    assert plan[7]["visual_mode"] == "cta_cinema_outro"
+
+    vmodes = [plan[i]["visual_mode"] for i in range(1, 8)]
+    trans = [plan[i]["transition_fx"] for i in range(1, 8)]
+    for a, b in zip(vmodes, vmodes[1:], strict=False):
+        assert a != b
+    for a, b in zip(trans, trans[1:], strict=False):
+        assert a != b
+
+    # cinema_dynamic_stage.html renders cleanly for every non-3D visual mode
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=select_autoescape(["html"]))
+    tpl = env.get_template("cinema_dynamic_stage.html")
+    fonts = {"display": "", "display_url": "", "bengali": "", "bengali_url": "", "mono": "", "mono_url": ""}
+    for i in range(1, 8):
+        st = plan[i]
+        html = tpl.render(language="bn", fonts=fonts, stage_json=json.dumps(st, ensure_ascii=False), stage=st)
+        assert "window.__seek3D" in html
+        assert "window.__ready3D = true" in html

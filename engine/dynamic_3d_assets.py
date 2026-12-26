@@ -49,8 +49,22 @@ VALID_CAMERAS: tuple[str, ...] = (
     "hero_pullback",
 )
 
+VALID_VISUAL_MODES: tuple[str, ...] = (
+    "cinema_live_bleed",
+    "doc_vector_stage",
+    "data_spotlight",
+    "split_editorial",
+    "threejs_hero_world",
+    "kinetic_quote",
+)
+
 _SAFE_PATH_RE = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9eE\s,.\-+]+$")
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_DANGEROUS_SVG_RE = re.compile(
+    r"(<\s*script\b.*?<\s*/\s*script\s*>|<\s*foreignObject\b.*?<\s*/\s*foreignObject\s*>"
+    r"|<\s*image\b[^>]*>|on[a-z]+\s*=\s*['\"][^'\"]*['\"]|javascript\s*:|https?\s*://)",
+    flags=re.IGNORECASE | re.DOTALL,
+)
 
 
 class SvgPathPart(BaseModel):
@@ -85,10 +99,12 @@ class DynamicSceneArt(BaseModel):
     order_no: int
     world_key: str = "ai_tech"
     camera_rig: str = "orbit_push"
+    visual_mode: str = "cinema_live_bleed"
     accent: str = "#22D3EE"
     accent2: str = "#A78BFA"
     mood_label: str = ""
     hero_icon: DynamicSvgIcon = Field(default_factory=DynamicSvgIcon)
+    rich_svg: str = ""
     props: list[DynamicPropSpec] = Field(default_factory=list, max_length=8)
     photo_query: str = ""
     use_photo_card: bool = False
@@ -186,9 +202,125 @@ def build_clean_svg_string(icon: DynamicSvgIcon, fallback_world: str = "ai_tech"
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">{body}</svg>'
 
 
+def sanitize_rich_svg(raw_svg: str, world_key: str, accent: str, accent2: str) -> str:
+    """Validate and sanitize a rich multi-layer editorial SVG illustration (safe inline markup only)."""
+    s = str(raw_svg or "").strip()
+    if "<svg" in s and "</svg>" in s and len(s) >= 120:
+        s = _DANGEROUS_SVG_RE.sub("", s)
+        # Keep only <svg>...</svg> block
+        start = s.lower().find("<svg")
+        end = s.lower().rfind("</svg>") + 6
+        if 0 <= start < end:
+            s = s[start:end]
+            # Strip unsafe external xlink/href attributes while keeping internal url(#id) gradients
+            s = re.sub(r'(?:xlink:)?href\s*=\s*["\'](?!#)[^"\']*["\']', "", s, flags=re.IGNORECASE)
+            # Reject weak 1-2 primitive icons AND opaque full-canvas dark boxes; require crisp multi-layer art!
+            prim_count = len(re.findall(r"<(?:path|circle|rect|polygon|ellipse|line)\b", s, flags=re.IGNORECASE))
+            if len(s) <= 14000 and prim_count >= 6 and "green screen" not in s.lower():
+                return s
+    return build_rich_fallback_svg(world_key, accent, accent2)
+
+
+def build_rich_fallback_svg(world_key: str, accent: str = "#22D3EE", accent2: str = "#A78BFA") -> str:
+    """Modern layered editorial vector SVG illustrations (gradients + depth + glow) per category."""
+    if world_key == "science_space":
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" fill="none">'
+            f'<defs><linearGradient id="gw" x1="0" y1="0" x2="1" y2="1">'
+            f'<stop offset="0%" stop-color="{accent}"/><stop offset="100%" stop-color="{accent2}"/></linearGradient>'
+            f'<radialGradient id="rg" cx="50%" cy="50%" r="50%">'
+            f'<stop offset="0%" stop-color="{accent}" stop-opacity="0.45"/><stop offset="100%" stop-color="{accent}" stop-opacity="0"/></radialGradient></defs>'
+            f'<circle cx="210" cy="150" r="128" fill="url(#rg)"/>'
+            f'<g stroke="url(#gw)" stroke-width="2" opacity="0.65">'
+            f'<ellipse cx="210" cy="150" rx="145" ry="44" transform="rotate(-16 210 150)"/>'
+            f'<ellipse cx="210" cy="150" rx="108" ry="30" transform="rotate(24 210 150)"/></g>'
+            f'<g fill="url(#gw)" stroke="#FFF8DC" stroke-width="2.5" stroke-opacity="0.72">'
+            f'<polygon points="210,82 238,98 238,130 210,146 182,130 182,98"/>'
+            f'<polygon points="210,152 238,168 238,200 210,216 182,200 182,168" opacity="0.9"/>'
+            f'<polygon points="154,117 182,133 182,165 154,181 126,165 126,133" opacity="0.88"/>'
+            f'<polygon points="266,117 294,133 294,165 266,181 238,165 238,133" opacity="0.88"/></g>'
+            f'<circle cx="210" cy="150" r="14" fill="#FFFBEB"/>'
+            f'<circle cx="210" cy="150" r="26" stroke="#FFFBEB" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.7"/>'
+            f'<circle cx="92" cy="74" r="3" fill="#FFF"/><circle cx="332" cy="86" r="2.5" fill="{accent}"/>'
+            f'<circle cx="318" cy="226" r="3.2" fill="#FFF"/><circle cx="108" cy="214" r="2" fill="{accent2}"/></svg>'
+        )
+    if world_key == "cyber_security":
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" fill="none">'
+            f'<defs><linearGradient id="cs" x1="0" y1="0" x2="1" y2="1">'
+            f'<stop offset="0%" stop-color="{accent}"/><stop offset="100%" stop-color="{accent2}"/></linearGradient>'
+            f'<radialGradient id="cr" cx="50%" cy="48%" r="48%">'
+            f'<stop offset="0%" stop-color="{accent}" stop-opacity="0.38"/><stop offset="100%" stop-color="{accent}" stop-opacity="0"/></radialGradient></defs>'
+            f'<circle cx="210" cy="150" r="126" fill="url(#cr)"/>'
+            f'<path d="M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z" fill="rgba(12,16,28,0.82)" stroke="url(#cs)" stroke-width="4"/>'
+            f'<path d="M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z" stroke="{accent}" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.65"/>'
+            f'<rect x="176" y="138" width="68" height="54" rx="12" fill="url(#cs)"/>'
+            f'<path d="M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138" stroke="#F8FAFC" stroke-width="7" stroke-linecap="round"/>'
+            f'<circle cx="210" cy="161" r="7" fill="#0B0F1A"/><path d="M210 166 V178" stroke="#0B0F1A" stroke-width="5" stroke-linecap="round"/>'
+            f'<line x1="78" y1="150" x2="122" y2="150" stroke="{accent}" stroke-width="2" opacity="0.7"/>'
+            f'<line x1="298" y1="150" x2="342" y2="150" stroke="{accent2}" stroke-width="2" opacity="0.7"/></svg>'
+        )
+    if world_key == "health_facts":
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" fill="none">'
+            f'<defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1">'
+            f'<stop offset="0%" stop-color="{accent}"/><stop offset="100%" stop-color="{accent2}"/></linearGradient></defs>'
+            f'<circle cx="210" cy="150" r="110" fill="{accent}" fill-opacity="0.10"/>'
+            f'<path d="M210 242 C136 206 106 150 116 102 C126 56 170 50 210 92 C250 50 294 56 304 102 C314 150 284 206 210 242 Z" fill="url(#hg)" fill-opacity="0.92"/>'
+            f'<path d="M126 152 H166 L184 114 L208 188 L228 134 L244 152 H294" stroke="#FFFDF9" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<circle cx="210" cy="150" r="126" stroke="{accent}" stroke-width="1.5" stroke-dasharray="8 8" opacity="0.42"/></svg>'
+        )
+    if world_key == "coding_diy":
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" fill="none">'
+            f'<defs><linearGradient id="cd" x1="0" y1="0" x2="1" y2="1">'
+            f'<stop offset="0%" stop-color="{accent}"/><stop offset="100%" stop-color="{accent2}"/></linearGradient></defs>'
+            f'<rect x="66" y="48" width="288" height="204" rx="20" fill="rgba(10,18,28,0.88)" stroke="url(#cd)" stroke-width="3"/>'
+            f'<circle cx="96" cy="76" r="6" fill="#EF4444"/><circle cx="118" cy="76" r="6" fill="#F59E0B"/><circle cx="140" cy="76" r="6" fill="#22C55E"/>'
+            f'<path d="M126 140 L102 162 L126 184" stroke="{accent}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="M168 188 L194 134" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round"/>'
+            f'<path d="M224 140 L248 162 L224 184" stroke="{accent2}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<rect x="268" y="132" width="58" height="12" rx="6" fill="{accent}" opacity="0.85"/>'
+            f'<rect x="268" y="156" width="42" height="12" rx="6" fill="{accent2}" opacity="0.65"/>'
+            f'<rect x="268" y="180" width="50" height="12" rx="6" fill="#F8FAFC" opacity="0.45"/></svg>'
+        )
+    if world_key == "editorial_news":
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" fill="none">'
+            f'<rect x="86" y="48" width="256" height="212" rx="10" fill="#151412" opacity="0.14"/>'
+            f'<rect x="74" y="36" width="256" height="212" rx="10" fill="#FFFDF8" stroke="#151412" stroke-width="4"/>'
+            f'<rect x="96" y="60" width="128" height="24" rx="4" fill="{accent}"/>'
+            f'<rect x="96" y="100" width="212" height="14" rx="4" fill="#151412"/>'
+            f'<rect x="96" y="124" width="182" height="14" rx="4" fill="#151412" opacity="0.72"/>'
+            f'<rect x="96" y="156" width="98" height="72" rx="6" fill="{accent2}" stroke="#151412" stroke-width="2.5"/>'
+            f'<rect x="210" y="156" width="98" height="12" rx="4" fill="#524B42" opacity="0.5"/>'
+            f'<rect x="210" y="178" width="84" height="12" rx="4" fill="#524B42" opacity="0.38"/>'
+            f'<rect x="210" y="200" width="94" height="12" rx="4" fill="#524B42" opacity="0.28"/></svg>'
+        )
+    # Default: sleek neural/optical vision vector for ai_tech, geo_map_whatif, sports_viral, protocol_discipline
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" fill="none">'
+        f'<defs><linearGradient id="ng" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0%" stop-color="{accent}"/><stop offset="100%" stop-color="{accent2}"/></linearGradient>'
+        f'<radialGradient id="nr" cx="50%" cy="50%" r="48%">'
+        f'<stop offset="0%" stop-color="{accent}" stop-opacity="0.42"/><stop offset="100%" stop-color="{accent}" stop-opacity="0"/></radialGradient></defs>'
+        f'<circle cx="210" cy="150" r="126" fill="url(#nr)"/>'
+        f'<g stroke="url(#ng)" stroke-width="2.5" opacity="0.82">'
+        f'<line x1="112" y1="90" x2="210" y2="150"/><line x1="308" y1="90" x2="210" y2="150"/>'
+        f'<line x1="104" y1="208" x2="210" y2="150"/><line x1="316" y1="208" x2="210" y2="150"/>'
+        f'<line x1="112" y1="90" x2="308" y2="90" opacity="0.4"/><line x1="104" y1="208" x2="316" y2="208" opacity="0.4"/></g>'
+        f'<rect x="164" y="104" width="92" height="92" rx="22" fill="rgba(8,14,28,0.9)" stroke="url(#ng)" stroke-width="4"/>'
+        f'<circle cx="210" cy="150" r="24" stroke="#F8FAFC" stroke-width="3.5"/>'
+        f'<circle cx="210" cy="150" r="9" fill="{accent}"/>'
+        f'<circle cx="112" cy="90" r="12" fill="{accent}"/><circle cx="308" cy="90" r="12" fill="{accent2}"/>'
+        f'<circle cx="104" cy="208" r="12" fill="{accent2}"/><circle cx="316" cy="208" r="12" fill="{accent}"/></svg>'
+    )
+
+
 def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: str, fallback_accent2: str, provider: str) -> DynamicSceneArt:
     world_key = art.world_key if art.world_key in VALID_WORLDS else base_world
     cam_rig = art.camera_rig if art.camera_rig in VALID_CAMERAS else "orbit_push"
+    visual_mode = art.visual_mode if art.visual_mode in VALID_VISUAL_MODES else "cinema_live_bleed"
     accent = _safe_hex(art.accent, fallback_accent)
     accent2 = _safe_hex(art.accent2, fallback_accent2)
 
@@ -196,6 +328,7 @@ def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: 
     icon.paths = sanitize_svg_paths(icon.paths, world_key, accent)
     icon.depth = round(max(6.0, min(26.0, float(icon.depth or 14.0))), 2)
     icon.bevel = round(max(0.4, min(2.4, float(icon.bevel or 1.4))), 2)
+    rich_svg = sanitize_rich_svg(art.rich_svg, world_key, accent, accent2)
 
     props: list[DynamicPropSpec] = []
     for pr in art.props[:6]:
@@ -219,10 +352,12 @@ def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: 
         order_no=int(art.order_no),
         world_key=world_key,
         camera_rig=cam_rig,
+        visual_mode=visual_mode,
         accent=accent,
         accent2=accent2,
         mood_label=str(art.mood_label or "")[:36],
         hero_icon=icon,
+        rich_svg=rich_svg,
         props=props,
         photo_query=str(art.photo_query or "")[:80],
         use_photo_card=bool(art.use_photo_card),
@@ -282,23 +417,20 @@ def _build_art_prompt(title: str, genre: str, base_world: str, scenes: list[dict
 
     joined = "\n".join(scene_lines)
     return (
-        "You are a 3D motion graphics art director for vertical 1080x1920 Three.js reels.\n"
+        "You are an Adobe Premiere Pro / Kurzgesagt cinema art director for vertical 1080x1920 reels.\n"
         f"Story title: {title}\nGenre: {genre}\nBase world: {base_world}\n\n"
-        "For EVERY scene below, design a UNIQUE visual package so the video never looks templated:\n"
+        "For EVERY scene below, design a UNIQUE cinematic visual package — NO two consecutive scenes may look the same!\n"
         "1. world_key: one of [ai_tech, cyber_security, science_space, coding_diy, geo_map_whatif, "
-        "health_facts, sports_viral, protocol_discipline, editorial_news]. Vary worlds slightly across mid scenes when fitting.\n"
-        "2. camera_rig: one of [orbit_push, crane_reveal, iso_sweep, dolly_side, spiral_rise, hero_pullback]. Avoid repeating consecutively.\n"
-        "3. accent & accent2: crisp 6-digit hex colors matching this specific story mood.\n"
-        "4. hero_icon: a CLEAN minimalist vector icon representing that exact scene's concept on viewBox 0 0 128 128.\n"
-        "   STRICT SVG RULES for 3D ExtrudeGeometry:\n"
-        "   - 1 to 4 simple CLOSED filled <path> entries (every `d` MUST start with M and end with Z).\n"
-        "   - Use ONLY geometric commands (M, L, C, Q, Z). NO strokes, NO text, NO gradients, NO overlapping messy fragments.\n"
-        "   - Keep coordinates cleanly inside [12..116].\n"
-        "   - finish: one of [metal, glass, matte, neon]. spin_mode: [turntable, float, pendulum, pulse].\n"
-        "5. props: 3 to 5 orbiting 3D companion shapes (kind in [box, sphere, icosahedron, octahedron, torus, cylinder, cone, ring]), "
-        "positions around radius 1.8..3.4 so the center stays clean.\n"
-        "6. photo_query: concise 2-4 word English stock photo search phrase (only if a real photo card adds clarity).\n"
-        "7. use_photo_card: true mainly for real-world news, people, hardware products, or editorial stories.\n\n"
+        "health_facts, sports_viral, protocol_discipline, editorial_news]. MUST match the actual topic!\n"
+        "2. visual_mode: VARY across scenes from [cinema_live_bleed, doc_vector_stage, data_spotlight, split_editorial, threejs_hero_world, kinetic_quote]. "
+        "Never pick the same visual_mode twice in a row. Prefer cinema_live_bleed & doc_vector_stage so the reel looks like REAL live documentary cinema.\n"
+        "3. camera_rig: one of [orbit_push, crane_reveal, iso_sweep, dolly_side, spiral_rise, hero_pullback]. Avoid repeating consecutively.\n"
+        "4. accent & accent2: crisp 6-digit hex colors matching this specific story mood.\n"
+        "5. rich_svg: a BESPOKE modern flat/gradient vector illustration (`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 300' fill='none'>...</svg>`) "
+        "that illustrates that EXACT scene's real-world concept (e.g. hexagonal telescope mirrors, magnifying lens scanning photo, neural circuit core, padlock firewall, rocket trajectory, heart pulse). "
+        "Use linearGradient/radialGradient inside <defs>, rounded rects, clean strokes, circles, polygons. NO <script>, NO text, NO external URLs, max 2500 chars.\n"
+        "6. photo_query: SPECIFIC concise 2-4 word English stock VIDEO/PHOTO search phrase that matches this exact scene literally (e.g. 'deep space nebula', 'photographer camera lens', 'developer coding screen', 'earth orbit satellite').\n"
+        "7. use_photo_card: true whenever real-world footage/photo makes this scene look cinematic & realistic (most scenes!).\n\n"
         f"Scenes:\n{joined}\n"
         "Return strict JSON matching the schema."
     )
@@ -322,7 +454,7 @@ def _compute_cache_path(cache_dir: Path, title: str, scenes: list[dict[str, Any]
         sort_keys=True,
     )
     digest = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:12]
-    return cache_dir / f"art_{digest}.json"
+    return cache_dir / f"art_v2_{digest}.json"
 
 
 def _call_ollama_dynamic_json(prompt: str, system: str = "") -> dict[str, Any] | None:

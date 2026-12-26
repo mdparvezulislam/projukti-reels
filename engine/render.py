@@ -145,8 +145,8 @@ def _concat_with_xfade(
 
     valid_trans = {
         "zoomin", "wiperight", "wipeleft", "smoothup", "smoothdown", "smoothleft",
-        "smoothright", "circleopen", "fadewhite", "fadefast", "dissolve",
-        "slidedown", "slideup", "pixelize",
+        "smoothright", "circleopen", "fadewhite", "fadeblack", "fadefast", "dissolve",
+        "slidedown", "slideup", "pixelize", "radial",
     }
     cmd: list[str] = ["ffmpeg", "-y"]
     for c in clips:

@@ -9,6 +9,7 @@ import os
 import shutil
 import time
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -21,6 +22,7 @@ from fastapi.responses import (
     Response,
     StreamingResponse,
 )
+from pydantic import BaseModel
 
 from agent.hook_extractor import analyze_ingest_for_viral_hooks
 from agent.publisher import (
@@ -1165,6 +1167,107 @@ def api_sync_insights() -> dict[str, Any]:
 def delete_publication(pub_id: int) -> dict[str, Any]:
     sqlite_store.execute("DELETE FROM publications WHERE id = ?", (pub_id,))
     return {"deleted": True, "publication_id": pub_id}
+
+
+class PublicationScheduleUpdate(BaseModel):
+    scheduled_for: str
+
+
+@app.post("/api/publish/{pub_id}/publish-now")
+def publish_scheduled_now(pub_id: int) -> dict[str, Any]:
+    """Atomically promote a scheduled publication to immediate background upload."""
+    row = sqlite_store.query_one("SELECT * FROM publications WHERE id = ?", (pub_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Publication record not found")
+    if str(row.get("status") or "") != "scheduled":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only scheduled publications can be published now (current status: {row.get('status')}).",
+        )
+    render = sqlite_store.query_one(
+        "SELECT id, final_mp4 FROM renders WHERE id = ?", (int(row["render_id"]),)
+    )
+    raw_mp4 = str((render or {}).get("final_mp4") or "").strip()
+    if not raw_mp4 or not Path(raw_mp4).is_file():
+        raise HTTPException(
+            status_code=409,
+            detail="Local MP4 is missing or already cleaned up. Re-render this script before publishing.",
+        )
+
+    now_iso = datetime.now(UTC).isoformat()
+    with sqlite_store.write_conn() as conn:
+        cur = conn.execute(
+            "UPDATE publications SET status = 'queued', claimed_at = ?, "
+            "scheduled_for = ?, attempt_count = attempt_count + 1 "
+            "WHERE id = ? AND status = 'scheduled'",
+            (now_iso, now_iso, pub_id),
+        )
+        if not cur.rowcount:
+            raise HTTPException(
+                status_code=409,
+                detail="Publication was already claimed by the scheduler or is no longer scheduled.",
+            )
+        claimed = dict(conn.execute("SELECT * FROM publications WHERE id = ?", (pub_id,)).fetchone())
+
+    attempt = int(claimed.get("attempt_count") or 1)
+    payload = {
+        "publication_id": pub_id,
+        "render_id": claimed["render_id"],
+        "platform": claimed["platform"],
+        "destination_id": claimed.get("destination_id"),
+        "mode": claimed["mode"],
+    }
+    try:
+        job_id = sqlite_store.create_job(
+            "publish_due",
+            payload,
+            dedupe_key=f"scheduled_publish:{pub_id}:attempt:{attempt}",
+        )
+    except Exception as exc:
+        sqlite_store.execute(
+            "UPDATE publications SET status = 'scheduled', claimed_at = '' "
+            "WHERE id = ? AND status = 'queued'",
+            (pub_id,),
+        )
+        raise HTTPException(status_code=500, detail=f"Could not queue publish job: {exc}") from exc
+
+    return {"status": "queued", "publication_id": pub_id, "job_id": job_id}
+
+
+@app.patch("/api/publish/{pub_id}/schedule")
+def update_publication_schedule(pub_id: int, body: PublicationScheduleUpdate) -> dict[str, Any]:
+    """Update the scheduled UTC timestamp for a still-scheduled publication."""
+    raw_ts = (body.scheduled_for or "").strip()
+    if not raw_ts:
+        raise HTTPException(status_code=422, detail="scheduled_for timestamp is required.")
+    try:
+        parsed = datetime.fromisoformat(raw_ts.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid ISO-8601 datetime format.") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    normalized_iso = parsed.astimezone(UTC).isoformat()
+
+    row = sqlite_store.query_one("SELECT id, status FROM publications WHERE id = ?", (pub_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="Publication record not found")
+    with sqlite_store.write_conn() as conn:
+        cur = conn.execute(
+            "UPDATE publications SET scheduled_for = ?, error_message = '' "
+            "WHERE id = ? AND status = 'scheduled'",
+            (normalized_iso, pub_id),
+        )
+        if not cur.rowcount:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cannot reschedule publication while status is '{row.get('status')}'.",
+            )
+    return {
+        "updated": True,
+        "publication_id": pub_id,
+        "scheduled_for": normalized_iso,
+        "status": "scheduled",
+    }
 
 
 @app.post("/api/publish/{pub_id}/retry")

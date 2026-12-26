@@ -78,18 +78,45 @@ _PHOTO_STOP_WORDS = {
 }
 
 _TOPIC_PHOTO_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("bank", "branch", "queue", "counter", "ব্যাংক", "শাখা", "নগদ", "বিকাশ"), "modern office building finance"),
+    (("bank", "branch", "queue", "counter", "ব্যাংক", "শাখা", "নগদ", "বিকাশ", "রকেট"), "modern office building finance"),
     (("atm", "cash", "card", "এটিএম", "টাকা", "বুথ", "লেনদেন"), "atm cash machine"),
-    (("server", "data center", "rack", "সার্ভার", "ডেটা"), "server room data center"),
-    (("vault", "lock", "door", "security", "cyber", "hack", "ব্যাগ", "সাইবার", "হ্যাকার", "হামলা", "পাসওয়ার্ড", "তালা"), "cybersecurity padlock"),
-    (("smartphone", "mobile", "phone", "app", "মোবাইল", "ফোন", "অ্যাপ"), "smartphone app"),
-    (("space", "nasa", "galaxy", "star", "মহাকাশ", "নাসা", "তারা"), "galaxy space telescope"),
-    (("ai", "robot", "neural", "artificial", "এআই", "রোবট", "বুদ্ধিমত্তা"), "artificial intelligence computer"),
-    (("health", "food", "vitamin", "স্বাস্থ্য", "পুষ্টি", "খাবার"), "healthy food nutrition"),
-    (("cricket", "football", "sport", "ক্রিকেট", "ফুটবল", "খেলা"), "stadium sports match"),
+    (("webb", "telescope", "galaxy", "nebula", "cosmos", "nasa", "spacex", "rocket", "orbit", "mars", "moon", "জেমস ওয়েব", "টেলিস্কোপ", "মহাকাশ", "মহাবিশ্ব", "গ্যালাক্সি", "নক্ষত্র", "নাসা", "গ্রহ", "তারা"), "deep space galaxy nebula stars"),
+    (("quantum", "physics", "atom", "fusion", "কোয়ান্টাম", "বিজ্ঞান", "গবেষণা"), "science laboratory physics"),
+    (("server", "data center", "cloud", "rack", "সার্ভার", "ক্লাউড"), "server room data center"),
+    (("vault", "lock", "door", "security", "cyber", "hack", "phishing", "malware", "সাইবার", "হ্যাকার", "হামলা", "পাসওয়ার্ড", "তালা", "প্রতারণা"), "cybersecurity digital lock"),
+    (("image search", "vision", "camera", "lens", "ছবি", "সার্চ", "ক্যামেরা", "ভিশন"), "camera lens macro photography"),
+    (("coding", "code", "developer", "python", "javascript", "linux", "esp32", "arduino", "chip", "pcb", "কোডিং", "প্রোগ্রাম", "সার্কিট", "চিপ"), "software coding screen"),
+    (("smartphone", "mobile", "phone", "app", "মোবাইল", "ফোন", "অ্যাপ"), "smartphone technology"),
+    (("ai", "robot", "neural", "artificial", "gemini", "claude", "openai", "deepseek", "llm", "এআই", "রোবট", "বুদ্ধিমত্তা", "মডেল"), "futuristic artificial intelligence"),
+    (("health", "food", "vitamin", "nutrition", "protein", "doctor", "স্বাস্থ্য", "পুষ্টি", "খাবার", "ভিটামিন"), "healthy food nutrition"),
+    (("cricket", "football", "sport", "match", "goal", "ক্রিকেট", "ফুটবল", "খেলা", "ম্যাচ"), "stadium sports match"),
+    (("map", "globe", "world", "country", "border", "মানচিত্র", "পৃথিবী", "দেশ"), "world map earth globe"),
+    (("discipline", "focus", "habit", "workout", "gym", "ডিসিপ্লিন", "ফোকাস", "অভ্যাস", "ব্যায়াম"), "running sunrise motivation"),
 )
 
-_NATURE_MISMATCH_TAGS = {"river", "lake", "boat", "forest", "nature", "pond", "marsh", "canoe", "duck", "grass", "meadow"}
+_NATURE_MISMATCH_TAGS = {
+    "river", "lake", "boat", "forest", "nature", "pond", "marsh", "canoe", "duck", "grass", "meadow",
+    "love", "couple", "bridge", "wedding", "heart", "romance", "romantic", "valentine", "flower",
+    "chroma", "chromakey", "greenscreen", "green-screen",
+}
+
+
+def _is_chroma_green_video(video_path: Path) -> bool:
+    """Reject bright chroma-key / solid neon-green screen stock clips."""
+    try:
+        res = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", "1.0", "-i", str(video_path), "-frames:v", "1", "-vf", "scale=64:64", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            capture_output=True,
+            timeout=6,
+        )
+        raw = res.stdout
+        if len(raw) < 64 * 64 * 3:
+            return False
+        pixels = [raw[i : i + 3] for i in range(0, len(raw) - 2, 3)]
+        green_hits = sum(1 for r, g, b in pixels if g > 145 and g > r * 1.45 and g > b * 1.45)
+        return (green_hits / max(1, len(pixels))) > 0.22
+    except Exception:
+        return False
 
 
 def _photo_queries_from_prompt(prompt: str, narration: str = "") -> list[str]:
@@ -292,35 +319,142 @@ def _extract_stat_token(headline: str, subtext: str, narration: str, order_no: i
     }
 
 
+_BN_DANGLING_TAIL = {
+    "ও", "এবং", "আর", "কিন্তু", "তবে", "যে", "যা", "যার", "যাকে", "যারা", "তাক", "আজ", "একটি", "একটা",
+    "এই", "সেই", "ওই", "তার", "তাদের", "আমাদের", "আপনার", "থেকে", "দিয়ে", "দিয়ে", "করে", "করা", "হবে",
+    "হয়", "হয়", "হলো", "হচ্ছে", "জন্য", "সাথে", "শুরু", "নিয়ে", "নিয়ে", "পর", "আগে", "মধ্যে", "উপর",
+    "কে", "তে", "এর", "এখন", "ঠিক", "খুব", "অনেক", "and", "or", "the", "a", "an", "to", "of", "for",
+    "with", "from", "in", "on", "at", "by", "as", "is", "are", "was", "that", "this",
+}
+
+
+def _clean_phrase_tail(text: str) -> str:
+    words = [w.strip(" ,;—-") for w in str(text or "").split() if w.strip(" ,;—-")]
+    while len(words) > 3 and words[-1].lower() in _BN_DANGLING_TAIL:
+        words.pop()
+    return " ".join(words).strip(" ,;—-")
+
+
+def _token_overlap(a: str, b: str) -> float:
+    ta = {w.lower().strip(".,!?।;:") for w in str(a or "").split() if len(w.strip(".,!?।;:")) >= 2}
+    tb = {w.lower().strip(".,!?।;:") for w in str(b or "").split() if len(w.strip(".,!?।;:")) >= 2}
+    if not ta or not tb:
+        return 0.0
+    return len(ta & tb) / max(1, min(len(ta), len(tb)))
+
+
 def _extract_concise_points(narration: str, headline: str, subtext: str, max_items: int = 3) -> list[str]:
-    """Distill 2-3 crisp editorial points (3-6 words each) from real narration without walls of text."""
+    """Distill 2-3 crisp editorial points without duplicating the headline or truncating mid-clause."""
     raw_chunks = [
         p.strip(" .।,;:—-")
         for p in re.split(r"[।.!?;\n]+", str(narration or ""))
         if p.strip(" .।,;:—-")
     ]
+    head_clean = re.sub(r"#\w+", "", str(headline or "")).strip(" .।,")
+    sub_clean = re.sub(r"#\w+", "", str(subtext or "")).strip(" .।,")
     points: list[str] = []
+
+    def _is_dup(cand: str) -> bool:
+        if not cand or len(cand.split()) < 2:
+            return True
+        if _token_overlap(cand, head_clean) >= 0.65:
+            return True
+        return any(_token_overlap(cand, existing) >= 0.72 for existing in points)
+
     for ch in raw_chunks:
         ws = ch.split()
         if len(ws) < 3:
             continue
-        snippet = " ".join(ws[:8]).strip(" ,;—-")
-        # Avoid repeating the exact headline inside body cards/sub-strips
-        if snippet.lower() == headline.strip(" .।,").lower():
+        snippet = _clean_phrase_tail(ch if len(ws) <= 9 else " ".join(ws[:9]))
+        if _is_dup(snippet):
+            # Try a secondary clause split on commas before discarding
+            for sub_part in ch.split(","):
+                sp = _clean_phrase_tail(sub_part.strip(" .।,;:—-"))
+                if 3 <= len(sp.split()) <= 9 and not _is_dup(sp):
+                    points.append(sp)
+                    break
             continue
-        if snippet and snippet.lower() not in {p.lower() for p in points}:
-            points.append(snippet)
+        points.append(snippet)
         if len(points) >= max_items:
             break
-    if len(points) < max_items and subtext.strip():
-        sub_clean = subtext.strip(" .।,")
-        if sub_clean.lower() not in {p.lower() for p in points}:
-            points.append(" ".join(sub_clean.split()[:6]))
-    if len(points) < max_items and headline.strip():
-        h_clean = headline.strip(" .।,")
-        if h_clean.lower() not in {p.lower() for p in points}:
-            points.insert(0, " ".join(h_clean.split()[:6]))
+
+    if len(points) < max_items and sub_clean and not _is_dup(sub_clean):
+        sp = _clean_phrase_tail(" ".join(sub_clean.split()[:9]))
+        if sp and not _is_dup(sp):
+            points.append(sp)
     return points[:max_items]
+
+
+def fetch_editorial_video_clip(
+    visual_prompt: str,
+    narration: str,
+    cache_dir: Path,
+    *,
+    tag: str = "s01",
+    used_urls: set[str] | None = None,
+    min_duration: int = 5,
+) -> Path | None:
+    """Fetch a unique, topic-accurate real HD video clip from Pixabay Video API."""
+    api_key = get_runtime_setting("PIXABAY_API_KEY", settings.pixabay_api_key).strip()
+    if not api_key:
+        return None
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    seen = used_urls if used_urls is not None else set()
+    queries = _photo_queries_from_prompt(visual_prompt, narration)
+    try:
+        with httpx.Client(timeout=18.0, follow_redirects=True) as client:
+            for q in queries:
+                try:
+                    resp = client.get(
+                        "https://pixabay.com/api/videos/",
+                        params={
+                            "key": api_key,
+                            "q": q,
+                            "video_type": "film",
+                            "per_page": 10,
+                            "safesearch": "true",
+                        },
+                    )
+                    if resp.status_code != 200:
+                        continue
+                    hits = resp.json().get("hits") or []
+                    is_finance_query = any(w in q for w in ("office", "finance", "atm", "cyber", "server", "technology", "ai", "computer"))
+                    for hit in hits:
+                        tags = str(hit.get("tags") or "").lower()
+                        tag_words = {t.strip() for t in tags.split(",")}
+                        if "green screen" in tags or "chroma" in tags or "chromakey" in tags:
+                            continue
+                        if is_finance_query and (tag_words & _NATURE_MISMATCH_TAGS):
+                            continue
+                        dur_h = int(hit.get("duration") or 0)
+                        if dur_h < min_duration:
+                            continue
+                        vids = hit.get("videos") or {}
+                        cand = vids.get("medium") or vids.get("large") or vids.get("small") or {}
+                        vurl = str(cand.get("url") or "").strip()
+                        if not vurl or vurl in seen:
+                            continue
+                        # Avoid huge 40MB+ raw downloads; prefer crisp 720p/1080p stream
+                        sz = int(cand.get("size") or 0)
+                        if sz > 18_000_000 and (vids.get("small") or {}).get("url"):
+                            cand = vids["small"]
+                            vurl = str(cand.get("url") or "").strip()
+                        vid_r = client.get(vurl, timeout=22.0)
+                        if vid_r.status_code != 200 or len(vid_r.content) < 40_000:
+                            continue
+                        out_p = cache_dir / f"{tag}_{hit.get('id')}.mp4"
+                        out_p.write_bytes(vid_r.content)
+                        if _is_chroma_green_video(out_p):
+                            out_p.unlink(missing_ok=True)
+                            seen.add(vurl)
+                            continue
+                        seen.add(vurl)
+                        return out_p
+                except Exception:
+                    continue
+    except Exception:
+        return None
+    return None
 
 
 def _pick_split_pair(headline: str, subtext: str, narration: str, language: str) -> tuple[dict[str, str], dict[str, str]]:

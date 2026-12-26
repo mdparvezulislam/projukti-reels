@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8" />
+<style>
+  {% if fonts.display %}
+  @font-face {
+    font-family: 'PDisplay';
+    src: url('{{ fonts.display_url }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.bengali %}
+  @font-face {
+    font-family: 'PBengali';
+    src: url('{{ fonts.bengali_url }}') format('truetype');
+    font-weight: 400 800;
+    font-display: block;
+  }
+  {% endif %}
+  {% if fonts.mono %}
+  @font-face {
+    font-family: 'PMono';
+    src: url('{{ fonts.mono_url }}') format('truetype');
+    font-weight: 400 700;
+    font-display: block;
+  }
+  {% endif %}
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --acc: {{ stage.palette.accent }};
+    --acc2: {{ stage.palette.accent2 }};
+    --ink: {{ stage.palette.text_color }};
+    --muted: {{ stage.palette.muted_color }};
+    --bgA: {{ stage.palette.bg_a }};
+    --bgB: {{ stage.palette.bg_b }};
+  }
+
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: {% if stage.has_bg_video %}transparent{% else %}{{ stage.palette.bg_a }}{% endif %};
+    font-family: 'PBengali', 'PDisplay', 'Bangla MN', sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Opaque fallback backdrop when a scene uses photo or procedural motion instead of a real MP4 */
+  .bg-fallback {
+    position: absolute; inset: 0; overflow: hidden; z-index: 0;
+    background: radial-gradient(ellipse at 25% 20%, {{ stage.palette.bg_c }} 0%, {{ stage.palette.bg_b }} 48%, {{ stage.palette.bg_a }} 100%);
+  }
+  .bg-photo {
+    position: absolute; inset: -60px; width: 1200px; height: 2040px;
+    object-fit: cover;
+    transform-origin: center center;
+    filter: {% if stage.visual_mode == 'doc_vector_stage' %}blur(14px) saturate(1.15) brightness(0.45){% elif stage.visual_mode == 'kinetic_quote' %}blur(6px) brightness(0.42) contrast(1.12){% else %}contrast(1.08) saturate(1.14) brightness(0.76){% endif %};
+  }
+
+  /* Premiere Pro subtle anamorphic flare & editorial readability scrims */
+  .light-leak {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: radial-gradient(ellipse 680px 420px at 18% 12%, color-mix(in srgb, var(--acc) 30%, transparent) 0%, transparent 72%);
+    mix-blend-mode: screen;
+    opacity: 0.45;
+  }
+  .scrim-top {
+    position: absolute; inset: 0 0 auto 0; height: 340px; z-index: 3; pointer-events: none;
+    background: {% if stage.is_light %}linear-gradient(180deg, rgba(244,239,230,0.86) 0%, rgba(244,239,230,0) 100%){% else %}linear-gradient(180deg, rgba(4,7,14,0.80) 0%, rgba(4,7,14,0) 100%){% endif %};
+  }
+  .scrim-bot {
+    position: absolute; inset: auto 0 0 0; height: 960px; z-index: 3; pointer-events: none;
+    background: {% if stage.is_light %}linear-gradient(0deg, rgba(244,239,230,0.96) 0%, rgba(244,239,230,0.72) 45%, rgba(244,239,230,0) 100%){% else %}linear-gradient(0deg, rgba(4,7,14,0.94) 0%, rgba(4,7,14,0.68) 48%, rgba(4,7,14,0) 100%){% endif %};
+  }
+
+  /* Subtle top editorial chrome (category + chapter marker — minimal, never bulky) */
+  .hud-bar {
+    position: absolute; top: 68px; left: 64px; right: 64px; z-index: 6;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .chap-tag {
+    font-family: 'PMono', 'PBengali', monospace;
+    font-size: 21px; font-weight: 700; letter-spacing: 0.14em;
+    color: {% if stage.is_light %}rgba(21,20,18,0.72){% else %}rgba(248,250,252,0.82){% endif %};
+    display: inline-flex; align-items: center; gap: 10px;
+  }
+  .chap-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--acc);
+    box-shadow: 0 0 14px var(--acc);
+  }
+  .cat-pill {
+    padding: 8px 20px; border-radius: {% if stage.is_light %}4px{% else %}999px{% endif %};
+    font-size: 21px; font-weight: 800; letter-spacing: 0.02em;
+    {% if stage.is_light %}
+      background: #151412; color: #F4EFE6;
+    {% else %}
+      background: rgba(6, 10, 20, 0.56); color: #F8FAFC;
+      border: 1.5px solid rgba(255,255,255,0.28);
+      backdrop-filter: blur(8px);
+    {% endif %}
+  }
+  .prog-line {
+    position: absolute; top: 132px; left: 64px; right: 64px; height: 3px; z-index: 6;
+    background: {% if stage.is_light %}rgba(21,20,18,0.14){% else %}rgba(255,255,255,0.20){% endif %};
+    border-radius: 99px; overflow: hidden;
+  }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, var(--acc), var(--acc2)); width: {{ stage.prev_progress_pct }}%; }
+
+  /* Safe content region (stays strictly above bottom floating captions at y~1480!) */
+  .stage-safe {
+    position: absolute; top: 170px; left: 64px; right: 64px; bottom: 480px; z-index: 7;
+    display: flex; flex-direction: column;
+    pointer-events: none;
+  }
+
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 14px; align-self: flex-start;
+    font-size: 24px; font-weight: 800; color: var(--muted); letter-spacing: 0.04em;
+    text-shadow: {% if stage.is_light %}none{% else %}0 4px 16px rgba(0,0,0,0.65){% endif %};
+  }
+  .eyebrow-bar { width: 42px; height: 4px; background: var(--acc); border-radius: 2px; }
+
+  .headline {
+    font-family: 'PDisplay', 'PBengali', sans-serif;
+    font-size: 80px; line-height: 1.13; font-weight: 800; letter-spacing: -0.015em;
+    color: var(--ink);
+    text-shadow: {% if stage.is_light %}none{% else %}0 8px 34px rgba(0,0,0,0.88){% endif %};
+  }
+  .hl-mark {
+    {% if stage.is_light %}
+      background: linear-gradient(#FFE033, #FFE033) no-repeat 0 86% / 100% 72%;
+      padding: 0 10px 3px; color: #151412;
+      box-decoration-break: clone; -webkit-box-decoration-break: clone;
+    {% else %}
+      color: var(--acc);
+      text-shadow: 0 0 28px color-mix(in srgb, var(--acc) 45%, transparent), 0 8px 28px rgba(0,0,0,0.9);
+    {% endif %}
+  }
+
+  .lower-third {
+    max-width: 900px;
+    padding: 18px 26px;
+    border-left: 6px solid var(--acc);
+    font-size: 32px; line-height: 1.32; font-weight: 700; color: var(--ink);
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.90);
+      box-shadow: 8px 8px 0 rgba(21,20,18,0.12);
+    {% else %}
+      background: rgba(6, 10, 20, 0.64);
+      backdrop-filter: blur(10px);
+      border-radius: 0 14px 14px 0;
+    {% endif %}
+  }
+
+  /* 1. CINEMA LIVE BLEED (Full-bleed real video/photo + sleek Premiere lower third) */
+  .mode-cinema_live_bleed { justify-content: flex-end; gap: 22px; padding-bottom: 24px; }
+
+  /* 2. DOC VECTOR STAGE (Bespoke multi-layer animated SVG illustration floating in hero showcase) */
+  .mode-doc_vector_stage { justify-content: space-between; gap: 20px; }
+  .svg-hero-card {
+    align-self: center;
+    width: 820px; height: 590px;
+    border-radius: 28px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.92);
+      border: 3px solid #151412;
+      box-shadow: 14px 14px 0 #151412;
+    {% else %}
+      background: linear-gradient(145deg, rgba(12, 20, 38, 0.72), rgba(6, 10, 20, 0.86));
+      border: 1.5px solid rgba(255,255,255,0.22);
+      box-shadow: 0 36px 90px rgba(0,0,0,0.58), inset 0 1px 0 rgba(255,255,255,0.18);
+      backdrop-filter: blur(14px);
+    {% endif %}
+  }
+  .svg-hero-card svg {
+    width: 680px; height: 486px;
+    filter: drop-shadow(0 20px 38px rgba(0,0,0,0.45));
+  }
+  .svg-scan-line {
+    position: absolute; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, transparent, var(--acc), transparent);
+    opacity: 0.7;
+  }
+
+  /* 3. SPLIT EDITORIAL (Dual-tone Vox / Johnny Harris split screen) */
+  .mode-split_editorial { justify-content: space-between; gap: 24px; }
+  .split-top-frame {
+    width: 100%; height: 520px; border-radius: 22px; overflow: hidden; position: relative;
+    {% if stage.is_light %}
+      border: 3.5px solid #151412; box-shadow: 10px 10px 0 var(--acc);
+    {% else %}
+      border: 2px solid color-mix(in srgb, var(--acc) 70%, white);
+      box-shadow: 0 28px 64px rgba(0,0,0,0.6);
+    {% endif %}
+  }
+  .split-top-frame img { width: 100%; height: 100%; object-fit: cover; }
+  .split-divider {
+    height: 4px; width: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--acc), var(--acc2), transparent);
+  }
+  .split-bot-row {
+    display: flex; align-items: center; gap: 26px;
+    padding: 26px 28px; border-radius: 20px;
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.92); border: 3px solid #151412;
+    {% else %}
+      background: rgba(8, 13, 25, 0.74); border: 1.5px solid rgba(255,255,255,0.22); backdrop-filter: blur(12px);
+    {% endif %}
+  }
+  .split-svg-badge { width: 190px; height: 145px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .split-svg-badge svg { width: 185px; height: 136px; }
+  .split-bullets { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+  .split-bullet {
+    font-size: 30px; font-weight: 700; line-height: 1.28; color: var(--ink);
+    padding-left: 18px; border-left: 4px solid var(--acc);
+  }
+
+  /* 4. DATA SPOTLIGHT (Apple Keynote minimal numeric callout) */
+  .mode-data_spotlight { justify-content: center; gap: 30px; }
+  .data-card {
+    padding: 48px 46px; border-radius: 28px;
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.94); border: 3.5px solid #151412; box-shadow: 14px 14px 0 var(--acc2);
+    {% else %}
+      background: rgba(6, 11, 22, 0.78); border: 1.5px solid rgba(255,255,255,0.24);
+      box-shadow: 0 34px 80px rgba(0,0,0,0.6); backdrop-filter: blur(16px);
+    {% endif %}
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  .big-stat {
+    font-family: 'PDisplay', 'PBengali', sans-serif;
+    font-size: {% if stage.stat.value|length >= 7 %}118px{% else %}176px{% endif %}; line-height: 0.96; font-weight: 800; letter-spacing: -0.03em;
+    color: var(--acc);
+    {% if stage.is_light %}text-shadow: 6px 6px 0 var(--acc2);{% else %}text-shadow: 0 0 42px color-mix(in srgb, var(--acc) 42%, transparent);{% endif %}
+  }
+  .bar-track {
+    width: 100%; height: 20px; border-radius: 99px; overflow: hidden;
+    background: {% if stage.is_light %}#E5DDD0{% else %}rgba(255,255,255,0.14){% endif %};
+  }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--acc), var(--acc2)); width: 0%; border-radius: 99px; }
+
+  /* 5. KINETIC QUOTE (Dramatic full-bleed quote frame) */
+  .mode-kinetic_quote { justify-content: center; gap: 26px; }
+  .quote-card {
+    padding: 46px 46px; border-radius: 24px;
+    {% if stage.is_light %}
+      background: rgba(255,255,255,0.92); border-left: 12px solid var(--acc); box-shadow: 12px 12px 0 rgba(21,20,18,0.14);
+    {% else %}
+      background: rgba(6, 10, 20, 0.70); border-left: 10px solid var(--acc); backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(255,255,255,0.16); border-right: 1px solid rgba(255,255,255,0.16); border-bottom: 1px solid rgba(255,255,255,0.16);
+    {% endif %}
+  }
+  .quote-mark { font-family: Georgia, serif; font-size: 138px; line-height: 0.65; color: var(--acc); margin-bottom: 8px; }
+  .quote-text { font-size: 54px; line-height: 1.28; font-weight: 800; color: var(--ink); }
+
+  /* 6. CTA CINEMA OUTRO */
+  .mode-cta_cinema_outro { justify-content: center; gap: 30px; }
+  .cta-box {
+    padding: 42px 44px; border-radius: 24px;
+    {% if stage.is_light %}
+      background: #151412; color: #F4EFE6; box-shadow: 14px 14px 0 #FFE033;
+    {% else %}
+      background: rgba(6, 10, 22, 0.80); border: 2px solid var(--acc); backdrop-filter: blur(14px);
+    {% endif %}
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .cta-prompt { font-size: 42px; font-weight: 800; color: {% if stage.is_light %}#FFE033{% else %}var(--acc){% endif %}; }
+  .cta-sub { font-size: 30px; font-weight: 600; color: rgba(248,250,252,0.88); }
+  .cta-btn {
+    align-self: flex-start; padding: 20px 38px; border-radius: 12px;
+    font-size: 32px; font-weight: 800;
+    background: var(--acc); color: {% if stage.is_light %}#FFFFFF{% else %}#070B14{% endif %};
+    box-shadow: 0 18px 40px color-mix(in srgb, var(--acc) 38%, transparent);
+  }
+</style>
+</head>
+<body>
+  {% if not stage.has_bg_video %}
+    <div class="bg-fallback">
+      {% if stage.photo_uri %}
+        <img id="bg-photo" class="bg-photo" src="{{ stage.photo_uri }}" alt="" />
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="light-leak" id="el-leak"></div>
+  <div class="scrim-top"></div>
+  <div class="scrim-bot"></div>
+
+  <div class="hud-bar">
+    <div class="chap-tag"><span class="chap-dot"></span><span>{{ stage.order_label }} / {{ stage.total_label }}</span></div>
+    <div class="cat-pill">{{ stage.category_label }}</div>
+  </div>
+  <div class="prog-line"><div class="prog-fill" id="el-prog"></div></div>
+
+  <div class="stage-safe mode-{{ stage.visual_mode }}">
+    {% if stage.visual_mode == 'cinema_live_bleed' %}
+      <div class="eyebrow" id="el-eye"><span class="eyebrow-bar"></span><span>{{ stage.eyebrow }}</span></div>
+      <div class="headline" id="el-head">
+        {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-mark">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+      </div>
+      {% if stage.lead_line %}<div class="lower-third" id="el-sub">{{ stage.lead_line }}</div>{% endif %}
+
+    {% elif stage.visual_mode == 'doc_vector_stage' %}
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="eyebrow" id="el-eye"><span class="eyebrow-bar"></span><span>{{ stage.eyebrow }}</span></div>
+        <div class="headline" style="font-size:70px;" id="el-head">
+          {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-mark">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+        </div>
+      </div>
+      <div class="svg-hero-card" id="el-svg">
+        {{ stage.rich_svg | safe }}
+        <div class="svg-scan-line" id="el-scan"></div>
+      </div>
+      {% if stage.lead_line %}<div class="lower-third" id="el-sub">{{ stage.lead_line }}</div>{% endif %}
+
+    {% elif stage.visual_mode == 'split_editorial' %}
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="eyebrow" id="el-eye"><span class="eyebrow-bar"></span><span>{{ stage.eyebrow }}</span></div>
+        <div class="headline" style="font-size:66px;" id="el-head">
+          {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-mark">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+        </div>
+      </div>
+      {% if stage.photo_uri %}
+        <div class="split-top-frame" id="el-photo"><img id="el-photo-img" src="{{ stage.photo_uri }}" alt="" /></div>
+      {% else %}
+        <div class="svg-hero-card" style="height:440px;width:100%;" id="el-svg">{{ stage.rich_svg | safe }}</div>
+      {% endif %}
+      <div class="split-divider" id="el-div"></div>
+      <div class="split-bot-row" id="el-sub">
+        <div class="split-svg-badge">{{ stage.rich_svg | safe }}</div>
+        <div class="split-bullets">
+          {% if stage.points %}
+            {% for pt in stage.points[:2] %}<div class="split-bullet">{{ pt }}</div>{% endfor %}
+          {% elif stage.lead_line %}
+            <div class="split-bullet">{{ stage.lead_line }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+    {% elif stage.visual_mode == 'data_spotlight' %}
+      <div class="data-card" id="el-sub">
+        <div class="eyebrow" id="el-eye"><span class="eyebrow-bar"></span><span>{{ stage.stat.label }}</span></div>
+        <div class="big-stat" id="el-num">{{ stage.stat.value }}</div>
+        <div class="headline" style="font-size:60px;" id="el-head">
+          {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-mark">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="el-bar"></div></div>
+      </div>
+
+    {% elif stage.visual_mode == 'kinetic_quote' %}
+      <div class="eyebrow" id="el-eye"><span class="eyebrow-bar"></span><span>{{ stage.eyebrow }}</span></div>
+      <div class="quote-card" id="el-head">
+        <div class="quote-mark">“</div>
+        <div class="quote-text">{{ stage.quote_line or stage.headline }}</div>
+      </div>
+
+    {% else %}
+      <div class="eyebrow" id="el-eye"><span class="eyebrow-bar"></span><span>{{ stage.category_label }}</span></div>
+      <div class="headline" id="el-head">
+        {% if stage.hl_lead %}{{ stage.hl_lead }} {% endif %}<span class="hl-mark">{{ stage.hl_mark or stage.headline }}</span>{% if stage.hl_tail %} {{ stage.hl_tail }}{% endif %}
+      </div>
+      <div class="cta-box" id="el-sub">
+        <div class="cta-prompt">{{ stage.cta_prompt }}</div>
+        <div class="cta-sub">{{ stage.cta_sub }}</div>
+      </div>
+      <div class="cta-btn" id="el-cta">{{ stage.studio_name }} ★</div>
+    {% endif %}
+  </div>
+
+<script>
+  const STAGE = {{ stage_json | safe }};
+  const DUR = Math.max(2.5, Number(STAGE.duration_sec) || 6.0);
+
+  function easeOutCubic(x) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3); }
+
+  window.__seek3D = function(sec) {
+    const t = Math.max(0, Number(sec) || 0);
+    const p = Math.min(1, t / DUR);
+
+    // Smooth Ken Burns live camera motion for fallback photo backdrop
+    const bgImg = document.getElementById('bg-photo');
+    if (bgImg) {
+      const sc = (STAGE.order_no % 2 === 0) ? (1.02 + 0.12 * p) : (1.14 - 0.10 * p);
+      const tx = Math.sin(p * Math.PI) * (STAGE.order_no % 2 === 0 ? -24 : 24);
+      bgImg.style.transform = `scale(${sc.toFixed(4)}) translateX(${tx.toFixed(1)}px)`;
+    }
+
+    // Subtle moving photo zoom inside split frame
+    const pImg = document.getElementById('el-photo-img');
+    if (pImg) {
+      const sc2 = 1.0 + 0.10 * p;
+      pImg.style.transform = `scale(${sc2.toFixed(4)})`;
+    }
+
+    // Animated anamorphic flare breathing
+    const leak = document.getElementById('el-leak');
+    if (leak) {
+      leak.style.opacity = (0.34 + 0.22 * Math.sin(t * 0.9)).toFixed(3);
+    }
+
+    // Progress bar sweep
+    const prog = document.getElementById('el-prog');
+    if (prog) {
+      const cur = STAGE.prev_progress_pct + (STAGE.progress_pct - STAGE.prev_progress_pct) * easeOutCubic(t / 1.1);
+      prog.style.width = cur.toFixed(1) + '%';
+    }
+
+    const animIn = (id, startAt, dy = 28) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const e = easeOutCubic((t - startAt) / 0.48);
+      el.style.opacity = e.toFixed(3);
+      el.style.transform = `translateY(${((1 - e) * dy).toFixed(1)}px)`;
+    };
+
+    animIn('el-eye', 0.08, 18);
+    animIn('el-head', 0.16, 28);
+    animIn('el-num', 0.10, 34);
+    animIn('el-photo', 0.26, 24);
+    animIn('el-div', 0.36, 12);
+    animIn('el-sub', 0.46, 24);
+    animIn('el-cta', 0.68, 20);
+
+    // Rich bespoke SVG gentle floating + smooth entrance
+    const svgBox = document.getElementById('el-svg');
+    if (svgBox) {
+      const e = easeOutCubic((t - 0.18) / 0.6);
+      const bob = Math.sin(t * 1.4) * 10;
+      svgBox.style.opacity = e.toFixed(3);
+      svgBox.style.transform = `translateY(${((1 - e) * 32 + bob).toFixed(1)}px) scale(${(0.92 + 0.08 * e).toFixed(4)})`;
+    }
+    const scan = document.getElementById('el-scan');
+    if (scan) {
+      const sy = ((t * 0.42) % 1) * 590;
+      scan.style.top = sy.toFixed(1) + 'px';
+    }
+    const bar = document.getElementById('el-bar');
+    if (bar) {
+      bar.style.width = (easeOutCubic((t - 0.45) / 1.1) * (STAGE.bar_pct || 72)).toFixed(1) + '%';
+    }
+  };
+
+  (async function init() {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+    const imgs = Array.from(document.querySelectorAll('img'));
+    await Promise.all(imgs.map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; setTimeout(r, 1200); })));
+    window.__seek3D(0.0);
+    window.__ready3D = true;
+  })();
+</script>
+</body>
+</html>

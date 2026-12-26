@@ -17,9 +17,9 @@ from engine.vox_director import (
     BN_DIGITS,
     _extract_concise_points,
     _extract_stat_token,
-    _resolve_smart_category_label,
     _split_highlight_headline,
     fetch_editorial_photo_uri,
+    fetch_editorial_video_clip,
 )
 
 # 9 distinct procedural 3D visual worlds (no single dark template!)
@@ -170,13 +170,34 @@ CAMERA_RIGS: tuple[str, ...] = (
     "hero_pullback",
 )
 
-# Subtle layout modes for HTML5 typography over the 3D WebGL2 canvas
+# Subtle layout modes for HTML5 typography over the 3D/live canvas
 TEXT_LAYOUTS: tuple[str, ...] = (
     "hero_low",
     "editorial_top",
     "stat_split",
     "quote_float",
     "steps_rail",
+)
+
+# 6 genuinely distinct Adobe Premiere Pro / Kurzgesagt visual archetypes (never repeat consecutively!)
+VISUAL_MODES: tuple[str, ...] = (
+    "cinema_live_bleed",
+    "doc_vector_stage",
+    "split_editorial",
+    "threejs_hero_world",
+    "data_spotlight",
+    "kinetic_quote",
+)
+
+PREMIERE_TRANSITIONS: tuple[str, ...] = (
+    "smoothleft",
+    "dissolve",
+    "smoothup",
+    "circleopen",
+    "wiperight",
+    "smoothright",
+    "fadeblack",
+    "radial",
 )
 
 
@@ -186,27 +207,27 @@ def _fmt_num(val: int, language: str) -> str:
 
 
 def resolve_three_world_key(title: str, genre: str = "tech", category: str = "") -> str:
-    """Choose the best matching procedural 3D world from topic category, title & genre."""
-    cat = str(category or "").strip().lower()
-    if cat in WORLD_PRESETS:
-        return cat
-    low = f"{title} {genre} {cat}".lower()
-    if any(k in low for k in ("সাইবার", "হ্যাকার", "হামলা", "তথ্য ফাঁস", "পাসওয়ার্ড", "cyber", "hack", "breach", "scam", "backdoor", "phishing")):
+    """Choose the best matching visual world — title/content keywords ALWAYS beat stale topic category tags."""
+    low = f"{title} {genre}".lower()
+    if any(k in low for k in ("সাইবার", "হ্যাকার", "হ্যাকিং", "হ্যাক", "হামলা", "তথ্য ফাঁস", "পাসওয়ার্ড", "পাসওয়ার্ড", "প্রতারণা", "জালিয়াতি", "জালিয়াতি", "ফিশিং", "স্ক্যাম", "cyber", "hack", "breach", "scam", "backdoor", "phishing", "malware")):
         return "cyber_security"
-    if any(k in low for k in ("নাসা", "মহাকাশ", "স্পেসএক্স", "গ্রহ", "তারা", "nasa", "space", "webb", "roman", "quantum", "fusion", "mars", "rocket")):
+    if any(k in low for k in ("নাসা", "মহাকাশ", "মহাবিশ্ব", "জেমস ওয়েব", "জেমস ওয়েব", "টেলিস্কোপ", "স্পেসএক্স", "গ্যালাক্সি", "নক্ষত্র", "গ্রহ", "তারা", "nasa", "space", "webb", "telescope", "galaxy", "nebula", "roman", "quantum", "fusion", "mars", "rocket")):
         return "science_space"
-    if any(k in low for k in ("ক্রিকেট", "ফুটবল", "ম্যাচ", "গোল", "উইকেট", "sports", "cricket", "football", "fifa")):
+    if any(k in low for k in ("ক্রিকেট", "ফুটবল", "ম্যাচ", "গোল", "উইকেট", "খেলা", "sports", "cricket", "football", "fifa")):
         return "sports_viral"
-    if any(k in low for k in ("ভিটামিন", "পুষ্টি", "স্বাস্থ্য", "খাবার", "প্রোটিন", "health", "vitamin", "nutrition", "food")):
+    if any(k in low for k in ("ভিটামিন", "পুষ্টি", "স্বাস্থ্য", "খাবার", "প্রোটিন", "ডায়েট", "health", "vitamin", "nutrition", "food")):
         return "health_facts"
     if any(k in low for k in ("esp32", "arduino", "python", "rust", "কোডিং", "সার্কিট", "চিপ", "পিসিবি", "github", "coding", "hardware")):
         return "coding_diy"
-    if any(k in low for k in ("মানচিত্র", "দেশ", "সীমান্ত", "যুদ্ধ", "পৃথিবী", "map", "what if", "geopolitics", "border", "globe")):
+    if any(k in low for k in ("মানচিত্র", "সীমান্ত", "যুদ্ধ", "ভৌগোলিক", "map", "what if", "geopolitics", "border", "globe")):
         return "geo_map_whatif"
-    if any(k in low for k in ("ডিসিপ্লিন", "অভ্যাস", "ফোকাস", "প্রোটোকল", "discipline", "habit", "protocol", "dopamine")):
+    if any(k in low for k in ("ডিসিপ্লিন", "অভ্যাস", "ফোকাস", "প্রোটোকল", "ব্যায়াম", "discipline", "habit", "protocol", "dopamine", "workout")):
         return "protocol_discipline"
-    if any(k in low for k in ("এআই", "জেমিনি", "ক্লড", "চ্যাটজিপিটি", "রোবট", "ai", "llm", "gemini", "claude", "openai", "chatgpt", "agent")):
+    if any(k in low for k in ("এআই", "জেমিনি", "ক্লড", "চ্যাটজিপিটি", "ডিপসিক", "রোবট", "deepseek", "ai", "llm", "gemini", "claude", "openai", "chatgpt", "agent")):
         return "ai_tech"
+    cat = str(category or "").strip().lower()
+    if cat in WORLD_PRESETS:
+        return cat
     if genre == "news":
         return "editorial_news"
     if genre == "health":
@@ -242,10 +263,11 @@ def direct_threejs_scenes(
     fetch_photos: bool = False,
     dynamic_art_mode: Literal["auto", "ollama", "gemini", "off"] = "off",
 ) -> dict[int, dict[str, Any]]:
-    """Build deterministic Three.js 3D stage payloads for every scene in a script."""
+    """Build deterministic dynamic cinema + 3D + vector stage payloads for every scene in a script."""
     total = len(scenes)
     base_world = resolve_three_world_key(title, genre=genre, category=category)
-    smart_cat_label = _resolve_smart_category_label(title, genre, language)
+    base_preset = WORLD_PRESETS.get(base_world, WORLD_PRESETS["ai_tech"])
+    smart_cat_label = base_preset["badge_bn"] if language == "bn" else base_preset["badge_en"]
 
     # Hybrid Gemini <-> Ollama dynamic SVG 3D icons & composable props (keep_alive: 0 auto-unload!)
     dynamic_art_map: dict[int, dict[str, Any]] = {}
@@ -264,9 +286,12 @@ def direct_threejs_scenes(
 
     plan: dict[int, dict[str, Any]] = {}
     used_photo_urls: set[str] = set()
+    used_video_urls: set[str] = set()
     prev_layout = ""
     prev_cam = ""
-    trans_cycle = ("dissolve", "smoothleft", "fadefast", "smoothup", "wiperight")
+    prev_vmode = ""
+    prev_trans = ""
+    video_cache_dir = (photo_cache_dir.parent / "three_videos") if photo_cache_dir is not None else None
 
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
@@ -282,13 +307,34 @@ def direct_threejs_scenes(
         if dyn_art.get("world_key") in WORLD_PRESETS and idx not in (0, total - 1):
             world_key = str(dyn_art["world_key"])
         preset = dict(WORLD_PRESETS.get(world_key, WORLD_PRESETS["ai_tech"]))
-        # Apply story-matched custom hex accents from Hybrid AI when present
         if dyn_art.get("accent"):
             preset["accent"] = str(dyn_art["accent"])
         if dyn_art.get("accent2"):
             preset["accent2"] = str(dyn_art["accent2"])
 
-        # Choose non-repeating camera rig (prefer AI choreography when valid & non-repeating)
+        stat = _extract_stat_token(head, sub, narr, order_no, language)
+        has_real_stat = stat.get("is_real_stat") == "1"
+
+        # Choose non-repeating dynamic visual archetype (mix REAL live HD footage + rich SVG + clean 3D worlds!)
+        if idx == 0:
+            visual_mode = "cinema_live_bleed"
+        elif idx == total - 1:
+            visual_mode = "cta_cinema_outro"
+        else:
+            ai_vm = str(dyn_art.get("visual_mode") or "")
+            if ai_vm in VISUAL_MODES and ai_vm != prev_vmode and not (ai_vm == "data_spotlight" and not has_real_stat):
+                visual_mode = ai_vm
+            else:
+                if has_real_stat and prev_vmode != "data_spotlight":
+                    visual_mode = "data_spotlight"
+                else:
+                    # Deterministic rich rhythm: alternate live cinema, bespoke vector stage, split screen, pure 3D world, kinetic quote
+                    rhythm = ("doc_vector_stage", "cinema_live_bleed", "split_editorial", "threejs_hero_world", "kinetic_quote")
+                    cand_vm = [vm for vm in rhythm if vm != prev_vmode]
+                    visual_mode = cand_vm[(idx + issue_no) % len(cand_vm)]
+        prev_vmode = visual_mode
+
+        # Choose non-repeating camera rig
         cam_rig = CAMERA_RIGS[idx % len(CAMERA_RIGS)]
         ai_cam = str(dyn_art.get("camera_rig") or "")
         if idx == 0:
@@ -301,39 +347,59 @@ def direct_threejs_scenes(
             cam_rig = CAMERA_RIGS[(idx + 1) % len(CAMERA_RIGS)]
         prev_cam = cam_rig
 
-        # Choose non-repeating text layout
+        # Align typography layout cleanly with visual_mode and strictly avoid consecutive duplicate layouts
         if idx == 0:
             layout = "hero_low"
         elif idx == total - 1:
             layout = "cta_outro"
+        elif visual_mode == "data_spotlight" and prev_layout != "stat_split":
+            layout = "stat_split"
+        elif visual_mode == "kinetic_quote" and prev_layout != "quote_float":
+            layout = "quote_float"
+        elif visual_mode == "doc_vector_stage":
+            layout = "steps_rail" if (idx % 2 == 1 and idx == total - 2 and prev_layout != "steps_rail") else ("editorial_top" if prev_layout != "editorial_top" else "hero_low")
+        elif visual_mode == "split_editorial":
+            layout = "editorial_top" if prev_layout != "editorial_top" else "hero_low"
+        elif visual_mode == "cinema_live_bleed":
+            layout = "hero_low" if prev_layout != "hero_low" else "editorial_top"
         else:
-            cand_pool = [ly for ly in TEXT_LAYOUTS if ly != prev_layout]
-            if re.search(r"[\d০-৯]+%", f"{head} {narr}") and "stat_split" in cand_pool:
-                layout = "stat_split"
-            elif idx == total - 2 and total >= 5 and "steps_rail" in cand_pool:
-                layout = "steps_rail"
-            else:
-                layout = cand_pool[idx % len(cand_pool)]
+            cand_pool = [ly for ly in ("hero_low", "editorial_top", "quote_float") if ly != prev_layout]
+            layout = cand_pool[idx % len(cand_pool)]
         prev_layout = layout
 
+        # Non-repeating Premiere Pro xfade transition
+        trans_cand = [tr for tr in PREMIERE_TRANSITIONS if tr != prev_trans]
+        transition_fx = trans_cand[(idx + issue_no) % len(trans_cand)]
+        prev_trans = transition_fx
+
         hl_parts = _split_highlight_headline(head or title)
-        stat = _extract_stat_token(head, sub, narr, order_no, language)
         points = _extract_concise_points(narr, head, sub, max_items=3)
         first_sent = (narr.split("।")[0] if "।" in narr else narr).strip(" .।,")
         sent_words = first_sent.split()
-        if len(sent_words) <= 12:
+        if len(sent_words) <= 11:
             quote_line = first_sent
-        elif "," in first_sent and 4 <= len(first_sent.split(",")[0].split()) <= 11:
+        elif "," in first_sent and 4 <= len(first_sent.split(",")[0].split()) <= 10:
             quote_line = first_sent.split(",")[0].strip()
         else:
             quote_line = " ".join(sent_words[:9]).rstrip(",") + "…"
 
+        # Fetch REAL HD live video clip for cinema/vector/split/quote/outro scenes (+ crisp photo fallback!)
+        photo_query = str(dyn_art.get("photo_query") or sc.get("visual_prompt") or head or title)
+        bg_video_path = ""
         photo_uri = ""
-        want_photo = bool(fetch_photos) and (
-            True if not dyn_art else bool(dyn_art.get("use_photo_card") or world_key == "editorial_news")
-        )
-        if photo_cache_dir is not None and want_photo:
-            photo_query = str(dyn_art.get("photo_query") or sc.get("visual_prompt") or head or title)
+        if fetch_photos and video_cache_dir is not None and visual_mode != "threejs_hero_world":
+            vp = fetch_editorial_video_clip(
+                photo_query,
+                narr,
+                video_cache_dir,
+                tag=f"live_s{order_no:02d}",
+                used_urls=used_video_urls,
+            )
+            if vp is not None and vp.exists():
+                bg_video_path = str(vp)
+        if photo_cache_dir is not None and fetch_photos and (
+            not bg_video_path or visual_mode in {"doc_vector_stage", "split_editorial"}
+        ):
             photo_uri = fetch_editorial_photo_uri(
                 photo_query,
                 narr,
@@ -347,7 +413,13 @@ def direct_threejs_scenes(
             sub if (sub and sub.strip().lower() != (head or "").strip().lower()) else "",
         )
 
-        # Beat timing for crisp audio-synced DOM entrances & whisper-soft SFX
+        # Rich SVG illustration (always present for bespoke vector look!)
+        from engine.dynamic_3d_assets import build_rich_fallback_svg
+
+        rich_svg = str(dyn_art.get("rich_svg") or "").strip() or build_rich_fallback_svg(
+            world_key, preset["accent"], preset["accent2"]
+        )
+
         reveal_times = [0.22, 0.58, 1.35, 2.25]
         if word_events and len(word_events) >= 6:
             for k_i in range(3):
@@ -364,13 +436,14 @@ def direct_threejs_scenes(
                 bt = reveal_times[min(b_i + 1, 3)]
                 sub_cues.append({"at": bt, "t": bt, "sfx": "pop", "role": f"step_{b_i}"})
 
-        badge_text = smart_cat_label or (preset["badge_bn"] if language == "bn" else preset["badge_en"])
+        badge_text = smart_cat_label if world_key == base_world else (preset["badge_bn"] if language == "bn" else preset["badge_en"])
         eyebrow = sub if (sub and len(sub.split()) <= 4 and sub != head) else badge_text
         progress_pct = int(round(((idx + 1) / max(1, total)) * 100))
         prev_pct = int(round((idx / max(1, total)) * 100))
 
         plan[order_no] = {
             "stage_mode": f"three_{world_key}",
+            "visual_mode": visual_mode,
             "world": world_key,
             "is_light": bool(preset["is_light"]),
             "palette": preset,
@@ -395,17 +468,20 @@ def direct_threejs_scenes(
             "points": points,
             "bar_pct": 54 + ((order_no * 17 + idx * 9) % 38),
             "photo_uri": photo_uri,
+            "bg_video_path": bg_video_path,
+            "has_bg_video": bool(bg_video_path),
             "cta_prompt": "কমেন্টে আপনার মতামত লিখুন" if language == "bn" else "Share your view in the comments",
-            "cta_sub": "আরও ৩ডি ব্রিফ পেতে ফলো করুন" if language == "bn" else "Follow for daily 3D briefings",
+            "cta_sub": "আরও প্রিমিয়াম ব্রিফ পেতে ফলো করুন" if language == "bn" else "Follow for daily cinema briefings",
             "progress_pct": progress_pct,
             "prev_progress_pct": prev_pct,
             "reveal_times": reveal_times,
             "accent_hex": preset["accent"],
             "visual_pack": "keynote_editorial" if preset["is_light"] else "dev_blueprint",
-            "transition_fx": trans_cycle[idx % len(trans_cycle)],
+            "transition_fx": transition_fx,
             "sub_cues": sub_cues,
             "seed": (issue_no * 31 + order_no * 17) % 997,
-            "hero_svg": str(dyn_art.get("hero_svg") or ""),
+            "hero_svg": "",  # Disable clunky extruded 1-path block arrows; use crisp rich_svg + pure 3D worlds!
+            "rich_svg": rich_svg,
             "hero_icon": dyn_art.get("hero_icon") or {},
             "dynamic_props": dyn_art.get("props") or [],
             "art_provider": str(dyn_art.get("source_provider") or "procedural"),

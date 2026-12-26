@@ -14,6 +14,7 @@ import {
   Share2,
   Sparkles,
   Trash2,
+  X,
   Zap,
 } from "lucide-react";
 import {
@@ -63,6 +64,9 @@ function PublishWorkspace() {
   const copyCacheRef = useRef<Record<string, GeneratedCopyResponse>>({});
 
   const [busy, setBusy] = useState(false);
+  const [rowBusyId, setRowBusyId] = useState<number | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<number | null>(null);
+  const [editingScheduleVal, setEditingScheduleVal] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState(
     ytConnectedBanner
@@ -350,6 +354,98 @@ function PublishWorkspace() {
       setError(err instanceof Error ? err.message : "Failed to generate social copy");
     } finally {
       setGeneratingCopy(false);
+    }
+  }
+
+  // Realtime polling when any publication is scheduled or queued so status & live URLs update automatically
+  useEffect(() => {
+    const hasActive = pubs.some((p) => p.status === "scheduled" || p.status === "queued");
+    if (!hasActive) return;
+    const timer = window.setInterval(() => {
+      void load();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [pubs, load]);
+
+  function toLocalDatetimeInput(iso?: string | null): string {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function formatScheduleDisplay(iso?: string | null): string {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  }
+
+  async function handlePublishScheduledNow(pubId: number) {
+    setRowBusyId(pubId);
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ status: string; publication_id: number; job_id?: number }>(
+        `/api/publish/${pubId}/publish-now`,
+        { method: "POST" }
+      );
+      setNotice(
+        res.job_id
+          ? `Publication #${pubId} queued for immediate upload (Job #${res.job_id}). Status updates automatically.`
+          : `Publication #${pubId} queued for immediate upload.`
+      );
+      setEditingScheduleId(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to publish scheduled item now");
+    } finally {
+      setRowBusyId(null);
+    }
+  }
+
+  function handleStartEditSchedule(p: PublicationItem) {
+    setEditingScheduleId(p.id);
+    setEditingScheduleVal(toLocalDatetimeInput(p.scheduled_for) || toLocalDatetimeInput(new Date(Date.now() + 30 * 60_000).toISOString()));
+    setError("");
+  }
+
+  async function handleSaveSchedule(pubId: number) {
+    if (!editingScheduleVal.trim()) {
+      setError("Please select a valid date and time.");
+      return;
+    }
+    const parsed = new Date(editingScheduleVal);
+    if (Number.isNaN(parsed.getTime())) {
+      setError("Invalid schedule date/time.");
+      return;
+    }
+    setRowBusyId(pubId);
+    setNotice("");
+    setError("");
+    try {
+      const res = await apiFetch<{ updated: boolean; scheduled_for: string }>(
+        `/api/publish/${pubId}/schedule`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ scheduled_for: parsed.toISOString() }),
+        }
+      );
+      setNotice(`Schedule updated for Publication #${pubId} → ${formatScheduleDisplay(res.scheduled_for)}.`);
+      setEditingScheduleId(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update schedule time");
+    } finally {
+      setRowBusyId(null);
     }
   }
 
@@ -832,9 +928,37 @@ function PublishWorkspace() {
                       {p.reach_count ?? 0}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 break-all">
-                          {p.url?.startsWith("http") ? (
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1 break-all">
+                          {p.status === "scheduled" && editingScheduleId === p.id ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Input
+                                type="datetime-local"
+                                aria-label={`New schedule time for publication ${p.id}`}
+                                value={editingScheduleVal}
+                                onChange={(e) => setEditingScheduleVal(e.target.value)}
+                                className="h-8 w-auto min-w-[200px] border-primary/40 bg-background font-mono text-xs"
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={rowBusyId === p.id}
+                                onClick={() => handleSaveSchedule(p.id)}
+                                className="h-8 px-2.5 text-[11px]"
+                              >
+                                <Check className="mr-1 h-3 w-3" />
+                                {rowBusyId === p.id ? "Saving…" : "Save"}
+                              </Button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingScheduleId(null)}
+                                aria-label="Cancel schedule edit"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded border border-border text-muted-foreground hover:text-foreground"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : p.url?.startsWith("http") ? (
                             <a
                               href={p.url}
                               target="_blank"
@@ -843,6 +967,10 @@ function PublishWorkspace() {
                             >
                               {p.url} <ExternalLink className="h-3 w-3 shrink-0" />
                             </a>
+                          ) : p.status === "scheduled" && p.scheduled_for ? (
+                            <span title={p.scheduled_for} className="text-foreground/85">
+                              {formatScheduleDisplay(p.scheduled_for)}
+                            </span>
                           ) : (
                             p.error_message || p.url || p.scheduled_for || "—"
                           )}
@@ -852,7 +980,32 @@ function PublishWorkspace() {
                             </div>
                           )}
                         </div>
-                        <div className="flex shrink-0 items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {p.status === "scheduled" && (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={rowBusyId === p.id || busy}
+                                onClick={() => handlePublishScheduledNow(p.id)}
+                                className="h-8 px-2.5 text-[11px]"
+                                aria-label={`Publish publication ${p.id} now`}
+                              >
+                                <Send className="mr-1 h-3 w-3" />
+                                {rowBusyId === p.id ? "Queuing…" : "Publish Now"}
+                              </Button>
+                              <button
+                                type="button"
+                                disabled={rowBusyId === p.id || busy}
+                                onClick={() => handleStartEditSchedule(p)}
+                                aria-label={`Edit schedule time for publication ${p.id}`}
+                                title="Edit schedule time"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded border border-border text-muted-foreground hover:border-primary/50 hover:text-primary"
+                              >
+                                <Calendar className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
                           {(p.status === "failed" || p.status === "skipped_quota") &&
                             (p.final_mp4 ? (
                               <Button
