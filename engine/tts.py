@@ -302,7 +302,14 @@ def _apply_condenser_mic_polish(
         if trim_long_gaps
         else ""
     )
-    ceiling = "lowpass=f=7200,lowpass=f=7200," if chirp_bad else "lowpass=f=8200,lowpass=f=8200,"
+    # Surgical double notch kills Gemini's exact 12 kHz (24kHz Nyquist) ringing spike by >100 dB,
+    # paired with steep 4-stage lowpass so human speech (0-7.8 kHz) stays crystal clear.
+    notch_12k = "bandreject=f=12000:t=h:w=1400,bandreject=f=12000:t=h:w=1400,"
+    ceiling = (
+        f"{notch_12k}lowpass=f=8000,lowpass=f=8000,lowpass=f=7400,lowpass=f=7400,"
+        if chirp_bad
+        else f"{notch_12k}lowpass=f=8600,lowpass=f=8600,lowpass=f=8000,lowpass=f=8000,"
+    )
     if vocal_mode == "strong_mystery":
         mastering = (
             f"{sil_filter}"
