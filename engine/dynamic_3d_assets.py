@@ -25,7 +25,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from core.ai_router import ai_router
+from core.ai_router import ai_router, heavy_stage_lock
 from core.config import settings
 
 VALID_WORLDS: tuple[str, ...] = (
@@ -325,6 +325,41 @@ def _compute_cache_path(cache_dir: Path, title: str, scenes: list[dict[str, Any]
     return cache_dir / f"art_{digest}.json"
 
 
+def _call_ollama_dynamic_json(prompt: str, system: str = "") -> dict[str, Any] | None:
+    """Call local Ollama qwen3.5:4b with cold-load-safe timeout and immediate RAM unload."""
+    import httpx
+
+    status = ai_router.ollama_status()
+    if not status.get("running") or not status.get("model_pulled"):
+        return None
+    base = str(status["base_url"]).rstrip("/")
+    model = str(status["configured_model"])
+    with heavy_stage_lock:
+        try:
+            with httpx.Client(timeout=60.0) as client:
+                resp = client.post(
+                    f"{base}/api/generate",
+                    json={
+                        "model": model,
+                        "system": system,
+                        "prompt": prompt,
+                        "format": "json",
+                        "stream": False,
+                        "think": False,
+                        "keep_alive": 0,
+                        "options": {"num_ctx": 4096, "temperature": 0.45},
+                    },
+                )
+                resp.raise_for_status()
+                raw = resp.json().get("response", "{}")
+                parsed = json.loads(raw)
+                return parsed if isinstance(parsed, dict) else None
+        except Exception:
+            return None
+        finally:
+            ai_router.unload_ollama()
+
+
 def _parse_ollama_bundle(raw: dict[str, Any] | None) -> DynamicScriptArtBundle | None:
     if not isinstance(raw, dict):
         return None
@@ -403,7 +438,7 @@ def generate_dynamic_3d_art_for_script(
                 '"metalness":0.8,"roughness":0.2,"orbit_speed":0.4,"float_amp":0.2}],'
                 '"photo_query":"ai chip hardware","use_photo_card":false}]}'
             )
-            raw_ollama = ai_router.ollama_generate_json(
+            raw_ollama = _call_ollama_dynamic_json(
                 prompt=f"{prompt}\n\nJSON EXAMPLE:\n{schema_hint}",
                 system=sys_inst,
             )

@@ -117,7 +117,6 @@ def render_three_scene_to_mp4(
                     "-b:v", bitrate,
                     "-pix_fmt", "yuv420p",
                     "-g", "30",
-                    "-movflags", "+faststart",
                     str(out_mp4),
                 ]
                 proc = subprocess.Popen(ff_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)

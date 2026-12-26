@@ -63,8 +63,8 @@
     background: {% if stage.is_light %}linear-gradient(180deg, rgba(244,239,230,0.82) 0%, rgba(244,239,230,0) 100%){% else %}linear-gradient(180deg, rgba(4,7,14,0.72) 0%, rgba(4,7,14,0) 100%){% endif %};
   }
   .scrim-bot {
-    position: absolute; inset: auto 0 0 0; height: 900px; z-index: 2; pointer-events: none;
-    background: {% if stage.is_light %}linear-gradient(0deg, rgba(244,239,230,0.92) 0%, rgba(244,239,230,0.52) 48%, rgba(244,239,230,0) 100%){% else %}linear-gradient(0deg, rgba(4,7,14,0.92) 0%, rgba(4,7,14,0.55) 48%, rgba(4,7,14,0) 100%){% endif %};
+    position: absolute; inset: auto 0 0 0; height: 920px; z-index: 2; pointer-events: none;
+    background: {% if stage.is_light %}linear-gradient(0deg, rgba(244,239,230,0.95) 0%, rgba(244,239,230,0.62) 48%, rgba(244,239,230,0) 100%){% else %}linear-gradient(0deg, rgba(4,7,14,0.95) 0%, rgba(4,7,14,0.72) 52%, rgba(4,7,14,0) 100%){% endif %};
   }
 
   /* Crisp top micro chrome */
@@ -332,6 +332,7 @@
 
 <script type="module">
   import * as THREE from '{{ three_url }}';
+  import { SVGLoader } from '{{ svg_loader_url or three_url.replace("three.module.min.js", "SVGLoader.js") }}';
 
   const STAGE = {{ stage_json | safe }};
   const canvas = document.getElementById('webgl-canvas');
@@ -422,34 +423,58 @@
 
   // Root hero group centered slightly high to leave clean space for lower headline/captions
   const hero = new THREE.Group();
-  hero.position.set(0, 1.15, 0);
+  hero.position.set(0, 1.52, 0);
   scene.add(hero);
 
+  // Shared Soft Glowing Circular Particle Texture (NO ugly square pixels!)
+  function makeGlowTex(hex) {
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+    g.addColorStop(0.28, hex);
+    g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(cv);
+    return t;
+  }
+
   // Shared Volumetric Particle Field
-  const pCount = STAGE.world === 'science_space' ? 1400 : 520;
+  const pCount = STAGE.world === 'science_space' ? 1100 : 420;
   const pPos = new Float32Array(pCount * 3);
   for (let i = 0; i < pCount; i++) {
-    const r = (STAGE.world === 'science_space' ? 8 : 5) + rand() * 14;
+    const r = (STAGE.world === 'science_space' ? 10 : 7) + rand() * 16;
     const th = rand() * Math.PI * 2;
     const ph = Math.acos(2 * rand() - 1);
     pPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
     pPos[i * 3 + 1] = r * Math.cos(ph) + 0.8;
-    pPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th) - 2.0;
+    pPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th) - 4.0;
   }
   const pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
   const pMat = new THREE.PointsMaterial({
     color: STAGE.is_light ? acc1 : 0xffffff,
-    size: STAGE.world === 'science_space' ? 0.11 : 0.085,
+    map: STAGE.is_light ? null : makeGlowTex(pal.accent),
+    size: STAGE.world === 'science_space' ? 0.24 : 0.20,
     transparent: true,
-    opacity: STAGE.is_light ? 0.28 : 0.72,
+    opacity: STAGE.is_light ? 0.22 : 0.85,
     depthWrite: false,
+    blending: STAGE.is_light ? THREE.NormalBlending : THREE.AdditiveBlending,
   });
   const particles = new THREE.Points(pGeo, pMat);
   scene.add(particles);
 
+  // When a real photo card is present, push procedural hero slightly BACK as atmospheric 3D depth (ZERO clipping!)
+  const HAS_PHOTO = Boolean(STAGE.photo_uri);
+  if (HAS_PHOTO && STAGE.world !== 'editorial_news') {
+    hero.position.set(0, 1.35, -3.6);
+    hero.scale.setScalar(1.08);
+  }
+
   // Dynamic animatable handles
-  const animated = { core: null, rings: [], layers: [], laser: null, arcs: [], nodes: [], photoPlane: null, pillars: [], steps: [] };
+  const animated = { core: null, rings: [], layers: [], laser: null, arcs: [], nodes: [], photoPlane: null, pillars: [], steps: [], svgIcon: null, dynamicProps: [] };
 
   function addGridFloor(y, color, opacity) {
     const grid = new THREE.GridHelper(32, 32, color, color);
@@ -537,41 +562,61 @@
       animated.rings.push(ring);
     }
   } else if (W === 'science_space') {
+    // High-segment photorealistic Fresnel atmosphere planet + delicate dust ring (pushed behind photo if HAS_PHOTO!)
     const planetMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uA: { value: new THREE.Color('#1d4ed8') }, uB: { value: new THREE.Color('#f59e0b') }, uC: { value: new THREE.Color('#7c3aed') } },
+      uniforms: { uTime: { value: 0 }, uA: { value: new THREE.Color('#0c1e3f') }, uB: { value: new THREE.Color('#38bdf8') }, uC: { value: new THREE.Color('#f59e0b') } },
       vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN=normalize(normalMatrix*normal); vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
       fragmentShader: `
         varying vec3 vN; varying vec3 vP; uniform float uTime; uniform vec3 uA,uB,uC;
+        float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        float n3(vec3 p){
+          vec3 i = floor(p); vec3 f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(
+            mix(mix(hash(i), hash(i+vec3(1,0,0)), f.x), mix(hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), f.x), mix(hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)), f.x), f.y),
+            f.z
+          );
+        }
         void main(){
-          float band = sin(vP.y * 5.2 + sin(vP.x * 2.5 + uTime * 0.3) * 0.8) * 0.5 + 0.5;
-          vec3 col = mix(uA, uC, band);
-          col = mix(col, uB, smoothstep(0.68, 0.95, band));
-          float light = max(0.18, dot(vN, normalize(vec3(0.6, 0.7, 0.8))));
-          float fres = pow(1.0 - max(0.0, vN.z), 3.0);
-          gl_FragColor = vec4(col * light + uB * fres * 0.45, 1.0);
+          float cloud = n3(vP * 1.45 + vec3(uTime * 0.08, 0.0, uTime * 0.05)) * 0.6 + n3(vP * 3.1) * 0.4;
+          vec3 col = mix(uA, uB * 0.65, smoothstep(0.32, 0.85, cloud));
+          float light = max(0.08, dot(vN, normalize(vec3(0.75, 0.55, 0.65))));
+          float fres = pow(1.0 - max(0.0, vN.z), 3.4);
+          gl_FragColor = vec4(col * (light * 1.15 + 0.12) + mix(uB, uC, 0.38) * fres * 1.05, 1.0);
         }
       `,
     });
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(1.75, 48, 36), planetMat);
+    const pRad = HAS_PHOTO ? 1.85 : 1.72;
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(pRad, 64, 48), planetMat);
     const grp = new THREE.Group();
+    if (HAS_PHOTO) {
+      grp.position.set(1.85, 2.35, -1.6);
+    }
     grp.add(planet);
     const satRing = new THREE.Mesh(
-      new THREE.RingGeometry(2.35, 3.65, 96),
-      new THREE.MeshBasicMaterial({ color: acc1, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+      new THREE.RingGeometry(pRad * 1.38, pRad * 1.98, 128),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: HAS_PHOTO ? 0.24 : 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     satRing.rotation.x = Math.PI * 0.42;
-    satRing.rotation.y = 0.25;
+    satRing.rotation.y = 0.28;
     grp.add(satRing);
-    const sat = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 24, 24),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: acc2, emissiveIntensity: 1.5 })
+    const glowHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(pRad * 1.16, 48, 36),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.10, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    grp.add(sat);
+    grp.add(glowHalo);
     hero.add(grp);
     animated.core = grp;
-    animated.nodes.push(sat);
-    sat.userData = { ang: 0.2, rad: 3.1, yOff: 0.55, spd: 0.85 };
     animated.planetUniforms = planetMat.uniforms;
+    // Ambient orbital beacon ring spinning cleanly around the whole scene
+    const orbit = new THREE.Mesh(
+      new THREE.TorusGeometry(HAS_PHOTO ? 4.4 : 2.95, 0.018, 12, 120),
+      new THREE.MeshBasicMaterial({ color: acc1, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending })
+    );
+    orbit.rotation.x = Math.PI * 0.36;
+    orbit.rotation.y = -0.22;
+    hero.add(orbit);
+    animated.rings.push(orbit);
   } else if (W === 'coding_diy') {
     addGridFloor(-2.4, acc2.getHex(), 0.26);
     const grp = new THREE.Group();
@@ -685,38 +730,236 @@
     animated.layers.push(bar1, bar2);
   }
 
-  // Optional floating 3D bevel-framed gallery card displaying real topic-matched Pixabay photo!
+  // === DYNAMIC PER-REEL 3D SVG ICON (SVGLoader + ExtrudeGeometry) ===
+  function create3DIconFromSVG(svgString, iconSpec) {
+    if (!svgString || typeof svgString !== 'string') return null;
+    try {
+      const loader = new SVGLoader();
+      const svgData = loader.parse(svgString);
+      if (!svgData || !svgData.paths || svgData.paths.length === 0) return null;
+
+      const finish = (iconSpec && iconSpec.finish) || 'metal';
+      const depth = Math.max(6, Math.min(26, Number(iconSpec && iconSpec.depth) || 14));
+      const bevel = Math.max(0.4, Math.min(2.4, Number(iconSpec && iconSpec.bevel) || 1.4));
+
+      const pivot = new THREE.Group();
+      const inner = new THREE.Group();
+
+      svgData.paths.forEach((path, idx) => {
+        let shapes = [];
+        try {
+          shapes = SVGLoader.createShapes(path);
+        } catch (_e) {
+          shapes = [];
+        }
+        if (!shapes.length) return;
+
+        const baseColor = path.color ? path.color.clone() : acc1.clone();
+        let mat;
+        if (finish === 'glass') {
+          mat = new THREE.MeshPhysicalMaterial({
+            color: baseColor,
+            metalness: 0.15,
+            roughness: 0.08,
+            transmission: 0.42,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.08,
+            emissive: baseColor,
+            emissiveIntensity: 0.28,
+            side: THREE.DoubleSide,
+          });
+        } else if (finish === 'neon') {
+          mat = new THREE.MeshStandardMaterial({
+            color: baseColor,
+            emissive: baseColor,
+            emissiveIntensity: 0.85,
+            metalness: 0.35,
+            roughness: 0.22,
+            side: THREE.DoubleSide,
+          });
+        } else if (finish === 'matte') {
+          mat = new THREE.MeshStandardMaterial({
+            color: baseColor,
+            metalness: 0.08,
+            roughness: 0.68,
+            side: THREE.DoubleSide,
+          });
+        } else {
+          mat = new THREE.MeshStandardMaterial({
+            color: baseColor,
+            metalness: 0.82,
+            roughness: 0.18,
+            emissive: baseColor,
+            emissiveIntensity: 0.22,
+            side: THREE.DoubleSide,
+          });
+        }
+
+        shapes.forEach((shape) => {
+          const geo = new THREE.ExtrudeGeometry(shape, {
+            depth: depth + idx * 1.2,
+            bevelEnabled: true,
+            bevelSegments: 3,
+            steps: 1,
+            bevelSize: bevel,
+            bevelThickness: bevel,
+            curveSegments: 16,
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          // Slight Z offset per layer avoids Z-fighting on overlapping vector fills
+          mesh.position.z = idx * 1.6;
+          inner.add(mesh);
+        });
+      });
+
+      if (inner.children.length === 0) return null;
+
+      // Flip Y axis (SVG top-left -> Three.js Cartesian Y-up)
+      inner.scale.y = -1;
+      const box = new THREE.Box3().setFromObject(inner);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const maxDim = Math.max(size.x, size.y, size.z, 1e-3);
+      const targetSize = STAGE.photo_uri ? 1.25 : 1.72;
+      const normScale = targetSize / maxDim;
+
+      inner.position.set(-center.x, -center.y, -center.z);
+      const holder = new THREE.Group();
+      holder.add(inner);
+      holder.scale.setScalar(normScale);
+      pivot.add(holder);
+
+      if (STAGE.photo_uri) {
+        // Place as sleek floating 3D emblem accenting the photo card without covering it
+        pivot.position.set(1.85, 1.85, 2.1);
+      } else {
+        // Elevate cleanly into upper focal zone above headline & eyebrow
+        pivot.position.set(0, 1.28, 1.95);
+      }
+      pivot.userData = {
+        baseY: pivot.position.y,
+        baseScale: 1.0,
+        spinMode: (iconSpec && iconSpec.spin_mode) || 'float',
+      };
+      hero.add(pivot);
+      return pivot;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  // === COMPOSABLE DYNAMIC 3D PROPS (per-story procedural sculpture) ===
+  function buildDynamicProps(propsList) {
+    if (!Array.isArray(propsList) || !propsList.length) return;
+    propsList.slice(0, 8).forEach((spec, idx) => {
+      let geo;
+      switch (spec.kind) {
+        case 'box': geo = new THREE.BoxGeometry(1, 1, 1); break;
+        case 'sphere': geo = new THREE.SphereGeometry(0.65, 20, 16); break;
+        case 'icosahedron': geo = new THREE.IcosahedronGeometry(0.65, 0); break;
+        case 'octahedron': geo = new THREE.OctahedronGeometry(0.7, 0); break;
+        case 'torus': geo = new THREE.TorusGeometry(0.62, 0.16, 12, 32); break;
+        case 'cylinder': geo = new THREE.CylinderGeometry(0.45, 0.45, 1.0, 20); break;
+        case 'cone': geo = new THREE.ConeGeometry(0.55, 1.05, 18); break;
+        case 'ring': geo = new THREE.TorusGeometry(0.85, 0.08, 10, 40); break;
+        default: geo = new THREE.OctahedronGeometry(0.65, 0);
+      }
+      const col = new THREE.Color(spec.color || pal.accent);
+      const emi = new THREE.Color(spec.emissive || '#000000');
+      const mat = new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: emi,
+        emissiveIntensity: Number(spec.emissive_intensity ?? 0.25),
+        metalness: Number(spec.metalness ?? 0.65),
+        roughness: Number(spec.roughness ?? 0.25),
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      const pos = Array.isArray(spec.pos) && spec.pos.length === 3 ? spec.pos : [2.2, 0.4, -0.8];
+      const scl = Array.isArray(spec.scale) && spec.scale.length === 3 ? spec.scale : [0.42, 0.42, 0.42];
+      const rot = Array.isArray(spec.rot) && spec.rot.length === 3 ? spec.rot : [0, 0, 0];
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      mesh.scale.set(scl[0], scl[1], scl[2]);
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+      mesh.userData = {
+        basePos: new THREE.Vector3(pos[0], pos[1], pos[2]),
+        baseRot: new THREE.Euler(rot[0], rot[1], rot[2]),
+        orbitRadius: Math.hypot(pos[0], pos[2]),
+        orbitAngle: Math.atan2(pos[2], pos[0]),
+        orbitSpeed: Number(spec.orbit_speed ?? 0.35),
+        floatAmp: Number(spec.float_amp ?? 0.18),
+        phase: idx * 1.17,
+      };
+      hero.add(mesh);
+      animated.dynamicProps.push(mesh);
+    });
+  }
+
+  // Instantiate per-reel dynamic SVG 3D icon & companion props when provided by AI Director
+  if (STAGE.hero_svg) {
+    animated.svgIcon = create3DIconFromSVG(STAGE.hero_svg, STAGE.hero_icon);
+    // Gently pull back the background world core so the unique extruded 3D SVG icon leads the frame
+    if (animated.svgIcon && animated.core && !STAGE.photo_uri) {
+      animated.core.scale.setScalar(0.68);
+      animated.core.position.z = -1.35;
+      animated.core.position.y = 1.05;
+    }
+    if (animated.svgIcon) {
+      animated.rings.forEach((r) => {
+        r.position.z = -1.35;
+        r.position.y = 1.05;
+        r.scale.multiplyScalar(0.84);
+      });
+    }
+  }
+  if (STAGE.dynamic_props) {
+    buildDynamicProps(STAGE.dynamic_props);
+  }
+
+  // Floating 3D bevel-framed gallery card displaying real topic-matched Pixabay photo (ALWAYS cleanly separated from 3D hero!)
   function buildPhotoCard(tex) {
     const img = tex.image;
-    const asp = img && img.width && img.height ? Math.max(0.75, Math.min(1.6, img.width / img.height)) : 1.33;
-    const cw = W === 'editorial_news' ? 4.15 : 2.95;
+    const asp = img && img.width && img.height ? Math.max(0.95, Math.min(1.65, img.width / img.height)) : 1.38;
+    const cw = W === 'editorial_news' ? 4.35 : 3.90;
     const ch = cw / asp;
     const cardGrp = new THREE.Group();
     const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(cw + 0.24, ch + 0.28, 0.14),
+      new THREE.BoxGeometry(cw + 0.18, ch + 0.18, 0.12),
       new THREE.MeshStandardMaterial({
-        color: STAGE.is_light ? 0xffffff : 0x0f172a,
-        roughness: 0.32,
-        metalness: STAGE.is_light ? 0.05 : 0.6,
+        color: STAGE.is_light ? 0xffffff : 0x0b1220,
+        roughness: 0.26,
+        metalness: STAGE.is_light ? 0.05 : 0.72,
       })
     );
-    const borderShadow = new THREE.Mesh(
-      new THREE.BoxGeometry(cw + 0.24, ch + 0.28, 0.08),
-      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0x151412 : acc1, transparent: true, opacity: STAGE.is_light ? 0.92 : 0.55 })
+    const edgeLines = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(cw + 0.20, ch + 0.20, 0.13)),
+      new THREE.LineBasicMaterial({ color: STAGE.is_light ? 0x151412 : acc1, transparent: true, opacity: STAGE.is_light ? 0.85 : 0.72 })
     );
-    borderShadow.position.set(0.14, -0.14, -0.09);
+    if (STAGE.is_light) {
+      const borderShadow = new THREE.Mesh(
+        new THREE.BoxGeometry(cw + 0.18, ch + 0.18, 0.06),
+        new THREE.MeshBasicMaterial({ color: 0x151412 })
+      );
+      borderShadow.position.set(0.14, -0.14, -0.09);
+      cardGrp.add(borderShadow);
+    }
     const face = new THREE.Mesh(
       new THREE.PlaneGeometry(cw, ch),
       new THREE.MeshBasicMaterial({ map: tex })
     );
-    face.position.z = 0.075;
-    cardGrp.add(borderShadow, frame, face);
-    if (W === 'editorial_news') {
-      cardGrp.position.set(0, 0.05, 0.45);
+    face.position.z = 0.068;
+    cardGrp.add(frame, edgeLines, face);
+    // Attach directly to scene in clean foreground plane (z = 1.6) so 3D planet/vault/core NEVER clips through it!
+    if (STAGE.layout === 'hero_low' || STAGE.layout === 'cta_outro') {
+      cardGrp.position.set(0, 1.55, 1.35);
+    } else if (STAGE.layout === 'editorial_top' || STAGE.layout === 'steps_rail') {
+      cardGrp.position.set(0, 0.55, 1.35);
     } else {
-      cardGrp.position.set(0, 0.35, 1.55);
+      cardGrp.position.set(0, 0.75, 1.35);
     }
-    hero.add(cardGrp);
+    scene.add(cardGrp);
     animated.photoPlane = cardGrp;
   }
 
@@ -804,12 +1047,14 @@
     if (animated.core) {
       animated.core.rotation.y = t * 0.42;
       animated.core.rotation.x = Math.sin(t * 0.55) * 0.16 + (W === 'coding_diy' ? 0.42 : 0);
-      animated.core.position.y = Math.sin(t * 1.15) * 0.14;
+      const coreBaseY = (animated.svgIcon && !STAGE.photo_uri) ? 1.05 : 0.0;
+      animated.core.position.y = coreBaseY + Math.sin(t * 1.15) * 0.14;
     }
     animated.rings.forEach((r, i) => {
       r.rotation.z = t * (i % 2 === 0 ? 0.45 : -0.35) + i;
       if (W === 'cyber_security') {
-        const sc = 1 + 0.08 * Math.sin(t * 2.2 + i * 1.4);
+        const baseS = animated.svgIcon ? 0.84 : 1.0;
+        const sc = baseS * (1 + 0.08 * Math.sin(t * 2.2 + i * 1.4));
         r.scale.set(sc, sc, 1);
       }
     });
@@ -842,13 +1087,49 @@
       st.position.x = (1 - e) * (i % 2 === 0 ? -1.8 : 1.8);
     });
     if (animated.photoPlane) {
-      const k = Math.max(0, Math.min(1, t / 0.8));
+      const k = Math.max(0, Math.min(1, t / 0.75));
       const e = 1 - Math.pow(1 - k, 3);
-      animated.photoPlane.scale.setScalar(0.86 + 0.14 * e);
-      animated.photoPlane.rotation.y = Math.sin(t * 0.55) * (W === 'editorial_news' ? 0.14 : 0.22);
-      animated.photoPlane.rotation.z = Math.sin(t * 0.4) * 0.035 - 0.03;
-      animated.photoPlane.position.y = (W === 'editorial_news' ? 0.05 : 0.28) + Math.sin(t * 0.95) * 0.10;
+      const baseY = (STAGE.layout === 'hero_low' || STAGE.layout === 'cta_outro') ? 1.55 : ((STAGE.layout === 'editorial_top' || STAGE.layout === 'steps_rail') ? 0.55 : 0.75);
+      animated.photoPlane.scale.setScalar(0.90 + 0.10 * e);
+      animated.photoPlane.rotation.y = Math.sin(t * 0.55) * 0.11;
+      animated.photoPlane.rotation.x = Math.cos(t * 0.42) * 0.03;
+      animated.photoPlane.rotation.z = Math.sin(t * 0.38) * 0.018;
+      animated.photoPlane.position.y = baseY + Math.sin(t * 0.95) * 0.08;
     }
+
+    // Dynamic extruded 3D SVG Hero Icon animation
+    if (animated.svgIcon) {
+      const u = animated.svgIcon.userData;
+      const enter = Math.max(0.01, Math.min(1, t / 0.65));
+      const easeOut = 1 - Math.pow(1 - enter, 3);
+      let s = 0.65 + 0.35 * easeOut;
+      if (u.spinMode === 'turntable') {
+        animated.svgIcon.rotation.y = t * 0.95;
+        animated.svgIcon.rotation.x = Math.sin(t * 0.7) * 0.14;
+      } else if (u.spinMode === 'pendulum') {
+        animated.svgIcon.rotation.y = Math.sin(t * 1.1) * 0.55;
+        animated.svgIcon.rotation.z = Math.sin(t * 0.8) * 0.12;
+      } else if (u.spinMode === 'pulse') {
+        animated.svgIcon.rotation.y = Math.sin(t * 0.65) * 0.32;
+        s *= 1.0 + Math.sin(t * 2.8) * 0.065;
+      } else {
+        animated.svgIcon.rotation.y = Math.sin(t * 0.75) * 0.38;
+        animated.svgIcon.rotation.x = Math.cos(t * 0.55) * 0.1;
+      }
+      animated.svgIcon.scale.setScalar(s);
+      animated.svgIcon.position.y = u.baseY + Math.sin(t * 1.35) * 0.14;
+    }
+
+    // Dynamic composable companion 3D props
+    animated.dynamicProps.forEach((m) => {
+      const u = m.userData;
+      const ang = u.orbitAngle + t * u.orbitSpeed;
+      m.position.x = Math.cos(ang) * u.orbitRadius;
+      m.position.z = Math.sin(ang) * u.orbitRadius;
+      m.position.y = u.basePos.y + Math.sin(t * 1.45 + u.phase) * u.floatAmp;
+      m.rotation.x = u.baseRot.x + t * 0.48;
+      m.rotation.y = u.baseRot.y + t * 0.62;
+    });
 
     updateCamera(t);
     updateDOM(t);

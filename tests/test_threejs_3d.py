@@ -100,3 +100,43 @@ def test_local_threejs_vendor_bundle_present() -> None:
     vendor = Path("engine/vendor/three")
     assert (vendor / "three.module.min.js").stat().st_size > 100_000
     assert (vendor / "three.core.min.js").stat().st_size > 100_000
+    assert (vendor / "SVGLoader.js").stat().st_size > 20_000
+
+
+def test_dynamic_3d_svg_sanitizer_and_fallback() -> None:
+    from engine.dynamic_3d_assets import (
+        DynamicSvgIcon,
+        SvgPathPart,
+        build_clean_svg_string,
+        generate_dynamic_3d_art_for_script,
+        sanitize_svg_paths,
+    )
+
+    # Rejects unsafe/broken path strings and falls back safely
+    bad = [SvgPathPart(d="<script>alert(1)</script>", fill="red")]
+    clean = sanitize_svg_paths(bad, "cyber_security", "#FF4D4D")
+    assert len(clean) >= 1
+    assert all(p.d.startswith(("M", "m")) and p.d.endswith(("Z", "z")) for p in clean)
+
+    svg = build_clean_svg_string(
+        DynamicSvgIcon(name="chip", paths=[SvgPathPart(d="M24 24 L104 24 L104 104 L24 104 Z", fill="#22D3EE")]),
+        fallback_world="ai_tech",
+    )
+    assert '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">' in svg
+    assert 'stroke="none"' in svg
+
+    scenes = [
+        {"order_no": 1, "on_screen_headline": "AI Chip", "narration_text": "নতুন চিপ প্রযুক্তি।"},
+        {"order_no": 2, "on_screen_headline": "Speed Boost", "narration_text": "গতি অনেক বেড়েছে।"},
+    ]
+    art = generate_dynamic_3d_art_for_script(
+        scenes=scenes,
+        title="AI Chip 2026",
+        genre="tech",
+        base_world="ai_tech",
+        world_presets=WORLD_PRESETS,
+        mode="off",
+    )
+    assert len(art) == 2
+    assert "<svg " in art[1]["hero_svg"]
+    assert len(art[1]["props"]) >= 3

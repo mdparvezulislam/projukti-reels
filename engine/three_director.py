@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from engine.captions import _align_words_energy_aware
+from engine.dynamic_3d_assets import generate_dynamic_3d_art_for_script
 from engine.vox_director import (
     BN_DIGITS,
     _extract_concise_points,
@@ -239,11 +240,27 @@ def direct_threejs_scenes(
     issue_no: int = 1,
     photo_cache_dir: Path | None = None,
     fetch_photos: bool = False,
+    dynamic_art_mode: Literal["auto", "ollama", "gemini", "off"] = "off",
 ) -> dict[int, dict[str, Any]]:
     """Build deterministic Three.js 3D stage payloads for every scene in a script."""
     total = len(scenes)
     base_world = resolve_three_world_key(title, genre=genre, category=category)
     smart_cat_label = _resolve_smart_category_label(title, genre, language)
+
+    # Hybrid Gemini <-> Ollama dynamic SVG 3D icons & composable props (keep_alive: 0 auto-unload!)
+    dynamic_art_map: dict[int, dict[str, Any]] = {}
+    if dynamic_art_mode != "off":
+        try:
+            dynamic_art_map = generate_dynamic_3d_art_for_script(
+                scenes=scenes,
+                title=title,
+                genre=genre,
+                base_world=base_world,
+                world_presets=WORLD_PRESETS,
+                mode=dynamic_art_mode,
+            )
+        except Exception:
+            dynamic_art_map = {}
 
     plan: dict[int, dict[str, Any]] = {}
     used_photo_urls: set[str] = set()
@@ -261,14 +278,25 @@ def direct_threejs_scenes(
         word_events = _align_words_energy_aware(narr, audio_p, dur)
 
         world_key = _pick_scene_world_override(base_world, idx, total, narr, head)
+        dyn_art = dynamic_art_map.get(order_no) or {}
+        if dyn_art.get("world_key") in WORLD_PRESETS and idx not in (0, total - 1):
+            world_key = str(dyn_art["world_key"])
         preset = dict(WORLD_PRESETS.get(world_key, WORLD_PRESETS["ai_tech"]))
+        # Apply story-matched custom hex accents from Hybrid AI when present
+        if dyn_art.get("accent"):
+            preset["accent"] = str(dyn_art["accent"])
+        if dyn_art.get("accent2"):
+            preset["accent2"] = str(dyn_art["accent2"])
 
-        # Choose non-repeating camera rig
+        # Choose non-repeating camera rig (prefer AI choreography when valid & non-repeating)
         cam_rig = CAMERA_RIGS[idx % len(CAMERA_RIGS)]
+        ai_cam = str(dyn_art.get("camera_rig") or "")
         if idx == 0:
             cam_rig = "orbit_push"
         elif idx == total - 1:
             cam_rig = "hero_pullback"
+        elif ai_cam in CAMERA_RIGS and ai_cam != prev_cam:
+            cam_rig = ai_cam
         elif cam_rig == prev_cam:
             cam_rig = CAMERA_RIGS[(idx + 1) % len(CAMERA_RIGS)]
         prev_cam = cam_rig
@@ -301,9 +329,13 @@ def direct_threejs_scenes(
             quote_line = " ".join(sent_words[:9]).rstrip(",") + "…"
 
         photo_uri = ""
-        if photo_cache_dir is not None and fetch_photos:
+        want_photo = bool(fetch_photos) and (
+            True if not dyn_art else bool(dyn_art.get("use_photo_card") or world_key == "editorial_news")
+        )
+        if photo_cache_dir is not None and want_photo:
+            photo_query = str(dyn_art.get("photo_query") or sc.get("visual_prompt") or head or title)
             photo_uri = fetch_editorial_photo_uri(
-                str(sc.get("visual_prompt") or head or title),
+                photo_query,
                 narr,
                 photo_cache_dir,
                 tag=f"t3d_s{order_no:02d}",
@@ -373,5 +405,9 @@ def direct_threejs_scenes(
             "transition_fx": trans_cycle[idx % len(trans_cycle)],
             "sub_cues": sub_cues,
             "seed": (issue_no * 31 + order_no * 17) % 997,
+            "hero_svg": str(dyn_art.get("hero_svg") or ""),
+            "hero_icon": dyn_art.get("hero_icon") or {},
+            "dynamic_props": dyn_art.get("props") or [],
+            "art_provider": str(dyn_art.get("source_provider") or "procedural"),
         }
     return plan

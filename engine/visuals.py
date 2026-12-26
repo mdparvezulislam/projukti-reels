@@ -186,6 +186,8 @@ def render_scene_visuals(
         if script.get("topic_id"):
             t_row = sqlite_store.query_one("SELECT category FROM topics WHERE id = ?", (int(script["topic_id"]),))
             topic_cat = str((t_row or {}).get("category") or "")
+        dyn_mode_raw = str(get_runtime_setting("THREE_DIRECTOR_MODE", "auto") or "auto").strip().lower()
+        dyn_mode = dyn_mode_raw if dyn_mode_raw in {"auto", "ollama", "gemini", "off"} else "auto"
         three_plan = direct_threejs_scenes(
             all_scenes,
             str(script.get("title") or ""),
@@ -196,6 +198,7 @@ def render_scene_visuals(
             issue_no=script_id,
             photo_cache_dir=stock_dir / "three_photos",
             fetch_photos=True,
+            dynamic_art_mode=dyn_mode,  # type: ignore[arg-type]
         )
         for s_row in all_scenes:
             ono = int(s_row["order_no"])
