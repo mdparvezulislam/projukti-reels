@@ -63,6 +63,16 @@ BANNED_BN_AI_CLICHES: tuple[str, ...] = (
     "বিপ্লব ঘটিয়ে",
     "বিপ্লব ঘটিয়ে",
     "তাই সমাধান হিসেবে",
+    "আসল ঝামেলা হলো",
+    "সমস্যাটা হলো,",
+    "উদাসীনরা এটি স্কিপ",
+    "এটি স্কিপ করতে পারেন",
+    "স্রেফ কল্পনাপ্রসূত",
+    "কনফিউজড হয়ে যান",
+    "কনফিউজড হয়ে যান",
+    "সাধারণ মানুষ ও শিক্ষার্থীরা",
+    "আসল বৈজ্ঞানিক সত্যতা",
+    "কারা দেখবেন?",
     "এর মানে দাঁড়ায়",
     "এর মানে দাঁড়ায়",
     "বাস্তব পরিস্থিতি হলো",
@@ -222,21 +232,58 @@ def audit_script_facts(
     }
 
 
+def find_duplicate_phrases(script: GeneratedScript) -> list[str]:
+    """Detect repeated scene starter bridges and duplicate/near-duplicate scenes."""
+    issues: list[str] = []
+    starters: dict[str, list[int]] = {}
+    token_sets: list[tuple[int, set[str]]] = []
+    stop = {"এটি", "এবং", "কিন্তু", "তবে", "তার", "এই", "একটি", "জন্য", "করে", "হয়ে", "হয়ে", "নিয়ে", "নিয়ে", "থেকে", "যায়", "যায়", "আর", "ও", "the", "and", "for", "with", "that", "this"}
+    for sc in script.scenes:
+        words = [w.strip(".,!?;:|।—–-") for w in str(sc.narration_text or "").split() if w.strip()]
+        if len(words) >= 2:
+            st2 = f"{words[0]} {words[1]}".lower()
+            starters.setdefault(st2, []).append(int(sc.order_no))
+        toks = {w.lower() for w in words if len(w) >= 3 and w.lower() not in stop}
+        for prev_no, prev_toks in token_sets:
+            if toks and prev_toks:
+                ov = len(toks & prev_toks) / max(1, min(len(toks), len(prev_toks)))
+                if ov >= 0.45:
+                    issues.append(f"Duplicate idea overlap ({int(ov*100)}%) between S{prev_no:02d} and S{int(sc.order_no):02d}")
+        token_sets.append((int(sc.order_no), toks))
+    for st2, nos in starters.items():
+        if len(nos) >= 2:
+            issues.append(f"Repeated starter '{st2}' in scenes {nos}")
+    return issues[:6]
+
+
+def find_long_screen_text(script: GeneratedScript) -> list[str]:
+    """Enforce 90% 3D icons / 10% on-screen text by flagging cluttered headlines or subtexts."""
+    cluttered: list[str] = []
+    for sc in script.scenes:
+        hw = len(str(sc.on_screen_headline or "").split())
+        sw = len(str(sc.on_screen_subtext or "").split())
+        if hw > 5:
+            cluttered.append(f"S{int(sc.order_no):02d} headline too long ({hw} words, max 4)")
+        if sw > 9:
+            cluttered.append(f"S{int(sc.order_no):02d} subtext too cluttered ({sw} words, keep crisp)")
+    return cluttered[:6]
+
+
 def human_spoken_rules_block(language: Literal["bn", "en"], studio: str = "প্রযুক্তি রিলস") -> str:
     """Return universal De-AI human storyteller instructions for all video formats."""
     if language == "bn":
         return (
-            "VOICE & STORYTELLING RULES (HUMAN DHAKA-BHAI CREATOR, ZERO AI-SLOP):\n"
-            "- Speak like a smart, calm Bangladeshi friend explaining a genuinely useful discovery over tea — natural everyday spoken Dhaka Bangla, NEVER textbook news-reader prose or robotic translation.\n"
-            "- BUT / THEREFORE SPINE (Trey Parker / Fireship / MKBHD): Connect every scene to the next with CONFLICT ('কিন্তু...', 'সমস্যাটা হলো...', 'আসল টুইস্ট হলো...') or CONSEQUENCE ('তাই...', 'ফলে...', 'এর মানে দাঁড়ায়...'). NEVER write an 'এবং তারপর...' feature list!\n"
-            "- REAL LEARNING & ENGAGEMENT (LIKE / SAVE / FOLLOW / COMMENT): Every video must genuinely TEACH something useful so viewers feel 'আরে এটা তো কাজে লাগবে!': (1) explain WHY it matters in daily BD life, (2) give 1 concrete step/setting/fact worth saving, (3) warn honestly about 1 catch so they trust you, (4) close with a 2-word A-vs-B debate question anyone can answer in comments!\n"
-            "- VARIED HUMAN TRANSITIONS: Never repeat mechanical bridges ('সমস্যাটা হলো...', 'কিন্তু টুইস্ট হলো...', 'তাই সমাধান হিসেবে...', 'ফলে এটি...', 'এর মানে দাঁড়ায়...'). Use crisp natural shifts: direct contrast, rhetorical questions, 'তবে হ্যাঁ,', 'আসল ঝামেলাটা —', 'অর্থাৎ', 'সোজা কথায়'.\n"
-            "- CRISP SPELLING: Zero typos in Bangla or English (e.g., always 'ডেস্কটপ' not 'ডেসটপ', 'সিকিউরিটি', 'প্ল্যাটফর্ম', 'ব্যবহার').\n"
-            "- LESS TEXT, MORE VISUAL ICONS: Keep `on_screen_headline` ultra-punchy (2-4 words MAX) and `on_screen_subtext` short (1-2 crisp fact phrases) so animated 3D concept icons & bottom captions carry the story cleanly without screen clutter.\n"
-            "- HOOK DISCIPLINE (0-3s): Scene 1 MUST be <= 18 punchy words with a shocking number, contrast, or direct pain point — zero warm-up!\n"
-            "- VARY SENTENCE LENGTH (BURSTINESS): Mix crisp 3-6 word punch lines with natural 10-15 word explanations. Keep sentences tight for easy breathing & natural TTS cadence (use commas/periods, avoid '...' drag).\n"
-            "- CONCRETE > VAGUE: Name exact numbers, specs, prices (USD -> 'ডলার', never 'টাকা'), OS/limits, real trade-offs, and who benefits vs who should skip! NEVER say vague fluff like 'ডিসেন্ট জিপিইউ', 'নির্দিষ্ট কনফিগারেশন', or 'বড় পরিবর্তন আনবে'.\n"
-            "- STRICTLY BANNED AI CLICHÉS: NEVER use 'চলুন জেনে নেওয়া যাক', 'আজকের এই ভিডিওতে', 'আর দেরি না করে', 'দারুণ একটি আশীর্বাদ', 'দেখলে অবাক হবেন', 'এক ছাদের নিচে', 'নিমেষেই কমিয়ে দেবে', 'সংক্ষেপে বলতে গেলে', 'সব মিলিয়ে যারা নিয়মিত', 'কিন্তু এর পেছনের মূল রহস্য কী', 'গেম চেঞ্জার', 'বিপ্লব ঘটিয়ে'.\n"
+            "VOICE & STORYTELLING RULES (HUMAN DHAKA-BHAI CREATOR, ZERO AI-SLOP, ZERO DUPLICATES):\n"
+            "- Speak like a warm, sharp Bangladeshi friend explaining something genuinely fascinating over tea — everyday natural spoken Dhaka Bangla that ANY viewer instantly understands on first listen.\n"
+            "- MATCH STRUCTURE TO TOPIC (NO COOKBOOK TEMPLATES!):\n"
+            "  * Science / Space / Wonder / News: Shocking hook -> What it actually is (exact name/data!) -> Everyday simple analogy -> How scientists saw/measured it -> Mind-blowing number/fact -> Warm ending + fun comment question. NEVER force fake 'সমস্যাটা হলো' or 'স্কিপ করতে পারেন' onto wonder/space/news stories!\n"
+            "  * Tech / AI Tool: Direct pain/hook -> Exact capability -> Simple how-it-works -> Honest catch/limit -> Best practical use -> Specific A-vs-B debate question.\n"
+            "  * Security / Scam Alert: Urgent hook -> Exact affected scale -> How it works -> 1-2 concrete safety steps -> Quick check question.\n"
+            "- ZERO DUPLICATION: NEVER repeat the same sentence starter across scenes (no repeated 'সমস্যাটা হলো', 'আসল ঝামেলা হলো', 'কিন্তু আসল'). Every scene MUST introduce ONE fresh, distinct fact or step — zero rephrasing the previous scene!\n"
+            "- 90% 3D ICONS / 10% TEXT: Keep `on_screen_headline` ultra-short (2-4 crisp Bangla words MAX) and `on_screen_subtext` tiny (1-2 short keywords, <= 38 chars). Bottom captions display the spoken narration, while animated 3D icons visualize EVERY spoken object!\n"
+            "- HOOK DISCIPLINE (0-3s): Scene 1 MUST be <= 18 punchy words with a surprising fact, number, or visual image — zero warm-up!\n"
+            "- CRISP NATURAL FLOW: Mix short 4-6 word punch lines with easy 10-14 word explanations. Zero typos (always 'ডেস্কটপ', 'সিকিউরিটি', 'প্ল্যাটফর্ম', 'ব্যবহার'). USD -> 'ডলার', never 'টাকা'.\n"
+            "- STRICTLY BANNED AI CLICHÉS: NEVER use 'চলুন জেনে নেওয়া যাক', 'আজকের এই ভিডিওতে', 'আর দেরি না করে', 'আসল ঝামেলা হলো', 'সমস্যাটা হলো,', 'উদাসীনরা এটি স্কিপ', 'কনফিউজড হয়ে যান', 'সাধারণ মানুষ ও শিক্ষার্থীরা', 'স্রেফ কল্পনাপ্রসূত', 'গেম চেঞ্জার', 'বিপ্লব ঘটিয়ে'.\n"
             f"- BRANDING: Only mention '{studio}' naturally if needed — never invent third-party channels."
         )
     return (
@@ -313,8 +360,11 @@ def score_script_draft(
 ) -> tuple[ScriptScorecard | None, list[str]]:
     """Stage 2a: Audit draft with Gemini Critic + deterministic cliché scanner."""
     cliches = find_ai_cliches(script)
+    dupes = find_duplicate_phrases(script)
+    cluttered = find_long_screen_text(script)
+    all_flags = [*cliches, *dupes, *cluttered]
     if not ai_router.has_gemini():
-        return None, cliches
+        return None, all_flags
 
     lines = "\n".join(
         f"S{s.order_no:02d} [{s.on_screen_headline} | {s.on_screen_subtext}]: {s.narration_text}"
@@ -322,15 +372,17 @@ def score_script_draft(
     )
     facts_ctx = format_fact_sheet_prompt_block(fact_sheet) if fact_sheet else (source_text[:1200] if source_text else "")
     prompt = (
-        "You are a ruthless short-form video Script Doctor (in the style of Fireship, MKBHD, Ali Abdaal & top Bangladeshi tech creators).\n"
+        "You are a ruthless short-form video Script Doctor (in the style of Fireship, MKBHD, Cleo Abram & top Bangladeshi creators).\n"
         "Grade this draft HONESTLY from 1-10 on each metric (do NOT inflate scores — a vague AI draft deserves 4-6!):\n"
-        "1. hook_power: Does Scene 1 stop scrolling in 0-3s with a sharp pain/contrast/curiosity gap? Zero slow warm-up?\n"
-        "2. fact_depth: Does EVERY scene pack real value, exact numbers/specs/caveats, and teach something genuinely useful (no empty hype)?\n"
-        "3. but_therefore_flow: Do scenes connect logically via BUT/THEREFORE (conflict -> consequence), NOT an 'And then...' list?\n"
-        "4. human_spoken_flow: Does it sound like a real smart Bangladeshi friend speaking smoothly out loud? Zero robotic clichés, varied sentence lengths?\n"
-        "5. payoff_and_cta: Does it end with a crisp honest verdict (who should use vs skip) + ONE specific debate question?\n"
+        "1. hook_power: Does Scene 1 stop scrolling in 0-3s with a sharp surprising fact, visual wonder, or pain point? Zero slow warm-up?\n"
+        "2. fact_depth: Does EVERY scene add a NEW concrete detail (names, numbers, how it works, simple analogy) with ZERO fluff or repeated scenes?\n"
+        "3. but_therefore_flow: Do scenes flow smoothly and logically with varied natural bridges suited to THIS topic (never forced 'স্কিপ করুন' on space/wonder news!)?\n"
+        "4. human_spoken_flow: Does it sound like a real smart Bangladeshi friend speaking clearly & warmly out loud? Easy for anyone to understand?\n"
+        "5. payoff_and_cta: Does it end memorably with ONE specific fun/debate question worth commenting on?\n"
         f"\nDetected Clichés (auto-scan): {cliches or 'none'}\n"
-        "(STRICT RULE: if any cliché is detected, human_spoken_flow MUST be <= 5; if vague filler replaces exact specs, fact_depth MUST be <= 6!)\n"
+        f"Detected Duplicates / Repeated Starters: {dupes or 'none'}\n"
+        f"Cluttered On-Screen Text (violates 90% Icons / 10% Text): {cluttered or 'none'}\n"
+        "(STRICT RULE: if any cliché or duplicate is detected, human_spoken_flow MUST be <= 5!)\n"
         f"\nSource Fact Brief:\n{facts_ctx}\n"
         f"\nDRAFT SCRIPT ({script.title}):\n{lines}\n"
         "Return honest integer scores, list up to 6 specific weak lines/flaws, and give concrete rewrite notes."
@@ -342,10 +394,10 @@ def score_script_draft(
                 schema_cls=ScriptScorecard,
                 model=get_model(role),
             )
-            return card, cliches
+            return card, all_flags
         except Exception:
             continue
-    return None, cliches
+    return None, all_flags
 
 
 def critique_and_upgrade_script(
@@ -462,4 +514,6 @@ def critique_and_upgrade_script(
             break
 
     audit["fact_audit"] = audit_script_facts(best_script, fact_sheet=fact_sheet, source_text=source_text)
+    audit["duplicate_flags"] = find_duplicate_phrases(best_script)
+    audit["clutter_flags"] = find_long_screen_text(best_script)
     return best_script, audit

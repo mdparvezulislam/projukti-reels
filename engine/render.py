@@ -301,6 +301,12 @@ def render_script_video(
                     sfx_k = str(cue.get("sfx") or "")
                     if sfx_k in valid_cue_sfx and float(cue.get("t", 0)) >= 0.0:
                         micro_cue_events.append((sfx_k, int(round((total_duration + float(cue["t"])) * 1000))))
+                # Add whisper-subtle premium SFX right at each calm 3D icon cross-dissolve transition
+                beat_sfx_cycle = ("woosh", "pop", "sparkle")
+                for b_idx, ov in enumerate(st.get("cue_overlays") or []):
+                    b_st = float(ov.get("start") or 0.0)
+                    if b_idx >= 1 and b_st >= 0.4:
+                        micro_cue_events.append((beat_sfx_cycle[b_idx % len(beat_sfx_cycle)], int(round((total_duration + b_st) * 1000))))
             except Exception:
                 pass
         scene_transitions.append(scene_trans)
@@ -389,21 +395,25 @@ def render_script_video(
                 f_parts = [f"[0:v]{bg_chain}[bg]"]
                 last_lbl = "[bg]"
                 next_idx = 1
+                xf_ov = 0.34
                 for ci, ov in enumerate(cue_ovs):
                     ff_cmd.extend(["-loop", "1", "-i", str(ov["path"])])
                     st_t = max(0.0, float(ov.get("start") or 0.0))
-                    en_t = max(st_t + 0.1, float(ov.get("end") or clip_dur + 1.0))
+                    en_t = max(st_t + 0.5, float(ov.get("end") or clip_dur + 1.0))
+                    is_first = ci == 0
+                    is_last = ci == len(cue_ovs) - 1
                     ov_lbl = f"[ov{ci}]"
                     out_lbl = f"[bov{ci}]"
-                    # Crisp pop-in alpha fade (0.14s) per spoken-word icon transition (only for beats after 0.1s)
-                    if st_t > 0.1:
-                        f_parts.append(
-                            f"[{next_idx}:v]format=rgba,fade=t=in:st={st_t:.2f}:d=0.14:alpha=1{ov_lbl}"
-                        )
-                    else:
-                        f_parts.append(f"[{next_idx}:v]format=rgba{ov_lbl}")
+                    fade_parts = ["format=rgba"]
+                    win_st = 0.0 if is_first else max(0.0, st_t - xf_ov * 0.5)
+                    win_en = (clip_dur + 0.5) if is_last else (en_t + xf_ov * 0.5)
+                    if not is_first:
+                        fade_parts.append(f"fade=t=in:st={win_st:.2f}:d={xf_ov:.2f}:alpha=1")
+                    if not is_last:
+                        fade_parts.append(f"fade=t=out:st={max(win_st + 0.2, win_en - xf_ov):.2f}:d={xf_ov:.2f}:alpha=1")
+                    f_parts.append(f"[{next_idx}:v]{','.join(fade_parts)}{ov_lbl}")
                     f_parts.append(
-                        f"{last_lbl}{ov_lbl}overlay=0:0:shortest=1:enable='between(t,{st_t:.2f},{en_t:.2f})'{out_lbl}"
+                        f"{last_lbl}{ov_lbl}overlay=0:0:shortest=1:enable='between(t,{win_st:.2f},{win_en:.2f})'{out_lbl}"
                     )
                     last_lbl = out_lbl
                     next_idx += 1
@@ -721,12 +731,14 @@ def render_script_video(
                 next_in += 1
 
         if (is_explainer or is_blueprint or is_deepdive) and micro_cue_events:
-            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:24]):
+            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:28]):
                 sfx_file, s_vol_f = ensure_sfx_wav(sfx_k)
                 if sfx_file and sfx_file.exists():
+                    # Keep studio cue SFX whisper-subtle & classy (never overpower narration!)
+                    low_vol = min(float(s_vol_f), 0.075)
                     audio_cmd.extend(["-i", str(sfx_file)])
                     filter_parts.append(
-                        f"[{next_in}:a]aresample=44100,volume={s_vol_f:.2f},adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"
+                        f"[{next_in}:a]aresample=44100,volume={low_vol:.3f},adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"
                     )
                     mix_inputs.append(f"[csfx{c_idx}]")
                     next_in += 1

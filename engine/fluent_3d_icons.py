@@ -109,22 +109,31 @@ def detect_3d_concepts(text: str, max_icons: int = 2) -> list[dict[str, Any]]:
     ]
 
 
+# Low-priority filler/adjective concepts skipped when strong concrete nouns exist in the same scene
+_FILLER_CONCEPT_KEYS: frozenset[str] = frozenset({
+    "sparkles", "celebration", "question", "fire", "lightning", "time", "warning", "idea", "search",
+})
+
+
 def build_icon_timeline(
     text: str,
     *,
     duration_sec: float = 6.0,
     stage_mode: str = "",
     scene_index: int = 1,
-    max_icons: int = 8,
+    max_icons: int = 4,
+    min_hold_sec: float = 2.6,
 ) -> list[dict[str, Any]]:
-    """Return chronologically synced 3D icons timed to exact spoken concept positions."""
+    """Return calm, voice-synced hero 3D icons with comfortable ~2.6-3.8s hold times (zero strobing!)."""
     raw = str(text or "").strip()
     if not raw:
         return []
     low = raw.lower()
     total_len = max(1, len(low))
     dur = max(1.8, float(duration_sec))
-    hits: list[tuple[int, str, str]] = []
+    # Human-comfortable beat cap: ~1 giant 3D hero icon every 2.7s (2 on 6s, 3 on 8s, max 4 on 11s+)
+    comfort_cap = max(1, min(int(max_icons), max(2 if dur >= 5.0 else 1, int(dur // 2.6))))
+    hits: list[tuple[int, str, str, int]] = []
     for key, (_folder, _fname, triggers, _color) in _CONCEPT_3D_MAP.items():
         best_pos: int | None = None
         best_trig = ""
@@ -145,21 +154,39 @@ def build_icon_timeline(
                     best_pos = idx
                     best_trig = trig
         if best_pos is not None:
-            hits.append((best_pos, key, best_trig))
-    hits.sort(key=lambda x: x[0])
+            priority = 0 if key in _FILLER_CONCEPT_KEYS else 1
+            hits.append((best_pos, key, best_trig, priority))
+
+    # Prefer concrete objects over generic fillers when we have more hits than comfort_cap
+    concrete_hits = [h for h in hits if h[3] == 1]
+    if len(concrete_hits) >= comfort_cap:
+        pool = concrete_hits
+    else:
+        pool = sorted(hits, key=lambda x: (-x[3], x[0]))[:comfort_cap]
+    pool = sorted(pool, key=lambda x: x[0])
+
+    # Spread selection evenly across the narration so every beat breathes (~2.6s-3.6s hold!)
+    if len(pool) > comfort_cap:
+        picked: list[tuple[int, str, str, int]] = []
+        step = (len(pool) - 1) / max(1, comfort_cap - 1)
+        for idx_p in range(comfort_cap):
+            picked.append(pool[int(round(idx_p * step))])
+        pool = picked
+
     out: list[dict[str, Any]] = []
-    for i, (pos, key, trig) in enumerate(hits[:max_icons]):
-        asset = resolve_3d_icon_asset(key)
+    for i, (pos, key, trig, _prio) in enumerate(pool):
         ratio = round(pos / total_len, 3)
-        at_sec = 0.0 if i == 0 else round(max(0.8, min(dur - 0.8, ratio * dur)), 2)
-        # Ensure clean readability spacing between consecutive icon morphs
-        if out and at_sec < float(out[-1]["at_sec"]) + 0.85:
-            at_sec = round(min(dur - 0.35, float(out[-1]["at_sec"]) + 0.85), 2)
-        out.append({**asset, "word": trig, "label": trig, "pos_ratio": ratio, "at_sec": at_sec})
+        raw_t = 0.0 if i == 0 else round(max(min_hold_sec, min(dur - 1.4, ratio * dur)), 2)
+        if out and raw_t < float(out[-1]["at_sec"]) + min_hold_sec:
+            if float(out[-1]["at_sec"]) + min_hold_sec >= dur - 1.2:
+                continue
+            raw_t = round(float(out[-1]["at_sec"]) + min_hold_sec, 2)
+        asset = resolve_3d_icon_asset(key)
+        out.append({**asset, "word": trig, "label": trig, "pos_ratio": ratio, "at_sec": raw_t})
     if not out and stage_mode:
         fb_pool = _STAGE_FALLBACK_CONCEPTS.get(stage_mode) or ("idea", "lightning", "ai", "rocket", "trophy")
         chosen_key = fb_pool[max(0, scene_index - 1) % len(fb_pool)]
-        out.append({**resolve_3d_icon_asset(chosen_key), "word": chosen_key, "pos_ratio": 0.0, "at_sec": 0.0})
+        out.append({**resolve_3d_icon_asset(chosen_key), "word": chosen_key, "label": chosen_key, "pos_ratio": 0.0, "at_sec": 0.0})
     return out
 
 

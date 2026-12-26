@@ -152,26 +152,32 @@ def resync_icon_timeline_with_audio(
     narration_text: str,
     audio_path: str | Path | None,
     duration_sec: float,
+    *,
+    min_hold_sec: float = 2.4,
 ) -> list[dict[str, Any]]:
-    """Re-pin every 3D icon in `icon_timeline` to its real spoken WAV timestamp."""
+    """Re-pin each 3D icon to its real spoken WAV onset while guaranteeing calm >=2.4s holds."""
     if not icon_timeline:
         return []
     dur = max(1.8, float(duration_sec or 6.0))
     words = get_scene_word_timestamps(narration_text, audio_path, dur)
     out: list[dict[str, Any]] = []
-    prev_t = -1.0
+    prev_t = -10.0
     for idx, item in enumerate(icon_timeline):
         word_trig = str(item.get("word") or "").strip()
         fb = float(item.get("at_sec") or (0.0 if idx == 0 else (idx / max(1, len(icon_timeline))) * dur))
         t_real = 0.0 if idx == 0 else find_phrase_spoken_time(
             words,
             [word_trig, str(item.get("key") or "")],
-            min_sec=max(0.4, prev_t + 0.85),
+            min_sec=max(min_hold_sec, prev_t + min_hold_sec),
             fallback_sec=fb,
             duration_sec=dur,
         )
-        if prev_t >= 0 and t_real < prev_t + 0.85:
-            t_real = round(min(dur - 0.35, prev_t + 0.85), 2)
+        if prev_t >= 0:
+            if t_real < prev_t + min_hold_sec:
+                t_real = round(prev_t + min_hold_sec, 2)
+            # Never start a new icon in the final 1.2s of a scene (feels rushed!)
+            if t_real > dur - 1.2:
+                continue
         prev_t = t_real
         out.append({**item, "at_sec": round(t_real, 2)})
     return out

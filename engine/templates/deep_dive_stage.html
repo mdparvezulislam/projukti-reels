@@ -170,10 +170,11 @@
   }
   .dd-3d-hero-orb {
     position: relative;
-    width: 390px; height: 390px; border-radius: 999px; padding: 34px;
-    background: radial-gradient(circle at 38% 30%, var(--i3d-glow, var(--accent-soft)) 0%, rgba(10, 16, 28, 0.22) 62%, transparent 74%);
+    width: 480px; height: 480px; border-radius: 999px; padding: 38px;
+    background: radial-gradient(circle at 36% 28%, rgba(255,255,255,0.14) 0%, var(--i3d-glow, var(--accent-soft)) 36%, rgba(8, 12, 22, 0.34) 72%, transparent 80%);
+    box-shadow: 0 36px 84px rgba(0, 0, 0, 0.56), inset 0 2px 16px rgba(255, 255, 255, 0.16);
     display: flex; align-items: center; justify-content: center;
-    animation: float3dIconDD 3.6s ease-in-out infinite;
+    animation: float3dIconDD 4.0s ease-in-out infinite;
   }
   .dd-3d-hero-orb::before {
     content: ""; position: absolute; inset: -12px; border-radius: 999px;
@@ -534,6 +535,9 @@
     }
   }
   window.__setStageTime = applyAt;
+  window.__stopStageClock = function() {
+    if (ddRaf) { cancelAnimationFrame(ddRaf); ddRaf = null; }
+  };
   let t0 = null;
   let ddRaf = null;
   function tick(now) {

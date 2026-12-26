@@ -343,28 +343,30 @@
   }
   .pure-90-orb {
     position: relative;
-    width: 440px; height: 440px; border-radius: 999px; padding: 36px;
-    background: radial-gradient(circle at 38% 30%, var(--i3d-glow, var(--accent-soft)) 0%, rgba(10, 16, 28, 0.22) 62%, transparent 74%);
+    width: 540px; height: 540px; border-radius: 999px; padding: 44px;
+    background: radial-gradient(circle at 36% 28%, rgba(255, 255, 255, 0.16) 0%, var(--i3d-glow, var(--accent-soft)) 36%, rgba(8, 12, 22, 0.36) 72%, transparent 80%);
+    box-shadow: 0 38px 90px rgba(0, 0, 0, 0.56), inset 0 2px 18px rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(10px);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-    animation: heroFloatMain 3.8s ease-in-out infinite;
+    animation: heroFloatMain 4.2s ease-in-out infinite;
   }
   .pure-90-orb::before {
-    content: ""; position: absolute; inset: -14px; border-radius: 999px;
-    border: 2.5px dashed var(--i3d-border, var(--accent-border));
-    opacity: 0.50; animation: orbitSpinSlow 22s linear infinite; pointer-events: none;
+    content: ""; position: absolute; inset: -16px; border-radius: 999px;
+    border: 3px dashed var(--i3d-border, var(--accent-border));
+    opacity: 0.62; animation: orbitSpinSlow 24s linear infinite; pointer-events: none;
   }
   .pure-90-orb::after {
-    content: ""; position: absolute; inset: 26px; border-radius: 999px;
-    border: 1.5px solid var(--i3d-border, var(--accent-border));
-    opacity: 0.30; pointer-events: none;
+    content: ""; position: absolute; inset: 22px; border-radius: 999px;
+    border: 2px solid var(--i3d-border, var(--accent-border));
+    opacity: 0.36; pointer-events: none;
   }
-  .pure-90-orb.is-pair { width: 340px; height: 340px; padding: 26px; }
+  .pure-90-orb.is-pair { width: 380px; height: 380px; padding: 28px; }
   .pure-90-orb.is-pair::before { inset: -10px; }
   .pure-90-orb.is-second { animation-delay: 0.9s; }
   .pure-90-orb img {
-    width: 100%; height: 100%; max-width: 340px; max-height: 340px;
+    width: 100%; height: 100%; max-width: 410px; max-height: 410px;
     object-fit: contain;
-    filter: drop-shadow(0 30px 48px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 38px var(--i3d-glow, var(--accent-soft)));
+    filter: drop-shadow(0 36px 56px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 48px var(--i3d-glow, var(--accent-soft)));
   }
   .pure-90-orb.is-pair img { max-width: 240px; max-height: 240px; }
   .pure-90-brand-lbl {
@@ -382,12 +384,12 @@
   }
   .pure-90-micro-label {
     display: inline-flex; align-items: center; gap: 14px;
-    padding: 16px 38px; border-radius: 999px;
-    background: rgba(6, 10, 18, 0.72);
-    border: 2px solid var(--accent-border);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), 0 0 30px var(--accent-soft);
+    padding: 18px 46px; border-radius: 999px;
+    background: rgba(6, 10, 18, 0.78);
+    border: 2.5px solid var(--accent-border);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68), 0 0 34px var(--accent-soft);
     backdrop-filter: blur(14px);
-    font-size: 54px; line-height: 1.15; font-weight: 800; color: #FFFFFF;
+    font-size: 56px; line-height: 1.15; font-weight: 800; color: #FFFFFF;
     text-shadow: 0 4px 18px rgba(0, 0, 0, 0.9);
     max-width: 920px;
   }
@@ -1339,15 +1341,23 @@
 
   window.__setStageTime = applyStageAtTime;
 
+
   let startTs = null;
   let rafId = null;
+  let stageFrozen = false;
   function tick(now) {
+    if (stageFrozen) return;
     if (startTs === null) startTs = now;
     const elapsedSec = (now - startTs) / 1000.0;
     applyStageAtTime(elapsedSec);
     if (elapsedSec < 32.0) rafId = requestAnimationFrame(tick);
   }
+  window.__stopStageClock = function() {
+    stageFrozen = true;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  };
   window.__startStageClock = function() {
+    stageFrozen = false;
     if (rafId) cancelAnimationFrame(rafId);
     startTs = performance.now();
     applyStageAtTime(0);
@@ -1355,8 +1365,9 @@
   };
 
   document.fonts.ready.then(() => {
+    if (stageFrozen) return;
     applyStageAtTime(0);
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   });
 
   // Deep VFX Procedural Canvas 2D Shader Layer (8 topic-matched live effects, zero static frames!)

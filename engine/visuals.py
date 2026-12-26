@@ -658,12 +658,14 @@ def render_scene_visuals(
                                 sample_t = min(sc_len + 0.1, t_start + 0.12)
                                 hud_page.evaluate(
                                     f"async () => {{ "
+                                    f"if (window.__stopStageClock) window.__stopStageClock(); "
                                     f"if (window.__setStageTime) window.__setStageTime({sample_t:.3f}); "
                                     f"const imgs = Array.from(document.querySelectorAll('img')); "
                                     f"await Promise.all(imgs.map(im => im.complete ? Promise.resolve() : new Promise(res => {{ im.onload = res; im.onerror = res; setTimeout(res, 600); }}))); "
+                                    f"if (document.getAnimations) document.getAnimations({{ subtree: true }}).forEach(a => {{ try {{ a.finish(); }} catch {{}} }}); "
                                     f"}}"
                                 )
-                                hud_page.wait_for_timeout(120)
+                                hud_page.wait_for_timeout(80)
                                 ov_png = out_dir / f"scene_{order_no:02d}_cue_{c_idx}.png"
                                 hud_page.screenshot(path=str(ov_png), full_page=False, omit_background=True)
                                 cue_overlays.append(

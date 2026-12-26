@@ -73,7 +73,7 @@ def test_bangla_word_boundary_prevents_orbit_music_false_positive(tmp_path: Path
     assert "satellite" in keys
     assert "cloud" in keys
     for i in range(1, len(tl)):
-        assert tl[i]["at_sec"] >= tl[i - 1]["at_sec"] + 1.0
+        assert tl[i]["at_sec"] >= tl[i - 1]["at_sec"] + 2.4
 
 
 def test_cleanup_stale_media_cache_respects_ttl(tmp_path: Path, monkeypatch) -> None:

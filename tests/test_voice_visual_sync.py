@@ -53,15 +53,15 @@ def test_align_tier_item_cues_never_checks_before_speech() -> None:
 def test_resync_icon_timeline_keeps_chronological_spacing() -> None:
     tl = [
         {"key": "satellite", "word": "স্যাটেলাইট", "at_sec": 0.0},
-        {"key": "cloud", "word": "সার্ভার", "at_sec": 2.0},
-        {"key": "warning", "word": "সমস্যা", "at_sec": 4.0},
+        {"key": "cloud", "word": "সার্ভার", "at_sec": 3.0},
+        {"key": "warning", "word": "সমস্যা", "at_sec": 6.5},
     ]
     narr = "স্পেসএক্স স্যাটেলাইট পাঠাবে। সেখানে থাকবে বিশাল সার্ভার। কিন্তু সবচেয়ে বড় সমস্যা হলো কুলিং!"
     synced = resync_icon_timeline_with_audio(tl, narr, None, 10.0)
     assert len(synced) == 3
     assert synced[0]["at_sec"] == 0.0
-    assert synced[1]["at_sec"] >= synced[0]["at_sec"] + 0.85
-    assert synced[2]["at_sec"] >= synced[1]["at_sec"] + 0.85
+    assert synced[1]["at_sec"] >= synced[0]["at_sec"] + 2.4
+    assert synced[2]["at_sec"] >= synced[1]["at_sec"] + 2.4
 
 
 def test_render_keeps_all_stage_webms_1to1_without_seek_jump() -> None:
@@ -72,3 +72,45 @@ def test_render_keeps_all_stage_webms_1to1_without_seek_jump() -> None:
     assert "intro-hero" in tpl
     assert "mini-3d-badge" in tpl
     assert "window.__startStageClock" in tpl
+
+
+def test_script_doctor_catches_duplicates_cliches_and_cluttered_text() -> None:
+    from agent.script_doctor import find_ai_cliches, find_duplicate_phrases, find_long_screen_text
+    from core.models import GeneratedScript
+
+    bad_script = GeneratedScript.model_validate(
+        {
+            "title": "মহাকাশের ক্রিসমাস ট্রি",
+            "language": "bn",
+            "hook": "মহাকাশ থেকেও এল ক্রিসমাস ট্রি!",
+            "seo_description": "NASA cluster details #Shorts",
+            "hashtags": ["#NASA", "#Space", "#Shorts"],
+            "scenes": [
+                {
+                    "order_no": 1,
+                    "duration_sec": 6.0,
+                    "narration_text": "সমস্যাটা হলো, মহাকাশের এত জটিল ছবি দেখলে সাধারণ মানুষ ও শিক্ষার্থীরা কনফিউজড হয়ে যান।",
+                    "on_screen_headline": "এক দুই তিন চার পাঁচ ছয় সাত",
+                    "on_screen_subtext": "এটা অনেক লম্বা সাবটেক্সট যা স্ক্রিনে বেশি জায়গা নেয় এবং পড়তে কষ্ট হয়",
+                    "template_type": "hook_title_card",
+                    "visual_prompt": "space stars nebula",
+                },
+                {
+                    "order_no": 2,
+                    "duration_sec": 6.0,
+                    "narration_text": "সমস্যাটা হলো, মহাকাশের এত জটিল ছবি দেখলে আসল ঝামেলা হলো খালি চোখে দেখা যায় না।",
+                    "on_screen_headline": "কারা দেখবেন?",
+                    "on_screen_subtext": "উদাসীনরা এটি স্কিপ",
+                    "template_type": "cta_outro_card",
+                    "visual_prompt": "telescope night sky",
+                },
+            ],
+        }
+    )
+    cliches = find_ai_cliches(bad_script)
+    dupes = find_duplicate_phrases(bad_script)
+    cluttered = find_long_screen_text(bad_script)
+    assert any("আসল ঝামেলা হলো" in c for c in cliches)
+    assert any("Repeated starter" in d for d in dupes)
+    assert any("Duplicate idea overlap" in d for d in dupes)
+    assert len(cluttered) >= 2
