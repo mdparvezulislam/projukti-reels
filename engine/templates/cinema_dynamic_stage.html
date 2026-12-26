@@ -69,8 +69,8 @@
     opacity: 0.45;
   }
   .scrim-top {
-    position: absolute; inset: 0 0 auto 0; height: 340px; z-index: 3; pointer-events: none;
-    background: {% if stage.is_light %}linear-gradient(180deg, rgba(244,239,230,0.86) 0%, rgba(244,239,230,0) 100%){% else %}linear-gradient(180deg, rgba(4,7,14,0.80) 0%, rgba(4,7,14,0) 100%){% endif %};
+    position: absolute; inset: 0 0 auto 0; height: {% if stage.is_light %}460px{% else %}340px{% endif %}; z-index: 3; pointer-events: none;
+    background: {% if stage.is_light %}linear-gradient(180deg, rgba(244,239,230,0.95) 0%, rgba(244,239,230,0.82) 55%, rgba(244,239,230,0) 100%){% else %}linear-gradient(180deg, rgba(4,7,14,0.80) 0%, rgba(4,7,14,0) 100%){% endif %};
   }
   .scrim-bot {
     position: absolute; inset: auto 0 0 0; height: 960px; z-index: 3; pointer-events: none;
