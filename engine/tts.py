@@ -163,24 +163,26 @@ def _lookup_voice_profile(voice_override: str | None) -> dict[str, Any]:
 
 
 def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> None:
-    """Broadcast Shure SM7B vocal curve (de-ess + warm chest + presence) preserving natural breath tails."""
+    """Broadcast Shure SM7B vocal chain (dual de-ess + warm chest + air shimmer + tight Shorts pacing)."""
     if not wav_path.exists():
         return
     tmp = wav_path.with_suffix(".mic.wav")
     sil_filter = (
         "silenceremove=start_periods=1:start_duration=0:start_threshold=-46dB:"
-        "stop_periods=-1:stop_duration=0.48:stop_threshold=-46dB,"
+        "stop_periods=-1:stop_duration=0.38:stop_threshold=-45dB,"
         if trim_long_gaps
         else ""
     )
     mastering = (
         f"{sil_filter}"
-        "highpass=f=78,"
-        "equalizer=f=300:t=q:w=1.0:g=-2.2,"
-        "equalizer=f=135:t=q:w=1.05:g=1.8,"
-        "equalizer=f=3100:t=q:w=1.2:g=1.5,"
-        "equalizer=f=6800:t=q:w=1.6:g=-2.8,"
-        "acompressor=threshold=-19dB:ratio=2.4:attack=18:release=200,"
+        "highpass=f=76,"
+        "equalizer=f=290:t=q:w=1.0:g=-2.6,"
+        "equalizer=f=125:t=q:w=1.05:g=1.9,"
+        "equalizer=f=3250:t=q:w=1.2:g=1.8,"
+        "equalizer=f=6400:t=q:w=1.6:g=-2.8,"
+        "equalizer=f=7800:t=q:w=1.8:g=-2.2,"
+        "equalizer=f=11500:t=q:w=1.4:g=1.1,"
+        "acompressor=threshold=-18dB:ratio=2.6:attack=14:release=175,"
         "alimiter=limit=0.95,aresample=44100"
     )
     res = subprocess.run(
@@ -598,7 +600,16 @@ def _synthesize_gemini_scene(
         for transient_try in range(2):
             if ai_router.is_tts_rate_limited():
                 raise RuntimeError("Gemini TTS quota cooldown active")
-            style = str(prof["gemini_style"])
+            base_style = str(prof["gemini_style"])
+            if order_no == 1:
+                style = (
+                    f"{base_style}, energetic and curious hook delivery leaning slightly into the mic, "
+                    "crisp pacing with natural intrigue"
+                )
+            elif emotion in {"suspense", "sad", "angry", "loud"}:
+                style = f"{base_style}, expressive human micro-pauses and close-mic vocal intimacy"
+            else:
+                style = f"{base_style}, warm conversational Dhaka creator flow with crisp consonants"
             try:
                 ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
                 if voice.startswith("voice_"):
