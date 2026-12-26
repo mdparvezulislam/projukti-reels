@@ -394,20 +394,38 @@ class PipelineWorker:
             )
             dest_ids = [int(d["id"]) for d in dest_rows]
         if dest_ids:
-            pub_job_id = sqlite_store.create_job(
-                "publish_reel",
-                {
-                    "render_id": int(render_id),
-                    "destination_ids": dest_ids,
-                    "mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
-                    "spin_captions": True,
-                    "create_group_shares": True,
-                },
-            )
-            sqlite_store.append_job_log(
-                job_id,
-                f"Auto-Publish enabled → queued Publish Job #{pub_job_id} for {len(dest_ids)} destination(s)",
-            )
+            use_smart_schedule = get_runtime_setting("AUTO_SCHEDULE_SMART_SLOTS", "true").strip().lower() in {
+                "1", "true", "yes", "on"
+            }
+            if use_smart_schedule:
+                from core.bd_scheduler import schedule_render_at_best_bd_time
+
+                sched_res = schedule_render_at_best_bd_time(
+                    int(render_id),
+                    dest_ids,
+                    mode=get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
+                    min_lead_minutes=12,
+                )
+                sqlite_store.append_job_log(
+                    job_id,
+                    f"Smart BD Peak Schedule → booked {len(sched_res['publication_ids'])} post(s) "
+                    f"at {sched_res['scheduled_for_bst']} (destinations={dest_ids})",
+                )
+            else:
+                pub_job_id = sqlite_store.create_job(
+                    "publish_reel",
+                    {
+                        "render_id": int(render_id),
+                        "destination_ids": dest_ids,
+                        "mode": get_runtime_setting("PUBLISH_MODE", settings.publish_mode),
+                        "spin_captions": True,
+                        "create_group_shares": True,
+                    },
+                )
+                sqlite_store.append_job_log(
+                    job_id,
+                    f"Auto-Publish enabled → queued Publish Job #{pub_job_id} for {len(dest_ids)} destination(s)",
+                )
 
     def _maybe_enqueue_trends_sync(self) -> None:
         """Auto-enqueue light Google Trends + News refresh on startup and periodic interval."""
@@ -502,12 +520,24 @@ class PipelineWorker:
     async def _check_autopilot_rules(self) -> None:
         self._maybe_enqueue_trends_sync()
 
+        from core.bd_scheduler import (
+            dhaka_today_utc_bounds,
+            pick_next_balanced_category,
+            refresh_daily_bd_schedule_config,
+        )
+
+        # Daily refresh of optimal Bangladesh (BST/UTC+6) 10-slot peak posting schedule
+        try:
+            refresh_daily_bd_schedule_config(force=False)
+        except Exception:
+            logger.exception("BD peak-time daily refresh failed")
+
         tz_name = get_runtime_setting("TIMEZONE", settings.timezone) or "Asia/Dhaka"
         try:
             now_local = datetime.now(ZoneInfo(tz_name))
         except Exception:
             now_local = datetime.now(UTC)
-        date_str = now_local.strftime("%Y-%m-%d")
+        date_str, start_utc_iso, end_utc_iso = dhaka_today_utc_bounds()
 
         rules = sqlite_store.query_all("SELECT * FROM autopilot_rules WHERE enabled = 1")
         for rule in rules:
@@ -541,14 +571,15 @@ class PipelineWorker:
         except ValueError:
             interval_hours = 0.0
         if interval_hours > 0:
-            daily_target_raw = get_runtime_setting("AUTO_PRODUCE_DAILY_TARGET", "5").strip()
+            daily_target_raw = get_runtime_setting("AUTO_PRODUCE_DAILY_TARGET", "10").strip()
             try:
                 daily_target = max(1, int(daily_target_raw))
             except ValueError:
-                daily_target = 5
+                daily_target = 10
+            # Compare against true UTC bounds of the Asia/Dhaka calendar day (fixes midnight-6AM BST drift!)
             today_count_row = sqlite_store.query_one(
-                "SELECT COUNT(*) AS c FROM scripts WHERE created_at LIKE ?",
-                (f"{date_str}%",),
+                "SELECT COUNT(*) AS c FROM scripts WHERE created_at >= ? AND created_at < ?",
+                (start_utc_iso, end_utc_iso),
             )
             today_count = int(today_count_row["c"]) if today_count_row else 0
             last_auto = sqlite_store.get_setting("LAST_AUTO_PRODUCE_TS", "")
@@ -565,15 +596,17 @@ class PipelineWorker:
                 )
             )
             if due_auto and not has_pending_auto and today_count < daily_target:
+                pref_cat = normalize_category_key(
+                    get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
+                )
+                chosen_cat = pick_next_balanced_category() if pref_cat == "all" else pref_cat
                 sqlite_store.set_setting("LAST_AUTO_PRODUCE_TS", datetime.now(UTC).isoformat(), is_secret=False)
                 sqlite_store.create_job(
                     "auto_produce_viral",
                     {
                         "language": get_runtime_setting("DEFAULT_LANGUAGE", settings.default_language) or "bn",
-                        "genre": "tech",
-                        "category": normalize_category_key(
-                            get_runtime_setting("DEFAULT_CONTENT_CATEGORY", settings.default_content_category)
-                        ),
+                        "genre": "news" if chosen_cat in {"cyber_security", "global_viral", "sports_viral"} else "tech",
+                        "category": chosen_cat,
                         "visual_style": get_runtime_setting("DEFAULT_VISUAL_STYLE", settings.default_visual_style),
                         "video_realism_tier": get_runtime_setting("VIDEO_REALISM_TIER", settings.video_realism_tier),
                         "auto_render": True,

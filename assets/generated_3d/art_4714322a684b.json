@@ -1,0 +1,752 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "science_space",
+    "camera_rig": "crane_reveal",
+    "accent": "#00d2ff",
+    "accent2": "#3a7bd5",
+    "mood_label": "Space Wonder",
+    "hero_icon": {
+      "name": "orbit_satellite",
+      "paths": [
+        {
+          "d": "M54 54 L74 54 L74 74 L54 74 Z",
+          "fill": "#ffffff"
+        },
+        {
+          "d": "M34 44 L54 34 L54 64 L34 54 Z",
+          "fill": "#ffffff"
+        },
+        {
+          "d": "M74 64 L94 54 L94 84 L74 74 Z",
+          "fill": "#ffffff"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.2,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          2.0,
+          1.0,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#00d2ff",
+        "emissive": "#00d2ff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.2,
+        "roughness": 0.3,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.0,
+          -1.0,
+          1.0
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          1.0,
+          1.0,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#3a7bd5",
+        "emissive_intensity": 0.2,
+        "metalness": 0.8,
+        "roughness": 0.1,
+        "orbit_speed": -0.3,
+        "float_amp": 0.1
+      },
+      {
+        "kind": "icosahedron",
+        "pos": [
+          0.0,
+          2.5,
+          -2.0
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "color": "#ff007f",
+        "emissive": "#ff007f",
+        "emissive_intensity": 0.8,
+        "metalness": 0.5,
+        "roughness": 0.2,
+        "orbit_speed": 0.8,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "earth night city view from space",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M54 54 L74 54 L74 74 L54 74 Z\" fill=\"#ffffff\" stroke=\"none\"/><path d=\"M34 44 L54 34 L54 64 L34 54 Z\" fill=\"#ffffff\" stroke=\"none\"/><path d=\"M74 64 L94 54 L94 84 L74 74 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg>"
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "science_space",
+    "camera_rig": "dolly_side",
+    "accent": "#7f00ff",
+    "accent2": "#e100ff",
+    "mood_label": "Hidden Beauty",
+    "hero_icon": {
+      "name": "eye_space",
+      "paths": [
+        {
+          "d": "M24 64 C24 64 44 34 64 34 C84 34 104 64 104 64 C104 64 84 94 64 94 C44 94 24 64 24 64 Z",
+          "fill": "#ffffff"
+        },
+        {
+          "d": "M54 64 C54 58.477 58.477 54 64 54 C69.523 54 74 58.477 74 64 C74 69.523 69.523 74 64 74 C58.477 74 54 69.523 54 64 Z",
+          "fill": "#e100ff"
+        }
+      ],
+      "finish": "glass",
+      "depth": 10.0,
+      "bevel": 0.8,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "torus",
+        "pos": [
+          -2.2,
+          1.5,
+          0.0
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.2,
+          0.4,
+          0.0
+        ],
+        "color": "#7f00ff",
+        "emissive": "#7f00ff",
+        "emissive_intensity": 0.6,
+        "metalness": 0.4,
+        "roughness": 0.2,
+        "orbit_speed": 0.4,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "octahedron",
+        "pos": [
+          2.0,
+          -1.8,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.2,
+          1.2,
+          0.5
+        ],
+        "color": "#e100ff",
+        "emissive": "#e100ff",
+        "emissive_intensity": 0.7,
+        "metalness": 0.6,
+        "roughness": 0.1,
+        "orbit_speed": -0.6,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "box",
+        "pos": [
+          1.0,
+          2.0,
+          1.5
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.8,
+          0.8,
+          0.8
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.1,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.2,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "aurora borealis from space station",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M24 64 C24 64 44 34 64 34 C84 34 104 64 104 64 C104 64 84 94 64 94 C44 94 24 64 24 64 Z\" fill=\"#ffffff\" stroke=\"none\"/><path d=\"M54 64 C54 58.477 58.477 54 64 54 C69.523 54 74 58.477 74 64 C74 69.523 69.523 74 64 74 C58.477 74 54 69.523 54 64 Z\" fill=\"#e100ff\" stroke=\"none\"/></svg>"
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "cyber_security",
+    "camera_rig": "spiral_rise",
+    "accent": "#ffbc00",
+    "accent2": "#ff0055",
+    "mood_label": "Glowing Lights",
+    "hero_icon": {
+      "name": "sparkle_cluster",
+      "paths": [
+        {
+          "d": "M64 24 L74 54 L104 64 L74 74 L64 104 L54 74 L24 64 L54 54 Z",
+          "fill": "#ffbc00"
+        }
+      ],
+      "finish": "neon",
+      "depth": 18.0,
+      "bevel": 1.5,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          1.8,
+          1.8,
+          -1.0
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ffbc00",
+        "emissive": "#ffbc00",
+        "emissive_intensity": 1.0,
+        "metalness": 0.1,
+        "roughness": 0.4,
+        "orbit_speed": 0.9,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "cylinder",
+        "pos": [
+          -2.0,
+          -1.5,
+          0.5
+        ],
+        "scale": [
+          0.2,
+          0.8,
+          0.2
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          1.5
+        ],
+        "color": "#ff0055",
+        "emissive": "#ff0055",
+        "emissive_intensity": 0.8,
+        "metalness": 0.5,
+        "roughness": 0.2,
+        "orbit_speed": -0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "cone",
+        "pos": [
+          0.0,
+          -2.2,
+          -1.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          3.14,
+          0.0,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffbc00",
+        "emissive_intensity": 0.4,
+        "metalness": 0.7,
+        "roughness": 0.3,
+        "orbit_speed": 0.3,
+        "float_amp": 0.5
+      }
+    ],
+    "photo_query": "city lights at night map",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 24 L74 54 L104 64 L74 74 L64 104 L54 74 L24 64 L54 54 Z\" fill=\"#ffbc00\" stroke=\"none\"/></svg>"
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "editorial_news",
+    "camera_rig": "hero_pullback",
+    "accent": "#ff3333",
+    "accent2": "#ff9900",
+    "mood_label": "Breaking News",
+    "hero_icon": {
+      "name": "news_document",
+      "paths": [
+        {
+          "d": "M34 24 L84 24 L94 34 L94 104 L34 104 Z",
+          "fill": "#ffffff"
+        },
+        {
+          "d": "M44 44 L84 44 L84 52 L44 52 Z",
+          "fill": "#ff3333"
+        },
+        {
+          "d": "M44 64 L74 64 L74 72 L44 72 Z",
+          "fill": "#ff3333"
+        }
+      ],
+      "finish": "matte",
+      "depth": 12.0,
+      "bevel": 0.5,
+      "spin_mode": "pendulum"
+    },
+    "props": [
+      {
+        "kind": "box",
+        "pos": [
+          -2.5,
+          1.0,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.6,
+          0.2
+        ],
+        "rot": [
+          0.2,
+          0.5,
+          0.0
+        ],
+        "color": "#ff3333",
+        "emissive": "#ff3333",
+        "emissive_intensity": 0.4,
+        "metalness": 0.2,
+        "roughness": 0.6,
+        "orbit_speed": -0.4,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          2.2,
+          -1.2,
+          0.5
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ff9900",
+        "emissive": "#ff9900",
+        "emissive_intensity": 0.6,
+        "metalness": 0.3,
+        "roughness": 0.4,
+        "orbit_speed": 0.5,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          0.0,
+          2.3,
+          1.0
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.5,
+          0.0,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.2,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": -0.2,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "newspaper headline breaking news",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M34 24 L84 24 L94 34 L94 104 L34 104 Z\" fill=\"#ffffff\" stroke=\"none\"/><path d=\"M44 44 L84 44 L84 52 L44 52 Z\" fill=\"#ff3333\" stroke=\"none\"/><path d=\"M44 64 L74 64 L74 72 L44 72 Z\" fill=\"#ff3333\" stroke=\"none\"/></svg>"
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "ai_tech",
+    "camera_rig": "iso_sweep",
+    "accent": "#00ffcc",
+    "accent2": "#0066ff",
+    "mood_label": "Tech Data",
+    "hero_icon": {
+      "name": "cpu_chip",
+      "paths": [
+        {
+          "d": "M44 44 L84 44 L84 84 L44 84 Z",
+          "fill": "#00ffcc"
+        },
+        {
+          "d": "M34 54 L44 54 L44 58 L34 58 Z",
+          "fill": "#ffffff"
+        },
+        {
+          "d": "M34 70 L44 70 L44 74 L34 74 Z",
+          "fill": "#ffffff"
+        },
+        {
+          "d": "M84 54 L94 54 L94 58 L84 58 Z",
+          "fill": "#ffffff"
+        }
+      ],
+      "finish": "metal",
+      "depth": 16.0,
+      "bevel": 1.0,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          2.0,
+          1.5,
+          -1.0
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.0
+        ],
+        "color": "#00ffcc",
+        "emissive": "#00ffcc",
+        "emissive_intensity": 0.7,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          -2.0,
+          -1.5,
+          0.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          1.5,
+          0.5
+        ],
+        "color": "#0066ff",
+        "emissive": "#0066ff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.5,
+        "roughness": 0.3,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "box",
+        "pos": [
+          0.0,
+          -2.0,
+          1.5
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.2,
+        "metalness": 0.4,
+        "roughness": 0.4,
+        "orbit_speed": 0.3,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "satellite telemetry data screen",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M44 44 L84 44 L84 84 L44 84 Z\" fill=\"#00ffcc\" stroke=\"none\"/><path d=\"M34 54 L44 54 L44 58 L34 58 Z\" fill=\"#ffffff\" stroke=\"none\"/><path d=\"M34 70 L44 70 L44 74 L34 74 Z\" fill=\"#ffffff\" stroke=\"none\"/><path d=\"M84 54 L94 54 L94 58 L84 58 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg>"
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "science_space",
+    "camera_rig": "orbit_push",
+    "accent": "#ff00aa",
+    "accent2": "#7000ff",
+    "mood_label": "Space Joy",
+    "hero_icon": {
+      "name": "telescope",
+      "paths": [
+        {
+          "d": "M34 44 L84 24 L94 44 L44 64 Z",
+          "fill": "#ff00aa"
+        },
+        {
+          "d": "M54 64 L74 104 L64 104 L44 64 Z",
+          "fill": "#ffffff"
+        }
+      ],
+      "finish": "glass",
+      "depth": 15.0,
+      "bevel": 1.2,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.0,
+          2.0,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#7000ff",
+        "emissive": "#7000ff",
+        "emissive_intensity": 0.8,
+        "metalness": 0.3,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "octahedron",
+        "pos": [
+          2.2,
+          -1.0,
+          1.0
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ],
+        "rot": [
+          0.5,
+          0.8,
+          0.0
+        ],
+        "color": "#ff00aa",
+        "emissive": "#ff00aa",
+        "emissive_intensity": 0.6,
+        "metalness": 0.6,
+        "roughness": 0.1,
+        "orbit_speed": -0.7,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          0.0,
+          -2.2,
+          -1.5
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          1.2,
+          0.5,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.3,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.2,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "stargazing astronomy enthusiasts night",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M34 44 L84 24 L94 44 L44 64 Z\" fill=\"#ff00aa\" stroke=\"none\"/><path d=\"M54 64 L74 104 L64 104 L44 64 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg>"
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "protocol_discipline",
+    "camera_rig": "crane_reveal",
+    "accent": "#00ff66",
+    "accent2": "#00aaff",
+    "mood_label": "Discussion",
+    "hero_icon": {
+      "name": "chat_bubble",
+      "paths": [
+        {
+          "d": "M34 34 L94 34 C100 34 104 38 104 44 L104 84 C104 90 100 94 94 94 L54 94 L34 104 L34 94 C28 94 24 90 24 84 L24 44 C24 38 28 34 34 34 Z",
+          "fill": "#00ff66"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.0,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "box",
+        "pos": [
+          2.0,
+          1.8,
+          -1.0
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.4,
+          0.8,
+          0.0
+        ],
+        "color": "#00aaff",
+        "emissive": "#00aaff",
+        "emissive_intensity": 0.7,
+        "metalness": 0.4,
+        "roughness": 0.3,
+        "orbit_speed": -0.6,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.2,
+          -1.2,
+          0.5
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#00ff66",
+        "emissive": "#00ff66",
+        "emissive_intensity": 0.9,
+        "metalness": 0.2,
+        "roughness": 0.4,
+        "orbit_speed": 0.4,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "cone",
+        "pos": [
+          0.5,
+          -2.2,
+          -1.0
+        ],
+        "scale": [
+          0.3,
+          0.5,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.3,
+        "metalness": 0.7,
+        "roughness": 0.2,
+        "orbit_speed": -0.3,
+        "float_amp": 0.4
+      }
+    ],
+    "photo_query": "city light pollution night aerial",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M34 34 L94 34 C100 34 104 38 104 44 L104 84 C104 90 100 94 94 94 L54 94 L34 104 L34 94 C28 94 24 90 24 84 L24 44 C24 38 28 34 34 34 Z\" fill=\"#00ff66\" stroke=\"none\"/></svg>"
+  }
+}

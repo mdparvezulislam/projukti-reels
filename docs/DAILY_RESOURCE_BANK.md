@@ -59,3 +59,8 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-26 | Hook Idea | অফিসের পাহাড়সমান কাজ আর পড়াশোনার চাপ কমাতে চ্যাটজিপিটি বা ক্লডি কীভাবে ম্যাজিকের মতো সাহায্য করে? | Script #137 |
 | 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: জটিল পড়াশোনা ও কাজ | Script #137 |
 | 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: সঠিক প্রম্পটের অভাব | Script #137 |
+| 2026-12-26 | Hook Idea | মহাকাশ থেকে ধারণ করা রংপুরের রাতের দৃশ্য দেখে বিস্মিত হয়েছেন নাসার একজন নভোচারী! | Script #139 |
+| 2026-12-26 | Hook Idea | বড়দিনের রাতে ১২টি রাজ্যে দেখা যাবে মেরুপ্রভা, জানাল ফোরবস! | Script #140 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: বড়দিনের অরোরা | Script #140 |
+| 2026-12-26 | Hook Idea | আলিবাবার নতুন এআই মডেল দিয়ে এক লাফে ১০ মিনিটের গান তৈরি এখন সম্ভব! | Script #141 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: যেভাবে কাজ করে | Script #141 |

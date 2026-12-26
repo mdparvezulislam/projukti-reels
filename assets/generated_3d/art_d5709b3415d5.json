@@ -1,0 +1,653 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "science_space",
+    "camera_rig": "crane_reveal",
+    "accent": "#00ffcc",
+    "accent2": "#ff0066",
+    "mood_label": "Christmas Aurora",
+    "hero_icon": {
+      "name": "aurora_star",
+      "paths": [
+        {
+          "d": "M64 20 L74 50 L104 60 L74 70 L64 100 L54 70 L24 60 L54 50 Z",
+          "fill": "#00ffcc"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.2,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          2.0,
+          1.0,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#00ffcc",
+        "emissive": "#00ffcc",
+        "emissive_intensity": 0.8,
+        "metalness": 0.1,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "icosahedron",
+        "pos": [
+          -2.2,
+          -1.2,
+          0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.2,
+          0.5,
+          0.0
+        ],
+        "color": "#ff0066",
+        "emissive": "#ff0066",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.3,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          0.0,
+          2.5,
+          -2.0
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          1.2,
+          0.0,
+          0.4
+        ],
+        "color": "#ffffff",
+        "emissive": "#00ffff",
+        "emissive_intensity": 0.4,
+        "metalness": 0.5,
+        "roughness": 0.1,
+        "orbit_speed": 0.2,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "aurora borealis night sky",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20 L74 50 L104 60 L74 70 L64 100 L54 70 L24 60 L54 50 Z\" fill=\"#00ffcc\" stroke=\"none\"/></svg>"
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "science_space",
+    "camera_rig": "iso_sweep",
+    "accent": "#3399ff",
+    "accent2": "#ffcc00",
+    "mood_label": "Wednesday Night",
+    "hero_icon": {
+      "name": "clock_night",
+      "paths": [
+        {
+          "d": "M64 16 C37.49 16 16 37.49 16 64 C16 90.51 37.49 112 64 112 C90.51 112 112 90.51 112 64 C112 37.49 90.51 16 64 16 Z M64 28 C83.882 28 100 44.118 100 64 C100 83.882 83.882 100 64 100 C44.118 100 28 83.882 28 64 C28 44.118 44.118 28 64 28 Z",
+          "fill": "#3399ff"
+        },
+        {
+          "d": "M64 40 L64 64 L82 64 L82 72 L56 72 L56 40 Z",
+          "fill": "#ffcc00"
+        }
+      ],
+      "finish": "glass",
+      "depth": 10.0,
+      "bevel": 0.8,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "cylinder",
+        "pos": [
+          2.4,
+          -0.5,
+          -1.0
+        ],
+        "scale": [
+          0.3,
+          0.8,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "color": "#3399ff",
+        "emissive": "#3399ff",
+        "emissive_intensity": 0.3,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.6,
+        "float_amp": 0.15
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.0,
+          1.8,
+          -0.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ffcc00",
+        "emissive": "#ffcc00",
+        "emissive_intensity": 0.6,
+        "metalness": 0.2,
+        "roughness": 0.4,
+        "orbit_speed": 0.3,
+        "float_amp": 0.25
+      }
+    ],
+    "photo_query": "night sky moon stars",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16 C37.49 16 16 37.49 16 64 C16 90.51 37.49 112 64 112 C90.51 112 112 90.51 112 64 C112 37.49 90.51 16 64 16 Z M64 28 C83.882 28 100 44.118 100 64 C100 83.882 83.882 100 64 100 C44.118 100 28 83.882 28 64 C28 44.118 44.118 28 64 28 Z\" fill=\"#3399ff\" stroke=\"none\"/><path d=\"M64 40 L64 64 L82 64 L82 72 L56 72 L56 40 Z\" fill=\"#ffcc00\" stroke=\"none\"/></svg>"
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "cyber_security",
+    "camera_rig": "dolly_side",
+    "accent": "#ff3333",
+    "accent2": "#ff9900",
+    "mood_label": "Geomagnetic Storm",
+    "hero_icon": {
+      "name": "storm_bolt",
+      "paths": [
+        {
+          "d": "M72 16 L32 68 L60 68 L52 112 L96 56 L68 56 Z",
+          "fill": "#ff3333"
+        }
+      ],
+      "finish": "metal",
+      "depth": 18.0,
+      "bevel": 1.5,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "octahedron",
+        "pos": [
+          0.0,
+          -2.2,
+          -1.5
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.0
+        ],
+        "color": "#ff9900",
+        "emissive": "#ff3333",
+        "emissive_intensity": 0.9,
+        "metalness": 0.7,
+        "roughness": 0.2,
+        "orbit_speed": 0.8,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          2.2,
+          1.2,
+          -0.5
+        ],
+        "scale": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "rot": [
+          1.5,
+          0.2,
+          0.0
+        ],
+        "color": "#ff3333",
+        "emissive": "#ff3333",
+        "emissive_intensity": 0.5,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.5,
+        "float_amp": 0.1
+      },
+      {
+        "kind": "box",
+        "pos": [
+          -2.3,
+          -0.8,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.4,
+          0.8,
+          0.2
+        ],
+        "color": "#ffffff",
+        "emissive": "#ff9900",
+        "emissive_intensity": 0.4,
+        "metalness": 0.4,
+        "roughness": 0.5,
+        "orbit_speed": 0.4,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "geomagnetic storm sun flare",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M72 16 L32 68 L60 68 L52 112 L96 56 L68 56 Z\" fill=\"#ff3333\" stroke=\"none\"/></svg>"
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "science_space",
+    "camera_rig": "spiral_rise",
+    "accent": "#ff9900",
+    "accent2": "#9933ff",
+    "mood_label": "Sun Blind Spot",
+    "hero_icon": {
+      "name": "sun_blind_spot",
+      "paths": [
+        {
+          "d": "M64 36 C79.464 36 92 48.536 92 64 C92 79.464 79.464 92 64 92 C48.536 92 36 79.464 36 64 C36 48.536 48.536 36 64 36 Z M64 48 C55.163 48 48 55.163 48 64 C48 72.837 55.163 80 64 80 C72.837 80 80 72.837 80 64 C80 55.163 72.837 48 64 48 Z",
+          "fill": "#ff9900"
+        },
+        {
+          "d": "M58 20 L70 20 L70 34 L58 34 Z M58 94 L70 94 L70 108 L58 108 Z",
+          "fill": "#9933ff"
+        }
+      ],
+      "finish": "matte",
+      "depth": 12.0,
+      "bevel": 0.6,
+      "spin_mode": "pendulum"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.0,
+          1.5,
+          -1.0
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ff9900",
+        "emissive": "#ff9900",
+        "emissive_intensity": 0.7,
+        "metalness": 0.1,
+        "roughness": 0.8,
+        "orbit_speed": -0.3,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "cone",
+        "pos": [
+          2.2,
+          -1.0,
+          -0.5
+        ],
+        "scale": [
+          0.4,
+          0.8,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -1.2
+        ],
+        "color": "#9933ff",
+        "emissive": "#9933ff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.6,
+        "roughness": 0.3,
+        "orbit_speed": 0.5,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "solar flare sun surface nasa",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 36 C79.464 36 92 48.536 92 64 C92 79.464 79.464 92 64 92 C48.536 92 36 79.464 36 64 C36 48.536 48.536 36 64 36 Z M64 48 C55.163 48 48 55.163 48 64 C48 72.837 55.163 80 64 80 C72.837 80 80 72.837 80 64 C80 55.163 72.837 48 64 48 Z\" fill=\"#ff9900\" stroke=\"none\"/><path d=\"M58 20 L70 20 L70 34 L58 34 Z M58 94 L70 94 L70 108 L58 108 Z\" fill=\"#9933ff\" stroke=\"none\"/></svg>"
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "editorial_news",
+    "camera_rig": "hero_pullback",
+    "accent": "#00ccff",
+    "accent2": "#333333",
+    "mood_label": "Uncertain Weather",
+    "hero_icon": {
+      "name": "cloud_question",
+      "paths": [
+        {
+          "d": "M40 80 L88 80 C96.837 80 104 72.837 104 64 C104 55.163 96.837 48 88 48 C87 40 80 32 70 32 C58 32 50 42 48 46 C39.163 48 32 55.163 32 64 C32 72.837 39.163 80 40 80 Z",
+          "fill": "#00ccff"
+        }
+      ],
+      "finish": "glass",
+      "depth": 16.0,
+      "bevel": 1.0,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "box",
+        "pos": [
+          0.0,
+          2.3,
+          -1.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.0
+        ],
+        "color": "#333333",
+        "emissive": "#00ccff",
+        "emissive_intensity": 0.2,
+        "metalness": 0.8,
+        "roughness": 0.4,
+        "orbit_speed": 0.4,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          -2.2,
+          -1.2,
+          -0.8
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          1.0,
+          1.0,
+          0.0
+        ],
+        "color": "#00ccff",
+        "emissive": "#00ccff",
+        "emissive_intensity": 0.6,
+        "metalness": 0.2,
+        "roughness": 0.1,
+        "orbit_speed": -0.5,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          2.3,
+          0.5,
+          -1.2
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ffffff",
+        "emissive": "#ffffff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.1,
+        "roughness": 0.5,
+        "orbit_speed": 0.7,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "weather forecast radar screen",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M40 80 L88 80 C96.837 80 104 72.837 104 64 C104 55.163 96.837 48 88 48 C87 40 80 32 70 32 C58 32 50 42 48 46 C39.163 48 32 55.163 32 64 C32 72.837 39.163 80 40 80 Z\" fill=\"#00ccff\" stroke=\"none\"/></svg>"
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "science_space",
+    "camera_rig": "orbit_push",
+    "accent": "#ffff00",
+    "accent2": "#00ffff",
+    "mood_label": "Winter Night Sky",
+    "hero_icon": {
+      "name": "telescope_star",
+      "paths": [
+        {
+          "d": "M32 40 L96 40 L80 64 L48 64 Z",
+          "fill": "#ffff00"
+        },
+        {
+          "d": "M60 64 L68 104 L76 104 L68 64 Z",
+          "fill": "#00ffff"
+        }
+      ],
+      "finish": "metal",
+      "depth": 20.0,
+      "bevel": 1.4,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          2.2,
+          1.5,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.2,
+          0.4,
+          0.6
+        ],
+        "color": "#00ffff",
+        "emissive": "#00ffff",
+        "emissive_intensity": 0.8,
+        "metalness": 0.9,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.25
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.2,
+          -1.0,
+          -0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#ffff00",
+        "emissive": "#ffff00",
+        "emissive_intensity": 0.6,
+        "metalness": 0.1,
+        "roughness": 0.3,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "stargazing winter night telescope",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M32 40 L96 40 L80 64 L48 64 Z\" fill=\"#ffff00\" stroke=\"none\"/><path d=\"M60 64 L68 104 L76 104 L68 64 Z\" fill=\"#00ffff\" stroke=\"none\"/></svg>"
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "ai_tech",
+    "camera_rig": "crane_reveal",
+    "accent": "#ff00ff",
+    "accent2": "#00ffff",
+    "mood_label": "Big Question",
+    "hero_icon": {
+      "name": "question_mark",
+      "paths": [
+        {
+          "d": "M52 36 C52 26 60 20 70 20 C82 20 90 28 90 40 C90 52 70 56 70 70 L70 78 L58 78 L58 66 C58 54 78 50 78 40 C78 34 74 30 70 30 C64 30 62 34 62 38 Z M58 90 L70 90 L70 102 L58 102 Z",
+          "fill": "#ff00ff"
+        }
+      ],
+      "finish": "neon",
+      "depth": 22.0,
+      "bevel": 2.0,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "octahedron",
+        "pos": [
+          0.0,
+          -2.4,
+          -1.2
+        ],
+        "scale": [
+          0.6,
+          0.6,
+          0.6
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.0
+        ],
+        "color": "#00ffff",
+        "emissive": "#00ffff",
+        "emissive_intensity": 0.9,
+        "metalness": 0.8,
+        "roughness": 0.1,
+        "orbit_speed": -0.6,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          2.3,
+          1.2,
+          -0.8
+        ],
+        "scale": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "rot": [
+          1.2,
+          0.5,
+          0.0
+        ],
+        "color": "#ff00ff",
+        "emissive": "#ff00ff",
+        "emissive_intensity": 0.7,
+        "metalness": 0.9,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.15
+      },
+      {
+        "kind": "box",
+        "pos": [
+          -2.2,
+          0.8,
+          -1.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.8,
+          0.2,
+          0.4
+        ],
+        "color": "#ffffff",
+        "emissive": "#00ffff",
+        "emissive_intensity": 0.5,
+        "metalness": 0.5,
+        "roughness": 0.3,
+        "orbit_speed": -0.3,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "futuristic technology AI question",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M52 36 C52 26 60 20 70 20 C82 20 90 28 90 40 C90 52 70 56 70 70 L70 78 L58 78 L58 66 C58 54 78 50 78 40 C78 34 74 30 70 30 C64 30 62 34 62 38 Z M58 90 L70 90 L70 102 L58 102 Z\" fill=\"#ff00ff\" stroke=\"none\"/></svg>"
+  }
+}

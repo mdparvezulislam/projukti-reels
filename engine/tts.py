@@ -162,29 +162,45 @@ def _lookup_voice_profile(voice_override: str | None) -> dict[str, Any]:
     return {"voice_id": raw or settings.default_gemini_voice, "gender": "male", "style_prompt": ""}
 
 
-def _apply_condenser_mic_polish(wav_path: Path, trim_long_gaps: bool = True) -> None:
-    """Broadcast Shure SM7B vocal chain (dual de-ess + warm chest + air shimmer + tight Shorts pacing)."""
+def _apply_condenser_mic_polish(
+    wav_path: Path,
+    trim_long_gaps: bool = True,
+    vocal_mode: Literal["bold_anchor", "strong_mystery"] = "bold_anchor",
+) -> None:
+    """Broadcast Shure SM7B chain: 90% Bold High-Energy Creator Anchor + 10% Strong Mystery Hook Master."""
     if not wav_path.exists():
         return
     tmp = wav_path.with_suffix(".mic.wav")
     sil_filter = (
         "silenceremove=start_periods=1:start_duration=0:start_threshold=-46dB:"
-        "stop_periods=-1:stop_duration=0.38:stop_threshold=-45dB,"
+        "stop_periods=-1:stop_duration=0.40:stop_threshold=-45dB,"
         if trim_long_gaps
         else ""
     )
-    mastering = (
-        f"{sil_filter}"
-        "highpass=f=76,"
-        "equalizer=f=290:t=q:w=1.0:g=-2.6,"
-        "equalizer=f=125:t=q:w=1.05:g=1.9,"
-        "equalizer=f=3250:t=q:w=1.2:g=1.8,"
-        "equalizer=f=6400:t=q:w=1.6:g=-2.8,"
-        "equalizer=f=7800:t=q:w=1.8:g=-2.2,"
-        "equalizer=f=11500:t=q:w=1.4:g=1.1,"
-        "acompressor=threshold=-18dB:ratio=2.6:attack=14:release=175,"
-        "alimiter=limit=0.95,aresample=44100"
-    )
+    if vocal_mode == "strong_mystery":
+        mastering = (
+            f"{sil_filter}"
+            "atempo=0.95,highpass=f=74,"
+            "equalizer=f=125:t=q:w=1.05:g=2.8,"
+            "equalizer=f=290:t=q:w=1.0:g=-2.5,"
+            "equalizer=f=3350:t=q:w=1.2:g=2.8,"
+            "equalizer=f=6800:t=q:w=1.6:g=-2.5,"
+            "equalizer=f=11500:t=q:w=1.4:g=1.4,"
+            "acompressor=threshold=-15.5dB:ratio=3.4:attack=8:release=125,"
+            "loudnorm=I=-12.8:LRA=5.5:TP=-1.0,aresample=44100"
+        )
+    else:
+        mastering = (
+            f"{sil_filter}"
+            "atempo=0.96,highpass=f=76,"
+            "equalizer=f=135:t=q:w=1.0:g=2.6,"
+            "equalizer=f=300:t=q:w=1.0:g=-2.4,"
+            "equalizer=f=3200:t=q:w=1.2:g=3.0,"
+            "equalizer=f=6600:t=q:w=1.6:g=-2.6,"
+            "equalizer=f=12000:t=q:w=1.4:g=1.6,"
+            "acompressor=threshold=-15dB:ratio=3.5:attack=7:release=115,"
+            "loudnorm=I=-12.5:LRA=5:TP=-1.0,aresample=44100"
+        )
     res = subprocess.run(
         [
             "ffmpeg",
@@ -594,26 +610,31 @@ def _synthesize_gemini_scene(
     candidates = [primary_voice] + ([safe_default] if primary_voice != safe_default else [])
 
     spoken = _humanize_gemini_text(narration, language=language, emotion=emotion)
-    prof = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
     last_exc: Exception | None = None
     for voice in candidates:
         for transient_try in range(2):
             if ai_router.is_tts_rate_limited():
                 raise RuntimeError("Gemini TTS quota cooldown active")
-            base_style = str(prof["gemini_style"])
-            if order_no == 1:
+            # 90% Bold High-Energy Creator Anchor + 10% Strong Mystery Hook Master
+            use_mystery = order_no == 1 or emotion == "suspense"
+            if use_mystery:
                 style = (
-                    f"{base_style}, energetic and curious hook delivery leaning slightly into the mic, "
-                    "crisp pacing with natural intrigue"
+                    "Bangladeshi mid-20s male tech creator delivering an intensely intriguing, suspenseful hook in Dhaka Bengali. "
+                    "Halka slow, controlled, gripping pace leaning right into the microphone so listeners cannot scroll away. "
+                    "Strong, loud, confident projection with subtle dramatic pauses before the big reveal."
                 )
-            elif emotion in {"suspense", "sad", "angry", "loud"}:
-                style = f"{base_style}, expressive human micro-pauses and close-mic vocal intimacy"
+                vocal_mode: Literal["bold_anchor", "strong_mystery"] = "strong_mystery"
             else:
-                style = f"{base_style}, warm conversational Dhaka creator flow with crisp consonants"
+                style = (
+                    "Bangladeshi male prime-time YouTube anchor speaking fluent Dhaka Bengali with commanding, exciting authority. "
+                    "Slightly measured, super clear, strong loud energetic voice full of curiosity and warmth, "
+                    "studio Shure SM7B broadcast richness, bold emphasis on key words."
+                )
+                vocal_mode = "bold_anchor"
             try:
                 ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
                 if voice.startswith("voice_"):
-                    _apply_condenser_mic_polish(out_wav)
+                    _apply_condenser_mic_polish(out_wav, vocal_mode=vocal_mode)
                 stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
                 stale_mp3.unlink(missing_ok=True)
                 if words_json.exists():

@@ -1940,32 +1940,59 @@ def facebook_exchange_token(payload: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "pages_connected": len(saved), "pages": saved}
 
 
+@app.get("/api/scheduler/bd-best-times")
+def get_bd_best_times() -> dict[str, Any]:
+    """Return today's Bangladesh (Asia/Dhaka) 10-slot peak schedule, analytics & progress."""
+    from core.bd_scheduler import refresh_daily_bd_schedule_config
+
+    return refresh_daily_bd_schedule_config(force=False)
+
+
+@app.post("/api/scheduler/bd-best-times/refresh")
+def refresh_bd_best_times(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Force daily re-analysis & update SCHEDULE_HOURS + autopilot rule to optimal BD 10 slots."""
+    from core.bd_scheduler import refresh_daily_bd_schedule_config
+
+    body = payload or {}
+    target = int(body["daily_target"]) if body.get("daily_target") else None
+    if target is not None:
+        target = max(1, min(15, target))
+        sqlite_store.set_setting("AUTO_PRODUCE_DAILY_TARGET", str(target), is_secret=False)
+        sqlite_store.set_setting("AUTO_PRODUCE_INTERVAL_HOURS", str(round(max(1.0, 16.0 / target), 1)), is_secret=False)
+    sqlite_store.set_setting("AUTO_SCHEDULE_SMART_SLOTS", "true", is_secret=False)
+    return refresh_daily_bd_schedule_config(force=True, daily_target=target)
+
+
 @app.post("/api/automation/setup-daily-5")
 def setup_daily_5_automation(payload: dict[str, Any] | None = None) -> dict[str, Any]:
-    """One-click preset: auto-generate up to 5 Reels/day and auto-post across enabled FB & YT destinations."""
+    """One-click preset: auto-generate up to 10+ Reels/day & schedule at Bangladesh peak BST times."""
+    from core.bd_scheduler import compute_adaptive_bd_slots
+
     body = payload or {}
-    daily_target = max(1, min(10, int(body.get("daily_target", 5))))
-    interval_hours = round(22.5 / daily_target, 1)
-    slots_csv = str(body.get("slots_csv") or "09:30,13:00,16:30,19:30,22:00").strip()
+    daily_target = max(1, min(15, int(body.get("daily_target", 10))))
+    interval_hours = round(max(1.0, 16.0 / daily_target), 1)
+    bd_plan = compute_adaptive_bd_slots(min_slots=max(10, daily_target))
+    slots_csv = str(body.get("slots_csv") or bd_plan["slots_csv"]).strip()
 
     sqlite_store.set_setting("AUTO_PRODUCE_DAILY_TARGET", str(daily_target), is_secret=False)
     sqlite_store.set_setting("AUTO_PRODUCE_INTERVAL_HOURS", str(interval_hours), is_secret=False)
+    sqlite_store.set_setting("AUTO_SCHEDULE_SMART_SLOTS", "true", is_secret=False)
     sqlite_store.set_setting("SCHEDULE_HOURS", slots_csv, is_secret=False)
 
     dests = sqlite_store.query_all(
         "SELECT id FROM destinations WHERE enabled = 1 AND dest_type IN ('facebook_page', 'youtube_channel') ORDER BY id ASC"
     )
     dest_ids = [int(d["id"]) for d in dests]
-    rule_name = f"Daily {daily_target}x Auto-Post (FB + YT)"
+    rule_name = f"Daily {daily_target}x BD Peak Auto-Schedule (FB + YT)"
     existing = sqlite_store.query_one(
-        "SELECT id FROM autopilot_rules WHERE name LIKE 'Daily % Auto-Post%' ORDER BY id DESC LIMIT 1"
+        "SELECT id FROM autopilot_rules WHERE name LIKE 'Daily % Auto-%' ORDER BY id DESC LIMIT 1"
     )
     if existing:
         rid = int(existing["id"])
         sqlite_store.execute(
             """
             UPDATE autopilot_rules
-            SET name = ?, destination_ids_json = ?, slots_csv = ?, jitter_minutes = 15,
+            SET name = ?, destination_ids_json = ?, slots_csv = ?, jitter_minutes = 10,
                 cooldown_days = 3, language = 'any', auto_first_comment = 1, enabled = 1
             WHERE id = ?
             """,
@@ -1977,7 +2004,7 @@ def setup_daily_5_automation(payload: dict[str, Any] | None = None) -> dict[str,
             INSERT INTO autopilot_rules (
                 name, destination_ids_json, slots_csv, jitter_minutes, cooldown_days,
                 language, auto_first_comment, enabled, created_at
-            ) VALUES (?, ?, ?, 15, 3, 'any', 1, 1, ?)
+            ) VALUES (?, ?, ?, 10, 3, 'any', 1, 1, ?)
             """,
             (rule_name, json.dumps(dest_ids), slots_csv, utcnow_iso()),
         )
@@ -1988,6 +2015,8 @@ def setup_daily_5_automation(payload: dict[str, Any] | None = None) -> dict[str,
         "daily_target": daily_target,
         "interval_hours": interval_hours,
         "slots_csv": slots_csv,
+        "bd_day_type": bd_plan["day_type"],
+        "bd_reason_bn": bd_plan["reason_bn"],
         "destination_ids": dest_ids,
         "rule": _hydrate_rule(rule_row or {}),
     }

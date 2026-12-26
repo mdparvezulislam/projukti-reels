@@ -281,14 +281,14 @@ export default function SettingsPage() {
         destination_ids: number[];
       }>("/api/automation/setup-daily-5", {
         method: "POST",
-        body: JSON.stringify({ daily_target: 5 }),
+        body: JSON.stringify({ daily_target: 10 }),
       });
       await refreshAll();
       setStatus(
-        `Daily ${res.daily_target}x Auto-Generate (every ${res.interval_hours}h) & Auto-Post (${res.slots_csv}) enabled for ${res.destination_ids.length} destination(s).`
+        `Daily ${res.daily_target}x BD Peak Auto-Schedule (every ${res.interval_hours}h) active (${res.slots_csv}) for ${res.destination_ids.length} destination(s).`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Daily 5x automation setup failed");
+      setError(err instanceof Error ? err.message : "Daily 10x BD peak setup failed");
     } finally {
       setSocialBusy(null);
     }
@@ -720,10 +720,10 @@ export default function SettingsPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-base font-semibold text-foreground">
                 <Zap className="h-4 w-4 text-primary" />
-                1-Click Daily 5x Auto-Generate &amp; Auto-Post
+                1-Click Daily 10x BD Peak Auto-Generate &amp; Schedule
               </div>
               <p className="text-xs text-muted-foreground">
-                Generates up to <span className="font-mono text-foreground">5 Reels/day</span> (every <span className="font-mono text-foreground">4.5h</span>) and auto-posts to all connected Facebook Pages &amp; YouTube Channels at <span className="font-mono text-foreground">09:30, 13:00, 16:30, 19:30, 22:00</span>.
+                Auto-generates up to <span className="font-mono text-foreground">10 Reels/day</span> one by one (every <span className="font-mono text-foreground">1.6h</span>) across balanced BD categories and auto-schedules Facebook &amp; YouTube uploads at daily <span className="font-mono text-foreground">Asia/Dhaka (BST)</span> peak hours (auto-skips Friday Jummah <span className="font-mono text-foreground">11:30–15:30</span>).
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -734,7 +734,7 @@ export default function SettingsPage() {
                 className="min-h-[44px] bg-primary font-semibold text-primary-foreground hover:bg-[var(--primary-hover)]"
               >
                 <Zap className="mr-1.5 h-4 w-4" />
-                {socialBusy === "daily5" ? "Activating..." : "Enable Daily 5x Automation"}
+                {socialBusy === "daily5" ? "Activating..." : "Enable Daily 10x BD Peak"}
               </Button>
             </div>
           </section>
