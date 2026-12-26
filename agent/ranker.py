@@ -40,8 +40,23 @@ SOURCE_BONUS: dict[str, float] = {
     "gtrends_bd": 16.0,
     "gtrends_us": 11.0,
     "gnews_sci_us": 12.0,
+    "gnews_sci_bn": 13.0,
     "gnews_security": 13.0,
+    "gnews_security_bn": 14.0,
     "gnews_diy": 12.0,
+    "gnews_coding_tools": 12.0,
+    "gnews_geo_world": 12.0,
+    "gnews_geo_bn": 13.0,
+    "gnews_geo_earth": 11.0,
+    "gnews_protocol_en": 12.0,
+    "gnews_protocol_sleep": 12.0,
+    "gnews_protocol_bn": 13.0,
+    "gnews_health_verified": 13.0,
+    "gnews_health_science": 12.0,
+    "gnews_health_bn": 12.0,
+    "gnews_sports_bd": 13.0,
+    "gnews_sports_global": 12.0,
+    "verified_health_db": 18.0,
     "theverge": 9.0,
     "techcrunch": 10.0,
     "engadget": 6.0,
@@ -66,6 +81,23 @@ def _is_phone_review(title: str, raw_text: str, source: str) -> bool:
     return any(p in blob for p in PHONE_REVIEW_WORDS)
 
 
+def _smart_heuristic_angle(title: str, category: str) -> str:
+    """Return a crisp, category-specific actionable Reel angle (never generic boilerplate!)."""
+    short = title.split(" - ")[0].strip()[:68]
+    templates = {
+        "cyber_security": f"কী ঝুঁকি তৈরি হয়েছে ও এখনই নিজেকে নিরাপদ রাখতে কী করবেন — {short}",
+        "health_facts": f"বৈজ্ঞানিক তথ্য যাচাই: দৈনন্দিন জীবনে আসল উপকার ও সঠিক পরিমাণ — {short}",
+        "sports_viral": f"রেকর্ড ও ম্যাচের অজানা পরিসংখ্যান — আপনার প্রিয় মুহূর্ত কমেন্টে জানান: {short}",
+        "science_space": f"সহজ ভাষায় নতুন আবিষ্কার ও ভবিষ্যৎ প্রভাব — {short}",
+        "coding_diy": f"ডেভেলপার ও মেকারদের জন্য কাজের ফিচার ও প্র্যাকটিক্যাল ব্যবহার — {short}",
+        "geo_map_whatif": f"মানচিত্র ও তথ্যে দেখুন আসল ভৌগোলিক প্রভাব ও What-If বিশ্লেষণ — {short}",
+        "protocol_discipline": f"দৈনন্দিন ফোকাস ও অভ্যাস গড়ার সহজ, বাস্তবসম্মত নিয়ম — {short}",
+        "ai_tech": f"নতুন AI আপডেটটি কীভাবে আপনার কাজে সময় বাঁচাবে ও কীভাবে শুরু করবেন — {short}",
+        "global_viral": f"আজকের আলোচিত ঘটনার আসল তথ্য ও আপনার ওপর প্রভাব — {short}",
+    }
+    return templates.get(category, f"সহজ বাংলায় মূল তথ্য ও কার্যকর টিপস — {short}")
+
+
 def _heuristic_score(topic: dict[str, Any], hot_phrases: set[str]) -> tuple[float, float, str]:
     title = str(topic.get("title") or "")
     raw_txt = str(topic.get("raw_text") or "")
@@ -78,16 +110,17 @@ def _heuristic_score(topic: dict[str, Any], hot_phrases: set[str]) -> tuple[floa
     short_title_penalty = 14.0 if len(title.split()) < 3 else 0.0
     noise_penalty = 16.0 if any(bad in text for bad in LOW_INTEREST_HINTS) else 0.0
 
-    viral = 44.0 + src_boost + hot_hits * 4.5 + gadget_hits * 5.5 - short_title_penalty - noise_penalty
+    viral = 48.0 + src_boost + hot_hits * 4.5 + gadget_hits * 5.0 - short_title_penalty - noise_penalty
     if _is_phone_review(title, raw_txt, src):
         viral = min(viral, 30.0)
     viral = max(20.0, min(96.0, viral))
-    risk = 12.0 if "leak" not in text and "movie" not in text and "trailer" not in text else 38.0
-    angle = f"Full 60s breakdown of '{title[:72]}' — specs, impact & viewer debate"
+    risk = 10.0 if "leak" not in text and "movie" not in text and "trailer" not in text else 38.0
+    cat = classify_topic_category(title, raw_txt, src)
+    angle = _smart_heuristic_angle(title, cat)
     return round(viral, 1), round(risk, 1), angle
 
 
-def rank_pending_topics(limit: int = 20) -> list[dict[str, Any]]:
+def rank_pending_topics(limit: int = 45) -> list[dict[str, Any]]:
     """Enrich thin headlines, score viral tech/gadget impact, and rank pending topics."""
     pending = sqlite_store.query_all(
         "SELECT id, source, title, url, raw_text FROM topics WHERE status = 'new' ORDER BY id DESC LIMIT ?",

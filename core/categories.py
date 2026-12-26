@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,7 +26,7 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         label="All Trending (Auto Mix)",
         label_bn="সব ট্রেন্ডিং (অটো সেরা বাছাই)",
         description="Automatically ranks & picks the highest viral velocity topic across every active feed.",
-        recommended_style="explainer_clone",
+        recommended_style="threejs_3d",
         keywords=(),
     ),
     CategorySpec(
@@ -33,20 +34,21 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         label="AI, Agents & Software",
         label_bn="AI, নতুন সফটওয়্যার ও অটোমেশন",
         description="Gemini, OpenAI, Claude, LLMs, AI video/voice apps, and major developer releases.",
-        recommended_style="explainer_clone",
+        recommended_style="threejs_3d",
         keywords=(
             "ai", "llm", "gemini", "openai", "chatgpt", "claude", "anthropic",
             "gpt", "agent", "copilot", "perplexity", "deepseek", "midjourney",
             "sora", "runway", "nvidia", "cuda", "automation", "software", "model",
+            "এআই", "কৃত্রিম বুদ্ধিমত্তা", "চ্যাটজিপিটি", "জেমিনি",
         ),
         google_feeds=(
             (
                 "gnews_ai",
-                "https://news.google.com/rss/search?q=AI+Gemini+OpenAI+ChatGPT+Claude+when:1d&hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=AI+Gemini+OpenAI+ChatGPT+Claude+when:2d&hl=en-US&gl=US&ceid=US:en",
             ),
             (
                 "gnews_bn_tech",
-                "https://news.google.com/rss/search?q=AI+technology+cybersecurity+science+when:1d&hl=bn&gl=BD&ceid=BD:bn",
+                "https://news.google.com/rss/search?q=AI+প্রযুক্তি+সফটওয়্যার+when:3d&hl=bn&gl=BD&ceid=BD:bn",
             ),
         ),
     ),
@@ -55,17 +57,22 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         label="Science, Space & Future Tech",
         label_bn="বিজ্ঞান, স্পেস ও ভবিষ্যৎ প্রযুক্তি",
         description="SpaceX, NASA, quantum breakthroughs, fusion, biotech, robotics, and EV energy.",
-        recommended_style="explainer_clone",
+        recommended_style="threejs_3d",
         keywords=(
             "nasa", "space", "spacex", "rocket", "mars", "moon", "quantum",
             "superconduct", "fusion", "nuclear", "solar", "biotech", "scientist",
             "researcher", "discovery", "robot", "humanoid", "physics", "biology",
-            "medicine", "cancer", "telescope", "james webb", "satellite",
+            "cancer", "telescope", "james webb", "satellite", "galaxy", "exoplanet",
+            "নাসা", "মহাকাশ", "বিজ্ঞান", "রোবট", "গবেষণা", "কোয়ান্টাম",
         ),
         google_feeds=(
             (
                 "gnews_sci_us",
                 "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_sci_bn",
+                "https://news.google.com/rss/search?q=নাসা+মহাকাশ+বিজ্ঞান+আবিষ্কার+when:7d&hl=bn&gl=BD&ceid=BD:bn",
             ),
         ),
     ),
@@ -74,17 +81,21 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         label="Cybersecurity & Scams",
         label_bn="সাইবার সিকিউরিটি ও সতর্কবার্তা",
         description="Data breaches, zero-days, malware, outages, bans, privacy changes & user safety.",
-        recommended_style="explainer_clone",
+        recommended_style="threejs_3d",
         keywords=(
-            "security", "hack", "breach", "leak", "malware", "ransomware", "scam",
-            "phishing", "zero-day", "vulnerability", "cve", "password", "passkey",
-            "outage", "suspend", "ban", "privacy", "warning", "virus", "spyware",
-            "lawsuit", "fine",
+            "security", "cyber", "cybersecurity", "hack", "hacker", "breach", "leak", "malware",
+            "ransomware", "scam", "phishing", "zero-day", "vulnerability", "cve", "password",
+            "passkey", "outage", "suspend", "privacy", "spyware", "backdoor", "lawsuit",
+            "সাইবার", "হ্যাকার", "হামলা", "তথ্য ফাঁস", "প্রতারণা", "স্ক্যাম", "পাসওয়ার্ড", "সতর্ক",
         ),
         google_feeds=(
             (
                 "gnews_security",
                 "https://news.google.com/rss/search?q=cybersecurity+hack+data+breach+scam+when:3d&hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_security_bn",
+                "https://news.google.com/rss/search?q=সাইবার+হামলা+হ্যাকার+তথ্য+ফাঁস+প্রতারণা+when:7d&hl=bn&gl=BD&ceid=BD:bn",
             ),
         ),
     ),
@@ -95,15 +106,20 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         description="ESP32, Arduino, Raspberry Pi, sensors, electronics builds, Python & GitHub Trending.",
         recommended_style="blueprint_workbench",
         keywords=(
-            "esp32", "arduino", "raspberry", "mosfet", "gpio", "sensor", "pcb",
-            "drone", "circuit", "microcontroller", "python", "fastapi", "rust",
+            "esp32", "arduino", "raspberry", "raspberry pi", "mosfet", "gpio", "sensor", "pcb",
+            "drone", "circuit", "microcontroller", "python", "fastapi", "rust", "golang",
             "typescript", "linux", "docker", "github", "open-source", "opensource",
-            "api", "cli", "sdk", "framework", "terminal",
+            "api", "cli", "sdk", "framework", "terminal", "coding", "robotics", "electronics",
+            "কোডিং", "প্রোগ্রামিং", "পাইথন", "হার্ডওয়্যার", "রোবোটিক্স",
         ),
         google_feeds=(
             (
                 "gnews_diy",
-                "https://news.google.com/rss/search?q=ESP32+Arduino+Raspberry+Pi+coding+when:7d&hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=ESP32+OR+Arduino+OR+Raspberry+Pi+OR+DIY+electronics+when:14d&hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_coding_tools",
+                "https://news.google.com/rss/search?q=Python+OR+Rust+OR+GitHub+open+source+developer+tool+when:7d&hl=en-US&gl=US&ceid=US:en",
             ),
         ),
     ),
@@ -112,11 +128,11 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         label="Google Trends & Global Buzz",
         label_bn="গুগল ট্রেন্ডস ও ভাইরাল নিউজ",
         description="Live Google Daily Trends (Bangladesh & US) capturing breaking viral consumer waves.",
-        recommended_style="explainer_clone",
+        recommended_style="vox_editorial",
         keywords=(
             "viral", "trending", "google trends", "tiktok", "youtube", "instagram",
-            "meta", "creators", "monetization", "launch", "price", "bangladesh",
-            "বাংলাদেশ", "ঢাকা", "breaking", "million", "record", "update",
+            "meta", "creators", "monetization", "bangladesh",
+            "বাংলাদেশ", "ঢাকা", "breaking", "million", "update",
         ),
         google_feeds=(
             (
@@ -125,7 +141,7 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             ),
             (
                 "gnews_bd_viral",
-                "https://news.google.com/rss/search?q=বাংলাদেশ+প্রযুক্তি+AI+সাইবার+বিজ্ঞান+when:1d&hl=bn&gl=BD&ceid=BD:bn",
+                "https://news.google.com/rss/search?q=বাংলাদেশ+প্রযুক্তি+AI+সাইবার+বিজ্ঞান+when:2d&hl=bn&gl=BD&ceid=BD:bn",
             ),
         ),
     ),
@@ -136,18 +152,22 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         description="Animated flag-clipped world maps, country-as-character skits, 3D globes & What-If simulations.",
         recommended_style="geo_map_story",
         keywords=(
-            "what if", "যদি", "মানচিত্র", "ম্যাপ", "দেশ", "বাংলাদেশ", "ভারত", "চীন", "রাশিয়া",
-            "আমেরিকা", "বিশ্ব", "সীমান্ত", "রাজধানী", "মহাদেশ", "ভৌগোলিক", "geopolitic",
-            "world map", "country", "flag", "atlas", "globe", "battle royale",
+            "what if", "যদি", "মানচিত্র", "ম্যাপ", "সীমান্ত", "রাজধানী", "মহাদেশ", "ভৌগোলিক",
+            "ভূগোল", "প্রণালী", "সমুদ্র", "দ্বীপ", "geopolitic", "geopolitics", "geography",
+            "world map", "border", "strait", "canal", "island", "earth", "continent", "atlas", "globe",
         ),
         google_feeds=(
             (
                 "gnews_geo_world",
-                "https://news.google.com/rss/search?q=world+geography+borders+countries+map+what+if+when:7d&hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=geography+OR+world+borders+OR+map+OR+geopolitics+OR+strait+when:7d&hl=en-US&gl=US&ceid=US:en",
             ),
             (
                 "gnews_geo_bn",
-                "https://news.google.com/rss/search?q=বাংলাদেশ+বিশ্ব+সীমান্ত+মানচিত্র+ভূগোল+when:7d&hl=bn&gl=BD&ceid=BD:bn",
+                "https://news.google.com/rss/search?q=মানচিত্র+OR+সীমান্ত+OR+ভূগোল+OR+আন্তর্জাতিক+কূটনীতি+when:7d&hl=bn&gl=BD&ceid=BD:bn",
+            ),
+            (
+                "gnews_geo_earth",
+                "https://news.google.com/rss/search?q=earth+science+oceans+continents+climate+map+when:7d&hl=en-US&gl=US&ceid=US:en",
             ),
         ),
     ),
@@ -161,12 +181,21 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             "ghost mode", "monk mode", "protocol", "routine", "রুটিন", "প্রোটোকল",
             "ডোপামিন", "dopamine", "deep work", "ডিপ ওয়ার্ক", "৯০ দিন", "90 day",
             "focus", "ফোকাস", "discipline", "ডিসিপ্লিন", "habit", "অভ্যাস",
-            "জবাবদিহি", "শৃঙ্খলা", "productivity", "গোল্ডেন ব্লক",
+            "জবাবদিহি", "শৃঙ্খলা", "productivity", "sleep", "ঘুম", "study", "পড়াশোনা",
+            "time management", "স্মৃতিশক্তি", "মনোযোগ", "brain", "burnout",
         ),
         google_feeds=(
             (
                 "gnews_protocol_en",
-                "https://news.google.com/rss/search?q=deep+work+dopamine+detox+productivity+routine+habits+when:7d&hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=productivity+OR+deep+work+OR+habits+OR+focus+OR+dopamine+detox+when:7d&hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_protocol_sleep",
+                "https://news.google.com/rss/search?q=sleep+science+focus+brain+memory+discipline+study+tips+when:7d&hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_protocol_bn",
+                "https://news.google.com/rss/search?q=মনোযোগ+OR+পড়াশোনা+OR+অভ্যাস+OR+ডিসিপ্লিন+OR+ঘুম+টিপস+when:14d&hl=bn&gl=BD&ceid=BD:bn",
             ),
         ),
     ),
@@ -179,17 +208,23 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         keywords=(
             "nutrition", "vitamin", "protein", "iron", "potassium", "calcium", "fiber",
             "omega-3", "folate", "magnesium", "zinc", "diet", "healthy", "health",
+            "nutrient", "heart health", "gut health", "blood sugar", "hydration", "exercise",
             "পুষ্টি", "ভিটামিন", "প্রোটিন", "আয়রন", "পটাশিয়াম", "ক্যালসিয়াম", "ফাইবার",
             "স্বাস্থ্য", "খাবার", "ডায়েট", "ডাল", "ডিম", "আমলকী", "পেয়ারা", "usda", "nih", "who",
+            "রক্তচাপ", "হৃদরোগ", "ডায়াবেটিস", "ওজন", "পানি",
         ),
         google_feeds=(
             (
                 "gnews_health_verified",
-                "https://news.google.com/rss/search?q=nutrition+science+vitamin+protein+study+NIH+Harvard+Health+when:7d&hl=en-US&gl=US&ceid=US:en",
+                "https://news.google.com/rss/search?q=nutrition+OR+vitamin+OR+protein+study+Harvard+OR+NIH+OR+Mayo+Clinic+when:7d&hl=en-US&gl=US&ceid=US:en",
+            ),
+            (
+                "gnews_health_science",
+                "https://news.google.com/rss/search?q=healthy+food+science+diet+heart+gut+health+when:7d&hl=en-US&gl=US&ceid=US:en",
             ),
             (
                 "gnews_health_bn",
-                "https://news.google.com/rss/search?q=স্বাস্থ্য+পুষ্টি+ভিটামিন+প্রোটিন+গবেষণা+when:7d&hl=bn&gl=BD&ceid=BD:bn",
+                "https://news.google.com/rss/search?q=পুষ্টি+ভিটামিন+প্রোটিন+খাবার+উপকারিতা+when:7d&hl=bn&gl=BD&ceid=BD:bn",
             ),
         ),
     ),
@@ -198,11 +233,11 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         label="Sports, Cricket & Viral Highlights",
         label_bn="স্পোর্টস, ক্রিকেট ও ভাইরাল ফ্যাক্টস",
         description="Cricket records, Bangladesh Tigers, football milestones, Olympic feats & fascinating sports stats.",
-        recommended_style="explainer_clone",
+        recommended_style="threejs_3d",
         keywords=(
             "cricket", "ক্রিকেট", "football", "ফুটবল", "fifa", "icc", "bpl", "ipl",
             "bangladesh cricket", "টাইগার", "সাকিব", "লিটন", "মেসি", "রোনালদো", "messi",
-            "ronaldo", "mbappe", "world cup", "বিশ্বকাপ", "record", "রেকর্ড", "goal",
+            "ronaldo", "mbappe", "world cup", "বিশ্বকাপ", "রেকর্ড", "goal",
             "গোল", "wicket", "উইকেট", "century", "সেঞ্চুরি", "match", "ম্যাচ", "tournament",
             "টুর্নামেন্ট", "olympic", "অলিম্পিক", "sports", "খেলা", "স্পোর্টস",
         ),
@@ -240,26 +275,35 @@ def classify_topic_category(
     hay = f"{title} {raw_text[:1200]}".lower()
 
     # Source priors when unambiguous
-    if src == "gnews_security":
+    if src in {"gnews_security", "gnews_security_bn"}:
         return "cyber_security"
-    if src == "gnews_sci_us":
+    if src in {"gnews_sci_us", "gnews_sci_bn"}:
         return "science_space"
-    if src == "gnews_diy":
+    if src in {"gnews_diy", "gnews_coding_tools"}:
         return "coding_diy"
-    if src in {"verified_health_db", "gnews_health_verified", "gnews_health_bn"}:
+    if src in {"verified_health_db", "gnews_health_verified", "gnews_health_science", "gnews_health_bn"}:
         return "health_facts"
     if src in {"gnews_sports_bd", "gnews_sports_global"}:
         return "sports_viral"
+    if src in {"gnews_geo_world", "gnews_geo_bn", "gnews_geo_earth"}:
+        return "geo_map_whatif"
+    if src in {"gnews_protocol_en", "gnews_protocol_sleep", "gnews_protocol_bn"}:
+        return "protocol_discipline"
 
+    def _kw_match(kw: str, text: str) -> bool:
+        if kw.isascii():
+            # Strict word-boundary match prevents "nih" matching "nihilism", "who" matching "whole", "ai" matching "detail"!
+            return bool(re.search(rf"\b{re.escape(kw)}\b", text))
+        return kw in text
+
+    title_low = (title or "").lower()
     scores: dict[str, int] = {k: 0 for k in TOPIC_CATEGORY_KEYS}
     for spec in CONTENT_CATEGORIES:
         if spec.key == "all":
             continue
         for kw in spec.keywords:
-            if kw in hay:
-                # Longer phrases & title matches carry extra weight
-                weight = 3 if kw in (title or "").lower() else 1
-                # Avoid generic country names ('বাংলাদেশ') hijacking sports/health/tech stories
+            if _kw_match(kw, hay):
+                weight = 3 if _kw_match(kw, title_low) else 1
                 if spec.key in {"geo_map_whatif", "global_viral"} and kw in {"বাংলাদেশ", "bangladesh", "দেশ", "বিশ্ব", "world"}:
                     weight = 1
                 scores[spec.key] += weight

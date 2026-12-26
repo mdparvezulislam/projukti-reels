@@ -37,9 +37,20 @@ _MOBILE_REVIEW_PAT = re.compile(
 )
 
 
+_LOW_QUALITY_OR_RISKY_PAT = re.compile(
+    r"(যৌনস্বাস্থ্য|যৌন\s*শক্তি|যৌন\s*জীবন|লিবিডো|sex\s*health|sexual\s*health|libido|erectile|"
+    r"সাইবেরিয়ান\s*ওয়েলনেস|বিশ্বস্ত\s*পণ্য|ভিয়েতনামের\s*২০২৬|top\s*10\s*trusted\s*product|"
+    r"জুয়া|বেটিং|ক্যাসিনো|লটারি|casino|betting|gambling|adult\s*only|"
+    r"\bnihilism\b|obituary|crypto\s*giveaway|airdrop\s*scam)",
+    re.IGNORECASE,
+)
+
+
 def _is_mobile_review_topic(title: str, raw_text: str = "") -> bool:
-    """Reject phone/mobile review articles so Trending stays focused on AI, Science, Security, DIY & Global Buzz."""
+    """Reject phone reviews, MLM promo spam, risky clickbait & off-brand topics."""
     hay = f"{title} {raw_text[:280]}"
+    if _LOW_QUALITY_OR_RISKY_PAT.search(hay):
+        return True
     return bool(_MOBILE_REVIEW_PAT.search(hay))
 
 
@@ -225,7 +236,7 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
 
     fetched_batches: list[tuple[str, list[Any]]] = []
     if feeds:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(feeds))) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(feeds))) as pool:
             fetched_batches = list(pool.map(_fetch_one, feeds))
 
     for source, entries in fetched_batches:
