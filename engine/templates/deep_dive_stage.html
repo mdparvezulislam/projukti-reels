@@ -146,9 +146,17 @@
   }
 
   /* Main Upper Visual Stage (leaves y=1180..1580 completely clear for crimson bottom karaoke box!) */
+  @keyframes liveSheen {
+    0%   { background-position: -180% 0; }
+    100% { background-position: 220% 0; }
+  }
+  @keyframes orbBreathLive {
+    0%, 100% { transform: perspective(900px) translateY(0px) rotateY(-5deg) scale(0.99); filter: brightness(1.00); }
+    50%      { transform: perspective(900px) translateY(-16px) rotateY(5deg) scale(1.03); filter: brightness(1.09); }
+  }
   @keyframes float3dIconDD {
-    0%, 100% { transform: perspective(600px) translateY(0px) rotateY(-8deg) scale(1); }
-    50%      { transform: perspective(600px) translateY(-12px) rotateY(8deg) scale(1.06); }
+    0%, 100% { transform: perspective(700px) translateY(0px) rotateY(-9deg) scale(1); }
+    50%      { transform: perspective(700px) translateY(-14px) rotateY(9deg) scale(1.07); }
   }
   .icons-3d-dock {
     position: absolute; top: 112px; right: 64px; z-index: 27;
@@ -156,17 +164,19 @@
   }
   .icon-3d-tile {
     width: 110px; height: 110px; border-radius: 26px; padding: 10px;
-    background: rgba(12, 18, 30, 0.62);
+    background: linear-gradient(120deg, rgba(12, 18, 30, 0.34) 30%, rgba(255, 255, 255, 0.16) 50%, rgba(12, 18, 30, 0.34) 70%);
+    background-size: 240% 100%;
     border: 1.5px solid var(--i3d-border, rgba(255,255,255,0.28));
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.56), 0 0 32px var(--i3d-glow, rgba(56,189,248,0.30));
+    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.56), 0 0 38px var(--i3d-glow, rgba(56,189,248,0.34));
     display: flex; align-items: center; justify-content: center;
-    animation: float3dIconDD 3.2s ease-in-out infinite;
+    animation: float3dIconDD 3.2s ease-in-out infinite, liveSheen 4.6s linear infinite;
   }
   .icon-3d-tile:nth-child(2) { width: 88px; height: 88px; animation-delay: 0.7s; }
   .icon-3d-tile img { width: 100%; height: 100%; object-fit: contain; }
   .dd-3d-hero-stage {
     display: flex; align-items: center; justify-content: center; gap: 36px;
     margin: 10px 0 26px;
+    animation: orbBreathLive 4.8s ease-in-out infinite;
   }
   .dd-3d-hero-orb {
     position: relative;

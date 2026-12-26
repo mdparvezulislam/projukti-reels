@@ -572,65 +572,66 @@ def build_caption_overlay_concat(
           font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
         }}
         .pill {{
-          max-width: 948px;
-          padding: 22px 36px;
-          background: linear-gradient(145deg, rgba(8, 13, 26, 0.88) 0%, rgba(12, 20, 38, 0.82) 100%);
-          border: 1.75px solid rgba(255, 255, 255, 0.22);
-          border-radius: 26px;
-          box-shadow:
-            0 18px 46px rgba(0, 0, 0, 0.62),
-            0 0 34px rgba(34, 211, 238, 0.16),
-            inset 0 1px 0 rgba(255, 255, 255, 0.18);
-          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 14px;
+          max-width: 960px;
+          padding: 10px 18px;
+          background: transparent;
+          border: none;
+          box-shadow: none;
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px;
           font-size: {font_px}px;
           line-height: 1.32;
-          font-weight: 800;
-          color: #F8FAFC;
+          font-weight: 900;
+          color: #FFFFFF;
           text-align: center;
+          -webkit-text-stroke: 9px rgba(6, 9, 16, 0.94);
+          paint-order: stroke fill;
+          text-shadow: 0 6px 24px rgba(0, 0, 0, 0.88), 0 2px 6px rgba(0, 0, 0, 0.92);
         }}
         .spoken {{
           color: #FFFFFF;
-          text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
         }}
         .active {{
           display: inline-block;
-          background: linear-gradient(135deg, {cap_accent} 0%, #38BDF8 100%);
-          color: #060B16;
-          padding: 2px 16px 4px;
-          border-radius: 12px;
-          transform: scale(1.06) translateY(-1px);
-          box-shadow: 0 6px 24px rgba(34, 211, 238, 0.45);
+          color: {cap_accent};
+          background: transparent;
+          padding: 0 4px;
+          border: none;
+          transform: scale(1.11) translateY(-2px);
+          text-shadow: 0 0 26px {cap_accent}, 0 6px 22px rgba(0, 0, 0, 0.95);
         }}
         .upcoming {{
-          color: rgba(241, 245, 249, 0.56);
+          color: rgba(255, 255, 255, 0.72);
         }}
         .cmd-chip {{
           display: inline-block;
           font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
-          font-size: 0.88em;
-          font-weight: 800;
+          font-size: 0.92em;
+          font-weight: 900;
           color: {cap_accent};
-          background: rgba(34, 211, 238, 0.14);
-          border: 1.5px solid {cap_accent};
-          border-radius: 10px;
-          padding: 0 10px 2px;
+          background: transparent;
+          border: none;
+          padding: 0 4px;
         }}
         .cmd-chip.active {{
-          background: linear-gradient(135deg, {cap_accent} 0%, #38BDF8 100%);
-          color: #060B16;
+          color: #FDE047;
+          background: transparent;
+          text-shadow: 0 0 28px rgba(253, 224, 71, 0.85), 0 6px 22px rgba(0, 0, 0, 0.95);
         }}
         .en-kw {{
           display: inline-block;
           font-family: 'CapEN', sans-serif;
-          font-size: 0.90em;
-          font-weight: 800;
+          font-size: 0.92em;
+          font-weight: 900;
           color: #38BDF8;
+          background: transparent;
+          border: none;
         }}
         .en-kw.active {{
-          color: #060B16;
-          background: linear-gradient(135deg, {cap_accent} 0%, #38BDF8 100%);
-          padding: 0 12px 2px;
-          border-radius: 10px;
+          color: {cap_accent};
+          background: transparent;
+          padding: 0 4px;
+          transform: scale(1.11) translateY(-2px);
+          text-shadow: 0 0 26px {cap_accent}, 0 6px 22px rgba(0, 0, 0, 0.95);
         }}
         """
     elif is_vox_cap:
@@ -653,56 +654,59 @@ def build_caption_overlay_concat(
           font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
         }}
         .pill {{
-          max-width: 940px;
-          padding: 20px 34px;
-          background: #151412;
-          border: 3px solid #F4EFE6;
-          border-radius: 16px;
-          box-shadow: 8px 8px 0 rgba(21, 20, 18, 0.42);
-          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px;
+          max-width: 960px;
+          padding: 10px 18px;
+          background: transparent;
+          border: none;
+          box-shadow: none;
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px;
           font-size: {font_px}px;
           line-height: 1.32;
-          font-weight: 800;
-          color: #F4EFE6;
+          font-weight: 900;
+          color: #FFFFFF;
           text-align: center;
+          -webkit-text-stroke: 9px rgba(16, 15, 13, 0.95);
+          paint-order: stroke fill;
+          text-shadow: 0 6px 22px rgba(0, 0, 0, 0.72), 0 2px 6px rgba(0, 0, 0, 0.85);
         }}
-        .spoken {{ color: #F4EFE6; }}
+        .spoken {{ color: #FFFFFF; }}
         .active {{
           display: inline-block;
-          background: #FFE033;
-          color: #151412;
-          padding: 1px 12px 3px;
-          border-radius: 8px;
-          transform: rotate(-0.6deg);
+          background: transparent;
+          color: #FFE033;
+          padding: 0 4px;
+          border: none;
+          transform: scale(1.12) translateY(-2px);
+          text-shadow: 0 0 24px rgba(255, 224, 51, 0.72), 0 6px 20px rgba(0, 0, 0, 0.92);
         }}
-        .upcoming {{ color: rgba(244, 239, 230, 0.72); }}
+        .upcoming {{ color: rgba(255, 255, 255, 0.74); }}
         .cmd-chip {{
           display: inline-block;
           font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
-          font-size: 0.90em;
-          font-weight: 800;
+          font-size: 0.92em;
+          font-weight: 900;
           color: #FFE033;
-          background: rgba(255, 224, 51, 0.14);
-          border: 2px solid #FFE033;
-          border-radius: 8px;
-          padding: 0 10px 2px;
+          background: transparent;
+          border: none;
+          padding: 0 4px;
         }}
         .cmd-chip.active {{
-          background: #FFE033;
-          color: #151412;
+          background: transparent;
+          color: #FF5A36;
         }}
         .en-kw {{
           display: inline-block;
           font-family: 'CapEN', sans-serif;
           font-size: 0.92em;
-          font-weight: 800;
+          font-weight: 900;
           color: #FFE033;
+          background: transparent;
         }}
         .en-kw.active {{
-          color: #151412;
-          background: #FFE033;
-          padding: 0 8px 2px;
-          border-radius: 8px;
+          color: #FFE033;
+          background: transparent;
+          padding: 0 4px;
+          transform: scale(1.12) translateY(-2px);
         }}
         """
     elif is_deepdive:
@@ -725,61 +729,60 @@ def build_caption_overlay_concat(
           font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
         }}
         .pill {{
-          width: 940px;
-          min-height: 230px;
-          padding: 36px 46px;
-          background: {cap_theme['pill_bg']};
-          border: {cap_theme['pill_border']};
-          border-radius: 34px;
-          box-shadow: 0 0 54px rgba(239, 68, 68, 0.24), inset 0 1px 0 rgba(255,255,255,0.08);
-          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px;
+          width: 960px;
+          min-height: 180px;
+          padding: 12px 20px;
+          background: transparent;
+          border: none;
+          box-shadow: none;
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 18px;
           font-size: {font_px}px;
-          line-height: 1.38;
-          font-weight: 800;
+          line-height: 1.36;
+          font-weight: 900;
+          color: #FFFFFF;
           text-align: center;
+          -webkit-text-stroke: 9px rgba(6, 9, 16, 0.94);
+          paint-order: stroke fill;
+          text-shadow: 0 6px 26px rgba(0, 0, 0, 0.92), 0 2px 6px rgba(0, 0, 0, 0.94);
         }}
         .spoken {{ color: #FFFFFF; }}
         .active {{
           display: inline-block;
-          transform: scale(1.06);
+          transform: scale(1.12) translateY(-2px);
           color: {cap_theme['active']};
-          text-shadow: 0 0 28px {cap_theme['glow']};
+          background: transparent;
+          text-shadow: 0 0 30px {cap_theme['glow']}, 0 6px 22px rgba(0, 0, 0, 0.95);
         }}
-        .upcoming {{ color: rgba(248, 250, 252, 0.28); }}
+        .upcoming {{ color: rgba(255, 255, 255, 0.72); }}
         .cmd-chip {{
           display: inline-block;
           font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
-          font-size: 0.90em;
-          font-weight: 800;
-          color: #FFFFFF;
-          background: rgba(239, 68, 68, 0.28);
-          border: 2px solid rgba(248, 113, 113, 0.78);
-          border-radius: 14px;
-          padding: 1px 14px 3px;
-          box-shadow: 0 0 22px rgba(239, 68, 68, 0.42);
+          font-size: 0.92em;
+          font-weight: 900;
+          color: #FDE047;
+          background: transparent;
+          border: none;
+          padding: 0 4px;
         }}
         .cmd-chip.active {{
-          background: linear-gradient(135deg, #EF4444, #DC2626);
-          color: #FFFFFF;
-          border-color: #FCA5A5;
-          box-shadow: 0 0 32px rgba(239, 68, 68, 0.85);
+          background: transparent;
+          color: #FF5A36;
+          text-shadow: 0 0 30px rgba(255, 90, 54, 0.9), 0 6px 22px rgba(0, 0, 0, 0.95);
         }}
         .en-kw {{
           display: inline-block;
           font-family: 'CapEN', sans-serif;
           font-size: 0.92em;
-          font-weight: 800;
+          font-weight: 900;
           color: #67E8F9;
-          background: rgba(6, 182, 212, 0.16);
-          border: 1.5px solid rgba(34, 211, 238, 0.46);
-          border-radius: 12px;
-          padding: 0 10px 2px;
+          background: transparent;
+          border: none;
+          padding: 0 4px;
         }}
         .en-kw.active {{
-          color: #090D16;
-          background: #22D3EE;
-          border-color: #A5F3FC;
-          text-shadow: none;
+          color: {cap_theme['active']};
+          background: transparent;
+          text-shadow: 0 0 28px {cap_theme['glow']}, 0 6px 22px rgba(0, 0, 0, 0.95);
         }}
         """
     elif is_top:
@@ -802,16 +805,18 @@ def build_caption_overlay_concat(
           font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
         }}
         .pill {{
-          max-width: 920px;
-          padding: 12px 26px;
-          background: {cap_theme['pill_bg']};
-          border: {cap_theme['pill_border']};
-          border-radius: 18px;
+          max-width: 960px;
+          padding: 10px 18px;
+          background: transparent;
+          border: none;
+          box-shadow: none;
           font-size: {font_px}px;
           line-height: 1.36;
-          font-weight: 800;
+          font-weight: 900;
           text-align: center;
-          text-shadow: 0 4px 18px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.85);
+          -webkit-text-stroke: 8px rgba(6, 9, 16, 0.94);
+          paint-order: stroke fill;
+          text-shadow: 0 5px 20px rgba(0, 0, 0, 0.92), 0 2px 4px rgba(0, 0, 0, 0.92);
           word-spacing: 0.04em;
         }}
         .spoken {{

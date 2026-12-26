@@ -250,6 +250,25 @@ BN_TTS_LOANWORD_FIXES: dict[str, str] = {
     "ম্যাগনেসিয়াম": "magnesium",
     "ম্যাগনেসিয়াম": "magnesium",
     "ফোলেট": "folate",
+    "মিউজিক্যাল": "musical",
+    "মিউজিক": "music",
+    "ট্র্যাক": "track",
+    "জেনারেট": "generate",
+    "প্রসেস": "process",
+    "কন্টেন্ট": "content",
+    "চ্যানেল": "channel",
+    "টিপস": "tips",
+    "স্ক্রিপ্ট": "script",
+    "কোয়ালিটি": "quality",
+    "কোয়ালিটি": "quality",
+    "প্রোফেশনাল": "professional",
+    "ক্যামেরা": "camera",
+    "ব্র্যান্ড": "brand",
+    "বাজেট": "budget",
+    "চ্যালেঞ্জ": "challenge",
+    "রেজাল্ট": "result",
+    "রিসার্চ": "research",
+    "ইনফরমেশন": "information",
 }
 
 
@@ -558,7 +577,10 @@ def _humanize_gemini_text(
         cleaned = re.sub(r"(?<!\w)/([a-zA-Z][a-zA-Z0-9_-]{1,20})\b", r"slash \1", cleaned)
         # Only convert inline 'optionA/optionB' slashes into 'বা'
         cleaned = re.sub(r"(?<=\S)\s*/\s*(?=\S)", " বা ", cleaned)
-        # Fix English tech loanwords so Gemini TTS pronounces 'cyber' as 'সাইবার', never 'শাইবার'!
+        # Fix stiff AI/bookish Bangla & English loanwords ONLY for spoken audio (captions stay pure Bangla!)
+        from agent.script_doctor import naturalize_bangla_script_text
+
+        cleaned = naturalize_bangla_script_text(cleaned)
         cleaned = apply_bn_loanword_pronunciation(cleaned)
 
     for key, tag in tokens.items():

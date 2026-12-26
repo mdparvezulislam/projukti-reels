@@ -402,6 +402,59 @@ def score_script_draft(
     return None, all_flags
 
 
+# Everyday spoken Bangladeshi Bangla replacements for stiff bookish / AI-translated phrasing
+BOOKISH_TO_NATURAL_BN: tuple[tuple[str, str], ...] = (
+    ("মিউজিক্যাল ট্র্যাক", "মিউজিক ট্র্যাক"),
+    ("জেনারেট করতে সক্ষম", "বানাতে পারে"),
+    ("তৈরি করতে সক্ষম", "বানাতে পারে"),
+    ("প্রস্তুত করতে সক্ষম", "বানাতে পারে"),
+    ("ব্যবহার করতে সক্ষম", "ব্যবহার করতে পারে"),
+    ("করতে সক্ষম", "করতে পারে"),
+    ("হতে সক্ষম", "হতে পারে"),
+    ("স্বয়ংক্রিয়ভাবে", "নিজে নিজেই"),
+    ("স্বয়ংক্রিয়ভাবে", "নিজে নিজেই"),
+    ("অবিশ্বাস্যভাবে", "অবাক করার মতো"),
+    ("উল্লেখযোগ্যভাবে", "অনেকটাই"),
+    ("ক্রমবর্ধমান", "দিনে দিনে বাড়তে থাকা"),
+    ("ব্যবহারকারীরা", "ইউজাররা"),
+    ("ব্যবহারকারী", "ইউজার"),
+    ("প্রক্রিয়াটি", "কাজটা"),
+    ("প্রক্রিয়াটি", "কাজটা"),
+    ("প্রক্রিয়া", "কাজ"),
+    ("প্রক্রিয়া", "কাজ"),
+    ("প্রতিবন্ধকতা", "বাধা"),
+    ("বাস্তবায়ন", "কাজে লাগানো"),
+    ("বাস্তবায়ন", "কাজে লাগানো"),
+    ("পরবর্তীকালে", "পরে"),
+    ("প্রারম্ভিক", "শুরুর"),
+    ("পরিলক্ষিত", "দেখা যাচ্ছে"),
+    ("উপলব্ধ", "পাওয়া যায়"),
+    ("প্রদান করে", "দেয়"),
+    ("গ্রহণ করে", "নেয়"),
+    ("ব্যয় করে", "খরচ করে"),
+    ("ব্যয় করে", "খরচ করে"),
+    ("অভিনব", "একদম নতুন"),
+    ("উদ্ভাবনী", "নতুন"),
+    ("বৈপ্লবিক", "বড় বদল আনা"),
+    ("যথার্থ", "সঠিক"),
+    ("দূরবর্তী", "দূরের"),
+    ("অত্যন্ত", "খুবই"),
+    ("দীর্ঘ সময়", "অনেক সময়"),
+    ("দীর্ঘ সময়", "অনেক সময়"),
+    ("দীর্ঘ", "লম্বা"),
+    ("সক্ষম", "পারে"),
+)
+
+
+def naturalize_bangla_script_text(text: str) -> str:
+    """Convert stiff AI/bookish Bangla words into natural everyday Bangladeshi spoken Bangla."""
+    out = str(text or "")
+    for bad, good in BOOKISH_TO_NATURAL_BN:
+        if bad in out:
+            out = out.replace(bad, good)
+    return re.sub(r"\s+", " ", out).strip()
+
+
 def critique_and_upgrade_script(
     script: GeneratedScript,
     fact_sheet: FactSheet | None = None,
@@ -514,6 +567,11 @@ def critique_and_upgrade_script(
 
         if _is_good_enough(best_card, best_cliches):
             break
+
+    for sc in best_script.scenes:
+        sc.narration_text = naturalize_bangla_script_text(sc.narration_text)
+        sc.on_screen_headline = naturalize_bangla_script_text(sc.on_screen_headline)
+        sc.on_screen_subtext = naturalize_bangla_script_text(sc.on_screen_subtext)
 
     audit["fact_audit"] = audit_script_facts(best_script, fact_sheet=fact_sheet, source_text=source_text)
     audit["duplicate_flags"] = find_duplicate_phrases(best_script)

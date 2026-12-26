@@ -476,6 +476,11 @@ def _enforce_safety_constraints(
             )
             scene.narration_text = re.sub(r"\bবারো\s*হাজ্জ্ব\b|\bবারো\s*হাজার্জ্ব\b", "120 হার্জ", scene.narration_text)
             scene.narration_text = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.narration_text).strip()
+            from agent.script_doctor import naturalize_bangla_script_text
+
+            scene.narration_text = naturalize_bangla_script_text(scene.narration_text)
+            scene.on_screen_headline = naturalize_bangla_script_text(scene.on_screen_headline)
+            scene.on_screen_subtext = naturalize_bangla_script_text(scene.on_screen_subtext)
             scene.on_screen_headline = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.on_screen_headline).strip()
             scene.on_screen_subtext = re.sub(r"[\u0400-\u04FF\u0900-\u097F\u0A00-\u0D7F]+", "", scene.on_screen_subtext).strip()
 
