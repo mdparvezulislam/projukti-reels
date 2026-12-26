@@ -683,7 +683,7 @@ def render_script_video(
         a_list = work_dir / "voice_concat.txt"
         a_list.write_text("\n".join(f"file '{a.resolve()}'" for a in voice_clips), encoding="utf-8")
         voice_mix = work_dir / "voice_full.wav"
-        vocal_af = "highpass=f=65,aresample=44100"
+        vocal_af = "highpass=f=70,lowpass=f=9400,aresample=44100"
         _run_ffmpeg(
             [
                 "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(a_list),
@@ -724,21 +724,23 @@ def render_script_video(
         whoosh_sfx, _ = ensure_sfx_wav(sfx_key)
         if whoosh_sfx is None:
             whoosh_sfx, _ = ensure_sfx_wav("whoosh")
-        bgm_vol = "0.10" if (is_blueprint or is_vox_editorial or is_threejs_3d) else ("0.11" if (is_protocol or is_tier_compare) else ("0.12" if is_geomap else ("0.11" if is_deepdive else ("0.14" if is_explainer else "0.26"))))
-        sfx_vol = "0.12" if (is_vox_editorial or is_threejs_3d) else ("0.22" if is_blueprint else ("0.18" if is_tier_compare else ("0.15" if is_protocol else ("0.18" if is_geomap else ("0.16" if is_deepdive else ("0.14" if is_explainer else "0.35"))))))
-        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive) else "loudnorm=I=-14:LRA=11:TP=-1.5"
+        bgm_vol = "0.055" if (is_blueprint or is_vox_editorial or is_threejs_3d or is_deepdive) else ("0.060" if (is_protocol or is_tier_compare or is_geomap or is_explainer) else "0.10")
+        sfx_vol = "0.065" if (is_vox_editorial or is_threejs_3d or is_deepdive or is_explainer) else ("0.080" if (is_blueprint or is_tier_compare or is_protocol or is_geomap) else "0.14")
+        # Voice-first broadcast Reels loudness: keeps narration crisp & punchy (-13.5 LUFS, peak ~ -1.2 dBFS)
+        loudnorm_af = "loudnorm=I=-13.2:LRA=6:TP=-1.0,alimiter=limit=0.92:attack=5:release=60"
         mixed_audio = work_dir / "audio_master.wav"
 
         audio_cmd = ["ffmpeg", "-y", "-i", str(voice_mix)]
-        filter_parts: list[str] = ["[0:a]aresample=44100,asplit=2[v1][v2]"]
+        filter_parts: list[str] = ["[0:a]aresample=44100,volume=1.18,asplit=2[v1][v2]"]
         mix_inputs = ["[v1]"]
         next_in = 1
 
         if bgm_track and bgm_track.exists():
             audio_cmd.extend(["-stream_loop", "-1", "-i", str(bgm_track)])
+            # Carve out bass rumble & vocal presence range so BGM stays silky, quiet, and never drones/pumps
             filter_parts.append(
-                f"[{next_in}:a]aresample=44100,volume={bgm_vol}[bgm];"
-                f"[bgm][v2]sidechaincompress=threshold=0.02:ratio=6:attack=40:release=350[ducked]"
+                f"[{next_in}:a]aresample=44100,highpass=f=120,lowpass=f=1800,volume={bgm_vol}[bgm];"
+                f"[bgm][v2]sidechaincompress=threshold=0.015:ratio=5:attack=60:release=550[ducked]"
             )
             mix_inputs.append("[ducked]")
             next_in += 1
@@ -752,12 +754,24 @@ def render_script_video(
                 mix_inputs.append(f"[sfx{s_idx}]")
                 next_in += 1
 
-        if (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and micro_cue_events:
-            for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:28]):
+        # Only allow subtle, non-fatiguing studio cues (BAN harsh typing/electric_spark/boom/data_beep/coin_drop over speech!)
+        subtle_allowed_sfx = {"pop", "page_flip", "woosh", "whoosh", "sparkle", "bell_soft"}
+        filtered_cues: list[tuple[str, int]] = []
+        last_sfx_ms = -2500
+        for sfx_k, delay_ms in sorted(micro_cue_events, key=lambda x: x[1]):
+            if sfx_k not in subtle_allowed_sfx:
+                continue
+            if delay_ms - last_sfx_ms < 4500:
+                continue
+            filtered_cues.append((sfx_k, delay_ms))
+            last_sfx_ms = delay_ms
+
+        if (is_threejs_3d or is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and filtered_cues:
+            for c_idx, (sfx_k, delay_ms) in enumerate(filtered_cues[:10]):
                 sfx_file, s_vol_f = ensure_sfx_wav(sfx_k)
                 if sfx_file and sfx_file.exists():
-                    # Keep studio cue SFX whisper-subtle & classy (never overpower narration!)
-                    low_vol = min(float(s_vol_f), 0.075)
+                    # Whisper-subtle studio accent (max 0.045 so narration always stays 100% dominant!)
+                    low_vol = min(float(s_vol_f), 0.045)
                     audio_cmd.extend(["-i", str(sfx_file)])
                     filter_parts.append(
                         f"[{next_in}:a]aresample=44100,volume={low_vol:.3f},adelay={delay_ms}|{delay_ms}[csfx{c_idx}]"

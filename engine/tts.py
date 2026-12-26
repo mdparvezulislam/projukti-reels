@@ -162,14 +162,120 @@ def _lookup_voice_profile(voice_override: str | None) -> dict[str, Any]:
     return {"voice_id": raw or settings.default_gemini_voice, "gender": "male", "style_prompt": ""}
 
 
+def has_hf_chirp_artifact(wav_path: Path) -> bool:
+    """Detect Gemini TTS ultrasonic screech / chir-chir / crackling spikes via FFT + sample-jump check."""
+    if not wav_path.exists() or wav_path.suffix.lower() != ".wav":
+        return False
+    try:
+        import wave
+
+        import numpy as np
+
+        with wave.open(str(wav_path), "rb") as wf:
+            if wf.getsampwidth() != 2 or wf.getnframes() < 4000:
+                return False
+            sr = wf.getframerate()
+            arr = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+        if len(arr) < sr // 2:
+            return False
+        big_jumps = int(np.sum(np.abs(np.diff(arr)) > 0.25))
+        if big_jumps > max(4500, int(len(arr) * 0.04)):
+            return True
+        seg = arr[: min(len(arr), sr * 2)]
+        spec = np.abs(np.fft.rfft(seg))
+        freqs = np.fft.rfftfreq(len(seg), 1.0 / sr)
+        ultra = spec[(freqs >= 9500) & (freqs <= 21000)]
+        if ultra.size > 0 and float(np.max(ultra)) > 260.0:
+            return True
+    except Exception:
+        return False
+    return False
+
+
+# Natural Dhaka pronunciation bridge for Bengali-transliterated English loanwords (spoken audio ONLY; captions stay pure Bangla!)
+BN_TTS_LOANWORD_FIXES: dict[str, str] = {
+    "সাইবার": "cyber",
+    "সিকিউরিটি": "security",
+    "সফটওয়্যার": "software",
+    "সফটওয়্যার": "software",
+    "হার্ডওয়্যার": "hardware",
+    "হার্ডওয়্যার": "hardware",
+    "ম্যালওয়্যার": "malware",
+    "ম্যালওয়্যার": "malware",
+    "র‍্যানসমওয়্যার": "ransomware",
+    "র‍্যানসমওয়্যার": "ransomware",
+    "ফায়ারওয়াল": "firewall",
+    "ফায়ারওয়াল": "firewall",
+    "ফিশিং": "phishing",
+    "স্ক্যাম": "scam",
+    "ব্রাউজার": "browser",
+    "সার্ভার": "server",
+    "ডাউনলোড": "download",
+    "আপলোড": "upload",
+    "পাসওয়ার্ড": "password",
+    "পাসওয়ার্ড": "password",
+    "স্মার্টফোন": "smartphone",
+    "ব্লকচেইন": "blockchain",
+    "ফিনটেক": "fintech",
+    "হ্যাকার": "hacker",
+    "ডাটাবেস": "database",
+    "ডেটাবেস": "database",
+    "ইন্টারফেস": "interface",
+    "অ্যালগরিদম": "algorithm",
+    "অটোমেশন": "automation",
+    "প্রোটোকল": "protocol",
+    "ইনফ্রারেড": "infrared",
+    "স্যাটেলাইট": "satellite",
+    "কোয়ান্টাম": "quantum",
+    "কোয়ান্টাম": "quantum",
+    "নিউরাল": "neural",
+    "সিস্টেম": "system",
+    "প্রম্পট": "prompt",
+    "নেটওয়ার্ক": "network",
+    "নেটওয়ার্ক": "network",
+    "প্ল্যাটফর্ম": "platform",
+    "অ্যাকাউন্ট": "account",
+    "ডিভাইস": "device",
+    "ডিজিটাল": "digital",
+    "ভার্চুয়াল": "virtual",
+    "ভার্চুয়াল": "virtual",
+    "ক্লাউড": "cloud",
+    "ডিসিপ্লিন": "discipline",
+    "প্রোডাক্টিভিটি": "productivity",
+    "ডোপামিন": "dopamine",
+    "ভিটামিন": "vitamin",
+    "প্রোটিন": "protein",
+    "ক্যালসিয়াম": "calcium",
+    "ক্যালসিয়াম": "calcium",
+    "ম্যাগনেসিয়াম": "magnesium",
+    "ম্যাগনেসিয়াম": "magnesium",
+    "ফোলেট": "folate",
+}
+
+
+def apply_bn_loanword_pronunciation(text: str) -> str:
+    """Replace robotic-sounding Bangla transliterations of English tech words ONLY for TTS audio."""
+    out = str(text or "")
+    for bn_word in sorted(BN_TTS_LOANWORD_FIXES.keys(), key=len, reverse=True):
+        if bn_word in out:
+            eng = BN_TTS_LOANWORD_FIXES[bn_word]
+            out = re.sub(
+                rf"(?<![\u0980-\u09FF]){re.escape(bn_word)}(?![\u0980-\u09FF])",
+                eng,
+                out,
+            )
+    return out
+
+
 def _apply_condenser_mic_polish(
     wav_path: Path,
     trim_long_gaps: bool = True,
     vocal_mode: Literal["bold_anchor", "strong_mystery"] = "bold_anchor",
 ) -> None:
-    """Broadcast Shure SM7B chain: 90% Bold High-Energy Creator Anchor + 10% Strong Mystery Hook Master."""
+    """Broadcast Shure SM7B chain with ultrasonic anti-chirp ceiling (kills 10-16kHz TTS screech!)."""
     if not wav_path.exists():
         return
+    chirp_bad = has_hf_chirp_artifact(wav_path)
     tmp = wav_path.with_suffix(".mic.wav")
     sil_filter = (
         "silenceremove=start_periods=1:start_duration=0:start_threshold=-46dB:"
@@ -177,29 +283,28 @@ def _apply_condenser_mic_polish(
         if trim_long_gaps
         else ""
     )
+    ceiling = "lowpass=f=7400," if chirp_bad else "lowpass=f=9200,"
     if vocal_mode == "strong_mystery":
         mastering = (
             f"{sil_filter}"
-            "atempo=0.95,highpass=f=74,"
-            "equalizer=f=125:t=q:w=1.05:g=2.8,"
-            "equalizer=f=290:t=q:w=1.0:g=-2.5,"
-            "equalizer=f=3350:t=q:w=1.2:g=2.8,"
-            "equalizer=f=6800:t=q:w=1.6:g=-2.5,"
-            "equalizer=f=11500:t=q:w=1.4:g=1.4,"
-            "acompressor=threshold=-15.5dB:ratio=3.4:attack=8:release=125,"
+            f"atempo=0.95,highpass=f=74,{ceiling}"
+            "equalizer=f=125:t=q:w=1.05:g=2.4,"
+            "equalizer=f=290:t=q:w=1.0:g=-2.2,"
+            "equalizer=f=3200:t=q:w=1.2:g=2.2,"
+            "equalizer=f=6600:t=q:w=1.6:g=-3.0,"
+            "acompressor=threshold=-16dB:ratio=3.0:attack=10:release=140,"
             "loudnorm=I=-12.8:LRA=5.5:TP=-1.0,aresample=44100"
         )
     else:
         mastering = (
             f"{sil_filter}"
-            "atempo=0.96,highpass=f=76,"
-            "equalizer=f=135:t=q:w=1.0:g=2.6,"
-            "equalizer=f=300:t=q:w=1.0:g=-2.4,"
-            "equalizer=f=3200:t=q:w=1.2:g=3.0,"
-            "equalizer=f=6600:t=q:w=1.6:g=-2.6,"
-            "equalizer=f=12000:t=q:w=1.4:g=1.6,"
-            "acompressor=threshold=-15dB:ratio=3.5:attack=7:release=115,"
-            "loudnorm=I=-12.5:LRA=5:TP=-1.0,aresample=44100"
+            f"atempo=0.96,highpass=f=76,{ceiling}"
+            "equalizer=f=135:t=q:w=1.0:g=2.2,"
+            "equalizer=f=300:t=q:w=1.0:g=-2.2,"
+            "equalizer=f=3100:t=q:w=1.2:g=2.4,"
+            "equalizer=f=6500:t=q:w=1.6:g=-3.0,"
+            "acompressor=threshold=-15.5dB:ratio=3.1:attack=9:release=135,"
+            "loudnorm=I=-12.6:LRA=5:TP=-1.0,aresample=44100"
         )
     res = subprocess.run(
         [
@@ -453,6 +558,8 @@ def _humanize_gemini_text(
         cleaned = re.sub(r"(?<!\w)/([a-zA-Z][a-zA-Z0-9_-]{1,20})\b", r"slash \1", cleaned)
         # Only convert inline 'optionA/optionB' slashes into 'বা'
         cleaned = re.sub(r"(?<=\S)\s*/\s*(?=\S)", " বা ", cleaned)
+        # Fix English tech loanwords so Gemini TTS pronounces 'cyber' as 'সাইবার', never 'শাইবার'!
+        cleaned = apply_bn_loanword_pronunciation(cleaned)
 
     for key, tag in tokens.items():
         cleaned = cleaned.replace(key, tag)
@@ -621,18 +728,23 @@ def _synthesize_gemini_scene(
                 style = (
                     "Bangladeshi mid-20s male tech creator delivering an intensely intriguing, suspenseful hook in Dhaka Bengali. "
                     "Halka slow, controlled, gripping pace leaning right into the microphone so listeners cannot scroll away. "
-                    "Strong, loud, confident projection with subtle dramatic pauses before the big reveal."
+                    "Strong, loud, confident projection with subtle dramatic pauses before the big reveal. "
+                    "Pronounce English tech words like cyber, security, digital, fintech, software, server crisply and naturally (never 'shaibar' or doubled syllables)."
                 )
                 vocal_mode: Literal["bold_anchor", "strong_mystery"] = "strong_mystery"
             else:
                 style = (
                     "Bangladeshi male prime-time YouTube anchor speaking fluent Dhaka Bengali with commanding, exciting authority. "
                     "Slightly measured, super clear, strong loud energetic voice full of curiosity and warmth, "
-                    "studio Shure SM7B broadcast richness, bold emphasis on key words."
+                    "studio Shure SM7B broadcast richness, bold emphasis on key words. "
+                    "Pronounce English tech words like cyber, security, digital, fintech, software, server crisply and naturally (never 'shaibar' or doubled syllables)."
                 )
                 vocal_mode = "bold_anchor"
             try:
                 ai_router.gemini_tts(text=spoken, out_wav=out_wav, voice=voice, style=style)
+                if has_hf_chirp_artifact(out_wav) and transient_try == 0:
+                    # Gemini TTS occasionally hallucinates ultrasonic chirp noise — auto-retry cleanly once!
+                    continue
                 if voice.startswith("voice_"):
                     _apply_condenser_mic_polish(out_wav, vocal_mode=vocal_mode)
                 stale_mp3 = scene_dir / f"scene_{order_no:02d}.mp3"
@@ -1481,8 +1593,13 @@ def synthesize_script_audio(
             segs.append((spoken, str(prof["gemini_style"])))
         try:
             ai_router.gemini_tts_segments(segs, master_wav, voice=active_voice)
+            if has_hf_chirp_artifact(master_wav):
+                # Re-try once cleanly if Gemini batch TTS emitted ultrasonic chirp noise
+                ai_router.gemini_tts_segments(segs, master_wav, voice=active_voice)
             split_wavs = _split_master_wav_by_pauses(master_wav, batch_candidates, scene_dir)
             for sc, sp_wav in zip(batch_candidates, split_wavs, strict=True):
+                if active_voice.startswith("voice_"):
+                    _apply_condenser_mic_polish(sp_wav, vocal_mode="bold_anchor")
                 raw_dur = probe_duration_sec(sp_wav)
                 sc_dur = round(max(2.2, raw_dur + 0.18), 2)
                 sqlite_store.execute(

@@ -1,0 +1,740 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "cyber_security",
+    "camera_rig": "crane_reveal",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Cyber Risk",
+    "hero_icon": {
+      "name": "shield_alert",
+      "paths": [
+        {
+          "d": "M64 20 L100 36 V72 C100 92 82 108 64 114 C46 108 28 92 28 72 V36 Z",
+          "fill": "#00e5ff"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.2,
+      "spin_mode": "float"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          2.2,
+          1.2,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.2,
+          0.5,
+          0.1
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          -2.0,
+          -1.0,
+          0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.2,
+          0.0,
+          0.3
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.0,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "octahedron",
+        "pos": [
+          1.5,
+          -2.1,
+          0.0
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ],
+        "rot": [
+          0.0,
+          1.0,
+          0.4
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.4,
+        "metalness": 0.7,
+        "roughness": 0.3,
+        "orbit_speed": 0.6,
+        "float_amp": 0.15
+      }
+    ],
+    "photo_query": "cyber security threat",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20 L100 36 V72 C100 92 82 108 64 114 C46 108 28 92 28 72 V36 Z\" fill=\"#00e5ff\" stroke=\"none\"/></svg>"
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "protocol_discipline",
+    "camera_rig": "iso_sweep",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Account Safety",
+    "hero_icon": {
+      "name": "lock_open",
+      "paths": [
+        {
+          "d": "M44 48 V36 C44 25 53 16 64 16 C75 16 84 25 84 36 V48 Z",
+          "fill": "#7c4dff"
+        },
+        {
+          "d": "M32 48 H96 V100 C96 106 90 112 84 112 H44 C38 112 32 106 32 100 Z",
+          "fill": "#b388ff"
+        }
+      ],
+      "finish": "metal",
+      "depth": 16.0,
+      "bevel": 1.0,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "cylinder",
+        "pos": [
+          -2.5,
+          1.5,
+          -0.5
+        ],
+        "scale": [
+          0.3,
+          0.6,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          1.5
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.3,
+        "metalness": 0.5,
+        "roughness": 0.4,
+        "orbit_speed": -0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          2.0,
+          0.5,
+          1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.2,
+        "metalness": 0.1,
+        "roughness": 0.8,
+        "orbit_speed": 0.5,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "box",
+        "pos": [
+          -1.5,
+          -2.0,
+          -1.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.0,
+        "metalness": 0.9,
+        "roughness": 0.2,
+        "orbit_speed": 0.3,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "online account secure",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M44 48 V36 C44 25 53 16 64 16 C75 16 84 25 84 36 V48 Z\" fill=\"#7c4dff\" stroke=\"none\"/><path d=\"M32 48 H96 V100 C96 106 90 112 84 112 H44 C38 112 32 106 32 100 Z\" fill=\"#b388ff\" stroke=\"none\"/></svg>"
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "editorial_news",
+    "camera_rig": "dolly_side",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Vulnerability",
+    "hero_icon": {
+      "name": "house_open",
+      "paths": [
+        {
+          "d": "M64 20 L108 56 V104 C108 108 104 112 100 112 H28 C24 112 20 108 20 104 V56 Z",
+          "fill": "#ffab00"
+        },
+        {
+          "d": "M52 112 V72 H76 V112 Z",
+          "fill": "#e65100"
+        }
+      ],
+      "finish": "matte",
+      "depth": 10.0,
+      "bevel": 0.8,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.2,
+          -1.2,
+          0.0
+        ],
+        "scale": [
+          0.4,
+          0.8,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.5
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.4,
+        "metalness": 0.2,
+        "roughness": 0.6,
+        "orbit_speed": 0.7,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -1.8,
+          2.0,
+          -0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.5,
+          0.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.0,
+        "metalness": 0.8,
+        "roughness": 0.3,
+        "orbit_speed": -0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "box",
+        "pos": [
+          -2.1,
+          -0.5,
+          1.2
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.5,
+          1.2,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.1,
+        "metalness": 0.1,
+        "roughness": 0.9,
+        "orbit_speed": 0.4,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "open door risk",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20 L108 56 V104 C108 108 104 112 100 112 H28 C24 112 20 108 20 104 V56 Z\" fill=\"#ffab00\" stroke=\"none\"/><path d=\"M52 112 V72 H76 V112 Z\" fill=\"#e65100\" stroke=\"none\"/></svg>"
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "ai_tech",
+    "camera_rig": "spiral_rise",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Security Shield",
+    "hero_icon": {
+      "name": "shield_check",
+      "paths": [
+        {
+          "d": "M64 16 L104 32 V68 C104 92 84 108 64 112 C44 108 24 92 24 68 V32 Z",
+          "fill": "#00e676"
+        },
+        {
+          "d": "M48 64 L58 74 L80 50 Z",
+          "fill": "#003300"
+        }
+      ],
+      "finish": "glass",
+      "depth": 18.0,
+      "bevel": 1.5,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          1.8,
+          1.8,
+          0.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.2,
+          0.8,
+          0.3
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.6,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.8,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "torus",
+        "pos": [
+          -2.2,
+          -1.0,
+          -0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.5,
+          1.5,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.3,
+        "metalness": 0.7,
+        "roughness": 0.2,
+        "orbit_speed": -0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "cylinder",
+        "pos": [
+          0.0,
+          -2.5,
+          1.0
+        ],
+        "scale": [
+          0.3,
+          0.5,
+          0.3
+        ],
+        "rot": [
+          1.5,
+          0.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.0,
+        "metalness": 0.4,
+        "roughness": 0.5,
+        "orbit_speed": 0.4,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "cyber security fintech",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16 L104 32 V68 C104 92 84 108 64 112 C44 108 24 92 24 68 V32 Z\" fill=\"#00e676\" stroke=\"none\"/><path d=\"M48 64 L58 74 L80 50 Z\" fill=\"#003300\" stroke=\"none\"/></svg>"
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "cyber_security",
+    "camera_rig": "hero_pullback",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Financial Loss",
+    "hero_icon": {
+      "name": "alert_triangle",
+      "paths": [
+        {
+          "d": "M64 20 L112 104 H16 Z",
+          "fill": "#ff1744"
+        },
+        {
+          "d": "M64 48 V72 M64 88 H64.01 Z",
+          "fill": "#b71c1c"
+        }
+      ],
+      "finish": "neon",
+      "depth": 15.0,
+      "bevel": 1.0,
+      "spin_mode": "pendulum"
+    },
+    "props": [
+      {
+        "kind": "octahedron",
+        "pos": [
+          -2.0,
+          1.5,
+          -1.0
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.7,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": -0.7,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "box",
+        "pos": [
+          2.2,
+          -1.0,
+          0.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          1.0,
+          0.2,
+          0.4
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.0,
+        "metalness": 0.6,
+        "roughness": 0.4,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          0.0,
+          2.3,
+          0.0
+        ],
+        "scale": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.4,
+        "metalness": 0.2,
+        "roughness": 0.5,
+        "orbit_speed": -0.3,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "financial loss hacker",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20 L112 104 H16 Z\" fill=\"#ff1744\" stroke=\"none\"/><path d=\"M64 48 V72 M64 88 H64.01 Z\" fill=\"#b71c1c\" stroke=\"none\"/></svg>"
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "protocol_discipline",
+    "camera_rig": "orbit_push",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "User Preparation",
+    "hero_icon": {
+      "name": "checklist",
+      "paths": [
+        {
+          "d": "M24 24 H40 V40 H24 Z M56 30 H104 V36 H56 Z",
+          "fill": "#00b0ff"
+        },
+        {
+          "d": "M24 56 H40 V72 H24 Z M56 62 H104 V68 H56 Z",
+          "fill": "#00b0ff"
+        },
+        {
+          "d": "M24 88 H40 V104 H24 Z M56 94 H104 V100 H56 Z",
+          "fill": "#00b0ff"
+        }
+      ],
+      "finish": "matte",
+      "depth": 12.0,
+      "bevel": 0.6,
+      "spin_mode": "turntable"
+    },
+    "props": [
+      {
+        "kind": "cylinder",
+        "pos": [
+          2.0,
+          1.5,
+          -0.5
+        ],
+        "scale": [
+          0.3,
+          0.7,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.8
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.3,
+        "metalness": 0.5,
+        "roughness": 0.3,
+        "orbit_speed": 0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.0,
+          -1.5,
+          0.5
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "rot": [
+          1.0,
+          1.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.0,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.5,
+        "float_amp": 0.3
+      },
+      {
+        "kind": "icosahedron",
+        "pos": [
+          0.0,
+          -2.2,
+          -1.0
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ],
+        "rot": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.2,
+        "metalness": 0.1,
+        "roughness": 0.8,
+        "orbit_speed": 0.4,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "mobile banking safety",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M24 24 H40 V40 H24 Z M56 30 H104 V36 H56 Z\" fill=\"#00b0ff\" stroke=\"none\"/><path d=\"M24 56 H40 V72 H24 Z M56 62 H104 V68 H56 Z\" fill=\"#00b0ff\" stroke=\"none\"/><path d=\"M24 88 H40 V104 H24 Z M56 94 H104 V100 H56 Z\" fill=\"#00b0ff\" stroke=\"none\"/></svg>"
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "editorial_news",
+    "camera_rig": "crane_reveal",
+    "accent": "#FF4D4D",
+    "accent2": "#FBBF24",
+    "mood_label": "Audience Poll",
+    "hero_icon": {
+      "name": "chat_bubble",
+      "paths": [
+        {
+          "d": "M24 32 C24 22 32 16 44 16 H84 C96 16 104 22 104 32 V72 C104 82 96 88 84 88 H56 L36 108 V88 H44 C32 88 24 82 24 72 Z",
+          "fill": "#651fff"
+        }
+      ],
+      "finish": "glass",
+      "depth": 16.0,
+      "bevel": 1.4,
+      "spin_mode": "pulse"
+    },
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          -2.2,
+          1.5,
+          0.0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.5,
+        "metalness": 0.2,
+        "roughness": 0.3,
+        "orbit_speed": -0.5,
+        "float_amp": 0.4
+      },
+      {
+        "kind": "box",
+        "pos": [
+          2.0,
+          -1.5,
+          -0.5
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "rot": [
+          0.5,
+          0.8,
+          0.2
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.3,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.6,
+        "float_amp": 0.2
+      },
+      {
+        "kind": "cone",
+        "pos": [
+          1.5,
+          2.0,
+          1.0
+        ],
+        "scale": [
+          0.3,
+          0.6,
+          0.3
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          -0.8
+        ],
+        "color": "#FF4D4D",
+        "emissive": "#000000",
+        "emissive_intensity": 0.0,
+        "metalness": 0.7,
+        "roughness": 0.4,
+        "orbit_speed": -0.4,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "digital banking security feedback",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M24 32 C24 22 32 16 44 16 H84 C96 16 104 22 104 32 V72 C104 82 96 88 84 88 H56 L36 108 V88 H44 C32 88 24 82 24 72 Z\" fill=\"#651fff\" stroke=\"none\"/></svg>"
+  }
+}
