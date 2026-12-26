@@ -1164,7 +1164,9 @@
       const u = m.userData;
       const ang = u.orbitAngle + t * u.orbitSpeed;
       m.position.x = Math.cos(ang) * u.orbitRadius;
-      m.position.z = Math.sin(ang) * u.orbitRadius;
+      const rawZ = Math.sin(ang) * u.orbitRadius;
+      // Keep companion 3D props strictly behind foreground photo cards & centered hero text
+      m.position.z = HAS_PHOTO ? Math.min(-1.2, -Math.abs(rawZ) - 1.2) : rawZ;
       m.position.y = u.basePos.y + Math.sin(t * 1.45 + u.phase) * u.floatAmp;
       m.rotation.x = u.baseRot.x + t * 0.48;
       m.rotation.y = u.baseRot.y + t * 0.62;

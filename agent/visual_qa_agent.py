@@ -83,6 +83,18 @@ def _frame_luminance_and_contrast(img_path: Path) -> tuple[float, float]:
         return float(stat.mean[0]), float(stat.stddev[0])
 
 
+def chroma_green_ratio(img_path: Path) -> float:
+    """Return fraction (0..1) of bright neon chroma-key green pixels in a frame."""
+    try:
+        with Image.open(img_path) as im:
+            rgb = im.convert("RGB").resize((64, 64))
+            px = list(rgb.getdata())
+            hits = sum(1 for r, g, b in px if g > 145 and g > r * 1.45 and g > b * 1.45)
+            return hits / max(1, len(px))
+    except Exception:
+        return 0.0
+
+
 def _frame_diff_score(fp_a: Path, fp_b: Path) -> float:
     """Return average absolute pixel diff (0..255) to detect frozen/static clips."""
     with Image.open(fp_a) as ia, Image.open(fp_b) as ib:
@@ -151,6 +163,11 @@ def verify_scene_visual(
                 score -= 30.0
                 issues.append(f"Low visual contrast/flat frame (stddev={contrast:.1f}).")
                 hints.append("Ensure rich background media + layered HUD.")
+            g_ratio = chroma_green_ratio(probe_a)
+            if g_ratio > 0.22:
+                score -= 48.0
+                issues.append(f"Chroma-key/neon-green background detected ({g_ratio * 100:.0f}% green).")
+                hints.append("Reject green-screen stock clip and fetch natural cinema footage.")
 
             if is_vid:
                 probe_b = _extract_probe_frame(vis_path, pct=0.80)

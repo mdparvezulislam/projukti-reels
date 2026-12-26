@@ -397,7 +397,7 @@ def direct_threejs_scenes(
             )
             if vp is not None and vp.exists():
                 bg_video_path = str(vp)
-        if photo_cache_dir is not None and fetch_photos and (
+        if photo_cache_dir is not None and fetch_photos and visual_mode != "threejs_hero_world" and (
             not bg_video_path or visual_mode in {"doc_vector_stage", "split_editorial"}
         ):
             photo_uri = fetch_editorial_photo_uri(
