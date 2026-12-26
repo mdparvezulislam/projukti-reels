@@ -73,3 +73,7 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: পাইলট ও জিপিএস | Script #146 |
 | 2026-12-26 | Hook Idea | উত্তর কোরিয়ার হ্যাকাররা এখন এআই ফেস-সমিং ও ফেক ভিডিও কল ব্যবহার করে ক্রিপ্টো চুরি করছে! | Script #148 |
 | 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: চেনা মুখের প্রতারক | Script #148 |
+| 2026-12-26 | Hook Idea | সামান্য কিছু কমিশনের লোভে নিজের ব্যাঙ্ক অ্যাকাউন্ট অন্যকে ভাড়া দিচ্ছেন? | Script #149 |
+| 2026-12-26 | Hook Idea | আয়রন-এর জন্য কোন খাবার সবচেয়ে সেরা? যাচাইকৃত হিসাব জেনে নিন! | Script #150 |
+| 2026-12-26 | Mentioned Link | https://ods.od.nih.gov/factsheets/Iron-HealthProfessional/ | Script #150 |
+| 2026-12-26 | Mentioned Link | https://ods.od.nih.gov/factsheets/Potassium-HealthProfessional/ | Script #150 |

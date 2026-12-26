@@ -913,12 +913,17 @@ function PublishWorkspace() {
                         className={
                           p.status === "failed" || p.status === "skipped_quota"
                             ? "text-[var(--status-danger-text)]"
-                            : p.status === "published"
+                            : p.status === "published" || p.status === "scheduled_cloud"
                             ? "text-[var(--status-ok-text)]"
                             : "text-[var(--status-warn-text)]"
                         }
+                        title={
+                          p.status === "scheduled_cloud"
+                            ? "Uploaded to YouTube/Facebook cloud schedule — publishes automatically even if your PC is off."
+                            : undefined
+                        }
                       >
-                        {p.status}
+                        {p.status === "scheduled_cloud" ? "cloud scheduled" : p.status}
                       </span>
                     </td>
                     <td className="px-3 py-3 text-right font-mono tabular-nums text-foreground/85">
@@ -957,6 +962,22 @@ function PublishWorkspace() {
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
+                            </div>
+                          ) : p.status === "scheduled_cloud" ? (
+                            <div className="space-y-0.5">
+                              {p.url?.startsWith("http") && (
+                                <a
+                                  href={p.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                                >
+                                  {p.url} <ExternalLink className="h-3 w-3 shrink-0" />
+                                </a>
+                              )}
+                              <div className="text-[11px] text-[var(--status-ok-text)]">
+                                Cloud: {formatScheduleDisplay(p.scheduled_for)} · Safe Offline
+                              </div>
                             </div>
                           ) : p.url?.startsWith("http") ? (
                             <a

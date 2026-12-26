@@ -1,0 +1,388 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "cyber_security",
+    "camera_rig": "orbit_push",
+    "visual_mode": "cinema_live_bleed",
+    "accent": "#FF3B30",
+    "accent2": "#1C1C1E",
+    "mood_label": "Cyber Trap Alert",
+    "hero_icon": {
+      "name": "padlock_trap",
+      "paths": [
+        {
+          "d": "M64 24 A20 20 0 0 0 44 44 V52 H84 V44 A20 20 0 0 0 64 24 Z",
+          "fill": "#FF3B30"
+        },
+        {
+          "d": "M32 52 H96 V104 H32 Z",
+          "fill": "#1C1C1E"
+        }
+      ],
+      "finish": "metal",
+      "depth": 16.0,
+      "bevel": 1.2,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FF3B30\"/><stop offset=\"100%\" stop-color=\"#1C1C1E\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FF3B30\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#FF3B30\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#FF3B30\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#FF3B30\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#1C1C1E\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "box",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF3B30",
+        "emissive": "#FF3B30",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "hacker cyber attack security",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 24 A20 20 0 0 0 44 44 V52 H84 V44 A20 20 0 0 0 64 24 Z\" fill=\"#FF3B30\" stroke=\"none\"/><path d=\"M32 52 H96 V104 H32 Z\" fill=\"#1C1C1E\" stroke=\"none\"/></svg>"
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "cyber_security",
+    "camera_rig": "crane_reveal",
+    "visual_mode": "doc_vector_stage",
+    "accent": "#FF9500",
+    "accent2": "#2C2C2E",
+    "mood_label": "Legal Danger",
+    "hero_icon": {
+      "name": "handcuffs",
+      "paths": [
+        {
+          "d": "M40 64 A16 16 0 1 1 72 64 A16 16 0 1 1 40 64 Z",
+          "fill": "#FF9500"
+        },
+        {
+          "d": "M88 64 A16 16 0 1 1 120 64 A16 16 0 1 1 88 64 Z",
+          "fill": "#FF9500"
+        }
+      ],
+      "finish": "matte",
+      "depth": 12.0,
+      "bevel": 0.8,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FF9500\"/><stop offset=\"100%\" stop-color=\"#2C2C2E\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FF9500\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#FF9500\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#FF9500\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#FF9500\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#2C2C2E\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "torus",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF9500",
+        "emissive": "#FF9500",
+        "emissive_intensity": 0.3,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.4,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "police investigation handcuffs law",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M40 64 A16 16 0 1 1 72 64 A16 16 0 1 1 40 64 Z\" fill=\"#FF9500\" stroke=\"none\"/><path d=\"M88 64 A16 16 0 1 1 120 64 A16 16 0 1 1 88 64 Z\" fill=\"#FF9500\" stroke=\"none\"/></svg>"
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "cyber_security",
+    "camera_rig": "dolly_side",
+    "visual_mode": "data_spotlight",
+    "accent": "#34C759",
+    "accent2": "#1C1C1E",
+    "mood_label": "Money Transfer",
+    "hero_icon": {
+      "name": "transfer_flow",
+      "paths": [
+        {
+          "d": "M32 64 H96 L80 48 M96 64 L80 80 Z",
+          "fill": "#34C759"
+        }
+      ],
+      "finish": "neon",
+      "depth": 10.0,
+      "bevel": 1.0,
+      "spin_mode": "pulse"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#34C759\"/><stop offset=\"100%\" stop-color=\"#1C1C1E\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#34C759\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#34C759\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#34C759\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#34C759\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#1C1C1E\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "cylinder",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#34C759",
+        "emissive": "#34C759",
+        "emissive_intensity": 0.7,
+        "metalness": 0.5,
+        "roughness": 0.4,
+        "orbit_speed": 0.8,
+        "float_amp": 0.15
+      }
+    ],
+    "photo_query": "digital banking transaction screen",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M32 64 H96 L80 48 M96 64 L80 80 Z\" fill=\"#34C759\" stroke=\"none\"/></svg>"
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "cyber_security",
+    "camera_rig": "spiral_rise",
+    "visual_mode": "split_editorial",
+    "accent": "#AF52DE",
+    "accent2": "#1C1C1E",
+    "mood_label": "House Key Metaphor",
+    "hero_icon": {
+      "name": "house_key",
+      "paths": [
+        {
+          "d": "M64 48 A24 24 0 1 0 64 96 V112 H80 V96 H96 V80 H64 Z",
+          "fill": "#AF52DE"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.5,
+      "spin_mode": "pendulum"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#AF52DE\"/><stop offset=\"100%\" stop-color=\"#1C1C1E\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#AF52DE\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#AF52DE\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#AF52DE\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#AF52DE\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#1C1C1E\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#AF52DE",
+        "emissive": "#AF52DE",
+        "emissive_intensity": 0.4,
+        "metalness": 0.7,
+        "roughness": 0.3,
+        "orbit_speed": -0.6,
+        "float_amp": 0.25
+      }
+    ],
+    "photo_query": "house key lock security door",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 48 A24 24 0 1 0 64 96 V112 H80 V96 H96 V80 H64 Z\" fill=\"#AF52DE\" stroke=\"none\"/></svg>"
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "editorial_news",
+    "camera_rig": "hero_pullback",
+    "visual_mode": "threejs_hero_world",
+    "accent": "#007AFF",
+    "accent2": "#1C1C1E",
+    "mood_label": "News Broadcast",
+    "hero_icon": {
+      "name": "news_badge",
+      "paths": [
+        {
+          "d": "M32 40 H96 V88 H32 Z",
+          "fill": "#007AFF"
+        }
+      ],
+      "finish": "glass",
+      "depth": 18.0,
+      "bevel": 2.0,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><rect x=\"86\" y=\"48\" width=\"256\" height=\"212\" rx=\"10\" fill=\"#151412\" opacity=\"0.14\"/><rect x=\"74\" y=\"36\" width=\"256\" height=\"212\" rx=\"10\" fill=\"#FFFDF8\" stroke=\"#151412\" stroke-width=\"4\"/><rect x=\"96\" y=\"60\" width=\"128\" height=\"24\" rx=\"4\" fill=\"#007AFF\"/><rect x=\"96\" y=\"100\" width=\"212\" height=\"14\" rx=\"4\" fill=\"#151412\"/><rect x=\"96\" y=\"124\" width=\"182\" height=\"14\" rx=\"4\" fill=\"#151412\" opacity=\"0.72\"/><rect x=\"96\" y=\"156\" width=\"98\" height=\"72\" rx=\"6\" fill=\"#1C1C1E\" stroke=\"#151412\" stroke-width=\"2.5\"/><rect x=\"210\" y=\"156\" width=\"98\" height=\"12\" rx=\"4\" fill=\"#524B42\" opacity=\"0.5\"/><rect x=\"210\" y=\"178\" width=\"84\" height=\"12\" rx=\"4\" fill=\"#524B42\" opacity=\"0.38\"/><rect x=\"210\" y=\"200\" width=\"94\" height=\"12\" rx=\"4\" fill=\"#524B42\" opacity=\"0.28\"/></svg>",
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#007AFF",
+        "emissive": "#007AFF",
+        "emissive_intensity": 0.6,
+        "metalness": 0.4,
+        "roughness": 0.2,
+        "orbit_speed": 1.0,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "television news broadcast studio",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M32 40 H96 V88 H32 Z\" fill=\"#007AFF\" stroke=\"none\"/></svg>"
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "cyber_security",
+    "camera_rig": "iso_sweep",
+    "visual_mode": "kinetic_quote",
+    "accent": "#FFCC00",
+    "accent2": "#1C1C1E",
+    "mood_label": "Account Freeze",
+    "hero_icon": {
+      "name": "freeze_shield",
+      "paths": [
+        {
+          "d": "M64 32 L96 48 V80 C96 100 64 116 64 116 C64 116 32 100 32 80 V48 Z",
+          "fill": "#FFCC00"
+        }
+      ],
+      "finish": "metal",
+      "depth": 20.0,
+      "bevel": 1.8,
+      "spin_mode": "pulse"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FFCC00\"/><stop offset=\"100%\" stop-color=\"#1C1C1E\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FFCC00\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#FFCC00\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#FFCC00\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#FFCC00\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#1C1C1E\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "octahedron",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FFCC00",
+        "emissive": "#FFCC00",
+        "emissive_intensity": 0.5,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.5,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "bank account frozen warning lock",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 32 L96 48 V80 C96 100 64 116 64 116 C64 116 32 100 32 80 V48 Z\" fill=\"#FFCC00\" stroke=\"none\"/></svg>"
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "protocol_discipline",
+    "camera_rig": "orbit_push",
+    "visual_mode": "cinema_live_bleed",
+    "accent": "#FF2D55",
+    "accent2": "#1C1C1E",
+    "mood_label": "Audience Question",
+    "hero_icon": {
+      "name": "question_mark",
+      "paths": [
+        {
+          "d": "M64 40 C48 40 40 56 40 64 H64 V72 C64 88 80 88 80 96 V104 H64 V96 C64 80 40 80 40 64 C40 40 60 24 84 32 C96 36 104 48 100 64 C96 80 72 80 72 96 Z",
+          "fill": "#FF2D55"
+        }
+      ],
+      "finish": "neon",
+      "depth": 22.0,
+      "bevel": 2.2,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FF2D55\"/><stop offset=\"100%\" stop-color=\"#1C1C1E\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FF2D55\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#FF2D55\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#FF2D55\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#FF2D55\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#1C1C1E\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#1C1C1E\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#FF2D55\"/></svg>",
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF2D55",
+        "emissive": "#FF2D55",
+        "emissive_intensity": 0.8,
+        "metalness": 0.6,
+        "roughness": 0.3,
+        "orbit_speed": 0.7,
+        "float_amp": 0.3
+      }
+    ],
+    "photo_query": "thinking person question mark neon",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 40 C48 40 40 56 40 64 H64 V72 C64 88 80 88 80 96 V104 H64 V96 C64 80 40 80 40 64 C40 40 60 24 84 32 C96 36 104 48 100 64 C96 80 72 80 72 96 Z\" fill=\"#FF2D55\" stroke=\"none\"/></svg>"
+  }
+}

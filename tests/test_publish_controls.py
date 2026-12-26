@@ -76,3 +76,25 @@ def test_reschedule_and_publish_now_atomic(tmp_path: Path, monkeypatch: pytest.M
         ).status_code
         == 409
     )
+
+
+def test_parse_cloud_schedule_utc_bounds() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from agent.publisher import _parse_cloud_schedule_utc
+
+    now = datetime.now(UTC)
+    # Too soon (< 10 min) -> ineligible for Meta cloud schedule
+    yt, fb, reason = _parse_cloud_schedule_utc((now + timedelta(minutes=3)).isoformat())
+    assert yt is None and fb is None and reason == "less_than_10m_ahead"
+
+    # Too far (> 29 days) -> ineligible for Meta cloud schedule
+    yt, fb, reason = _parse_cloud_schedule_utc((now + timedelta(days=31)).isoformat())
+    assert yt is None and fb is None and reason == "more_than_29d_ahead"
+
+    # Valid future time (+2 hours) -> exact ISO Z + Unix timestamp
+    target = now + timedelta(hours=2)
+    yt, fb, reason = _parse_cloud_schedule_utc(target.isoformat())
+    assert reason == ""
+    assert yt is not None and yt.endswith("Z")
+    assert fb == int(target.timestamp())

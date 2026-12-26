@@ -226,6 +226,30 @@ def spin_caption_variation(
     return f"{lead}\n\n{clean}"
 
 
+def _parse_cloud_schedule_utc(scheduled_for: str | None) -> tuple[str | None, int | None, str]:
+    """Validate future UTC schedule time for native YouTube/Facebook cloud scheduling.
+
+    Returns (yt_iso_z, fb_unix_ts, reason_if_not_eligible).
+    Facebook Reels requires 10 min..29 days in the future; YouTube benefits from the same 10 min HD buffer.
+    """
+    if not scheduled_for or not str(scheduled_for).strip():
+        return None, None, "empty"
+    try:
+        dt = datetime.fromisoformat(str(scheduled_for).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None, None, "invalid_timestamp"
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    dt_utc = dt.astimezone(UTC)
+    now_utc = datetime.now(UTC)
+    ahead = (dt_utc - now_utc).total_seconds()
+    if ahead < 600:
+        return None, None, "less_than_10m_ahead"
+    if ahead > 29 * 86400:
+        return None, None, "more_than_29d_ahead"
+    return dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), int(dt_utc.timestamp()), ""
+
+
 def _publish_youtube_live(
     mp4_path: Path,
     title: str,
@@ -233,6 +257,7 @@ def _publish_youtube_live(
     tags: list[str],
     thumb_path: Path | None = None,
     progress_cb: Callable[[int, str], None] | None = None,
+    publish_at: str | None = None,
 ) -> tuple[str, str]:
     secrets_path = resolve_youtube_secrets_path()
     refresh_token = get_runtime_setting("YOUTUBE_REFRESH_TOKEN", settings.youtube_refresh_token)
@@ -257,6 +282,13 @@ def _publish_youtube_live(
     if "#Shorts" not in clean_title and len(clean_title) <= 90:
         clean_title = f"{clean_title} #Shorts"
 
+    status_obj: dict[str, Any] = {
+        "privacyStatus": "private" if publish_at else "public",
+        "selfDeclaredMadeForKids": False,
+    }
+    if publish_at:
+        status_obj["publishAt"] = publish_at
+
     metadata = {
         "snippet": {
             "title": clean_title,
@@ -264,10 +296,7 @@ def _publish_youtube_live(
             "tags": [t.lstrip("#") for t in tags][:15],
             "categoryId": "28",  # Science & Technology
         },
-        "status": {
-            "privacyStatus": "public",
-            "selfDeclaredMadeForKids": False,
-        },
+        "status": status_obj,
     }
 
     video_bytes = mp4_path.read_bytes()
@@ -353,6 +382,7 @@ def _publish_facebook_live(
     access_token: str | None = None,
     thumb_path: Path | None = None,
     progress_cb: Callable[[int, str], None] | None = None,
+    scheduled_publish_time: int | None = None,
 ) -> tuple[str, str]:
     eff_page_id = (page_id or get_runtime_setting("META_PAGE_ID", settings.meta_page_id)).strip()
     eff_token = (
@@ -417,20 +447,27 @@ def _publish_facebook_live(
             raise RuntimeError(f"Facebook Reels binary upload failed ({up_resp.status_code}): {up_resp.text[:240]}")
 
         if progress_cb:
-            progress_cb(75, "Finalizing Facebook Reel & publishing live")
+            msg = (
+                "Finalizing Facebook Reel & scheduling on Meta cloud"
+                if scheduled_publish_time
+                else "Finalizing Facebook Reel & publishing live"
+            )
+            progress_cb(75, msg)
         _time.sleep(1.5)
 
-        fin_resp = client.post(
-            base,
-            data={
-                "upload_phase": "finish",
-                "video_id": video_id,
-                "video_state": "PUBLISHED",
-                "privacy": json.dumps({"value": "EVERYONE"}),
-                "description": description[:2000],
-                "access_token": eff_token,
-            },
-        )
+        fin_data: dict[str, Any] = {
+            "upload_phase": "finish",
+            "video_id": video_id,
+            "video_state": "SCHEDULED" if scheduled_publish_time else "PUBLISHED",
+            "description": description[:2000],
+            "access_token": eff_token,
+        }
+        if scheduled_publish_time:
+            fin_data["scheduled_publish_time"] = str(int(scheduled_publish_time))
+        else:
+            fin_data["privacy"] = json.dumps({"value": "EVERYONE"})
+
+        fin_resp = client.post(base, data=fin_data)
         if fin_resp.status_code >= 400:
             raise RuntimeError(f"Facebook Reels publish failed ({fin_resp.status_code}): {fin_resp.text[:240]}")
         if thumb_path and thumb_path.exists():
@@ -718,13 +755,119 @@ def publish_render(
             desc = f"{desc}\n\n{target['default_cta']}"
 
         if scheduled_for:
+            yt_publish_at, fb_sched_ts, skip_reason = _parse_cloud_schedule_utc(scheduled_for)
+            if effective_mode == "live" and yt_publish_at and fb_sched_ts:
+                # Native Cloud Scheduling: upload NOW to YouTube/Facebook servers so publishing
+                # happens automatically even when the user's Mac mini is completely powered off!
+                try:
+                    total_t = max(1, len(targets))
+                    base_pct = int((idx / total_t) * 80) + 10
+                    span_pct = max(10, int(80 / total_t))
+
+                    def _sched_cb(sub_pct: int, msg: str, _base=base_pct, _span=span_pct, _name=target["name"]):
+                        if progress_cb:
+                            mapped = min(94, _base + int((sub_pct / 100.0) * _span))
+                            progress_cb(mapped, f"[{_name}] {msg}")
+
+                    if platform == "youtube":
+                        post_id, post_url = _publish_youtube_live(
+                            mp4_path,
+                            title,
+                            desc,
+                            tags,
+                            thumb_path=thumb_path,
+                            progress_cb=_sched_cb,
+                            publish_at=yt_publish_at,
+                        )
+                    else:
+                        eff_token = str(
+                            target.get("token")
+                            or get_runtime_setting("META_PAGE_ACCESS_TOKEN", settings.meta_page_access_token)
+                        ).strip()
+                        post_id, post_url = _publish_facebook_live(
+                            mp4_path,
+                            desc,
+                            page_id=target.get("page_id"),
+                            access_token=eff_token,
+                            thumb_path=thumb_path,
+                            progress_cb=_sched_cb,
+                            scheduled_publish_time=fb_sched_ts,
+                        )
+                    pub_id = sqlite_store.execute(
+                        """
+                        INSERT INTO publications (
+                            render_id, destination_id, platform, mode, scheduled_for,
+                            post_id, url, status, first_comment_status
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled_cloud', ?)
+                        """,
+                        (
+                            render_id,
+                            dest_id,
+                            platform,
+                            effective_mode,
+                            scheduled_for,
+                            post_id,
+                            post_url,
+                            "pending_live" if (platform == "facebook" and auto_cmt) else "",
+                        ),
+                    )
+                    results.append(
+                        {
+                            "publication_id": pub_id,
+                            "destination_id": dest_id,
+                            "destination_name": target["name"],
+                            "platform": platform,
+                            "mode": effective_mode,
+                            "post_id": post_id,
+                            "url": post_url,
+                            "status": "scheduled_cloud",
+                            "scheduled_for": scheduled_for,
+                        }
+                    )
+                    continue
+                except Exception as cloud_exc:
+                    pub_id = sqlite_store.execute(
+                        """
+                        INSERT INTO publications (
+                            render_id, destination_id, platform, mode, scheduled_for, status, error_message
+                        ) VALUES (?, ?, ?, ?, ?, 'scheduled', ?)
+                        """,
+                        (
+                            render_id,
+                            dest_id,
+                            platform,
+                            effective_mode,
+                            scheduled_for,
+                            f"Cloud schedule fallback ({str(cloud_exc)[:120]})",
+                        ),
+                    )
+                    results.append(
+                        {
+                            "publication_id": pub_id,
+                            "destination_id": dest_id,
+                            "destination_name": target["name"],
+                            "platform": platform,
+                            "mode": effective_mode,
+                            "status": "scheduled",
+                            "scheduled_for": scheduled_for,
+                            "cloud_fallback": True,
+                        }
+                    )
+                    continue
+
+            note = ""
+            if effective_mode == "live" and skip_reason == "less_than_10m_ahead":
+                note = "Local schedule (<10m ahead; Meta cloud schedule requires >=10m)."
+            elif effective_mode == "live" and skip_reason == "more_than_29d_ahead":
+                note = "Local schedule (>29d ahead; Meta cloud schedule limit is 29 days)."
+
             pub_id = sqlite_store.execute(
                 """
                 INSERT INTO publications (
-                    render_id, destination_id, platform, mode, scheduled_for, status
-                ) VALUES (?, ?, ?, ?, ?, 'scheduled')
+                    render_id, destination_id, platform, mode, scheduled_for, status, error_message
+                ) VALUES (?, ?, ?, ?, ?, 'scheduled', ?)
                 """,
-                (render_id, dest_id, platform, effective_mode, scheduled_for),
+                (render_id, dest_id, platform, effective_mode, scheduled_for, note),
             )
             results.append(
                 {
