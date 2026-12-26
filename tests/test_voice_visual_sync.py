@@ -66,7 +66,7 @@ def test_resync_icon_timeline_keeps_chronological_spacing() -> None:
 
 def test_render_keeps_all_stage_webms_1to1_without_seek_jump() -> None:
     src = Path("engine/render.py").read_text(encoding="utf-8")
-    assert "(is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and is_webm" in src
+    assert "(is_vox_editorial or is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and is_webm" in src
     assert '"-ss", "0.04"' in src
     tpl = Path("engine/templates/tier_compare_stage.html").read_text(encoding="utf-8")
     assert "intro-hero" in tpl

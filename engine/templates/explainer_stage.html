@@ -332,10 +332,108 @@
     0%, 100% { transform: perspective(900px) translateY(0px) rotateY(-7deg) rotateX(2deg) scale(1); }
     50%      { transform: perspective(900px) translateY(-20px) rotateY(7deg) rotateX(-2deg) scale(1.045); }
   }
+  /* === CLAUDE / ADOBE / APPLE KEYNOTE EDITORIAL MOTION CARD (ZERO TOY EMOJIS!) === */
+  .host-pip, .host-pip-dock, .host-pip-badge, .host-dock, #host-dock, .char-wrapper { display: none !important; }
+  .pro-motion-wrap {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px 46px 56px;
+  }
+  .pro-motion-card {
+    position: relative; width: 100%; max-width: 960px;
+    border-radius: 36px;
+    background: linear-gradient(155deg, rgba(16, 22, 34, 0.80) 0%, rgba(7, 10, 16, 0.88) 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 40px 96px rgba(0, 0, 0, 0.68),
+      0 0 64px var(--i3d-glow, rgba(56, 189, 248, 0.22)),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(26px) saturate(140%);
+    padding: 46px 48px;
+    overflow: hidden;
+  }
+  .pro-motion-card::before {
+    content: ""; position: absolute; left: 0; top: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, var(--i3d-border, var(--accent)) 0%, rgba(255,255,255,0.65) 50%, transparent 100%);
+  }
+  /* Variant 0: Wide Horizontal Split (Adobe / Linear Briefing Card) */
+  .pro-motion-card.is-split {
+    display: flex; flex-direction: row; align-items: center; gap: 40px; text-align: left;
+  }
+  /* Variant 1: Centered Keynote Monolith */
+  .pro-motion-card.is-monolith {
+    display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center;
+    padding: 54px 52px;
+  }
+  /* Variant 2: Left Accent Bar Signal Card */
+  .pro-motion-card.is-signal {
+    display: flex; flex-direction: row-reverse; align-items: center; gap: 38px; text-align: left;
+    border-left: 6px solid var(--i3d-border, var(--accent));
+  }
+  .pro-vec-tile {
+    flex-shrink: 0; width: 248px; height: 248px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .pro-motion-card.is-monolith .pro-vec-tile { width: 278px; height: 278px; }
+  .pro-vec-tile img {
+    width: 100%; height: 100%; object-fit: contain;
+    filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.58));
+  }
+  .pro-copy {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .pro-motion-card.is-monolith .pro-copy { align-items: center; }
+  .pro-eyebrow {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: "ProjuktiMono", ui-monospace, monospace;
+    font-size: 24px; font-weight: 800; letter-spacing: 0.14em;
+    color: var(--accent, #38BDF8); text-transform: uppercase;
+  }
+  .pro-eyebrow-dot {
+    width: 10px; height: 10px; border-radius: 999px;
+    background: var(--accent, #38BDF8);
+    box-shadow: 0 0 14px var(--accent, #38BDF8);
+  }
+  .pro-headline {
+    font-family: "ProjuktiBengali", "ProjuktiSans", system-ui, sans-serif;
+    font-size: 62px; font-weight: 900; line-height: 1.18; color: #FFFFFF;
+    letter-spacing: -0.015em;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  }
+  .pro-sub-tag {
+    display: inline-flex; align-items: center; align-self: flex-start;
+    padding: 10px 24px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1.5px solid rgba(255, 255, 255, 0.18);
+    font-size: 32px; font-weight: 700; color: rgba(241, 245, 249, 0.94);
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pro-motion-card.is-monolith .pro-sub-tag { align-self: center; }
+  .pro-telemetry-bar {
+    width: 100%; height: 6px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-top: 6px;
+  }
+  .pro-telemetry-fill {
+    height: 100%; width: 68%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent, #38BDF8), #FFFFFF);
+  }
+  .pro-brand-pair {
+    display: flex; align-items: center; justify-content: center; gap: 36px;
+  }
+  .pro-brand-box {
+    width: 240px; height: 240px; border-radius: 36px; padding: 28px;
+    background: rgba(10, 14, 22, 0.85);
+    border: 2px solid var(--i3d-border, rgba(255,255,255,0.22));
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.65);
+  }
+  .pro-brand-box img { max-width: 132px; max-height: 132px; object-fit: contain; }
   .pure-90-stage {
     width: 100%; height: 100%;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 34px; padding: 20px 24px 60px; text-align: center;
+    gap: 28px; padding: 16px 36px 56px; text-align: center;
   }
   .pure-90-icons {
     position: relative; width: 100%;
@@ -1146,60 +1244,57 @@
 
   <main class="lower-stage">
     <div id="stage-camera-rig" class="stage-camera-rig">
-      <div class="pure-90-stage">
-        <div class="pure-90-icons cue-item" data-cue="0">
+      {% set ed_variant = ["is-split", "is-monolith", "is-signal"][(order_no - 1) % 3] %}
+      {% set init_item = (stage.icon_timeline[0] if (stage.icon_timeline and stage.icon_timeline|length > 0) else (stage.icons_3d[0] if (stage.icons_3d and stage.icons_3d|length > 0) else none)) %}
+      <div class="pro-motion-wrap">
+        <div class="pro-motion-card {{ ed_variant }} cue-item" id="pro-motion-card" data-cue="0"
+             style="--i3d-border: {{ (init_item.color if init_item else stage.accent_hex) or '#38BDF8' }}; --i3d-glow: {{ ((init_item.color if init_item else stage.accent_hex) or '#38BDF8') }}40;">
           {% if stage.brand_icons and stage.brand_icons|length >= 2 and stage.stage_mode in ["character_compare", "follow_cta"] %}
-            <div class="pure-90-orb is-pair" style="--i3d-border: {{ stage.brand_icons[0].color }}CC; --i3d-glow: {{ stage.brand_icons[0].color }}55;">
-              {% if stage.brand_icons[0].data_uri %}<img src="{{ stage.brand_icons[0].data_uri }}" alt="{{ stage.brand_icons[0].label }}" style="max-width:150px;max-height:150px;" />{% endif %}
-              <span class="pure-90-brand-lbl">{{ stage.brand_icons[0].label }}</span>
-            </div>
-            <div class="pure-90-connector">VS</div>
-            <div class="pure-90-orb is-pair is-second" style="--i3d-border: {{ stage.brand_icons[1].color }}CC; --i3d-glow: {{ stage.brand_icons[1].color }}55;">
-              {% if stage.brand_icons[1].data_uri %}<img src="{{ stage.brand_icons[1].data_uri }}" alt="{{ stage.brand_icons[1].label }}" style="max-width:150px;max-height:150px;" />{% endif %}
-              <span class="pure-90-brand-lbl">{{ stage.brand_icons[1].label }}</span>
-            </div>
-          {% elif stage.icon_timeline and stage.icon_timeline|length >= 2 %}
-            <div class="pure-90-orb" style="--i3d-border: {{ stage.icon_timeline[0].color }}CC; --i3d-glow: {{ stage.icon_timeline[0].color }}77;">
-              <img src="file://{{ stage.icon_timeline[0].path }}" alt="" />
-            </div>
-          {% elif stage.icons_3d and stage.icons_3d|length >= 2 %}
-            <div class="pure-90-orb is-pair" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}55;">
-              <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
-            </div>
-            <div class="pure-90-connector">{{ "VS" if stage.stage_mode in ["character_compare", "follow_cta"] else "→" }}</div>
-            <div class="pure-90-orb is-pair is-second" style="--i3d-border: {{ stage.icons_3d[1].color }}CC; --i3d-glow: {{ stage.icons_3d[1].color }}55;">
-              <img src="file://{{ stage.icons_3d[1].path }}" alt="" />
-            </div>
-          {% elif stage.icons_3d and stage.icons_3d|length == 1 %}
-            <div class="pure-90-orb" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
-              <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
-            </div>
-          {% elif stage.hero_emoji_gif %}
-            <div class="pure-90-orb">
-              <img src="file://{{ stage.hero_emoji_gif }}" alt="" />
+            <div class="pro-brand-pair">
+              <div class="pro-brand-box" style="--i3d-border: {{ stage.brand_icons[0].color }}AA;">
+                {% if stage.brand_icons[0].data_uri %}<img src="{{ stage.brand_icons[0].data_uri }}" alt="{{ stage.brand_icons[0].label }}" />{% endif %}
+                <span class="pure-90-brand-lbl">{{ stage.brand_icons[0].label }}</span>
+              </div>
+              <div class="pure-90-connector">VS</div>
+              <div class="pro-brand-box" style="--i3d-border: {{ stage.brand_icons[1].color }}AA;">
+                {% if stage.brand_icons[1].data_uri %}<img src="{{ stage.brand_icons[1].data_uri }}" alt="{{ stage.brand_icons[1].label }}" />{% endif %}
+                <span class="pure-90-brand-lbl">{{ stage.brand_icons[1].label }}</span>
+              </div>
             </div>
           {% else %}
-            <div class="pure-90-orb">{{ stage.emblem_svg | safe }}</div>
+            <div class="pro-vec-tile" id="pro-vec-tile">
+              {% if init_item and init_item.editorial_path %}
+                <img id="pro-vec-img" src="file://{{ init_item.editorial_path }}" alt="" />
+              {% elif init_item and init_item.path %}
+                <img id="pro-vec-img" src="file://{{ init_item.path }}" alt="" />
+              {% elif stage.emblem_svg %}
+                {{ stage.emblem_svg | safe }}
+              {% endif %}
+            </div>
+            <div class="pro-copy">
+              <div class="pro-eyebrow" id="pro-eyebrow">
+                <span class="pro-eyebrow-dot"></span>
+                <span id="pro-eyebrow-txt">{{ (init_item.eyebrow if (init_item and init_item.eyebrow) else 'KEY INSIGHT') }} · {{ '%02d'|format(order_no) }}/{{ '%02d'|format(total_scenes) }}</span>
+              </div>
+              <div class="pro-headline" id="pure-90-label">{{ stage.short_label or stage.stage_title }}</div>
+              <div class="pro-sub-tag" id="pro-sub-tag">{{ (init_item.label or init_item.word) if init_item else (stage.topic_badge or '') }}</div>
+              <div class="pro-telemetry-bar"><div class="pro-telemetry-fill" id="pro-telemetry-fill"></div></div>
+              {% if stage.icon_timeline and stage.icon_timeline|length >= 2 %}
+                <div class="icon-beat-dots" id="icon-beat-dots" style="justify-content: {{ 'center' if ed_variant == 'is-monolith' else 'flex-start' }};" aria-hidden="true">
+                  {% for it in stage.icon_timeline %}
+                    <span class="beat-dot {% if loop.index0 == 0 %}is-on{% endif %}" data-idx="{{ loop.index0 }}"></span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% if stage.stage_mode == "follow_cta" %}
+                <div class="pure-90-cta-row" style="justify-content: {{ 'center' if ed_variant == 'is-monolith' else 'flex-start' }}; margin-top: 10px;">
+                  <div class="cta-share-btn">{{ stage.cta_share }}</div>
+                  <div class="cta-follow-btn">{{ stage.cta_follow }}</div>
+                </div>
+              {% endif %}
+            </div>
           {% endif %}
         </div>
-
-        <div class="pure-90-micro-label cue-item" id="pure-90-label" data-cue="0">
-          {{ stage.short_label or stage.stage_title }}
-        </div>
-        {% if stage.icon_timeline and stage.icon_timeline|length >= 2 %}
-          <div class="icon-beat-dots" id="icon-beat-dots" aria-hidden="true">
-            {% for it in stage.icon_timeline %}
-              <span class="beat-dot {% if loop.index0 == 0 %}is-on{% endif %}" data-idx="{{ loop.index0 }}"></span>
-            {% endfor %}
-          </div>
-        {% endif %}
-
-        {% if stage.stage_mode == "follow_cta" %}
-          <div class="pure-90-cta-row cue-item" data-cue="1">
-            <div class="cta-share-btn">{{ stage.cta_share }}</div>
-            <div class="cta-follow-btn">{{ stage.cta_follow }}</div>
-          </div>
-        {% endif %}
       </div>
     </div>
   </main>
@@ -1225,47 +1320,39 @@
   const BEAM = document.getElementById("circles-beam");
 
   let lastIconKey = "";
-  const MICRO_LBL = document.getElementById("pure-90-label");
+  const PRO_CARD = document.getElementById("pro-motion-card");
+  const PRO_IMG = document.getElementById("pro-vec-img");
+  const PRO_EYE = document.getElementById("pro-eyebrow-txt");
+  const PRO_SUB = document.getElementById("pro-sub-tag");
+  const PRO_TEL = document.getElementById("pro-telemetry-fill");
   const BEAT_DOTS = Array.from(document.querySelectorAll(".beat-dot"));
-  const BASE_SHORT_LABEL = {{ (stage.short_label or stage.stage_title or '') | tojson }};
+  const BASE_IDX_STR = {{ ('%02d'|format(order_no) ~ '/' ~ '%02d'|format(total_scenes)) | tojson }};
   function syncIconTimeline(tSec) {
-    if (!ICON_TIMELINE || ICON_TIMELINE.length < 2) return;
-    const primaryImg = document.querySelector(".pure-90-orb img");
-    const primaryOrb = document.querySelector(".pure-90-orb");
-    if (!primaryImg || !primaryOrb) return;
+    if (!ICON_TIMELINE || !ICON_TIMELINE.length) return;
     let activeIdx = 0;
     for (let i = 0; i < ICON_TIMELINE.length; i++) {
       if (tSec >= (ICON_TIMELINE[i].at_sec || 0)) activeIdx = i;
     }
     const chosen = ICON_TIMELINE[activeIdx];
     BEAT_DOTS.forEach((d, idx) => d.classList.toggle("is-on", idx === activeIdx));
-    if (chosen && chosen.key && chosen.key !== lastIconKey && chosen.path) {
-      lastIconKey = chosen.key;
-      primaryImg.src = "file://" + chosen.path;
-      if (chosen.color) {
-        primaryOrb.style.setProperty("--i3d-border", chosen.color + "CC");
-        primaryOrb.style.setProperty("--i3d-glow", chosen.color + "77");
-      }
-      if (MICRO_LBL) {
-        const spokenWord = (chosen.label || chosen.word || "").trim();
-        MICRO_LBL.textContent = (activeIdx === 0 && spokenWord.length < 2) ? BASE_SHORT_LABEL : (spokenWord || BASE_SHORT_LABEL);
-        MICRO_LBL.animate(
-          [
-            { transform: "scale(0.86)", opacity: 0.45 },
-            { transform: "scale(1.06)", opacity: 1 },
-            { transform: "scale(1)", opacity: 1 }
-          ],
-          { duration: 320, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" }
-        );
-      }
-      primaryOrb.animate(
-        [
-          { transform: "scale(0.72) rotateY(-24deg)", opacity: 0.42 },
-          { transform: "scale(1.12) rotateY(8deg)", opacity: 1 },
-          { transform: "scale(1) rotateY(0deg)", opacity: 1 }
-        ],
-        { duration: 420, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" }
-      );
+    if (PRO_TEL) {
+      const pct = Math.min(100, Math.round(((activeIdx + 1) / ICON_TIMELINE.length) * 100));
+      PRO_TEL.style.width = pct + "%";
+    }
+    if (!chosen || !chosen.key || chosen.key === lastIconKey) return;
+    lastIconKey = chosen.key;
+    const imgPath = chosen.editorial_path || chosen.path;
+    if (PRO_IMG && imgPath) PRO_IMG.src = "file://" + imgPath;
+    if (PRO_CARD && chosen.color) {
+      PRO_CARD.style.setProperty("--i3d-border", chosen.color);
+      PRO_CARD.style.setProperty("--i3d-glow", chosen.color + "44");
+    }
+    if (PRO_EYE && chosen.eyebrow) {
+      PRO_EYE.textContent = chosen.eyebrow + " · " + BASE_IDX_STR;
+    }
+    if (PRO_SUB) {
+      const spokenWord = (chosen.label || chosen.word || "").trim();
+      if (spokenWord) PRO_SUB.textContent = spokenWord;
     }
   }
 

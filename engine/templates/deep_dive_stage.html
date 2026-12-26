@@ -455,19 +455,15 @@
   <main id="hero-stage" class="hero-stage">
     <div class="dd-3d-hero-stage cue" data-step="1" aria-hidden="true">
       {% if stage.icons_3d and stage.icons_3d|length >= 2 %}
-        <div class="dd-3d-hero-orb is-pair" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
-          <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
+        <div class="dd-3d-hero-orb is-pair" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}44; border-radius:36px;">
+          <img src="file://{{ stage.icons_3d[0].editorial_path or stage.icons_3d[0].path }}" alt="" />
         </div>
-        <div class="dd-3d-hero-orb is-pair" style="--i3d-border: {{ stage.icons_3d[1].color }}CC; --i3d-glow: {{ stage.icons_3d[1].color }}66;">
-          <img src="file://{{ stage.icons_3d[1].path }}" alt="" />
+        <div class="dd-3d-hero-orb is-pair" style="--i3d-border: {{ stage.icons_3d[1].color }}CC; --i3d-glow: {{ stage.icons_3d[1].color }}44; border-radius:36px;">
+          <img src="file://{{ stage.icons_3d[1].editorial_path or stage.icons_3d[1].path }}" alt="" />
         </div>
       {% elif stage.icons_3d and stage.icons_3d|length == 1 %}
-        <div class="dd-3d-hero-orb" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}66;">
-          <img src="file://{{ stage.icons_3d[0].path }}" alt="" />
-        </div>
-      {% elif stage.hero_emoji_gif %}
-        <div class="dd-3d-hero-orb">
-          <img src="file://{{ stage.hero_emoji_gif }}" alt="" />
+        <div class="dd-3d-hero-orb" style="--i3d-border: {{ stage.icons_3d[0].color }}CC; --i3d-glow: {{ stage.icons_3d[0].color }}44; border-radius:44px;">
+          <img src="file://{{ stage.icons_3d[0].editorial_path or stage.icons_3d[0].path }}" alt="" />
         </div>
       {% endif %}
     </div>
@@ -502,9 +498,9 @@
     if (!active || active.key === _lastDdIconKey) return;
     const primaryImg = document.querySelector(".dd-3d-hero-orb img");
     const primaryOrb = document.querySelector(".dd-3d-hero-orb");
-    if (primaryImg && active.path) {
+    if (primaryImg && (active.editorial_path || active.path)) {
       _lastDdIconKey = active.key;
-      primaryImg.src = "file://" + active.path;
+      primaryImg.src = "file://" + (active.editorial_path || active.path);
       if (primaryOrb && active.color) {
         primaryOrb.style.setProperty("--i3d-border", active.color + "CC");
         primaryOrb.style.setProperty("--i3d-glow", active.color + "66");

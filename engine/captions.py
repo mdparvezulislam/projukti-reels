@@ -507,7 +507,7 @@ def build_caption_overlay_concat(
     total_duration: float,
     font_scale: float = 1.0,
     use_mlx_whisper: bool = False,
-    style_mode: Literal["classic_bottom", "explainer_top", "crimson_deepdive_bottom"] = "classic_bottom",
+    style_mode: Literal["classic_bottom", "explainer_top", "crimson_deepdive_bottom", "vox_editorial_bottom"] = "classic_bottom",
 ) -> Path:
     """Render transparent PNG caption frames via Chromium & emit ffconcat."""
     words, lang = collect_timeline_words(script_id, use_mlx_whisper=use_mlx_whisper)
@@ -530,13 +530,13 @@ def build_caption_overlay_concat(
             merged_words.append(w_cur)
             i += 1
         words = merged_words
-    chunks = _build_caption_chunks(words, style_mode="explainer_top" if style_mode == "crimson_deepdive_bottom" else style_mode)
+    chunks = _build_caption_chunks(words, style_mode="explainer_top" if style_mode in {"crimson_deepdive_bottom", "vox_editorial_bottom"} else style_mode)
     cap_theme = _select_caption_theme(script_id)
     frames_dir = out_dir / "caption_frames"
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     fonts_dir = settings.assets_dir / "fonts"
-    bn_font = fonts_dir / "HindSiliguri-Bold.ttf" if style_mode in {"explainer_top", "crimson_deepdive_bottom"} else fonts_dir / "AnekBangla-Variable.ttf"
+    bn_font = fonts_dir / "HindSiliguri-Bold.ttf" if style_mode in {"explainer_top", "crimson_deepdive_bottom", "vox_editorial_bottom"} else fonts_dir / "AnekBangla-Variable.ttf"
     if not bn_font.exists():
         bn_font = fonts_dir / "HindSiliguri-Bold.ttf"
     en_font = fonts_dir / "Inter-Variable.ttf"
@@ -544,10 +544,82 @@ def build_caption_overlay_concat(
     en_src = f"file://{en_font}" if en_font.exists() else ""
     is_top = style_mode == "explainer_top"
     is_deepdive = style_mode == "crimson_deepdive_bottom"
-    canvas_h = 380 if is_deepdive else (290 if is_top else 260)
-    font_px = int(round((58 if is_deepdive else (50 if is_top else 54)) * font_scale))
+    is_vox_cap = style_mode == "vox_editorial_bottom"
+    canvas_h = 380 if is_deepdive else (290 if is_top else (320 if is_vox_cap else 260))
+    font_px = int(round((58 if is_deepdive else (52 if is_vox_cap else (50 if is_top else 54))) * font_scale))
 
-    if is_deepdive:
+    if is_vox_cap:
+        base_css = f"""
+        @font-face {{
+          font-family: 'CapBN';
+          src: url('{bn_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        @font-face {{
+          font-family: 'CapEN';
+          src: url('{en_src}') format('truetype');
+          font-weight: 400 800;
+        }}
+        html, body {{
+          margin: 0; padding: 0;
+          width: 1080px; height: {canvas_h}px;
+          background: transparent;
+          display: flex; align-items: center; justify-content: center;
+          font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
+        }}
+        .pill {{
+          max-width: 940px;
+          padding: 20px 34px;
+          background: #151412;
+          border: 3px solid #F4EFE6;
+          border-radius: 16px;
+          box-shadow: 8px 8px 0 rgba(21, 20, 18, 0.42);
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px;
+          font-size: {font_px}px;
+          line-height: 1.32;
+          font-weight: 800;
+          text-align: center;
+        }}
+        .spoken {{ color: #F4EFE6; }}
+        .active {{
+          display: inline-block;
+          background: #FFE033;
+          color: #151412;
+          padding: 1px 12px 3px;
+          border-radius: 8px;
+          transform: rotate(-0.6deg);
+        }}
+        .upcoming {{ color: rgba(244, 239, 230, 0.45); }}
+        .cmd-chip {{
+          display: inline-block;
+          font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
+          font-size: 0.90em;
+          font-weight: 800;
+          color: #FFE033;
+          background: rgba(255, 224, 51, 0.14);
+          border: 2px solid #FFE033;
+          border-radius: 8px;
+          padding: 0 10px 2px;
+        }}
+        .cmd-chip.active {{
+          background: #FFE033;
+          color: #151412;
+        }}
+        .en-kw {{
+          display: inline-block;
+          font-family: 'CapEN', sans-serif;
+          font-size: 0.92em;
+          font-weight: 800;
+          color: #FFE033;
+        }}
+        .en-kw.active {{
+          color: #151412;
+          background: #FFE033;
+          padding: 0 8px 2px;
+          border-radius: 8px;
+        }}
+        """
+    elif is_deepdive:
         base_css = f"""
         @font-face {{
           font-family: 'CapBN';

@@ -55,7 +55,7 @@ _CONCEPT_3D_MAP: dict[str, tuple[str, str, tuple[str, ...], str]] = {
     "heart": ("Red heart", "red_heart_3d", ("heart", "হেলথ", "স্বাস্থ্য", "health", "চিকিৎসা", "medicine", "ভালোবাসা", "পছন্দ", "like", "লাইক"), "#EF4444"),
     "search": ("Magnifying glass tilted left", "magnifying_glass_tilted_left_3d", ("search", "সার্চ", "খুঁজুন", "গবেষণা", "research", "তদন্ত", "check", "যাচাই", "audit", "শনাক্ত"), "#38BDF8"),
     "bookmark": ("Bookmark", "bookmark_3d", ("save", "সেভ", "bookmark", "রাখুন", "মনে রাখুন", "follow", "ফলো", "comment", "কমেন্ট", "share", "শেয়ার"), "#10B981"),
-    "bank": ("Bank", "bank_3d", ("bank", "ব্যাংক", "পেমেন্ট", "payment", "ফিন্যান্স", "finance", "বিকাশ", "নগদ", "ক্রেডিট", "ক্রিপ্টো", "crypto"), "#22C55E"),
+    "bank": ("Bank", "bank_3d", ("bank", "ব্যাংক", "পেমেন্ট", "payment", "ফিন্যান্স", "finance", "বিকাশ পেমেন্ট", "বিকাশ অ্যাকাউন্ট", "bkash", "নগদ", "ক্রেডিট", "ক্রিপ্টো", "crypto"), "#22C55E"),
     "megaphone": ("Megaphone", "megaphone_3d", ("news", "নিউজ", "আপডেট", "update", "ঘোষণা", "announcement", "নোটিফিকেশন", "notification", "সাবস্ক্রাইব"), "#F59E0B"),
     "satellite": ("Satellite", "satellite_3d", ("satellite", "স্যাটেলাইট", "অরবিট", "orbit", "অরবিটাল", "orbital", "স্টারলিংক", "starlink", "starship", "স্টারশিপ", "fcc"), "#38BDF8"),
     "pollution": ("Cloud with lightning and rain", "cloud_with_lightning_and_rain_3d", ("pollution", "দূষণ", "আবর্জনা", "debris", "ধোঁয়া", "পরিবেশ", "climate", "জলবায়ু"), "#94A3B8"),
@@ -182,11 +182,34 @@ def build_icon_timeline(
                 continue
             raw_t = round(float(out[-1]["at_sec"]) + min_hold_sec, 2)
         asset = resolve_3d_icon_asset(key)
-        out.append({**asset, "word": trig, "label": trig, "pos_ratio": ratio, "at_sec": raw_t})
+        from engine.editorial_icons import get_editorial_eyebrow, render_editorial_icon_svg
+
+        ed_svg = render_editorial_icon_svg(key, accent=str(asset.get("color") or "#38BDF8"))
+        out.append({
+            **asset,
+            "editorial_path": str(ed_svg.resolve()),
+            "eyebrow": get_editorial_eyebrow(key),
+            "word": trig,
+            "label": trig,
+            "pos_ratio": ratio,
+            "at_sec": raw_t,
+        })
     if not out and stage_mode:
         fb_pool = _STAGE_FALLBACK_CONCEPTS.get(stage_mode) or ("idea", "lightning", "ai", "rocket", "trophy")
         chosen_key = fb_pool[max(0, scene_index - 1) % len(fb_pool)]
-        out.append({**resolve_3d_icon_asset(chosen_key), "word": chosen_key, "label": chosen_key, "pos_ratio": 0.0, "at_sec": 0.0})
+        asset = resolve_3d_icon_asset(chosen_key)
+        from engine.editorial_icons import get_editorial_eyebrow, render_editorial_icon_svg
+
+        ed_svg = render_editorial_icon_svg(chosen_key, accent=str(asset.get("color") or "#38BDF8"))
+        out.append({
+            **asset,
+            "editorial_path": str(ed_svg.resolve()),
+            "eyebrow": get_editorial_eyebrow(chosen_key),
+            "word": chosen_key,
+            "label": chosen_key,
+            "pos_ratio": 0.0,
+            "at_sec": 0.0,
+        })
     return out
 
 

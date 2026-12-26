@@ -221,10 +221,11 @@ def render_script_video(
     is_geomap = visual_style == "geo_map_story" and not clean_cinema
     is_protocol = visual_style == "protocol_blueprint" and not clean_cinema
     is_tier_compare = visual_style == "tier_compare" and not clean_cinema
+    is_vox_editorial = visual_style == "vox_editorial" and not clean_cinema
     if is_geomap or is_protocol or is_tier_compare:
         # These templates render their own timed karaoke/comparison captions natively; skip duplicate overlay pass
         effective_burn_captions = False
-    xfade_sec = 0.25 if (is_blueprint or is_geomap or is_protocol) else (0.38 if is_tier_compare else (0.30 if is_deepdive else (0.35 if is_explainer else XFADE_SEC)))
+    xfade_sec = 0.25 if (is_blueprint or is_geomap or is_protocol) else (0.34 if is_vox_editorial else (0.38 if is_tier_compare else (0.30 if is_deepdive else (0.35 if is_explainer else XFADE_SEC))))
 
     scenes = sqlite_store.query_all(
         "SELECT * FROM scenes WHERE script_id = ? ORDER BY order_no ASC", (script_id,)
@@ -291,7 +292,7 @@ def render_script_video(
         scene_trans = ""
         if idx > 0:
             transition_offsets_ms.append(int(round(total_duration * 1000)))
-        if (is_explainer or is_blueprint or is_deepdive) and scene.get("stage_data_json"):
+        if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and scene.get("stage_data_json"):
             try:
                 st = json.loads(str(scene["stage_data_json"]))
                 scene_trans = str(st.get("transition_fx") or "")
@@ -434,7 +435,7 @@ def render_script_video(
                 f_parts.append(f"{last_lbl}[emo]overlay={emoji_x}:444:shortest=1[bhe]")
                 last_lbl = "[bhe]"
                 next_idx += 1
-            if has_talk_sprite:
+            if has_talk_sprite and not is_explainer:
                 ff_cmd.extend(["-loop", "1", "-i", str(host_talk_png)])
                 f_parts.append(f"[{next_idx}:v]format=rgba[talk]")
                 f_parts.append(
@@ -468,7 +469,7 @@ def render_script_video(
             _run_ffmpeg(ff_cmd)
         elif visual_src.suffix.lower() in {".mp4", ".mov", ".webm"}:
             is_webm = visual_src.suffix.lower() == ".webm"
-            if (is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and is_webm and not is_source_clip:
+            if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and is_webm and not is_source_clip:
                 # Play Playwright-rendered stage WebM 1:1 from near-zero (never seek +1.25s or vignette/zoom-crop!)
                 _run_ffmpeg(
                     [
@@ -541,7 +542,7 @@ def render_script_video(
             )
 
         poster_png = settings.out_dir / "visuals" / f"script_{script_id}" / f"poster_{script_id}.png"
-        if order_no == 1 and not (is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and poster_png.exists():
+        if order_no == 1 and not (is_vox_editorial or is_explainer or is_blueprint or is_deepdive or is_tier_compare or is_geomap or is_protocol) and poster_png.exists():
             poster_clip = clips_dir / "poster_intro.mp4"
             clip_with_poster = clips_dir / "scene_01_poster_mix.mp4"
             _run_ffmpeg(
@@ -681,30 +682,34 @@ def render_script_video(
 
         # Build audio master: voice + sidechain-ducked mood-matched BGM + auto-synthesized transition SFX + loudnorm
         bgm_track = _select_bgm_track(
-            visual_style="blueprint_workbench"
-            if is_blueprint
+            visual_style="vox_editorial"
+            if is_vox_editorial
             else (
-                "protocol_blueprint"
-                if is_protocol
+                "blueprint_workbench"
+                if is_blueprint
                 else (
-                    "geo_map_story"
-                    if is_geomap
+                    "protocol_blueprint"
+                    if is_protocol
                     else (
-                        "tier_compare"
-                        if is_tier_compare
-                        else ("deep_dive_long" if is_deepdive else ("explainer_clone" if is_explainer else "cinematic_cards"))
+                        "geo_map_story"
+                        if is_geomap
+                        else (
+                            "tier_compare"
+                            if is_tier_compare
+                            else ("deep_dive_long" if is_deepdive else ("explainer_clone" if is_explainer else "cinematic_cards"))
+                        )
                     )
                 )
             ),
             visual_pack=detected_visual_pack,
         )
-        sfx_key = "pop" if (is_blueprint or is_tier_compare) else ("click" if is_protocol else ("whoosh" if is_geomap else ("woosh" if (is_explainer or is_deepdive) else "whoosh")))
+        sfx_key = "page_flip" if is_vox_editorial else ("pop" if (is_blueprint or is_tier_compare) else ("click" if is_protocol else ("whoosh" if is_geomap else ("woosh" if (is_explainer or is_deepdive) else "whoosh"))))
         whoosh_sfx, _ = ensure_sfx_wav(sfx_key)
         if whoosh_sfx is None:
             whoosh_sfx, _ = ensure_sfx_wav("whoosh")
-        bgm_vol = "0.10" if is_blueprint else ("0.11" if (is_protocol or is_tier_compare) else ("0.12" if is_geomap else ("0.11" if is_deepdive else ("0.14" if is_explainer else "0.26"))))
-        sfx_vol = "0.22" if is_blueprint else ("0.18" if is_tier_compare else ("0.15" if is_protocol else ("0.18" if is_geomap else ("0.16" if is_deepdive else ("0.14" if is_explainer else "0.35")))))
-        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_explainer or is_blueprint or is_deepdive) else "loudnorm=I=-14:LRA=11:TP=-1.5"
+        bgm_vol = "0.10" if is_blueprint else ("0.10" if is_vox_editorial else ("0.11" if (is_protocol or is_tier_compare) else ("0.12" if is_geomap else ("0.11" if is_deepdive else ("0.14" if is_explainer else "0.26")))))
+        sfx_vol = "0.12" if is_vox_editorial else ("0.22" if is_blueprint else ("0.18" if is_tier_compare else ("0.15" if is_protocol else ("0.18" if is_geomap else ("0.16" if is_deepdive else ("0.14" if is_explainer else "0.35"))))))
+        loudnorm_af = "loudnorm=I=-15.5:LRA=7:TP=-1.5" if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive) else "loudnorm=I=-14:LRA=11:TP=-1.5"
         mixed_audio = work_dir / "audio_master.wav"
 
         audio_cmd = ["ffmpeg", "-y", "-i", str(voice_mix)]
@@ -730,7 +735,7 @@ def render_script_video(
                 mix_inputs.append(f"[sfx{s_idx}]")
                 next_in += 1
 
-        if (is_explainer or is_blueprint or is_deepdive) and micro_cue_events:
+        if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive) and micro_cue_events:
             for c_idx, (sfx_k, delay_ms) in enumerate(micro_cue_events[:28]):
                 sfx_file, s_vol_f = ensure_sfx_wav(sfx_k)
                 if sfx_file and sfx_file.exists():
@@ -769,19 +774,27 @@ def render_script_video(
                 font_scale=font_scale,
                 use_mlx_whisper=effective_whisper,
                 style_mode=(
-                    "crimson_deepdive_bottom"
-                    if (is_deepdive or is_explainer)
-                    else "classic_bottom"
+                    "vox_editorial_bottom"
+                    if is_vox_editorial
+                    else (
+                        "crimson_deepdive_bottom"
+                        if (is_deepdive or is_explainer)
+                        else "classic_bottom"
+                    )
                 ),
             )
             overlay_y = (
-                1425
-                if is_deepdive
-                else (1480 if is_explainer else (1420 if is_blueprint else max(1260, 1920 - margin_v - 210)))
+                1485
+                if is_vox_editorial
+                else (
+                    1425
+                    if is_deepdive
+                    else (1480 if is_explainer else (1420 if is_blueprint else max(1260, 1920 - margin_v - 210)))
+                )
             )
             post_grade = (
-                "unsharp=3:3:0.20:3:3:0.0,eq=contrast=1.02:saturation=1.04,"
-                if (is_explainer or is_blueprint or is_deepdive)
+                "unsharp=3:3:0.18:3:3:0.0,eq=contrast=1.02:saturation=1.03,"
+                if (is_vox_editorial or is_explainer or is_blueprint or is_deepdive)
                 else preset["grade"]
             )
             _run_ffmpeg(

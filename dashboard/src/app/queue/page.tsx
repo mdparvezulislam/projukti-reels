@@ -179,7 +179,7 @@ export default function QueuePage() {
   const [customInputMode, setCustomInputMode] = useState<"brief" | "full_script">("brief");
   const [customAiEngine, setCustomAiEngine] = useState<"auto" | "ollama" | "gemini">("auto");
   const [customVisualStyle, setCustomVisualStyle] = useState<
-    "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards"
+    "vox_editorial" | "explainer_clone" | "blueprint_workbench" | "deep_dive_long" | "geo_map_story" | "protocol_blueprint" | "tier_compare" | "cinematic_cards"
   >("explainer_clone");
   const [customRealismTier, setCustomRealismTier] = useState<
     "hybrid_cinema_hook" | "stock_free" | "full_omni_ai"
@@ -1556,11 +1556,14 @@ export default function QueuePage() {
                                 ? "protocol_blueprint"
                                 : v === "tier_compare"
                                   ? "tier_compare"
-                                  : "explainer_clone"
+                                  : v === "vox_editorial"
+                                    ? "vox_editorial"
+                                    : "explainer_clone"
                     );
                   }}
                   className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
                 >
+                  <option value="vox_editorial">Vox Warm Paper + Cinema Hook (Recommended)</option>
                   <option value="explainer_clone">Explainer Clone (Top Karaoke + Progress HUD)</option>
                   <option value="tier_compare">Good • Better • Best (Verified Health & Facts)</option>
                   <option value="protocol_blueprint">Ghost Mode Protocol (Dark Cyber HUD)</option>

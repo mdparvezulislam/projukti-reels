@@ -102,7 +102,7 @@ SETTINGS_SCHEMA: tuple[SettingFieldSpec, ...] = (
         "voice",
         options=("shubh", "aditya", "rahul", "rohan", "ritu", "priya", "neha", "pooja"),
     ),
-    SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("explainer_clone", "blueprint_workbench", "deep_dive_long", "geo_map_story", "protocol_blueprint", "tier_compare", "cinematic_cards")),
+    SettingFieldSpec("DEFAULT_VISUAL_STYLE", "Default Reel Visual Style", "voice", options=("vox_editorial", "explainer_clone", "blueprint_workbench", "deep_dive_long", "geo_map_story", "protocol_blueprint", "tier_compare", "cinematic_cards")),
     SettingFieldSpec(
         "DEFAULT_CONTENT_CATEGORY",
         "Auto-Reel Priority Category",
