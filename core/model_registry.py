@@ -34,12 +34,12 @@ class ModelSpec:
 
 # Role -> (SQLite/.env key, settings fallback attr, alias names)
 _MODEL_ROLE_MAP: dict[str, tuple[str, str, tuple[str, ...]]] = {
-    "script": ("GEMINI_SCRIPT_MODEL", settings.gemini_script_model, ("gemini-3.7-flash", "gemini-4-hydrogen", "gemini-3.5-flash")),
-    "director": ("GEMINI_DIRECTOR_MODEL", settings.gemini_director_model, ("gemini-3.5-flash", "gemini-3.5-flash-lite")),
-    "fast": ("GEMINI_FAST_MODEL", settings.gemini_fast_model, ("gemini-3.7-flash", "gemini-3.5-flash")),
-    "vision": ("GEMINI_VISION_MODEL", settings.gemini_vision_model, ("gemini-3.7-flash", "gemini-3.5-flash-lite")),
-    "decision": ("GEMINI_DECISION_MODEL", settings.gemini_decision_model, ("gemini-2.5-pro",)),
-    "transcribe": ("GEMINI_TRANSCRIBE_MODEL", settings.gemini_transcribe_model, ("gemini-2.5-flash",)),
+    "script": ("GEMINI_SCRIPT_MODEL", settings.gemini_script_model, ("gemini-3.8-flash", "gemini-3.5-flash-lite")),
+    "director": ("GEMINI_DIRECTOR_MODEL", settings.gemini_director_model, ("gemini-3.8-flash", "gemini-3.5-flash-lite")),
+    "fast": ("GEMINI_FAST_MODEL", settings.gemini_fast_model, ("gemini-3.8-flash", "gemini-4-hydrogen")),
+    "vision": ("GEMINI_VISION_MODEL", settings.gemini_vision_model, ("gemini-3.8-flash", "gemini-3.5-flash-lite")),
+    "decision": ("GEMINI_DECISION_MODEL", settings.gemini_decision_model, ("gemini-4-hydrogen",)),
+    "transcribe": ("GEMINI_TRANSCRIBE_MODEL", settings.gemini_transcribe_model, ("gemini-3.5-flash-lite",)),
     "tts": ("GEMINI_TTS_MODEL", settings.gemini_tts_model, ("gemini-3.8-flash-lite-tts",)),
     "tts31": ("GEMINI_TTS31_MODEL", settings.gemini_tts31_model, ("gemini-3.1-flash-tts-preview",)),
     "tts_live": ("GEMINI_TTS_LIVE_MODEL", settings.gemini_tts_live_model, ("gemini-4-live",)),

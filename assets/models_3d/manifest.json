@@ -1,0 +1,218 @@
+{
+  "models": {
+    "ai_neural_core": {
+      "file": "ai_neural_core.glb",
+      "world": "ai_tech",
+      "title": "AI Neural Core",
+      "keywords": [
+        "ai",
+        "llm",
+        "gemini",
+        "claude",
+        "neural",
+        "brain",
+        "এআই",
+        "জেমিনি",
+        "মডেল",
+        "স্কিল"
+      ],
+      "built": true,
+      "bytes": 141876,
+      "valid": true,
+      "meshes": 8,
+      "vertices": 2692,
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_0]: Mesh 'Mesh_0' has low luminance contrast (1.19:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background.",
+        "[TL601] WARNING [node: Mesh_1]: Mesh 'Mesh_1' has low luminance contrast (1.45:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background.",
+        "[TL601] WARNING [node: Mesh_3]: Mesh 'Mesh_3' has low luminance contrast (2.71:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ],
+      "errors": []
+    },
+    "cyber_shield": {
+      "file": "cyber_shield.glb",
+      "world": "cyber_security",
+      "title": "Cyber Defense Shield",
+      "keywords": [
+        "cyber",
+        "security",
+        "hack",
+        "shield",
+        "scam",
+        "সাইবার",
+        "হ্যাক",
+        "নিরাপত্তা",
+        "সুরক্ষা",
+        "পাসওয়ার্ড"
+      ],
+      "built": true,
+      "bytes": 30552,
+      "valid": true,
+      "meshes": 5,
+      "vertices": 504,
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_0]: Mesh 'Mesh_0' has low luminance contrast (1.18:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background.",
+        "[TL601] WARNING [node: Mesh_1]: Mesh 'Mesh_1' has low luminance contrast (1.07:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ],
+      "errors": []
+    },
+    "chip_processor": {
+      "file": "chip_processor.glb",
+      "world": "coding_diy",
+      "title": "Silicon AI Chip",
+      "keywords": [
+        "chip",
+        "gpu",
+        "cpu",
+        "hardware",
+        "code",
+        "processor",
+        "চিপ",
+        "কোডিং",
+        "হার্ডওয়্যার",
+        "প্রসেসর"
+      ],
+      "built": true,
+      "bytes": 53804,
+      "valid": true,
+      "meshes": 31,
+      "vertices": 744,
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_28]: Mesh 'Mesh_28' has low luminance contrast (2.94:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background.",
+        "[TL601] WARNING [node: Mesh_29]: Mesh 'Mesh_29' has low luminance contrast (1.18:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ],
+      "errors": []
+    },
+    "space_telescope": {
+      "file": "space_telescope.glb",
+      "world": "science_space",
+      "title": "Orbital Mirror Array",
+      "keywords": [
+        "space",
+        "nasa",
+        "webb",
+        "telescope",
+        "galaxy",
+        "নাসা",
+        "মহাকাশ",
+        "টেলিস্কোপ",
+        "তারা",
+        "বিজ্ঞান"
+      ],
+      "built": true,
+      "bytes": 24304,
+      "valid": true,
+      "meshes": 10,
+      "vertices": 404,
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_8]: Mesh 'Mesh_8' has low luminance contrast (1.47:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ],
+      "errors": []
+    },
+    "globe_network": {
+      "file": "globe_network.glb",
+      "world": "geo_map_whatif",
+      "title": "Connected Globe Network",
+      "keywords": [
+        "world",
+        "global",
+        "map",
+        "network",
+        "earth",
+        "internet",
+        "বিশ্ব",
+        "গ্লোবাল",
+        "মানচিত্র",
+        "নেটওয়ার্ক"
+      ],
+      "built": true,
+      "bytes": 119548,
+      "valid": true,
+      "meshes": 5,
+      "vertices": 2201,
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_0]: Mesh 'Mesh_0' has low luminance contrast (1.06:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background.",
+        "[TL601] WARNING [node: Mesh_1]: Mesh 'Mesh_1' has low luminance contrast (1.45:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ],
+      "errors": []
+    },
+    "rocket_launch": {
+      "file": "rocket_launch.glb",
+      "world": "science_space",
+      "title": "Launch Rocket",
+      "keywords": [
+        "launch",
+        "speed",
+        "fast",
+        "growth",
+        "boost",
+        "rocket",
+        "রকেট",
+        "দ্রুত",
+        "লঞ্চ",
+        "গতি"
+      ],
+      "built": true,
+      "bytes": 33496,
+      "valid": true,
+      "meshes": 7,
+      "vertices": 615,
+      "warnings": [],
+      "errors": []
+    },
+    "trophy_crest": {
+      "file": "trophy_crest.glb",
+      "world": "sports_viral",
+      "title": "Champion Trophy",
+      "keywords": [
+        "win",
+        "top",
+        "best",
+        "champion",
+        "record",
+        "trophy",
+        "সেরা",
+        "রেকর্ড",
+        "জয়",
+        "চ্যাম্পিয়ন"
+      ],
+      "built": true,
+      "bytes": 70064,
+      "valid": true,
+      "meshes": 6,
+      "vertices": 1299,
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_0]: Mesh 'Mesh_0' has low luminance contrast (2.99:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ],
+      "errors": []
+    },
+    "vault_lock": {
+      "file": "vault_lock.glb",
+      "world": "protocol_discipline",
+      "title": "Unlocked Smart Vault",
+      "keywords": [
+        "free",
+        "unlock",
+        "vault",
+        "open",
+        "paid",
+        "price",
+        "ফ্রি",
+        "আনলক",
+        "লক",
+        "দাম",
+        "বিনামূল্যে"
+      ],
+      "built": true,
+      "bytes": 25976,
+      "valid": true,
+      "meshes": 5,
+      "vertices": 421,
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_0]: Mesh 'Mesh_0' has low luminance contrast (1.06:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background.",
+        "[TL601] WARNING [node: Mesh_1]: Mesh 'Mesh_1' has low luminance contrast (1.18:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background.",
+        "[TL601] WARNING [node: Mesh_2]: Mesh 'Mesh_2' has low luminance contrast (1.45:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ],
+      "errors": []
+    }
+  }
+}

@@ -228,3 +228,93 @@ def test_dynamic_visual_modes_and_transitions_never_repeat() -> None:
         )
         assert "window.__seek3D" in html
         assert "window.__ready3D = true" in html
+
+
+def test_glb_library_strict_schema_and_new_archetypes() -> None:
+    from core.model_registry import get_model
+    from engine.dynamic_3d_assets import (
+        VALID_ARCHETYPES,
+        LocalSceneBlueprintBundle,
+        _parse_ollama_bundle,
+    )
+    from engine.glb_library import list_glb_assets, resolve_glb_asset_path
+
+    # Upgraded Free Tier Gemini 4 Hydrogen defaults (no deprecated 3.7-flash)
+    assert get_model("director") == "gemini-4-hydrogen"
+    assert get_model("script") == "gemini-4-hydrogen"
+    assert get_model("fast") == "gemini-3.5-flash-lite"
+
+    # All 4 upgraded archetypes stay allowed after sanitization
+    for arch in ("showcase_phone_3d", "workflow_hub_3d", "glb_showcase_3d", "unlocked_vault_3d"):
+        assert arch in VALID_ARCHETYPES
+
+    # Compact local JSON schema validates cleanly & converts into DynamicScriptArtBundle
+    schema = LocalSceneBlueprintBundle.model_json_schema()
+    assert "scenes" in schema.get("properties", {})
+    parsed = _parse_ollama_bundle(
+        {
+            "scenes": [
+                {
+                    "order_no": 1,
+                    "world_key": "ai_tech",
+                    "camera_rig": "orbit_push",
+                    "scene_archetype": "glb_showcase_3d",
+                    "studio_tone": "mustard",
+                    "glb_asset": "ai_neural_core",
+                    "accent": "#2563EB",
+                    "accent2": "#06B6D4",
+                    "card_labels": ["এআই", "স্কিলস"],
+                }
+            ]
+        }
+    )
+    assert parsed is not None
+    assert parsed.scenes[0].scene_archetype == "glb_showcase_3d"
+    assert parsed.scenes[0].glb_asset == "ai_neural_core"
+
+    # Path traversal blocked, real built .glb files resolved
+    assert resolve_glb_asset_path("../../etc/passwd") is None
+    assets = list_glb_assets()
+    assert "ai_neural_core" in assets
+    assert resolve_glb_asset_path("ai_neural_core") is not None
+
+    # Template imports GLTFLoader and handles new archetypes
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=select_autoescape(["html"]))
+    tpl = env.get_template("three_stage.html")
+    fonts = {"display": "", "display_url": "", "bengali": "", "bengali_url": "", "mono": "", "mono_url": ""}
+    st = {
+        "world": "ai_tech",
+        "is_light": False,
+        "scene_archetype": "glb_showcase_3d",
+        "glb_url": "/assets/models_3d/ai_neural_core.glb",
+        "studio_tone": "obsidian",
+        "card_labels": ["এআই", "স্কিলস"],
+        "palette": {"bg_a": "#0C1426", "bg_b": "#121E38", "bg_c": "#1D325E", "accent": "#22D3EE", "accent2": "#6366F1", "text_color": "#F8FAFC", "muted_color": "#CBD5E1"},
+        "camera_rig": "orbit_push",
+        "layout": "hero_low",
+        "duration_sec": 5.0,
+        "vocal_beats": [0.5, 1.4, 2.3],
+        "reveal_times": [0.2, 0.6, 1.4, 2.2],
+        "progress_pct": 50,
+        "prev_progress_pct": 25,
+        "bar_pct": 70,
+        "headline": "টেস্ট",
+        "hl_mark": "টেস্ট",
+        "eyebrow": "এআই",
+        "category_label": "এআই",
+        "studio_name": "PROJUKTI REELS",
+        "stat": {"value": "100%", "label": "ফ্রি"},
+        "points": [],
+    }
+    html = tpl.render(
+        language="bn",
+        fonts=fonts,
+        three_url="/engine/vendor/three/three.module.min.js",
+        gltf_loader_url="/engine/vendor/three/GLTFLoader.js",
+        stage_json=json.dumps(st, ensure_ascii=False),
+        stage=st,
+    )
+    assert "GLTFLoader" in html
+    assert "glb_showcase_3d" in html
+    assert "unlocked_vault_3d" in html
+    assert "loadGlbHeroIfNeeded" in html

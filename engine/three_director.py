@@ -288,6 +288,7 @@ def direct_threejs_scenes(
     plan: dict[int, dict[str, Any]] = {}
     used_photo_urls: set[str] = set()
     used_video_urls: set[str] = set()
+    used_archs: set[str] = set()
     prev_cam = ""
     prev_trans = ""
     prev_arch = ""
@@ -418,8 +419,12 @@ def direct_threejs_scenes(
         progress_pct = int(round(((idx + 1) / max(1, total)) * 100))
         prev_pct = int(round((idx / max(1, total)) * 100))
 
-        # 12 diverse 3D visual archetypes — shuffled deterministically by issue_no so NO two reels share the same serial order!
+        # 16 diverse 3D + GLB + SVG hybrid visual archetypes — shuffled deterministically by issue_no so NO two reels share the same serial order!
         arch_cycle = (
+            "glb_showcase_3d",
+            "unlocked_vault_3d",
+            "showcase_phone_3d",
+            "workflow_hub_3d",
             "orbital_rings_3d",
             "wave_area_3d",
             "prism_bars_3d",
@@ -438,8 +443,16 @@ def direct_threejs_scenes(
         # Pick fresh visual variety per reel seed rather than always starting with rec_button_hook!
         if ai_arch in arch_cycle and ai_arch != prev_arch:
             scene_archetype = ai_arch
-        elif any(k in low_txt for k in ("তুলনা", "মতোই", "বনাম", "vs", "better", "compare", "পার্থক্য")) and prev_arch != "balance_scale_compare":
+        elif any(k in low_txt for k in ("তুলনা", "মতোই", "বনাম", "বদলে", "vs", "better", "compare", "পার্থক্য")) and prev_arch != "balance_scale_compare":
             scene_archetype = "balance_scale_compare"
+        elif any(k in low_txt for k in ("যেকোনো চ্যাট", "আলাদা বট", "ওয়ার্কফ্লো", "workflow", "hub", "একই সাথে", "সব চ্যাট")) and prev_arch != "workflow_hub_3d":
+            scene_archetype = "workflow_hub_3d"
+        elif any(k in low_txt for k in ("আনলক", "খুলে", "ভল্ট", "বিনামূল্যে", "unlock", "vault", "open")) and prev_arch != "unlocked_vault_3d":
+            scene_archetype = "unlocked_vault_3d"
+        elif any(k in low_txt for k in ("চিপ", "রকেট", "টেলিস্কোপ", "শিল্ড", "মডেল", "হার্ডওয়্যার", "chip", "rocket", "shield", "glb")) and prev_arch != "glb_showcase_3d":
+            scene_archetype = "glb_showcase_3d"
+        elif any(k in low_txt for k in ("আপডেট", "নতুন ফিচার", "স্মার্ট", "ফোন", "অ্যাপে", "launch", "update", "showcase")) and prev_arch != "showcase_phone_3d":
+            scene_archetype = "showcase_phone_3d"
         elif any(k in low_txt for k in ("ফ্রি", "টাকা", "দাম", "লক", "পেইড", "free", "paid", "price", "lock")) and prev_arch != "locked_tiles_free":
             scene_archetype = "locked_tiles_free"
         elif any(k in low_txt for k in ("বছর", "বৃদ্ধি", "ঝুঁকি", "বাড়ছে", "হার", "শতাংশ", "%", "wave", "growth", "rise", "surge", "chart")) and prev_arch != "wave_area_3d":
@@ -459,9 +472,12 @@ def direct_threejs_scenes(
         else:
             cand_arch = [a for a in arch_cycle if a != prev_arch]
             scene_archetype = cand_arch[(issue_no * 5 + idx * 7) % len(cand_arch)]
-        if scene_archetype == prev_arch:
-            cand_arch = [a for a in arch_cycle if a != prev_arch]
+        if scene_archetype == prev_arch or scene_archetype in used_archs:
+            cand_arch = [a for a in arch_cycle if a != prev_arch and a not in used_archs]
+            if not cand_arch:
+                cand_arch = [a for a in arch_cycle if a != prev_arch]
             scene_archetype = cand_arch[(issue_no + idx) % len(cand_arch)]
+        used_archs.add(scene_archetype)
         prev_arch = scene_archetype
 
         # Signature reference-reel rhythm: alternate warm Golden Mustard (#F4B400) <-> Obsidian (#121214)!
@@ -560,10 +576,27 @@ def direct_threejs_scenes(
         if layout == "hero_low":
             clean_lead = ""
 
+        # Resolve real binary .glb 3D hero asset from assets/models_3d/ (built via three-live-cli)
+        from engine.glb_library import match_glb_asset_for_scene, resolve_glb_asset_path
+
+        glb_asset = str(dyn_art.get("glb_asset") or "").strip()
+        if not glb_asset or resolve_glb_asset_path(glb_asset) is None:
+            glb_asset = match_glb_asset_for_scene(f"{title} {head} {narr}", world_key)
+        glb_url = f"/assets/models_3d/{glb_asset}.glb" if (glb_asset and resolve_glb_asset_path(glb_asset)) else ""
+        if scene_archetype == "glb_showcase_3d" and not glb_url:
+            scene_archetype = "glass_orb_pulse" if prev_arch != "glass_orb_pulse" else "orbital_rings_3d"
+
+        # Dynamic visual mode: keep hook & outro pure 3D world, allow hybrid photo card on middle scenes when requested
+        scene_visual_mode = visual_mode
+        if idx not in (0, total - 1) and str(dyn_art.get("visual_mode") or "") == "hybrid_photo_card" and photo_uri:
+            scene_visual_mode = "hybrid_photo_card"
+
         plan[order_no] = {
             "stage_mode": f"three_{world_key}",
-            "visual_mode": visual_mode,
+            "visual_mode": scene_visual_mode,
             "scene_archetype": scene_archetype,
+            "glb_asset": glb_asset,
+            "glb_url": glb_url,
             "studio_tone": studio_tone,
             "card_labels": card_labels,
             "compare_left": compare_left,

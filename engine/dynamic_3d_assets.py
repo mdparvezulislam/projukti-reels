@@ -25,7 +25,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from core.ai_router import ai_router, heavy_stage_lock
+from core.ai_router import ai_router
 from core.config import settings
 
 VALID_WORLDS: tuple[str, ...] = (
@@ -105,6 +105,7 @@ class DynamicSceneArt(BaseModel):
     accent: str = "#E11D48"
     accent2: str = "#F59E0B"
     mood_label: str = ""
+    glb_asset: str = ""
     card_labels: list[str] = Field(default_factory=list, max_length=4)
     compare_left: str = ""
     compare_right: str = ""
@@ -115,6 +116,73 @@ class DynamicSceneArt(BaseModel):
     photo_query: str = ""
     use_photo_card: bool = False
     source_provider: str = "fallback"
+
+
+class LocalSceneBlueprint(BaseModel):
+    """Compact blueprint schema tailored for 4B local Ollama models (strict GBNF JSON grammar, no raw SVG XML)."""
+
+    order_no: int
+    world_key: Literal[
+        "ai_tech",
+        "cyber_security",
+        "science_space",
+        "coding_diy",
+        "geo_map_whatif",
+        "health_facts",
+        "sports_viral",
+        "protocol_discipline",
+        "editorial_news",
+    ] = "ai_tech"
+    camera_rig: Literal[
+        "orbit_push",
+        "crane_reveal",
+        "iso_sweep",
+        "dolly_side",
+        "spiral_rise",
+        "hero_pullback",
+    ] = "orbit_push"
+    scene_archetype: Literal[
+        "showcase_phone_3d",
+        "workflow_hub_3d",
+        "glb_showcase_3d",
+        "unlocked_vault_3d",
+        "orbital_rings_3d",
+        "wave_area_3d",
+        "prism_bars_3d",
+        "glass_orb_pulse",
+        "object_grid_4",
+        "dials_control",
+        "locked_tiles_free",
+        "ui_waveform_card",
+        "balance_scale_compare",
+        "timeline_blocks",
+        "rec_button_hook",
+        "hero_svg_studio",
+    ] = "workflow_hub_3d"
+    studio_tone: Literal["mustard", "obsidian"] = "mustard"
+    glb_asset: Literal[
+        "",
+        "ai_neural_core",
+        "cyber_shield",
+        "chip_processor",
+        "space_telescope",
+        "globe_network",
+        "rocket_launch",
+        "trophy_crest",
+        "vault_lock",
+    ] = ""
+    accent: str = "#E11D48"
+    accent2: str = "#F59E0B"
+    card_labels: list[str] = Field(default_factory=list, max_length=4)
+    compare_left: str = ""
+    compare_right: str = ""
+    hero_keyword: str = ""
+    photo_query: str = ""
+    use_photo_card: bool = False
+
+
+class LocalSceneBlueprintBundle(BaseModel):
+    scenes: list[LocalSceneBlueprint] = Field(default_factory=list)
 
 
 class DynamicScriptArtBundle(BaseModel):
@@ -324,6 +392,10 @@ def build_rich_fallback_svg(world_key: str, accent: str = "#22D3EE", accent2: st
 
 
 VALID_ARCHETYPES: tuple[str, ...] = (
+    "showcase_phone_3d",
+    "workflow_hub_3d",
+    "glb_showcase_3d",
+    "unlocked_vault_3d",
     "rec_button_hook",
     "object_grid_4",
     "dials_control",
@@ -338,15 +410,28 @@ VALID_ARCHETYPES: tuple[str, ...] = (
     "hero_svg_studio",
 )
 
+VALID_GLB_ASSETS: tuple[str, ...] = (
+    "ai_neural_core",
+    "cyber_shield",
+    "chip_processor",
+    "space_telescope",
+    "globe_network",
+    "rocket_launch",
+    "trophy_crest",
+    "vault_lock",
+)
+
 
 def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: str, fallback_accent2: str, provider: str) -> DynamicSceneArt:
     world_key = art.world_key if art.world_key in VALID_WORLDS else base_world
     cam_rig = art.camera_rig if art.camera_rig in VALID_CAMERAS else "orbit_push"
-    visual_mode = "threejs_hero_world"
+    visual_mode = "hybrid_photo_card" if (art.use_photo_card and str(art.photo_query or "").strip()) else "threejs_hero_world"
     scene_archetype = art.scene_archetype if art.scene_archetype in VALID_ARCHETYPES else "hero_svg_studio"
     studio_tone: Literal["mustard", "obsidian"] = "obsidian" if art.studio_tone == "obsidian" else "mustard"
     accent = _safe_hex(art.accent, fallback_accent)
     accent2 = _safe_hex(art.accent2, fallback_accent2)
+    raw_glb = str(art.glb_asset or "").strip().lower().removesuffix(".glb")
+    glb_asset = raw_glb if raw_glb in VALID_GLB_ASSETS else ""
 
     icon = art.hero_icon.model_copy(deep=True)
     icon.paths = sanitize_svg_paths(icon.paths, world_key, accent)
@@ -382,6 +467,7 @@ def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: 
         accent=accent,
         accent2=accent2,
         mood_label=str(art.mood_label or "")[:36],
+        glb_asset=glb_asset,
         card_labels=[str(x).strip()[:16] for x in (art.card_labels or []) if str(x).strip()][:4],
         compare_left=str(art.compare_left or "").strip()[:14],
         compare_right=str(art.compare_right or "").strip()[:14],
@@ -451,6 +537,8 @@ def _build_art_prompt(title: str, genre: str, base_world: str, scenes: list[dict
         f"Story title: {title}\nGenre: {genre}\nBase world: {base_world}\n\n"
         "GOLDEN RULE: For EVERY scene below, the viewer must SEE the EXACT 3D animated object that the voiceover is talking about at that exact moment!\n"
         "1. scene_archetype (choose the BEST unique visual style for that narration; NEVER repeat consecutively or reuse the same order every reel!):\n"
+        "   - showcase_phone_3d: app updates, AI feature launches, mobile/product demos (3D titanium smartphone + floating Bangla notification chips)\n"
+        "   - workflow_hub_3d: one skill across all chats, ecosystems, integrations, automation hubs (central glowing 3D sphere + curved energy tubes + 4 Bangla nodes)\n"
         "   - orbital_rings_3d: global systems, networks, AI ecosystems, orbits, cycles (3D gyroscope circles + orbiting nodes)\n"
         "   - wave_area_3d: trends, surges, layoffs, growth curves, risk waves, time shifts (3D undulating area wave surface)\n"
         "   - prism_bars_3d: rankings, stats, growth steps, years, benchmarks (4 glossy ascending 3D bars popping one-by-one)\n"
@@ -479,9 +567,47 @@ def _build_art_prompt(title: str, genre: str, base_world: str, scenes: list[dict
     )
 
 
-def _compute_cache_path(cache_dir: Path, title: str, scenes: list[dict[str, Any]], base_world: str) -> Path:
+def _build_local_blueprint_prompt(title: str, genre: str, base_world: str, scenes: list[dict[str, Any]]) -> str:
+    """Compact blueprint prompt for local 4B Ollama models (NO raw SVG XML — 3-5x faster & stricter JSON)."""
+    scene_lines = []
+    for sc in scenes:
+        head = str(sc.get("on_screen_headline") or "")[:80]
+        narr = str(sc.get("narration_text") or "")[:140]
+        scene_lines.append(f"- order_no={sc['order_no']} | headline={head} | narration={narr}")
+    joined = "\n".join(scene_lines)
+    return (
+        "Direct a vertical 1080x1920 tactile 3D Three.js reel. Return ONLY a JSON blueprint matching the schema.\n"
+        f"Title: {title}\nGenre: {genre}\nBase world: {base_world}\n"
+        "Pick a unique scene_archetype per scene (never repeat consecutively):\n"
+        "- showcase_phone_3d (app/AI update/mobile demo)\n"
+        "- workflow_hub_3d (connected skills/bots/workflow)\n"
+        "- glb_showcase_3d (real 3D hero model — pair with glb_asset)\n"
+        "- unlocked_vault_3d (free/unlock/secret reveal)\n"
+        "- balance_scale_compare (A vs B / old vs new comparison)\n"
+        "- locked_tiles_free (paid vs free tiles + padlocks)\n"
+        "- object_grid_4 (4 sequential feature cubes)\n"
+        "- dials_control (speed/control studio dials)\n"
+        "- prism_bars_3d (rankings/metrics/growth bars)\n"
+        "- orbital_rings_3d (global network/ecosystem)\n"
+        "- wave_area_3d (trends/surge/risk wave)\n"
+        "- glass_orb_pulse (core breakthrough/idea)\n"
+        "- ui_waveform_card (voice/AI scan waveform)\n"
+        "- timeline_blocks (steps/workflow sequence)\n"
+        "- rec_button_hook (urgent hook/CTA)\n"
+        "Rules: alternate studio_tone ('mustard' <-> 'obsidian'), avoid repeating camera_rig consecutively, "
+        "write 2-4 SHORT card_labels (1-2 words in narration language), set glb_asset from allowed list when helpful, "
+        "keep use_photo_card=false unless real lifestyle photo is essential.\n\n"
+        f"Scenes:\n{joined}"
+    )
+
+
+def _compute_cache_path(
+    cache_dir: Path, title: str, scenes: list[dict[str, Any]], base_world: str, mode: str = "auto"
+) -> Path:
     sig_src = json.dumps(
         {
+            "schema": "v3",
+            "mode": mode,
             "title": title,
             "base_world": base_world,
             "scenes": [
@@ -497,42 +623,23 @@ def _compute_cache_path(cache_dir: Path, title: str, scenes: list[dict[str, Any]
         sort_keys=True,
     )
     digest = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:12]
-    return cache_dir / f"art_v2_{digest}.json"
+    return cache_dir / f"art_v3_{mode}_{digest}.json"
 
 
-def _call_ollama_dynamic_json(prompt: str, system: str = "") -> dict[str, Any] | None:
-    """Call local Ollama qwen3.5:4b with cold-load-safe timeout and immediate RAM unload."""
-    import httpx
-
-    status = ai_router.ollama_status()
-    if not status.get("running") or not status.get("model_pulled"):
-        return None
-    base = str(status["base_url"]).rstrip("/")
-    model = str(status["configured_model"])
-    with heavy_stage_lock:
-        try:
-            with httpx.Client(timeout=60.0) as client:
-                resp = client.post(
-                    f"{base}/api/generate",
-                    json={
-                        "model": model,
-                        "system": system,
-                        "prompt": prompt,
-                        "format": "json",
-                        "stream": False,
-                        "think": False,
-                        "keep_alive": 0,
-                        "options": {"num_ctx": 4096, "temperature": 0.45},
-                    },
-                )
-                resp.raise_for_status()
-                raw = resp.json().get("response", "{}")
-                parsed = json.loads(raw)
-                return parsed if isinstance(parsed, dict) else None
-        except Exception:
-            return None
-        finally:
-            ai_router.unload_ollama()
+def _call_ollama_dynamic_json(
+    prompt: str,
+    system: str = "",
+    *,
+    json_schema: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Call local Ollama qwen3.5:4b with strict GBNF JSON Schema grammar and immediate RAM unload."""
+    return ai_router.ollama_generate_json(
+        prompt=prompt,
+        system=system,
+        json_schema=json_schema or LocalSceneBlueprintBundle.model_json_schema(),
+        timeout=65.0,
+        temperature=0.35,
+    )
 
 
 def _parse_ollama_bundle(raw: dict[str, Any] | None) -> DynamicScriptArtBundle | None:
@@ -541,6 +648,32 @@ def _parse_ollama_bundle(raw: dict[str, Any] | None) -> DynamicScriptArtBundle |
     if "scenes" in raw and isinstance(raw["scenes"], list):
         try:
             return DynamicScriptArtBundle.model_validate(raw)
+        except Exception:
+            pass
+        try:
+            bp = LocalSceneBlueprintBundle.model_validate(raw)
+            return DynamicScriptArtBundle(
+                scenes=[
+                    DynamicSceneArt(
+                        order_no=sc.order_no,
+                        world_key=sc.world_key,
+                        camera_rig=sc.camera_rig,
+                        scene_archetype=sc.scene_archetype,
+                        studio_tone=sc.studio_tone,
+                        glb_asset=sc.glb_asset,
+                        accent=sc.accent,
+                        accent2=sc.accent2,
+                        card_labels=sc.card_labels,
+                        compare_left=sc.compare_left,
+                        compare_right=sc.compare_right,
+                        hero_keyword=sc.hero_keyword,
+                        photo_query=sc.photo_query,
+                        use_photo_card=sc.use_photo_card,
+                        source_provider="ollama",
+                    )
+                    for sc in bp.scenes
+                ]
+            )
         except Exception:
             pass
     # Handle lenient single-scene or loose key responses
@@ -562,13 +695,13 @@ def generate_dynamic_3d_art_for_script(
     mode: Literal["auto", "ollama", "gemini", "off"] = "auto",
     cache_dir: Path | None = None,
 ) -> dict[int, dict[str, Any]]:
-    """Return `{order_no: sanitized_dynamic_art_dict}` using Hybrid Gemini <-> Ollama qwen3.5:4b."""
+    """Return `{order_no: sanitized_dynamic_art_dict}` using Hybrid Gemini 4 Hydrogen <-> Ollama qwen3.5:4b (strict JSON schema)."""
     if not scenes:
         return {}
 
     target_cache_dir = cache_dir or (settings.assets_dir / "generated_3d")
     target_cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_file = _compute_cache_path(target_cache_dir, title, scenes, base_world)
+    cache_file = _compute_cache_path(target_cache_dir, title, scenes, base_world, mode=mode)
 
     if mode != "off" and cache_file.exists():
         try:
@@ -582,40 +715,35 @@ def generate_dynamic_3d_art_for_script(
     used_provider = "fallback"
 
     if mode != "off":
+        from core.model_registry import get_model
+
+        director_model = get_model("director")
         prompt = _build_art_prompt(title, genre, base_world, scenes)
         sys_inst = (
             "Output ONLY valid JSON matching the requested schema. "
             "All SVG path strings must be simple closed filled shapes inside 0..128."
         )
 
-        # 1. Gemini-first when mode is auto or gemini
+        # 1. Gemini-first when mode is auto or gemini (defaults to Free Tier gemini-4-hydrogen!)
         if mode in {"auto", "gemini"} and ai_router.has_gemini():
             try:
                 bundle = ai_router.gemini_structured(
                     prompt=prompt,
                     schema_cls=DynamicScriptArtBundle,
-                    model=settings.gemini_fast_model,
+                    model=director_model,
                     system_instruction=sys_inst,
                 )
-                used_provider = f"gemini/{settings.gemini_fast_model}"
+                used_provider = f"gemini/{director_model}"
             except Exception:
                 bundle = None
 
-        # 2. Local Ollama qwen3.5:4b ($0 offline / auto fallback) — auto-unloads via keep_alive: 0!
+        # 2. Local Ollama qwen3.5:4b ($0 offline / auto fallback) — strict Pydantic JSON Schema + keep_alive: 0!
         if bundle is None and mode in {"auto", "ollama"}:
-            schema_hint = (
-                '{"scenes":[{"order_no":1,"world_key":"ai_tech","camera_rig":"orbit_push",'
-                '"accent":"#22D3EE","accent2":"#A78BFA","mood_label":"kinetic neural",'
-                '"hero_icon":{"name":"chip","paths":[{"d":"M28 28 L100 28 L100 100 L28 100 Z","fill":"#22D3EE"}],'
-                '"finish":"metal","depth":14,"bevel":1.4,"spin_mode":"float"},'
-                '"props":[{"kind":"octahedron","pos":[2.3,0.6,-0.5],"scale":[0.45,0.45,0.45],'
-                '"rot":[0,0,0],"color":"#22D3EE","emissive":"#22D3EE","emissive_intensity":0.4,'
-                '"metalness":0.8,"roughness":0.2,"orbit_speed":0.4,"float_amp":0.2}],'
-                '"photo_query":"ai chip hardware","use_photo_card":false}]}'
-            )
+            local_prompt = _build_local_blueprint_prompt(title, genre, base_world, scenes)
             raw_ollama = _call_ollama_dynamic_json(
-                prompt=f"{prompt}\n\nJSON EXAMPLE:\n{schema_hint}",
-                system=sys_inst,
+                prompt=local_prompt,
+                system="Return ONLY valid JSON matching the provided schema. No markdown, no explanations.",
+                json_schema=LocalSceneBlueprintBundle.model_json_schema(),
             )
             bundle = _parse_ollama_bundle(raw_ollama)
             if bundle is not None:

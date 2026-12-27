@@ -132,7 +132,7 @@
   .layout-stat_split { justify-content: space-between; }
   .layout-quote_float { justify-content: space-between; }
   .layout-steps_rail { justify-content: space-between; }
-  .layout-cta_outro { justify-content: center; gap: 30px; }
+  .layout-cta_outro { justify-content: flex-end; gap: 18px; padding-bottom: 18px; }
 
   .eyebrow-row {
     display: inline-flex; align-items: center; gap: 14px; align-self: flex-start;
@@ -280,7 +280,7 @@
   <div class="hud-progress"><div class="hud-progress-fill" id="el-prog"></div></div>
 
   {% if stage.scene_archetype == 'rec_button_hook' %}
-  <div style="position:absolute;top:172px;left:64px;right:64px;bottom:480px;z-index:4;pointer-events:none;">
+  <div style="position:absolute;top:172px;left:64px;right:64px;bottom:760px;z-index:4;pointer-events:none;">
     <div style="position:absolute;top:0;left:0;width:48px;height:48px;border-top:4px solid var(--ink);border-left:4px solid var(--ink);opacity:0.78;"></div>
     <div style="position:absolute;top:0;right:0;width:48px;height:48px;border-top:4px solid var(--ink);border-right:4px solid var(--ink);opacity:0.78;"></div>
     <div style="position:absolute;bottom:0;left:0;width:48px;height:48px;border-bottom:4px solid var(--ink);border-left:4px solid var(--ink);opacity:0.78;"></div>
@@ -291,6 +291,36 @@
     </div>
   </div>
   {% endif %}
+
+  <!-- Crisp Animated Vector SVG Hybrid HUD Layer (3D WebGL2 + Vector Precision!) -->
+  <div id="svg-hud-layer" style="position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;">
+    {% if stage.scene_archetype == 'balance_scale_compare' %}
+    <div id="svg-vs-pill" style="position:absolute;top:310px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 26px;border-radius:999px;background:{% if stage.is_light %}#151412{% else %}rgba(15,23,42,0.86){% endif %};color:#FFE033;font-family:'T3Mono',sans-serif;font-size:24px;font-weight:800;letter-spacing:0.12em;box-shadow:0 12px 28px rgba(0,0,0,0.22);border:2px solid rgba(255,224,51,0.5);">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M5 8h14M6 8l-3 7h6L6 8zm12 0l-3 7h6l-3-7z" stroke="#FFE033" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>VS · তুলনা</span>
+    </div>
+    {% elif stage.scene_archetype == 'locked_tiles_free' %}
+    <div id="svg-free-badge" style="position:absolute;top:985px;left:50%;transform:translateX(-50%) scale(0.7);opacity:0;display:flex;align-items:center;gap:12px;padding:14px 34px;border-radius:999px;background:linear-gradient(135deg,#10B981,#059669);color:#FFFFFF;font-family:'T3Bengali',sans-serif;font-size:30px;font-weight:800;box-shadow:0 16px 38px rgba(16,185,129,0.42);border:2px solid rgba(255,255,255,0.65);">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>১০০% ফ্রি আনলকড</span>
+    </div>
+    {% elif stage.scene_archetype == 'prism_bars_3d' %}
+    <svg id="svg-trend-line" viewBox="0 0 1080 1920" style="position:absolute;inset:0;width:1080px;height:1920px;">
+      <path id="svg-trend-path" d="M220 790 Q420 700 580 560 T850 380" fill="none" stroke="var(--accent2)" stroke-width="7" stroke-linecap="round" stroke-dasharray="900" stroke-dashoffset="900" opacity="0.9"/>
+      <circle cx="850" cy="380" r="13" fill="var(--accent2)" id="svg-trend-dot" opacity="0"/>
+    </svg>
+    {% elif stage.scene_archetype == 'workflow_hub_3d' %}
+    <div id="svg-hub-tag" style="position:absolute;top:256px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 24px;border-radius:999px;background:{% if stage.is_light %}rgba(255,255,255,0.88){% else %}rgba(15,23,42,0.78){% endif %};color:var(--ink);font-size:23px;font-weight:800;border:2px solid var(--accent);box-shadow:0 8px 24px rgba(0,0,0,0.16);">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4" fill="var(--accent)"/><circle cx="12" cy="12" r="9" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3"/></svg>
+      <span>একই স্কিল · সব চ্যাটে</span>
+    </div>
+    {% elif stage.scene_archetype == 'showcase_phone_3d' %}
+    <div id="svg-phone-tag" style="position:absolute;top:258px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 24px;border-radius:999px;background:{% if stage.is_light %}rgba(21,20,18,0.90){% else %}rgba(52,211,153,0.18){% endif %};color:{% if stage.is_light %}#FFE033{% else %}#6EE7B7{% endif %};font-size:23px;font-weight:800;border:1.5px solid {% if stage.is_light %}#FFE033{% else %}#34D399{% endif %};">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="currentColor"/></svg>
+      <span>নতুন আপডেট · লাইভ ডেমো</span>
+    </div>
+    {% endif %}
+  </div>
 
   <div class="overlay-stage layout-{{ stage.layout }}">
     {% if stage.layout == 'hero_low' %}
@@ -363,6 +393,7 @@
 <script type="module">
   import * as THREE from '{{ three_url }}';
   import { SVGLoader } from '{{ svg_loader_url or three_url.replace("three.module.min.js", "SVGLoader.js") }}';
+  import { GLTFLoader } from '{{ gltf_loader_url or three_url.replace("three.module.min.js", "GLTFLoader.js") }}';
 
   const STAGE = {{ stage_json | safe }};
   const canvas = document.getElementById('webgl-canvas');
@@ -951,11 +982,20 @@
       const maxLen = Math.max(l1.length, l2.length);
       const fs = maxLen <= 6 ? 156 : (maxLen <= 10 ? 128 : 104);
       ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
+      ctx.lineWidth = Math.max(6, Math.round(fs * 0.045));
+      ctx.strokeStyle = isDarkBg ? 'rgba(0,0,0,0.42)' : 'rgba(255,255,255,0.65)';
+      ctx.lineJoin = 'round';
+      ctx.strokeText(l1, S / 2, S / 2 - fs * 0.62, 760);
       ctx.fillText(l1, S / 2, S / 2 - fs * 0.62, 760);
+      ctx.strokeText(l2, S / 2, S / 2 + fs * 0.64, 760);
       ctx.fillText(l2, S / 2, S / 2 + fs * 0.64, 760);
     } else {
       const fs = str.length <= 4 ? 256 : (str.length <= 8 ? 168 : 126);
       ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
+      ctx.lineWidth = Math.max(6, Math.round(fs * 0.045));
+      ctx.strokeStyle = isDarkBg ? 'rgba(0,0,0,0.42)' : 'rgba(255,255,255,0.65)';
+      ctx.lineJoin = 'round';
+      ctx.strokeText(str, S / 2, S / 2 + 12, 790);
       ctx.fillText(str, S / 2, S / 2 + 12, 790);
     }
     const tex = new THREE.CanvasTexture(cv);
@@ -1110,8 +1150,8 @@
       const btn = new THREE.Mesh(
         new THREE.CylinderGeometry(1.36, 1.38, 0.62, 48),
         new THREE.MeshPhysicalMaterial({
-          color: 0xe52525, emissive: 0x991111, emissiveIntensity: 0.45,
-          roughness: 0.14, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.06,
+          color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.34,
+          roughness: 0.22, metalness: 0.08, clearcoat: 0.68, clearcoatRoughness: 0.14,
         })
       );
       btn.rotation.x = Math.PI / 2;
@@ -1239,14 +1279,16 @@
         archState.bars.push(b);
       }
     } else if (ARCH === 'balance_scale_compare') {
+      const standMatColor = STAGE.is_light ? 0x18181b : 0x94a3b8;
+      const barMatColor = STAGE.is_light ? 0x18181b : 0xcbd5e1;
       const stand = new THREE.Mesh(
         new THREE.CylinderGeometry(0.11, 0.16, 3.0, 24),
-        new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.85, roughness: 0.22 })
+        new THREE.MeshStandardMaterial({ color: standMatColor, metalness: 0.85, roughness: 0.24 })
       );
       stand.position.y = -0.7;
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.1, 1.25, 0.24, 36),
-        new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.82, roughness: 0.26 })
+        new THREE.MeshStandardMaterial({ color: standMatColor, metalness: 0.82, roughness: 0.26 })
       );
       base.position.y = -2.18;
       const pivot = new THREE.Mesh(
@@ -1259,7 +1301,7 @@
       beam.position.set(0, 0.72, 0);
       const bar = new THREE.Mesh(
         new THREE.BoxGeometry(4.1, 0.16, 0.18),
-        new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.88, roughness: 0.2 })
+        new THREE.MeshStandardMaterial({ color: barMatColor, metalness: 0.88, roughness: 0.2 })
       );
       beam.add(bar);
       const mkPan = (x, label, accHex) => {
@@ -1435,6 +1477,172 @@
         g.add(halo);
         archState.items.push(halo);
       }
+    } else if (ARCH === 'showcase_phone_3d') {
+      // Flagship Hero 3D Titanium Smartphone + Floating Notification Chips
+      const phoneGrp = new THREE.Group();
+      const chassis = new THREE.Mesh(
+        makeRoundedBox(2.15, 3.85, 0.34, 0.20),
+        new THREE.MeshPhysicalMaterial({ color: STAGE.is_light ? 0x1e293b : 0x0f172a, metalness: 0.86, roughness: 0.14, clearcoat: 1.0 })
+      );
+      const rim = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(2.22, 3.92, 0.26)),
+        new THREE.LineBasicMaterial({ color: acc1, transparent: true, opacity: 0.55 })
+      );
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.90, 3.55),
+        new THREE.MeshBasicMaterial({ map: makePhoneScreenTex() })
+      );
+      screen.position.z = 0.20;
+      phoneGrp.add(chassis, rim, screen);
+      g.add(phoneGrp);
+      archState.coreOrb = phoneGrp;
+      // 3 crisp floating Bangla notification pills orbiting the phone
+      const pillPositions = [[-2.05, 1.05, 0.55], [2.05, 0.35, 0.65], [-1.95, -1.02, 0.52]];
+      for (let i = 0; i < 3; i++) {
+        const pg = new THREE.Group();
+        const chipBody = new THREE.Mesh(
+          makeRoundedBox(1.85, 0.66, 0.18, 0.18),
+          new THREE.MeshPhysicalMaterial({
+            color: i === 0 ? acc1 : (i === 1 ? acc2 : 0xffffff),
+            roughness: 0.16, metalness: 0.22, clearcoat: 1.0,
+          })
+        );
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.72, 0.50),
+          new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[i] || `0${i+1}`, i === 2 ? '#FFFFFF' : '#141417', i === 2 ? '#141417' : '#FFFFFF') })
+        );
+        face.position.z = 0.14;
+        pg.add(chipBody, face);
+        pg.userData = { tx: pillPositions[i][0], ty: pillPositions[i][1], tz: pillPositions[i][2], phase: i * 0.7 };
+        g.add(pg);
+        archState.items.push(pg);
+      }
+    } else if (ARCH === 'workflow_hub_3d') {
+      // Luminous Central Skill Hub Sphere + Curved 3D Energy Pipes + 4 Connected Bangla Nodes
+      const hubCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 48, 36),
+        new THREE.MeshPhysicalMaterial({
+          color: acc1, emissive: acc1, emissiveIntensity: 0.32,
+          metalness: 0.35, roughness: 0.12, clearcoat: 1.0, transmission: 0.35,
+        })
+      );
+      const hubRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.32, 0.045, 16, 72),
+        new THREE.MeshStandardMaterial({ color: acc2, emissive: acc2, emissiveIntensity: 0.55, metalness: 0.8, roughness: 0.18 })
+      );
+      hubRing.rotation.x = Math.PI * 0.38;
+      g.add(hubCore, hubRing);
+      archState.coreOrb = hubCore;
+      archState.hubRing = hubRing;
+
+      const nodeCoords = [[-2.05, 1.38, 0.2], [2.05, 1.38, 0.2], [-2.05, -1.22, 0.2], [2.05, -1.22, 0.2]];
+      for (let i = 0; i < 4; i++) {
+        const [nx, ny, nz] = nodeCoords[i];
+        // Curved glowing tube connecting central hub -> node
+        const curve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(nx * 0.45, ny * 0.82, 0.65),
+          new THREE.Vector3(nx, ny, nz)
+        );
+        const pipe = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 28, 0.042, 8, false),
+          new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? acc1 : acc2, emissive: i % 2 === 0 ? acc1 : acc2, emissiveIntensity: 0.62, metalness: 0.4, roughness: 0.2 })
+        );
+        g.add(pipe);
+        // Satellite rounded Bangla card node
+        const ng = new THREE.Group();
+        const card = new THREE.Mesh(
+          makeRoundedBox(1.56, 0.88, 0.18, 0.22),
+          new THREE.MeshPhysicalMaterial({ color: STAGE.is_light ? 0x18181b : 0x0f172a, roughness: 0.2, metalness: 0.5, clearcoat: 0.9 })
+        );
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.42, 0.64),
+          new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[i] || `0${i+1}`, '#141417', i % 2 === 0 ? pal.accent : '#F8FAFC') })
+        );
+        face.position.z = 0.17;
+        ng.add(card, face);
+        ng.position.set(nx, ny, nz);
+        ng.userData = { tx: nx, ty: ny, tz: nz, phase: i * 0.55 };
+        g.add(ng);
+        archState.items.push(ng);
+      }
+    } else if (ARCH === 'unlocked_vault_3d') {
+      // Metallic armored vault chamber + hinged door swinging open to reveal glowing reward core!
+      const vaultFrame = new THREE.Mesh(
+        makeRoundedBox(3.1, 3.0, 0.34, 1.55),
+        new THREE.MeshPhysicalMaterial({ color: STAGE.is_light ? 0x1e293b : 0x0f172a, metalness: 0.88, roughness: 0.18, clearcoat: 1.0 })
+      );
+      const interiorGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 2.2, 0.2),
+        new THREE.MeshBasicMaterial({ color: acc2, transparent: true, opacity: 0.24 })
+      );
+      interiorGlow.position.z = 0.68;
+      const coreGem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.76, 0),
+        new THREE.MeshPhysicalMaterial({
+          color: acc1, emissive: acc1, emissiveIntensity: 0.72,
+          metalness: 0.38, roughness: 0.12, clearcoat: 1.0,
+        })
+      );
+      coreGem.position.set(0, 0.05, 0.42);
+      const doorPivot = new THREE.Group();
+      doorPivot.position.set(-1.35, 0, 0.86);
+      const doorPanel = new THREE.Mesh(
+        makeRoundedBox(2.68, 2.58, 0.28, 0.24),
+        new THREE.MeshPhysicalMaterial({ color: STAGE.is_light ? 0x334155 : 0x1e293b, metalness: 0.9, roughness: 0.16, clearcoat: 0.95 })
+      );
+      doorPanel.position.set(1.34, 0, 0);
+      const wheel = new THREE.Mesh(
+        new THREE.TorusGeometry(0.46, 0.075, 14, 32),
+        new THREE.MeshStandardMaterial({ color: acc2, metalness: 0.92, roughness: 0.14 })
+      );
+      wheel.position.set(1.34, 0, 0.22);
+      doorPivot.add(doorPanel, wheel);
+      const badge = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.4, 0.62),
+        new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[0] || 'FREE', '#10B981', '#FFFFFF') })
+      );
+      badge.position.set(0, -1.88, 0.92);
+      g.add(vaultFrame, interiorGlow, coreGem, doorPivot, badge);
+      archState.coreOrb = coreGem;
+      archState.vaultDoor = doorPivot;
+      archState.vaultBadge = badge;
+    } else if (ARCH === 'glb_showcase_3d') {
+      // Real binary .glb 3D hero model loaded asynchronously in init() + pedestal ring + floating Bangla callout chips!
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.75, 2.02, 0.26, 48),
+        new THREE.MeshPhysicalMaterial({ color: STAGE.is_light ? 0x1e293b : 0x0f172a, metalness: 0.82, roughness: 0.2, clearcoat: 0.95 })
+      );
+      pedestal.position.y = -1.78;
+      const glowRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.88, 0.042, 14, 64),
+        new THREE.MeshBasicMaterial({ color: acc1, transparent: true, opacity: 0.78 })
+      );
+      glowRing.rotation.x = Math.PI / 2;
+      glowRing.position.y = -1.62;
+      const glbHolder = new THREE.Group();
+      glbHolder.position.set(0, 0.15, 0);
+      g.add(pedestal, glowRing, glbHolder);
+      archState.glbHolder = glbHolder;
+      archState.glbRing = glowRing;
+      // 2 crisp floating Bangla callout chips flanking the GLB model
+      const callCoords = [[-2.05, 0.95, 0.65], [2.05, -0.55, 0.65]];
+      for (let i = 0; i < 2; i++) {
+        const cg = new THREE.Group();
+        const body = new THREE.Mesh(
+          makeRoundedBox(1.62, 0.58, 0.16, 0.16),
+          new THREE.MeshPhysicalMaterial({ color: i === 0 ? acc1 : acc2, roughness: 0.16, metalness: 0.2, clearcoat: 1.0 })
+        );
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.5, 0.44),
+          new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[i] || `0${i+1}`, '#141417', '#FFFFFF') })
+        );
+        face.position.z = 0.12;
+        cg.add(body, face);
+        cg.userData = { tx: callCoords[i][0], ty: callCoords[i][1], tz: callCoords[i][2], phase: i * 0.8 };
+        g.add(cg);
+        archState.items.push(cg);
+      }
     }
   }
 
@@ -1455,8 +1663,10 @@
       cShadow.position.set(0, shadowLocalY, 0);
       archState.group.add(cShadow);
       // Frame tactile 3D hero strictly above the lower Bangla headline zone (ZERO text overlap & clean side margins!)
-      const archScale = ARCH === 'object_grid_4' ? 0.54 : (ARCH === 'rec_button_hook' ? 0.60 : (ARCH === 'locked_tiles_free' ? 0.56 : (ARCH === 'glass_orb_pulse' ? 0.56 : 0.60)));
-      const archY = ARCH === 'locked_tiles_free' ? 2.18 : (ARCH === 'glass_orb_pulse' ? 2.26 : (ARCH === 'rec_button_hook' ? 2.08 : 2.04));
+      const isOutro = STAGE.layout === 'cta_outro';
+      const baseScale = ARCH === 'object_grid_4' ? 0.54 : (ARCH === 'workflow_hub_3d' ? 0.56 : (ARCH === 'glb_showcase_3d' ? 0.62 : (ARCH === 'unlocked_vault_3d' ? 0.58 : (ARCH === 'showcase_phone_3d' ? 0.58 : (ARCH === 'rec_button_hook' ? 0.60 : (ARCH === 'locked_tiles_free' ? 0.56 : (ARCH === 'glass_orb_pulse' ? 0.56 : 0.60)))))));
+      const archScale = isOutro ? Math.min(baseScale, 0.48) : baseScale;
+      const archY = isOutro ? 2.68 : (ARCH === 'locked_tiles_free' ? 2.18 : (ARCH === 'glb_showcase_3d' ? 2.02 : (ARCH === 'unlocked_vault_3d' ? 2.06 : (ARCH === 'showcase_phone_3d' ? 2.08 : (ARCH === 'workflow_hub_3d' ? 2.06 : (ARCH === 'glass_orb_pulse' ? 2.26 : (ARCH === 'rec_button_hook' ? 2.08 : 2.04)))))));
       archState.group.scale.setScalar(archScale);
       archState.group.position.set(0, archY, 0.35);
       // Keep shadow receiver aligned beneath this archetype group
@@ -1984,6 +2194,106 @@
           halo.rotation.z = t * (i % 2 === 0 ? 0.35 : -0.28);
           halo.rotation.x = 0.3 + Math.sin(t * 0.6 + i) * 0.35;
         });
+      } else if (archState.type === 'showcase_phone_3d') {
+        if (archState.coreOrb) {
+          archState.coreOrb.rotation.y = Math.sin(t * 0.75) * 0.24;
+          archState.coreOrb.rotation.x = Math.cos(t * 0.55) * 0.08;
+          archState.coreOrb.position.y = Math.sin(t * 1.1) * 0.09;
+        }
+        archState.items.forEach((pg, i) => {
+          const u = pg.userData;
+          const k = Math.max(0, Math.min(1, (t - (0.18 + i * 0.42)) / 0.48));
+          pg.visible = k > 0.001;
+          if (pg.visible) {
+            pg.scale.setScalar(Math.max(0.01, easeOutBack(k)));
+            pg.position.set(u.tx, u.ty + Math.sin(t * 1.35 + u.phase) * 0.11, u.tz);
+            pg.rotation.y = (i % 2 === 0 ? 0.12 : -0.12) + Math.sin(t * 0.7 + u.phase) * 0.08;
+          }
+        });
+      } else if (archState.type === 'workflow_hub_3d') {
+        if (archState.coreOrb) {
+          archState.coreOrb.scale.setScalar(1.0 + Math.sin(t * 2.2) * 0.055);
+          archState.coreOrb.rotation.y = t * 0.55;
+        }
+        if (archState.hubRing) {
+          archState.hubRing.rotation.z = t * 0.8;
+          archState.hubRing.rotation.x = Math.PI * 0.38 + Math.sin(t * 0.7) * 0.22;
+        }
+        archState.items.forEach((ng, i) => {
+          const u = ng.userData;
+          const k = Math.max(0, Math.min(1, (t - (0.14 + i * 0.34)) / 0.45));
+          ng.visible = k > 0.001;
+          if (ng.visible) {
+            ng.scale.setScalar(Math.max(0.01, easeOutBack(k)));
+            ng.position.set(u.tx, u.ty + Math.sin(t * 1.25 + u.phase) * 0.09, u.tz);
+            ng.rotation.y = Math.sin(t * 0.65 + u.phase) * 0.14;
+          }
+        });
+      } else if (archState.type === 'unlocked_vault_3d') {
+        const openK = Math.max(0, Math.min(1, (t - 0.35) / 1.15));
+        const openEase = 1 - Math.pow(1 - openK, 3);
+        if (archState.vaultDoor) {
+          archState.vaultDoor.rotation.y = -openEase * 1.92;
+        }
+        if (archState.coreOrb) {
+          archState.coreOrb.rotation.y = t * 1.25;
+          archState.coreOrb.position.z = 0.42 + openEase * 0.72;
+          archState.coreOrb.scale.setScalar(0.75 + openEase * 0.42);
+        }
+        if (archState.vaultBadge) {
+          const bk = Math.max(0, Math.min(1, (t - 0.85) / 0.5));
+          archState.vaultBadge.visible = bk > 0.01;
+          archState.vaultBadge.scale.setScalar(Math.max(0.01, easeOutBack(bk)));
+        }
+      } else if (archState.type === 'glb_showcase_3d') {
+        if (archState.glbHolder) {
+          archState.glbHolder.rotation.y = t * 0.55;
+          archState.glbHolder.position.y = 0.15 + Math.sin(t * 1.35) * 0.12;
+        }
+        if (archState.glbRing) {
+          archState.glbRing.scale.setScalar(0.96 + Math.sin(t * 2.2) * 0.05);
+        }
+        archState.items.forEach((cg, i) => {
+          const u = cg.userData;
+          const k = Math.max(0, Math.min(1, (t - (0.28 + i * 0.48)) / 0.48));
+          cg.visible = k > 0.001;
+          if (cg.visible) {
+            cg.scale.setScalar(Math.max(0.01, easeOutBack(k)));
+            cg.position.set(u.tx, u.ty + Math.sin(t * 1.2 + u.phase) * 0.09, u.tz);
+            cg.rotation.y = (i === 0 ? 0.14 : -0.14) + Math.sin(t * 0.7 + u.phase) * 0.08;
+          }
+        });
+      }
+
+      // Deterministic vocal beat-lock pulse (subtle cinema light/scale punch on real speech onsets!)
+      const beats = Array.isArray(STAGE.vocal_beats) ? STAGE.vocal_beats : [];
+      let beatPulse = 0.0;
+      for (let bi = 0; bi < beats.length; bi++) {
+        const dt = t - Number(beats[bi]);
+        if (dt >= 0 && dt < 0.36) {
+          beatPulse = Math.max(beatPulse, Math.exp(-dt * 9.5));
+        }
+      }
+      if (archState.group) {
+        const baseScale = archState.group.userData.baseScale || archState.group.scale.x;
+        if (!archState.group.userData.baseScale) archState.group.userData.baseScale = baseScale;
+        archState.group.scale.setScalar(baseScale * (1.0 + beatPulse * 0.032));
+      }
+
+      // Sync Hybrid Animated SVG HUD elements deterministically to t
+      const freeBadge = document.getElementById('svg-free-badge');
+      if (freeBadge) {
+        const fk = Math.max(0, Math.min(1, (p - 0.52) / 0.22));
+        const fe = easeOutBack(fk);
+        freeBadge.style.opacity = fk > 0.02 ? Math.min(1, fk * 1.8).toFixed(3) : '0';
+        freeBadge.style.transform = `translateX(-50%) scale(${(0.7 + 0.3 * fe).toFixed(3)})`;
+      }
+      const trendPath = document.getElementById('svg-trend-path');
+      const trendDot = document.getElementById('svg-trend-dot');
+      if (trendPath) {
+        const tk = Math.max(0, Math.min(1, (t - 0.35) / 1.45));
+        trendPath.style.strokeDashoffset = String(Math.round(900 * (1 - (1 - Math.pow(1 - tk, 3)))));
+        if (trendDot) trendDot.setAttribute('opacity', tk > 0.92 ? '1' : '0');
       }
     }
 
@@ -2028,10 +2338,61 @@
     renderer.render(scene, camera);
   };
 
+  async function loadGlbHeroIfNeeded() {
+    if (ARCH !== 'glb_showcase_3d' || !archState.glbHolder) return;
+    if (!STAGE.glb_url) {
+      const fb = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.25, 1),
+        new THREE.MeshPhysicalMaterial({ color: acc1, emissive: acc1, emissiveIntensity: 0.32, metalness: 0.72, roughness: 0.18, clearcoat: 1.0 })
+      );
+      archState.glbHolder.add(fb);
+      return;
+    }
+    await new Promise((resolve) => {
+      const loader = new GLTFLoader();
+      loader.load(
+        STAGE.glb_url,
+        (gltf) => {
+          const model = gltf.scene || gltf.scenes[0];
+          if (model) {
+            model.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+            const box = new THREE.Box3().setFromObject(model);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+            const maxDim = Math.max(size.x, size.y, size.z, 1e-3);
+            const scale = 3.1 / maxDim;
+            model.scale.setScalar(scale);
+            model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+            archState.glbHolder.add(model);
+            window.__glbLoaded = true;
+          }
+          resolve();
+        },
+        undefined,
+        () => {
+          const fb = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(1.25, 1),
+            new THREE.MeshPhysicalMaterial({ color: acc1, emissive: acc1, emissiveIntensity: 0.32, metalness: 0.72, roughness: 0.18, clearcoat: 1.0 })
+          );
+          archState.glbHolder.add(fb);
+          resolve();
+        }
+      );
+    });
+  }
+
   async function init() {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
     }
+    await loadGlbHeroIfNeeded();
     if (STAGE.photo_uri) {
       await new Promise((resolve) => {
         const loader = new THREE.TextureLoader();

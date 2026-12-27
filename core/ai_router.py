@@ -121,33 +121,43 @@ class AIRouter:
         except Exception:
             pass
 
-    def ollama_generate_json(self, prompt: str, system: str = "") -> dict[str, Any] | None:
-        """Run a lightweight JSON task on local Ollama qwen3.5:4b and unload immediately."""
+    def ollama_generate_json(
+        self,
+        prompt: str,
+        system: str = "",
+        *,
+        json_schema: dict[str, Any] | None = None,
+        timeout: float = 45.0,
+        temperature: float = 0.3,
+    ) -> dict[str, Any] | None:
+        """Run a lightweight JSON task on local Ollama (with optional strict JSON Schema GBNF grammar) and unload immediately."""
         status = self.ollama_status()
         if not status["running"] or not status["model_pulled"]:
             return None
 
         base = status["base_url"]
         model = status["configured_model"]
+        fmt_val: Any = json_schema if isinstance(json_schema, dict) else "json"
         with heavy_stage_lock:
             try:
-                with httpx.Client(timeout=25.0) as client:
+                with httpx.Client(timeout=timeout) as client:
                     resp = client.post(
                         f"{base}/api/generate",
                         json={
                             "model": model,
                             "system": system,
                             "prompt": prompt,
-                            "format": "json",
+                            "format": fmt_val,
                             "stream": False,
                             "think": False,
                             "keep_alive": 0,
-                            "options": {"num_ctx": 4096, "temperature": 0.3},
+                            "options": {"num_ctx": 4096, "temperature": temperature},
                         },
                     )
                     resp.raise_for_status()
                     raw = resp.json().get("response", "{}")
-                    return json.loads(raw)
+                    parsed = json.loads(raw)
+                    return parsed if isinstance(parsed, dict) else None
             except Exception:
                 return None
             finally:

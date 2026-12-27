@@ -721,6 +721,7 @@ def render_scene_visuals(
                         emotion=str(scene.get("emotion") or "neutral"),
                         fonts=font_urls,
                         three_url="/engine/vendor/three/three.module.min.js",
+                        gltf_loader_url="/engine/vendor/three/GLTFLoader.js",
                         stage_json=json.dumps(three_plan.get(order_no) or {}, ensure_ascii=False) if is_threejs_3d else "{}",
                         order_no=order_no,
                         total_scenes=total_scenes,
