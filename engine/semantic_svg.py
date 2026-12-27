@@ -15,12 +15,18 @@ _SVG_CLOSE = "</svg>"
 
 # Priority-ordered concrete physical object rules (specific multi-word intents first!)
 SEMANTIC_OBJECT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("hacker_brain", ("hacker code mask", "hacker", "ai brain with hacker", "হ্যাকার", "হ্যাকিং", "ম্যালওয়্যার", "ফিশিং")),
+    ("key_lock", ("metal key unlocking", "key unlocking", "নকল চাবি", "চাবি", "unlocking", "key")),
+    ("tablet_news", ("digital tablet", "tablet screen", "news headline", "report", "wsj", "ডব্লিউএসজে", "প্রতিবেদন", "ট্যাবলেট", "সংবাদ")),
+    ("open_barrier", ("open digital barrier", "barrier", "gate", "মুক্ত অ্যাক্সেস", "অ্যাক্সেস", "বাধা", "সীমানা")),
+    ("question_mark", ("question mark", "ask", "মতামত", "প্রশ্ন", "জিজ্ঞাসা")),
+    ("wallet_crypto", ("crypto wallet", "cryptocurrency", "bitcoin", "ক্রিপ্টো", "ওয়ালেট", "টাকা")),
     ("zero_dollar", ("zero dollar", "$0", "0 dollar", "no api fee", "zero fee", "জিরো এপিআই ফি", "শূন্য ডলার", "খরচ লাগে না", "কোনো খরচ", "ফ্রি এপিআই", "digital counter showing zero")),
-    ("comment_bubble", ("comment bubble", "thumbs up", "speech bubble", "কমেন্টে জানিয়ে", "কমেন্টে জানান", "কমেন্ট", "মতামত", "reply", "feedback")),
+    ("comment_bubble", ("comment bubble", "thumbs up", "speech bubble", "কমেন্টে জানিয়ে", "কমেন্টে জানান", "কমেন্ট", "reply", "feedback")),
     ("python_terminal", ("terminal", "cli", "command line", "python", "code window", "কোড", "টার্মিনাল", "পাইথন", "কমান্ড", "script")),
-    ("digital_eye", ("digital eye", "glowing eye", "scanning", "eye scanning", "চোখ", "স্ক্যান", "খুঁজতে", "ইন্টারনেটের চোখ", "vision", "radar eye")),
+    ("digital_eye", ("digital eye", "glowing eye", "face recognition", "eye scanning", "scanning", "চোখ", "স্ক্যান", "খুঁজতে", "ইন্টারনেটের চোখ", "vision", "radar eye")),
     ("locked_vault", ("locked heavy metal vault", "numeric lock", "metal vault", "safe lock", "লুকানো তথ্য", "ভল্ট", "তালাবদ্ধ", "লুকিয়ে রাখে", "vault", "locked safe")),
-    ("privacy_shield", ("shield", "cookies", "cookie", "privacy", "login", "নিরাপদ লগইন", "সুরক্ষিত", "প্রাইভেসি", "কুকিজ", "ডেটা নিরাপদ", "সাইবার", "hack", "security")),
+    ("privacy_shield", ("shield", "cookies", "cookie", "privacy", "login", "নিরাপদ লগইন", "সুরক্ষিত", "প্রাইভেসি", "কুকিজ", "ডেটা নিরাপদ", "সাইবার", "security")),
     ("dual_monitors", ("dual computer monitor", "dual monitor", "monitors", "workstation", "cursor", "claude code", "কার্সার", "ক্লাউড কোড", "এজেন্টে", "ide", "editor", "developer working")),
     ("news_feed", ("news feed", "hologram", "floating card", "feed", "data stream", "ডেটা সংগ্রহ", "নিউজ ফিড", "আর্টিকেল", "প্ল্যাটফর্ম")),
     ("search_lens", ("search engine", "magnify", "magnifying", "reddit", "youtube", "সার্চ ইঞ্জিন", "সার্চ", "খুঁজে", "রেডডিট", "ইউটিউব")),
@@ -292,6 +298,64 @@ def build_semantic_svg(
             f'<circle cx="176" cy="186" r="16" fill="#FACC15"/>'
             f'<circle cx="332" cy="212" r="14" fill="{accent}"/>'
             '<circle cx="248" cy="316" r="16" fill="#10B981"/>'
+        )
+    elif concept == "hacker_brain":
+        body = (
+            f'<path d="M256 106 C192 106 146 154 146 218 C120 228 104 256 108 286 C112 318 138 340 168 342 C180 374 214 394 256 394 C298 394 332 374 344 342 C374 340 400 318 404 286 C408 256 392 228 366 218 C366 154 320 106 256 106 Z" fill="#0F172A" stroke="url(#gMain)" stroke-width="11"/>'
+            f'<path d="M256 122 V378" stroke="{accent}" stroke-width="5" stroke-dasharray="10 10" opacity="0.72"/>'
+            f'<rect x="164" y="218" width="184" height="76" rx="34" fill="#020617" stroke="{accent2}" stroke-width="7"/>'
+            f'<circle cx="212" cy="256" r="18" fill="{accent}"/><circle cx="300" cy="256" r="18" fill="{accent}"/>'
+            f'<path d="M180 176 L204 196 L180 212" stroke="{accent2}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="M332 176 L308 196 L332 212" stroke="{accent2}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<rect x="218" y="330" width="76" height="14" rx="7" fill="{accent}" opacity="0.88"/>'
+        )
+    elif concept == "key_lock":
+        body = (
+            f'<circle cx="176" cy="256" r="88" fill="#0F172A" stroke="url(#gMain)" stroke-width="16"/>'
+            f'<circle cx="176" cy="256" r="40" fill="{accent2}" opacity="0.9"/>'
+            f'<circle cx="176" cy="256" r="18" fill="#0F172A"/>'
+            f'<rect x="256" y="236" width="190" height="40" rx="18" fill="url(#gMain)"/>'
+            f'<rect x="356" y="276" width="28" height="58" rx="10" fill="{accent}"/>'
+            f'<rect x="404" y="276" width="28" height="42" rx="10" fill="{accent2}"/>'
+            f'<circle cx="370" cy="156" r="44" fill="#0F172A" stroke="{accent}" stroke-width="8"/>'
+            f'<rect x="356" y="148" width="28" height="24" rx="6" fill="{accent}"/>'
+            f'<path d="M362 148 V136 C362 126 378 126 378 136 V148" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>'
+        )
+    elif concept == "tablet_news":
+        body = (
+            f'<rect x="118" y="64" width="276" height="384" rx="34" fill="#0F172A" stroke="url(#gMain)" stroke-width="11"/>'
+            '<rect x="142" y="96" width="228" height="308" rx="16" fill="#1E293B"/>'
+            f'<rect x="164" y="122" width="184" height="36" rx="10" fill="url(#gMain)"/>'
+            '<rect x="164" y="182" width="184" height="16" rx="8" fill="#F8FAFC"/>'
+            '<rect x="164" y="212" width="144" height="14" rx="7" fill="#94A3B8"/>'
+            f'<rect x="164" y="246" width="184" height="72" rx="14" fill="#0F172A" stroke="{accent}" stroke-width="4"/>'
+            f'<path d="M188 296 L224 268 L256 288 L302 258 L326 276" stroke="{accent2}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<rect x="164" y="340" width="156" height="14" rx="7" fill="#64748B"/>'
+            '<circle cx="256" cy="426" r="9" fill="#94A3B8"/>'
+        )
+    elif concept == "open_barrier":
+        body = (
+            '<rect x="86" y="240" width="54" height="178" rx="14" fill="#1E293B" stroke="#94A3B8" stroke-width="6"/>'
+            '<rect x="100" y="266" width="26" height="26" rx="6" fill="#F59E0B"/>'
+            f'<g transform="rotate(-38 124 256)"><rect x="116" y="238" width="286" height="36" rx="16" fill="#EF4444" stroke="#FFFFFF" stroke-width="6"/><rect x="170" y="244" width="38" height="24" fill="#FFFFFF"/><rect x="252" y="244" width="38" height="24" fill="#FFFFFF"/><rect x="334" y="244" width="38" height="24" fill="#FFFFFF"/></g>'
+            '<path d="M352 138 L428 272 H276 Z" fill="#F59E0B" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>'
+            '<rect x="344" y="190" width="16" height="44" rx="8" fill="#0F172A"/>'
+            '<circle cx="352" cy="252" r="9" fill="#0F172A"/>'
+            f'<line x1="68" y1="418" x2="444" y2="418" stroke="{accent}" stroke-width="10" stroke-linecap="round"/>'
+        )
+    elif concept == "question_mark":
+        body = (
+            f'<circle cx="256" cy="256" r="168" fill="#0F172A" stroke="url(#gMain)" stroke-width="14"/>'
+            f'<path d="M196 196 C196 146 232 126 258 126 C296 126 322 152 322 186 C322 222 288 238 266 256 C256 264 254 276 254 294" stroke="url(#gMain)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<circle cx="254" cy="348" r="22" fill="{accent2}"/>'
+        )
+    elif concept == "wallet_crypto":
+        body = (
+            f'<rect x="78" y="138" width="356" height="246" rx="34" fill="#0F172A" stroke="url(#gMain)" stroke-width="12"/>'
+            f'<rect x="304" y="218" width="144" height="86" rx="22" fill="#1E293B" stroke="{accent}" stroke-width="8"/>'
+            f'<circle cx="352" cy="261" r="18" fill="{accent2}"/>'
+            '<circle cx="204" cy="256" r="64" fill="#F59E0B" stroke="#FEF3C7" stroke-width="8"/>'
+            '<path d="M204 214 V298 M182 232 H214 C232 232 232 256 210 256 H182 M182 256 H218 C236 256 236 282 214 282 H182" stroke="#0F172A" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
         )
     elif concept == "cloud_server":
         body = (

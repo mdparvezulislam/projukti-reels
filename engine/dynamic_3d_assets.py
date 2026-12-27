@@ -287,8 +287,30 @@ def build_clean_svg_string(icon: DynamicSvgIcon, fallback_world: str = "ai_tech"
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">{body}</svg>'
 
 
+def _strip_full_canvas_bg_rects(svg_str: str) -> str:
+    """Remove opaque outer square/background <rect> wrappers that cause ugly double-box nesting inside our 3D glass card."""
+    def _maybe_drop(m: re.Match[str]) -> str:
+        tag = m.group(0)
+        mw = re.search(r'\bwidth\s*=\s*["\']([0-9.]+)%?["\']', tag, re.IGNORECASE)
+        mh = re.search(r'\bheight\s*=\s*["\']([0-9.]+)%?["\']', tag, re.IGNORECASE)
+        if not mw or not mh:
+            return tag
+        w = float(mw.group(1))
+        h = float(mh.group(1))
+        is_pct_bg = "%" in mw.group(0) and w >= 85 and h >= 85
+        is_abs_bg = ("%" not in mw.group(0)) and w >= 360 and h >= 360
+        if is_pct_bg or is_abs_bg:
+            # Drop only solid filled background rectangles (keep outlined frames with fill="none")
+            if re.search(r'\bfill\s*=\s*["\']none["\']', tag, re.IGNORECASE):
+                return tag
+            return ""
+        return tag
+
+    return re.sub(r"<rect\b[^>]*/?>", _maybe_drop, svg_str, flags=re.IGNORECASE)
+
+
 def sanitize_rich_svg(raw_svg: str, world_key: str, accent: str, accent2: str) -> str:
-    """Validate and sanitize a rich multi-layer editorial SVG illustration (safe inline markup only)."""
+    """Validate and sanitize a rich multi-layer editorial SVG illustration (safe inline markup only, no dark wrapper boxes)."""
     s = str(raw_svg or "").strip()
     if "<svg" in s and "</svg>" in s and len(s) >= 120:
         s = _DANGEROUS_SVG_RE.sub("", s)
@@ -296,10 +318,12 @@ def sanitize_rich_svg(raw_svg: str, world_key: str, accent: str, accent2: str) -
         start = s.lower().find("<svg")
         end = s.lower().rfind("</svg>") + 6
         if 0 <= start < end:
-            s = s[start:end]
+            s = _strip_full_canvas_bg_rects(s[start:end])
             # Strip unsafe external xlink/href attributes while keeping internal url(#id) gradients
             s = re.sub(r'(?:xlink:)?href\s*=\s*["\'](?!#)[^"\']*["\']', "", s, flags=re.IGNORECASE)
-            # Reject weak 1-2 primitive icons AND opaque full-canvas dark boxes; require crisp multi-layer art!
+            # Ensure responsive crisp fill scaling inside our 3D glass stage
+            s = re.sub(r'\s(?:width|height)\s*=\s*["\'][0-9.]+(?:px)?["\']', "", s, count=2, flags=re.IGNORECASE)
+            # Reject weak 1-2 primitive icons; require crisp multi-layer art!
             prim_count = len(re.findall(r"<(?:path|circle|rect|polygon|ellipse|line)\b", s, flags=re.IGNORECASE))
             if len(s) <= 14000 and prim_count >= 6 and "green screen" not in s.lower():
                 return s
@@ -625,24 +649,25 @@ def _generate_bespoke_scene_svgs(
     """Ask Gemini for one crisp, unmistakable 512x512 flat-vector SVG per scene matching its exact visual_prompt."""
     if not scenes or not ai_router.has_gemini():
         return {}
-    lines = []
-    for sc in scenes:
+    scene_lines = []
+    for idx, sc in enumerate(scenes):
         vp = str(sc.get("visual_prompt") or "")[:140]
         hd = str(sc.get("on_screen_headline") or "")[:80]
         nr = str(sc.get("narration_text") or "")[:130]
-        lines.append(f"- order_no={sc['order_no']} | MUST DRAW: {vp} | headline={hd} | narration={nr}")
+        tone_hint = "LIGHT studio (use vivid bold strokes & rich dark-accent fills so it pops on white/pastel!)" if (idx % 2 == 0) else "DARK spotlight (use luminous crisp gradients & bright strokes so it pops on obsidian!)"
+        scene_lines.append(f"- order_no={sc['order_no']} | THEME={tone_hint} | MUST DRAW: {vp} | headline={hd} | narration={nr}")
     prompt = (
         f"You are a world-class Kurzgesagt / Apple flat-vector SVG illustrator.\n"
         f"Video topic: {title}\n"
-        f"Color palette: primary={accent}, secondary={accent2}, background={'light' if is_light else 'dark'}.\n"
+        f"Color palette: primary={accent}, secondary={accent2}.\n"
         "For EVERY scene below, output ONE clean, unmistakable, multi-layer SVG (`viewBox=\"0 0 512 512\"`) "
         "that LITERALLY depicts the exact object described in `MUST DRAW`!\n"
         "STRICT SVG RULES:\n"
         "- Use ONLY `<svg>`, `<defs>`, `<linearGradient>`, `<radialGradient>`, `<stop>`, `<g>`, `<path>`, `<circle>`, `<ellipse>`, `<rect>`, `<polygon>`, `<line>`, `<polyline>`.\n"
-        "- 10 to 24 clean bold primitives centered nicely around (256, 256) with generous margin (stay inside 50..462).\n"
-        "- NO `<text>`, NO `<script>`, NO `<image>`, NO external URLs, NO full-bleed opaque background rectangle.\n"
-        "- Make every object IMMEDIATELY recognizable at a glance (e.g., eye with pupil/iris, locked safe with keypad, terminal with `>_` prompt lines, bold geometric `$0` emblem, shield with user silhouette & check, dual monitors with code, floating feed cards, speech bubble with thumbs-up).\n"
-        f"\nScenes:\n" + "\n".join(lines)
+        "- 10 to 24 clean bold primitives centered nicely around (256, 256) with generous margin (stay inside 56..456).\n"
+        "- ABSOLUTELY NO `<rect>` background frame, NO dark square behind the icon, NO `<text>`, NO `<script>`, NO `<image>`, NO external URLs! Transparent canvas only!\n"
+        "- Respect each scene's `THEME` (`LIGHT` vs `DARK`) so shapes have awesome contrast directly over the stage.\n"
+        f"\nScenes:\n" + "\n".join(scene_lines)
     )
     from core.model_registry import get_model
 
@@ -672,7 +697,7 @@ def _compute_cache_path(
 ) -> Path:
     sig_src = json.dumps(
         {
-            "schema": "v4_semantic_svg",
+            "schema": "v5_transparent_semantic_svg",
             "mode": mode,
             "title": title,
             "base_world": base_world,
@@ -690,7 +715,7 @@ def _compute_cache_path(
         sort_keys=True,
     )
     digest = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:12]
-    return cache_dir / f"art_v4_{mode}_{digest}.json"
+    return cache_dir / f"art_v5_{mode}_{digest}.json"
 
 
 def _call_ollama_dynamic_json(
@@ -875,16 +900,24 @@ def generate_dynamic_3d_art_for_script(
             is_light=bool(preset.get("is_light")),
         )
         ai_concept, ai_svg = bespoke_svgs.get(order_no, ("", ""))
+        # Prefer bespoke Gemini SVG for novel concepts (not already matched in our curated library)
+        # and whenever Gemini draws rich multi-layer detail (>= 12 primitives); otherwise use the crisp curated semantic SVG!
+        use_gemini_svg = False
+        sanitized_ai = ""
         if ai_svg:
             sanitized_ai = sanitize_rich_svg(ai_svg, clean.world_key, clean.accent, clean.accent2)
-            if is_clean_bespoke_svg(sanitized_ai) and 'id="ng"' not in sanitized_ai and 'id="cs"' not in sanitized_ai:
-                clean.rich_svg = sanitized_ai
-                clean.mood_label = ai_concept or sem_key
-                svg_source = "gemini_svg"
-            else:
-                clean.rich_svg = sem_svg
-                clean.mood_label = sem_key
-                svg_source = "semantic_svg"
+            prim_n = len(re.findall(r"<(?:path|circle|rect|polygon|ellipse|line|polyline)\b", sanitized_ai, flags=re.IGNORECASE))
+            if (
+                is_clean_bespoke_svg(sanitized_ai)
+                and 'id="ng"' not in sanitized_ai
+                and 'id="cs"' not in sanitized_ai
+                and (sem_key == "brain_ai" or prim_n >= 14)
+            ):
+                use_gemini_svg = True
+        if use_gemini_svg:
+            clean.rich_svg = sanitized_ai
+            clean.mood_label = ai_concept or sem_key
+            svg_source = "gemini_svg"
         else:
             clean.rich_svg = sem_svg
             clean.mood_label = sem_key

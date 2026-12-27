@@ -112,3 +112,6 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Tool / Source URL | Panniantong/Agent-Reach (Python): Give your AI agent eyes to — https://github.com/Panniantong/Agent-Reach | Script #170 |
 | 2026-12-27 | Hook Idea | রেডডিট বা ইউটিউবের গভীর কমেন্টগুলো এআই দিয়ে খুঁজতে গিয়ে কি রোজ আটকে যান? | Script #170 |
 | 2026-12-27 | Hook Idea | উত্তর কোরিয়ার সাইবার আক্রমণ এখন আগের চেয়ে অনেক বেশি ভয়ঙ্কর কারণ তারা কৃত্রিম বুদ্ধিমত্তা ব্যবহার করছে ক্রিপ্টো হ্যাক করতে। | Script #171 |
+| 2026-12-27 | Hook Idea | উত্তর কোরিয়ার হ্যাকাররা আমেরিকান এআই ব্যবহার করে জাল মুখ, ফাইল এবং ক্রিপ্টো চুরি করছে। | Script #172 |
+| 2026-12-27 | Tool / Source URL | google/or-tools (C++): Google's Operations Research tools: — https://github.com/google/or-tools | Script #173 |
+| 2026-12-27 | Hook Idea | গুগলের গোপন অপ্টিমাইজেশন টুল দিয়ে যে কোনো জটিল রুট বা লজিস্টিক সমস্যা নিমেষেই সমাধান করুন! | Script #173 |

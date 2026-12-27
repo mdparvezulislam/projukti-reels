@@ -68,7 +68,7 @@ def test_three_director_non_repeating_camera_and_layouts() -> None:
     # Non-custom recycled archetypes must never repeat consecutively
     archs = [plan[i]["scene_archetype"] for i in range(1, 7)]
     for a, b in zip(archs, archs[1:], strict=False):
-        if a != "custom_svg_3d":
+        if a not in {"custom_svg_3d", "live_story_3d"}:
             assert a != b
 
 
@@ -258,14 +258,49 @@ def test_semantic_svg_matches_video_170_objects() -> None:
         for i, (vp, _) in enumerate(cases)
     ]
     plan = direct_threejs_scenes(scenes, "Agent Reach", genre="tech", language="bn", category="ai_tech", issue_no=170)
-    assert plan[1]["scene_archetype"] == "custom_svg_3d" and plan[1]["semantic_concept"] == "digital_eye"
-    assert plan[2]["scene_archetype"] == "custom_svg_3d" and plan[2]["semantic_concept"] == "locked_vault"
-    assert plan[3]["scene_archetype"] == "custom_svg_3d" and plan[3]["semantic_concept"] == "python_terminal"
-    assert plan[4]["scene_archetype"] == "custom_svg_3d" and plan[4]["semantic_concept"] == "zero_dollar"
-    assert plan[5]["scene_archetype"] == "custom_svg_3d" and plan[5]["semantic_concept"] == "privacy_shield"
-    assert plan[6]["scene_archetype"] == "custom_svg_3d" and plan[6]["semantic_concept"] == "dual_monitors"
-    assert plan[7]["scene_archetype"] == "custom_svg_3d" and plan[7]["semantic_concept"] == "news_feed"
-    assert plan[8]["scene_archetype"] == "custom_svg_3d" and plan[8]["semantic_concept"] == "comment_bubble"
+    # Every scene uses our true live WebGL2 animated 3D storytelling stage AND preserves exact semantic_concept!
+    assert plan[1]["scene_archetype"] == "live_story_3d" and plan[1]["semantic_concept"] == "digital_eye"
+    assert plan[2]["scene_archetype"] == "live_story_3d" and plan[2]["semantic_concept"] == "locked_vault"
+    assert plan[3]["scene_archetype"] == "live_story_3d" and plan[3]["semantic_concept"] == "python_terminal"
+    assert plan[4]["scene_archetype"] == "live_story_3d" and plan[4]["semantic_concept"] == "zero_dollar"
+    assert plan[5]["scene_archetype"] == "live_story_3d" and plan[5]["semantic_concept"] == "privacy_shield"
+    assert plan[6]["scene_archetype"] == "live_story_3d" and plan[6]["semantic_concept"] == "dual_monitors"
+    assert plan[7]["scene_archetype"] == "live_story_3d" and plan[7]["semantic_concept"] == "news_feed"
+    assert plan[8]["scene_archetype"] == "live_story_3d" and plan[8]["semantic_concept"] == "comment_bubble"
+    assert all(plan[i]["live_story"].get("rig") for i in range(1, 9))
+
+
+def test_zero_hardcoded_stale_labels_and_bg_rect_strip() -> None:
+    from engine.dynamic_3d_assets import sanitize_rich_svg
+    from engine.semantic_svg import detect_semantic_object
+
+    html = (TEMPLATES_DIR / "three_stage.html").read_text(encoding="utf-8")
+    for banned in ("একই স্কিল · সব চ্যাটে", "নতুন আপডেট · লাইভ ডেমো", "9:41", "STUDIO READY", "VS · তুলনা", "'FREE'"):
+        assert banned not in html, f"Hardcoded stale literal found in three_stage.html: {banned}"
+
+    # Full-canvas dark wrapper rect must be stripped so Gemini SVGs never create double nested boxes
+    wrapped = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+        '<rect x="0" y="0" width="512" height="512" rx="32" fill="#0F172A"/>'
+        '<circle cx="256" cy="256" r="100" fill="#22D3EE"/>'
+        '<circle cx="256" cy="256" r="60" fill="#0F172A"/>'
+        '<circle cx="256" cy="256" r="24" fill="#FFFFFF"/>'
+        '<line x1="100" y1="256" x2="156" y2="256" stroke="#22D3EE"/>'
+        '<line x1="356" y1="256" x2="412" y2="256" stroke="#22D3EE"/>'
+        '<path d="M180 180 L332 180" stroke="#A78BFA"/>'
+        '</svg>'
+    )
+    cleaned = sanitize_rich_svg(wrapped, "ai_tech", "#22D3EE", "#A78BFA")
+    assert 'width="512" height="512"' not in cleaned
+
+    # Script 172 exact semantic alignment
+    assert detect_semantic_object("glowing digital AI brain with hacker code mask") == "hacker_brain"
+    assert detect_semantic_object("metal key unlocking digital vault door") == "key_lock"
+    assert detect_semantic_object("news headline glowing on digital tablet screen") == "tablet_news"
+    assert detect_semantic_object("holographic face recognition scanning crypto wallet") == "wallet_crypto"
+    assert detect_semantic_object("open digital barrier with glowing warning signals") == "open_barrier"
+    assert detect_semantic_object("shield icon blocking cyber attack lines") == "privacy_shield"
+    assert detect_semantic_object("question mark floating over secure digital server") == "question_mark"
 
 
 def test_glb_library_strict_schema_and_new_archetypes() -> None:

@@ -171,21 +171,98 @@ def fetch_full_article_context(url: str, timeout: float = 8.0) -> str:
     return "\n".join(chunks)[:4500].strip()
 
 
+def _gather_multi_source_context(title: str, exclude_id: int, max_items: int = 5) -> str:
+    """Pull free multi-source coverage for paywalled/short headlines (DB siblings + Google News RSS search)."""
+    from urllib.parse import quote_plus
+
+    clean_title = re.sub(r"\s*[-|—–]\s*[^-|—–]{2,36}$", "", str(title or "")).strip()
+    tokens = {
+        t
+        for t in re.findall(r"[a-zA-Z0-9\u0980-\u09FF]{3,}", clean_title.lower())
+        if t not in STOPWORDS
+    }
+    if len(tokens) < 2:
+        return ""
+
+    snippets: list[str] = []
+    seen_norm: set[str] = {clean_title.lower()[:48]}
+
+    def _add_snippet(src: str, txt: str) -> None:
+        line = re.sub(r"\s+", " ", _strip_html(txt)).strip()
+        if len(line) < 24:
+            return
+        sig = line.lower()[:48]
+        if sig in seen_norm:
+            return
+        seen_norm.add(sig)
+        snippets.append(f"[{src}] {line[:320]}")
+
+    # A) Instant local DB sibling articles covering the exact same story
+    try:
+        rows = sqlite_store.query_all(
+            "SELECT id, source, title, raw_text FROM topics WHERE id != ? ORDER BY id DESC LIMIT 400",
+            (exclude_id,),
+        )
+        for r in rows:
+            blob = f"{r.get('title') or ''} {r.get('raw_text') or ''}".lower()
+            hits = sum(1 for tok in tokens if tok in blob)
+            if hits >= min(3, max(2, len(tokens) - 1)):
+                _add_snippet(str(r.get("source") or "db"), f"{r.get('title') or ''}. {str(r.get('raw_text') or '')[:260]}")
+                if len(snippets) >= max_items:
+                    break
+    except Exception:
+        pass
+
+    # B) Free Google News RSS search fallback when DB has fewer than 3 cross-outlet facts
+    if len(snippets) < 3 and clean_title:
+        try:
+            q = quote_plus(" ".join(clean_title.split()[:9]))
+            rss_url = f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
+            with httpx.Client(timeout=8.0, follow_redirects=True, headers={"User-Agent": "ProjuktiReels/1.0"}) as client:
+                resp = client.get(rss_url)
+                if resp.status_code == 200:
+                    parsed = feedparser.parse(resp.text)
+                    for entry in list(parsed.entries[:8]):
+                        e_title = str(entry.get("title") or "").strip()
+                        e_sum = _strip_html(str(entry.get("summary") or entry.get("description") or ""))
+                        e_src = str((entry.get("source") or {}).get("title") or "gnews_search")
+                        overlap = sum(1 for tok in tokens if tok in f"{e_title} {e_sum}".lower())
+                        if overlap >= min(2, len(tokens)):
+                            _add_snippet(e_src, f"{e_title}. {e_sum}")
+                        if len(snippets) >= max_items:
+                            break
+        except Exception:
+            pass
+
+    return "\n".join(snippets)[:2800].strip()
+
+
 def enrich_topic_with_article(topic_id: int, min_chars: int = 700) -> dict[str, Any]:
-    """Enrich an ingested topic row with full article facts so 40-80s scripts cite real details."""
+    """Enrich an ingested topic row with full article + free multi-source facts so scripts & 3D visuals cite real details."""
     topic = sqlite_store.query_one("SELECT * FROM topics WHERE id = ?", (topic_id,))
     if not topic:
         raise ValueError(f"Topic {topic_id} not found")
     existing = str(topic.get("raw_text") or "").strip()
     url = str(topic.get("url") or "").strip()
-    if len(existing) >= min_chars or not url.startswith(("http://", "https://")):
+    if len(existing) >= min_chars:
         return {**topic, "enriched": False}
 
-    article_txt = fetch_full_article_context(url)
-    if not article_txt or len(article_txt) <= len(existing) + 120:
+    parts: list[str] = [existing] if existing else []
+    if url.startswith(("http://", "https://")):
+        article_txt = fetch_full_article_context(url)
+        if article_txt and len(article_txt) > len(existing) + 120:
+            parts.append(article_txt)
+
+    merged_so_far = "\n\n".join(parts).strip()
+    if len(merged_so_far) < min_chars:
+        multi_ctx = _gather_multi_source_context(str(topic.get("title") or ""), exclude_id=topic_id, max_items=6)
+        if multi_ctx:
+            parts.append(f"Additional Verified Coverage:\n{multi_ctx}")
+
+    merged = "\n\n".join(parts).strip()[:4500]
+    if len(merged) <= len(existing) + 40:
         return {**topic, "enriched": False}
 
-    merged = f"{existing}\n\n{article_txt}".strip()[:4500] if existing else article_txt[:4500]
     sqlite_store.execute("UPDATE topics SET raw_text = ? WHERE id = ?", (merged, topic_id))
     words = extract_word_candidates(f"{topic.get('title', '')} {merged}", topic_id=topic_id)
     if words:

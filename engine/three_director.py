@@ -291,6 +291,7 @@ def direct_threejs_scenes(
 
     # Hybrid Gemini <-> Ollama dynamic SVG 3D icons & composable props (keep_alive: 0 auto-unload!)
     dynamic_art_map: dict[int, dict[str, Any]] = {}
+    live_story_map: dict[int, Any] = {}
     if dynamic_art_mode != "off":
         try:
             dynamic_art_map = generate_dynamic_3d_art_for_script(
@@ -303,6 +304,17 @@ def direct_threejs_scenes(
             )
         except Exception:
             dynamic_art_map = {}
+    try:
+        from engine.live_3d_storyboard import build_live_3d_storyboards
+
+        live_story_map = build_live_3d_storyboards(
+            scenes=scenes,
+            title=title,
+            language=language,
+            mode=dynamic_art_mode,
+        )
+    except Exception:
+        live_story_map = {}
 
     plan: dict[int, dict[str, Any]] = {}
     used_photo_urls: set[str] = set()
@@ -452,7 +464,13 @@ def direct_threejs_scenes(
         match_txt = f"{vis_low} {head} {sub} {narr}".lower()
 
         def _has_any(kws: tuple[str, ...], text: str = match_txt) -> bool:
-            return any(k in text for k in kws)
+            for k in kws:
+                if k.isascii() and len(k) <= 4:
+                    if re.search(rf"\b{re.escape(k)}\b", text):
+                        return True
+                elif k in text:
+                    return True
+            return False
 
         # Only allow specialized built-in 3D templates when the scene LITERALLY describes that object
         if _has_any(("balance scale", "comparing", "তুলনা", "বনাম", "vs")) and not _has_any(("zero dollar", "$0", "comment bubble", "python terminal", "dual monitor", "digital eye")):
@@ -596,26 +614,57 @@ def direct_threejs_scenes(
 
         glb_asset = str(dyn_art.get("glb_asset") or "").strip()
         if not glb_asset or resolve_glb_asset_path(glb_asset) is None:
-            glb_asset = match_glb_asset_for_scene(f"{title} {head} {narr}", world_key)
+            glb_asset = match_glb_asset_for_scene(f"{sc.get('visual_prompt') or ''} {title} {head} {narr}", world_key)
         glb_url = f"/assets/models_3d/{glb_asset}.glb" if (glb_asset and resolve_glb_asset_path(glb_asset)) else ""
         if scene_archetype == "glb_showcase_3d" and not glb_url:
-            scene_archetype = "glass_orb_pulse" if prev_arch != "glass_orb_pulse" else "orbital_rings_3d"
+            scene_archetype = "custom_svg_3d"
 
         # Dynamic visual mode: keep hook & outro pure 3D world, allow hybrid photo card on middle scenes when requested
         scene_visual_mode = visual_mode
         if idx not in (0, total - 1) and str(dyn_art.get("visual_mode") or "") == "hybrid_photo_card" and photo_uri:
             scene_visual_mode = "hybrid_photo_card"
 
-        # Dynamic scene pill label (never hardcoded stale strings like 'একই স্কিল · সব চ্যাটে'!)
-        scene_tag = _trim_word_safe(hero_keyword or head or badge_text, 22)
+        # Dynamic scene pill label in the SAME language as narration (never leaked English 'AI'/'Vault' on Bangla reels!)
+        cand_tag = _trim_word_safe(hero_keyword or "", 22)
+        if language == "bn" and cand_tag and not re.search(r"[\u0980-\u09FF]", cand_tag):
+            cand_tag = ""
+        scene_tag = _trim_word_safe(cand_tag or head or badge_text, 22)
+        vs_label = "VS · তুলনা" if language == "bn" else "VS · COMPARE"
+        phone_status = _trim_word_safe(badge_text or hero_keyword or head, 18)
+
+        # Default to TRUE LIVE ANIMATED WEBGL2 3D STORYTELLING (`live_story_3d` with 6 distinct kinetic 3D rigs!)
+        from engine.live_3d_storyboard import serialize_live_story
+
+        live_spec = live_story_map.get(order_no)
+        live_story_payload: dict[str, Any] = {}
+        live_rig = ""
+        if live_spec is not None:
+            eff_acc = str(live_spec.alert_color or preset["accent"])
+            eff_acc2 = str(preset["accent2"])
+            live_story_payload = serialize_live_story(live_spec, eff_acc, eff_acc2, bool(preset["is_light"]))
+            live_rig = str(live_spec.rig or "story_flow_3d")
+            # Override the visual archetype to our true real-time 3D WebGL2 action stage whenever live storyboard exists!
+            if scene_archetype == "custom_svg_3d" or live_rig in {
+                "story_flow_3d",
+                "dossier_scan_3d",
+                "breach_vault_3d",
+                "shield_intercept_3d",
+                "metric_impact_3d",
+                "verdict_debate_3d",
+            }:
+                scene_archetype = "live_story_3d"
 
         plan[order_no] = {
             "stage_mode": f"three_{world_key}",
             "visual_mode": scene_visual_mode,
             "scene_archetype": scene_archetype,
+            "live_rig": live_rig,
+            "live_story": live_story_payload,
             "semantic_concept": semantic_concept,
             "svg_source": svg_source,
             "scene_tag": scene_tag,
+            "vs_label": vs_label,
+            "phone_status": phone_status,
             "glb_asset": glb_asset,
             "glb_url": glb_url,
             "studio_tone": studio_tone,
