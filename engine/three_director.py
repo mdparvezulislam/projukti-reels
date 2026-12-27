@@ -418,43 +418,50 @@ def direct_threejs_scenes(
         progress_pct = int(round(((idx + 1) / max(1, total)) * 100))
         prev_pct = int(round((idx / max(1, total)) * 100))
 
-        # Choose semantic tactile 3D scene_archetype matching what the voiceover says right NOW!
+        # 12 diverse 3D visual archetypes — shuffled deterministically by issue_no so NO two reels share the same serial order!
         arch_cycle = (
-            "rec_button_hook",
+            "orbital_rings_3d",
+            "wave_area_3d",
+            "prism_bars_3d",
+            "glass_orb_pulse",
+            "hero_svg_studio",
             "object_grid_4",
             "dials_control",
             "locked_tiles_free",
             "ui_waveform_card",
             "balance_scale_compare",
             "timeline_blocks",
-            "hero_svg_studio",
+            "rec_button_hook",
         )
         low_txt = f"{head} {sub} {narr}".lower()
         ai_arch = str(dyn_art.get("scene_archetype") or "")
+        # Pick fresh visual variety per reel seed rather than always starting with rec_button_hook!
         if ai_arch in arch_cycle and ai_arch != prev_arch:
             scene_archetype = ai_arch
-        elif idx == 0:
-            scene_archetype = "hero_svg_studio" if any(k in low_txt for k in ("শিল্ড", "হ্যাক", "shield", "cyber", "টেলিস্কোপ", "গ্রহ")) else "rec_button_hook"
-        elif idx == total - 1:
-            scene_archetype = "rec_button_hook"
-        elif any(k in low_txt for k in ("তুলনা", "মতোই", "বনাম", "vs", "better", "compare", "পার্থক্য")):
+        elif any(k in low_txt for k in ("তুলনা", "মতোই", "বনাম", "vs", "better", "compare", "পার্থক্য")) and prev_arch != "balance_scale_compare":
             scene_archetype = "balance_scale_compare"
-        elif any(k in low_txt for k in ("ফ্রি", "টাকা", "দাম", "লক", "পেইড", "free", "paid", "price", "lock", "সুরক্ষা")):
+        elif any(k in low_txt for k in ("ফ্রি", "টাকা", "দাম", "লক", "পেইড", "free", "paid", "price", "lock")) and prev_arch != "locked_tiles_free":
             scene_archetype = "locked_tiles_free"
-        elif any(k in low_txt for k in ("ভয়েস", "কথা", "স্ক্যান", "চেক", "যাচাই", "শনাক্ত", "ডিটেক্ট", "voice", "scan", "detect", "check", "script")):
+        elif any(k in low_txt for k in ("বছর", "বৃদ্ধি", "ঝুঁকি", "বাড়ছে", "হার", "শতাংশ", "%", "wave", "growth", "rise", "surge", "chart")) and prev_arch != "wave_area_3d":
+            scene_archetype = "wave_area_3d"
+        elif any(k in low_txt for k in ("ধাপ", "স্কোর", "র‍্যাংক", "তালিকা", "বেশি", "কম", "rank", "bar", "metric")) and prev_arch != "prism_bars_3d":
+            scene_archetype = "prism_bars_3d"
+        elif any(k in low_txt for k in ("বিশ্ব", "গ্লোবাল", "নেটওয়ার্ক", "সিস্টেম", "ইকোসিস্টেম", "global", "network", "orbit")) and prev_arch != "orbital_rings_3d":
+            scene_archetype = "orbital_rings_3d"
+        elif any(k in low_txt for k in ("ভয়েস", "স্ক্যান", "শনাক্ত", "ডিটেক্ট", "voice", "scan", "detect")) and prev_arch != "ui_waveform_card":
             scene_archetype = "ui_waveform_card"
-        elif any(k in low_txt for k in ("কন্ট্রোল", "স্পিড", "সেটিং", "মান", "দক্ষতা", "গতি", "control", "speed", "iso", "quality", "metric")):
+        elif any(k in low_txt for k in ("কন্ট্রোল", "স্পিড", "সেটিং", "গতি", "control", "speed", "iso")) and prev_arch != "dials_control":
             scene_archetype = "dials_control"
-        elif any(k in low_txt for k in ("এডিট", "ক্যাপশন", "টাইমলাইন", "ধাপ", "প্রসেস", "edit", "caption", "timeline", "step", "workflow")):
+        elif any(k in low_txt for k in ("এডিট", "ক্যাপশন", "টাইমলাইন", "edit", "caption", "timeline")) and prev_arch != "timeline_blocks":
             scene_archetype = "timeline_blocks"
-        elif any(k in low_txt for k in ("৪টি", "৩টি", "4টা", "অ্যাপ", "টুল", "ফিচার", "ফোন", "app", "tool", "feature", "list")):
+        elif any(k in low_txt for k in ("৪টি", "৩টি", "4টা", "অ্যাপ", "টুল", "ফিচার", "app", "tool")) and prev_arch != "object_grid_4":
             scene_archetype = "object_grid_4"
         else:
             cand_arch = [a for a in arch_cycle if a != prev_arch]
-            scene_archetype = cand_arch[(idx + issue_no) % len(cand_arch)]
+            scene_archetype = cand_arch[(issue_no * 5 + idx * 7) % len(cand_arch)]
         if scene_archetype == prev_arch:
             cand_arch = [a for a in arch_cycle if a != prev_arch]
-            scene_archetype = cand_arch[idx % len(cand_arch)]
+            scene_archetype = cand_arch[(issue_no + idx) % len(cand_arch)]
         prev_arch = scene_archetype
 
         # Signature reference-reel rhythm: alternate warm Golden Mustard (#F4B400) <-> Obsidian (#121214)!
@@ -525,8 +532,28 @@ def direct_threejs_scenes(
                 {"bg_a": "#131317", "bg_b": "#1A1A21", "bg_c": "#262630", "text_color": "#FAFAFA", "muted_color": "#D4D4D8", "accent": "#F4B400", "accent2": "#E52525", "is_light": False, "exposure": 1.18},
             ),
         }
+        # Finalized unique hue palette per reel (rotates by issue_no so consecutive reels NEVER share colors!)
+        EXTRA_ACCENT_ROTATION: tuple[tuple[str, str, str, str], ...] = (
+            ("#F59E0B", "#EF4444", "#0F172A", "#FEF3C7"),  # Amber / Crimson
+            ("#10B981", "#06B6D4", "#0B1D1B", "#ECFDF5"),  # Emerald / Cyan
+            ("#8B5CF6", "#EC4899", "#180E2B", "#F5F3FF"),  # Violet / Magenta
+            ("#0EA5E9", "#FACC15", "#091A2E", "#F0F9FF"),  # Sky / Gold
+            ("#F43F5E", "#FB923C", "#240B14", "#FFF1F2"),  # Rose / Coral
+            ("#22C55E", "#3B82F6", "#0B1F16", "#F0FDF4"),  # Mint / Cobalt
+        )
         light_pal, dark_pal = TOPIC_THEMES.get(base_world, TOPIC_THEMES["editorial_news"])
-        preset.update(light_pal if studio_tone == "mustard" else dark_pal)
+        rot_acc, rot_acc2, rot_dark, rot_light = EXTRA_ACCENT_ROTATION[(issue_no + (0 if idx < 2 else 1)) % len(EXTRA_ACCENT_ROTATION)]
+        chosen_pal = dict(light_pal if studio_tone == "mustard" else dark_pal)
+        if issue_no % 2 == 1:
+            chosen_pal["accent"] = rot_acc
+            chosen_pal["accent2"] = rot_acc2
+            if studio_tone == "mustard":
+                chosen_pal["bg_a"] = rot_light
+                chosen_pal["bg_b"] = rot_light
+            else:
+                chosen_pal["bg_a"] = rot_dark
+                chosen_pal["bg_b"] = rot_dark
+        preset.update(chosen_pal)
 
         # Keep hero_low ultra-clean: NEVER repeat the eyebrow or bottom caption sentence!
         clean_lead = "" if (not lead_line or lead_line.strip().lower() == eyebrow.strip().lower()) else lead_line

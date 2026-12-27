@@ -104,3 +104,4 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Hook Idea | বাইরের বিছানায় দুচোখের পাতা এক করতে পারেন না? জেনে নিন দারুণ ৭টি উপায়। | Script #161 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: জেগোনিউজ রিপোর্ট | Script #161 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: হোটেলের কোলাহল | Script #161 |
+| 2026-12-27 | Hook Idea | বিল গেটস সতর্ক করেছেন আগামী চার বছরের মধ্যে অফিস কর্মীরা চাকরি হারাতে পারেন কৃত্রিম বুদ্ধিমত্তার কারণে। | Script #162 |

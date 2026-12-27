@@ -1164,6 +1164,117 @@
       ph.position.set(-1.9, 0, 0.28);
       g.add(ph);
       archState.playhead = ph;
+    } else if (ARCH === 'orbital_rings_3d') {
+      // Dynamic concentric glowing gyroscope circle rings + central core + labeled orbiting nodes
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.88, 2),
+        new THREE.MeshPhysicalMaterial({ color: acc1, emissive: acc1, emissiveIntensity: 0.35, metalness: 0.45, roughness: 0.14, clearcoat: 1.0 })
+      );
+      g.add(core);
+      archState.coreOrb = core;
+      for (let i = 0; i < 3; i++) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.55 + i * 0.56, 0.065, 16, 72),
+          new THREE.MeshPhysicalMaterial({ color: i % 2 === 0 ? acc1 : acc2, emissive: i % 2 === 0 ? acc1 : acc2, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.16, clearcoat: 0.9 })
+        );
+        ring.rotation.x = 0.5 + i * 0.55;
+        ring.rotation.y = i * 0.7;
+        g.add(ring);
+        archState.items.push(ring);
+      }
+      for (let i = 0; i < 4; i++) {
+        const pillGrp = new THREE.Group();
+        const back = new THREE.Mesh(
+          makeRoundedBox(1.18, 0.42, 0.10, 0.10),
+          new THREE.MeshBasicMaterial({ color: 0x141417 })
+        );
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.12, 0.30),
+          new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[i] || `0${i+1}`, '#141417', '#F8FAFC') })
+        );
+        face.position.z = 0.08;
+        pillGrp.add(back, face);
+        pillGrp.userData = { ang: (i / 4) * Math.PI * 2, rad: 2.35, yOff: (i % 2 === 0 ? 0.65 : -0.65) };
+        g.add(pillGrp);
+        archState.bars.push(pillGrp);
+      }
+    } else if (ARCH === 'wave_area_3d') {
+      // Dynamic undulating 3D area wave surface (real vertex-animated PlaneGeometry!)
+      const wGeo = new THREE.PlaneGeometry(5.6, 3.4, 36, 20);
+      const wMat = new THREE.MeshPhysicalMaterial({
+        color: acc1, emissive: acc2, emissiveIntensity: 0.22,
+        metalness: 0.35, roughness: 0.28, clearcoat: 0.8, side: THREE.DoubleSide,
+      });
+      const wMesh = new THREE.Mesh(wGeo, wMat);
+      wMesh.rotation.x = -0.95;
+      wMesh.position.y = -0.35;
+      const wire = new THREE.Mesh(
+        wGeo,
+        new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0x141414 : 0xffffff, wireframe: true, transparent: true, opacity: 0.18 })
+      );
+      wire.rotation.x = -0.95;
+      wire.position.y = -0.32;
+      g.add(wMesh, wire);
+      archState.waveMesh = wMesh;
+      // Floating accent beacon sphere rising with the wave
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 28, 20),
+        new THREE.MeshPhysicalMaterial({ color: acc2, emissive: acc2, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.25, clearcoat: 1.0 })
+      );
+      beacon.position.set(0, 1.05, 0.3);
+      g.add(beacon);
+      archState.coreOrb = beacon;
+    } else if (ARCH === 'prism_bars_3d') {
+      // 4 glossy ascending 3D bars popping up sequentially with crisp Bangla labels
+      const heights = [1.3, 2.0, 2.8, 3.5];
+      const base = new THREE.Mesh(
+        makeRoundedBox(4.8, 0.22, 0.08, 1.3),
+        new THREE.MeshStandardMaterial({ color: STAGE.is_light ? 0x1e1e24 : 0x272732, metalness: 0.7, roughness: 0.28 })
+      );
+      base.position.set(0, -1.65, 0);
+      g.add(base);
+      for (let i = 0; i < 4; i++) {
+        const bg = new THREE.Group();
+        const col = i === 3 ? acc2 : acc1;
+        const bar = new THREE.Mesh(
+          makeRoundedBox(0.86, heights[i], 0.14, 0.56),
+          new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.24, roughness: 0.18, metalness: 0.32, clearcoat: 0.95 })
+        );
+        bar.position.y = heights[i] / 2;
+        const lbl = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.05, 0.34),
+          new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[i] || `0${i+1}`, '#141417', '#FFFFFF') })
+        );
+        lbl.position.set(0, heights[i] + 0.38, 0.36);
+        bg.add(bar, lbl);
+        bg.position.set(-1.72 + i * 1.15, -1.54, 0);
+        bg.userData = { targetH: heights[i] };
+        g.add(bg);
+        archState.items.push(bg);
+      }
+    } else if (ARCH === 'glass_orb_pulse') {
+      // Crystal refraction glass sphere + pulsing concentric 3D halo circles + inner gem
+      const outer = new THREE.Mesh(
+        new THREE.SphereGeometry(1.48, 48, 36),
+        new THREE.MeshPhysicalMaterial({
+          color: acc1, transmission: 0.62, thickness: 1.2, roughness: 0.08,
+          metalness: 0.1, clearcoat: 1.0, ior: 1.45, transparent: true, opacity: 0.92,
+        })
+      );
+      const inner = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.72, 0),
+        new THREE.MeshPhysicalMaterial({ color: acc2, emissive: acc2, emissiveIntensity: 0.65, metalness: 0.85, roughness: 0.14, clearcoat: 1.0 })
+      );
+      g.add(outer, inner);
+      archState.coreOrb = inner;
+      for (let i = 0; i < 3; i++) {
+        const halo = new THREE.Mesh(
+          new THREE.TorusGeometry(1.95 + i * 0.42, 0.04, 12, 64),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? acc1 : acc2, transparent: true, opacity: 0.62 - i * 0.15 })
+        );
+        g.add(halo);
+        archState.items.push(halo);
+      }
     }
   }
 
@@ -1647,6 +1758,52 @@
             blk.position.x = u.tx + (1 - Math.min(1, rawK)) * 2.2;
             blk.scale.set(Math.max(0.01, e), Math.max(0.01, e), 1);
           }
+        });
+      } else if (archState.type === 'orbital_rings_3d') {
+        if (archState.coreOrb) {
+          archState.coreOrb.rotation.y = t * 0.65;
+          archState.coreOrb.rotation.x = Math.sin(t * 0.5) * 0.3;
+        }
+        archState.items.forEach((ring, i) => {
+          ring.rotation.z = t * (i % 2 === 0 ? 0.62 : -0.48) + i;
+          ring.rotation.x = 0.5 + i * 0.55 + Math.sin(t * 0.4 + i) * 0.18;
+        });
+        archState.bars.forEach((pill) => {
+          const u = pill.userData;
+          const a = u.ang + t * 0.42;
+          pill.position.set(Math.cos(a) * u.rad, u.yOff + Math.sin(t * 1.2 + u.ang) * 0.14, Math.sin(a) * 1.2);
+          pill.lookAt(0, 0.6, 8);
+        });
+      } else if (archState.type === 'wave_area_3d' && archState.waveMesh) {
+        const pos = archState.waveMesh.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i);
+          const vy = pos.getY(i);
+          const vz = Math.sin(vx * 1.25 + t * 2.2) * Math.cos(vy * 1.1 - t * 1.6) * 0.58;
+          pos.setZ(i, vz);
+        }
+        pos.needsUpdate = true;
+        archState.waveMesh.geometry.computeVertexNormals();
+        if (archState.coreOrb) archState.coreOrb.position.y = 0.85 + Math.sin(t * 2.1) * 0.25;
+      } else if (archState.type === 'prism_bars_3d') {
+        const step = Math.min(0.65, Math.max(0.32, (dur * 0.42) / 4));
+        archState.items.forEach((bg, i) => {
+          const rawK = Math.max(0, Math.min(1, (t - (0.12 + i * step)) / 0.52));
+          bg.visible = rawK > 0.001;
+          if (bg.visible) {
+            bg.scale.y = Math.max(0.01, easeOutBack(rawK));
+          }
+        });
+      } else if (archState.type === 'glass_orb_pulse') {
+        if (archState.coreOrb) {
+          archState.coreOrb.rotation.y = t * 1.1;
+          archState.coreOrb.rotation.x = t * 0.7;
+        }
+        archState.items.forEach((halo, i) => {
+          const sc = 0.88 + 0.22 * Math.sin(t * 2.2 + i * 1.1);
+          halo.scale.setScalar(sc);
+          halo.rotation.z = t * (i % 2 === 0 ? 0.35 : -0.28);
+          halo.rotation.x = 0.3 + Math.sin(t * 0.6 + i) * 0.35;
         });
       }
     }

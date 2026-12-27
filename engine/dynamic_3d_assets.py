@@ -331,6 +331,10 @@ VALID_ARCHETYPES: tuple[str, ...] = (
     "ui_waveform_card",
     "balance_scale_compare",
     "timeline_blocks",
+    "orbital_rings_3d",
+    "wave_area_3d",
+    "prism_bars_3d",
+    "glass_orb_pulse",
     "hero_svg_studio",
 )
 
@@ -446,15 +450,19 @@ def _build_art_prompt(title: str, genre: str, base_world: str, scenes: list[dict
         "You are a 3D tactile product-render motion graphics director for viral vertical 1080x1920 Three.js reels.\n"
         f"Story title: {title}\nGenre: {genre}\nBase world: {base_world}\n\n"
         "GOLDEN RULE: For EVERY scene below, the viewer must SEE the EXACT 3D animated object that the voiceover is talking about at that exact moment!\n"
-        "1. scene_archetype (pick the BEST semantic match for that narration; NEVER repeat consecutively!):\n"
-        "   - rec_button_hook: dramatic opening alert, urgent start/stop, warning, or final CTA (giant glossy 3D red REC button + viewfinder + timecode)\n"
-        "   - object_grid_4: listing 3-4 tools, apps, threats, tips, or items (glossy 3D phone + 4 rounded tactile labeled cubes)\n"
-        "   - dials_control: controls, settings, speed, accuracy, score, metrics (4 animated circular studio dials)\n"
-        "   - locked_tiles_free: paid vs free, security lock, hidden risk, unlock (4 glossy tiles + 3D metallic padlocks + red tag popping off)\n"
-        "   - ui_waveform_card: voice, AI detection, scan, script check, error spotting (dark 3D monitor card + live animated waveform + scanner)\n"
-        "   - balance_scale_compare: comparing two things (A vs B, old vs new, pros vs cons, equal quality) (REAL animated 3D balance scale!)\n"
-        "   - timeline_blocks: steps, workflow, process, editing, sequence, captions (3D colorful multi-track editing timeline blocks)\n"
+        "1. scene_archetype (choose the BEST unique visual style for that narration; NEVER repeat consecutively or reuse the same order every reel!):\n"
+        "   - orbital_rings_3d: global systems, networks, AI ecosystems, orbits, cycles (3D gyroscope circles + orbiting nodes)\n"
+        "   - wave_area_3d: trends, surges, layoffs, growth curves, risk waves, time shifts (3D undulating area wave surface)\n"
+        "   - prism_bars_3d: rankings, stats, growth steps, years, benchmarks (4 glossy ascending 3D bars popping one-by-one)\n"
+        "   - glass_orb_pulse: breakthroughs, warnings, predictions, future tech, core idea (crystal 3D orb + pulsing circles)\n"
         "   - hero_svg_studio: unique physical concept shown as a bold extruded 3D SVG icon\n"
+        "   - object_grid_4: listing 3-4 items/tools/skills (3D phone + 4 sequential labeled cubes)\n"
+        "   - dials_control: controls, metrics, speed, quality (4 sequential circular studio dials)\n"
+        "   - locked_tiles_free: paid vs free, security lock, barrier, unlock (4 sequential tiles + 3D padlocks)\n"
+        "   - ui_waveform_card: voice, AI detection, scan, analysis (dark 3D monitor + live waveform)\n"
+        "   - balance_scale_compare: comparing two sides (A vs B, old vs new) (REAL animated 3D balance scale!)\n"
+        "   - timeline_blocks: steps, workflow, process, sequence (3D editing timeline blocks)\n"
+        "   - rec_button_hook: urgent start/stop/alert or CTA (glossy 3D red REC button + viewfinder)\n"
         "2. studio_tone: alternate 'mustard' (warm golden #F4B400 studio) and 'obsidian' (dramatic #121214 spotlight) across scenes for rhythm!\n"
         "3. card_labels: 2 to 4 SHORT exact labels (1-2 words each, in the narration language) drawn onto the 3D cubes/dials/tiles!\n"
         "4. compare_left & compare_right: short 1-2 word labels when scene_archetype == 'balance_scale_compare'.\n"
