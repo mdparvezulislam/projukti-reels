@@ -355,16 +355,32 @@ def format_fact_sheet_prompt_block(fs: FactSheet | None) -> str:
     )
 
 
+def find_visual_readiness_issues(script: GeneratedScript) -> list[str]:
+    """Flag scenes whose card text or visual prompt won't render cleanly on 3D/SVG templates."""
+    issues: list[str] = []
+    for s in script.scenes:
+        head_words = s.on_screen_headline.split()
+        if len(head_words) > 6:
+            issues.append(f"S{s.order_no:02d}: headline too long ({len(head_words)} words) for crisp 3D card")
+        sub = s.on_screen_subtext.strip()
+        if s.template_type != "code_diff_card" and len(sub) > 72:
+            issues.append(f"S{s.order_no:02d}: subtext too long ({len(sub)} chars); use 2-4 short comma-separated keywords")
+        if len(s.visual_prompt.strip().split()) < 2:
+            issues.append(f"S{s.order_no:02d}: visual_prompt lacks a concrete 3D/SVG object metaphor")
+    return issues
+
+
 def score_script_draft(
     script: GeneratedScript,
     fact_sheet: FactSheet | None = None,
     source_text: str = "",
 ) -> tuple[ScriptScorecard | None, list[str]]:
-    """Stage 2a: Audit draft with Gemini Critic + deterministic cliché scanner."""
+    """Stage 2a: Audit draft with Gemini Critic + deterministic cliché & visual-readiness scanner."""
     cliches = find_ai_cliches(script)
     dupes = find_duplicate_phrases(script)
     cluttered = find_long_screen_text(script)
-    all_flags = [*cliches, *dupes, *cluttered]
+    vis_issues = find_visual_readiness_issues(script)
+    all_flags = [*cliches, *dupes, *cluttered, *vis_issues]
     if not ai_router.has_gemini():
         return None, all_flags
 
@@ -525,8 +541,8 @@ def critique_and_upgrade_script(
             "4. NATURAL SPOKEN FLOW: Sound effortless read aloud — mix 4-word punchlines with conversational clauses. NO formulaic 'সমস্যাটা হলো / তাই সমাধান হিসেবে / ফলে এটি / এর মানে দাঁড়ায়' chain!\n"
             "5. HONEST PAYOFF + DEBATE: Clearly state who benefits vs who should skip, then ask ONE sharp topic-specific debate question.\n"
             "6. STRICT TOPIC-ONLY: Zero invented commands, emails, cake businesses, or fake numbers. USD -> 'ডলার' (never 'টাকা'). Zero internal template names in headlines/subtexts.\n"
-            "7. VISUAL-FIRST MINIMAL TEXT: Keep `on_screen_headline` ultra-short (2-4 crisp words MAX) and `on_screen_subtext` super short (<= 40 chars, 1-2 short keywords only) — NEVER put full sentences on cards; giant 3D animated icons & bottom captions carry the story!\n"
-            f"8. Target {'~22-32 crisp words per scene (95-140s total)' if is_long else '~14-22 crisp words per scene (45-68s total)'}.\n\n"
+            "7. VISUAL-FIRST 3D/SVG READY TEXT: Keep `on_screen_headline` ultra-short (2-4 whole Bangla words MAX) and `on_screen_subtext` as 2-4 ULTRA-SHORT comma-separated Bangla keywords (1-2 words each, <= 45 chars total, e.g. 'ফ্রি, দ্রুত, স্মার্ট, সহজ') — NEVER put full sentences on cards; every `visual_prompt` must name 1 concrete physical 3D/SVG object metaphor (smartphone, balance scale, open vault, chart bars, neural orb, shield)!\n"
+            f"8. COMFORTABLE SPOKEN PACE: Target {'~22-30 friendly words per scene (95-135s total)' if is_long else '~13-20 friendly words per scene (45-66s total)'} — 1 clear idea per scene, effortless for any everyday viewer to understand.\n\n"
             f"SOURCE CONTEXT:\n{source_text[:3000]}\n\n"
             f"DRAFT TO ELEVATE TO 50/50:\n{json.dumps(best_script.model_dump(), ensure_ascii=False)}"
         )

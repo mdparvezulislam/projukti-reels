@@ -1063,11 +1063,18 @@ def generate_script_for_topic(
         f"3. TEMPLATE MATCHING: Choose `template_type` from {tpl_choices} organically per scene so layouts serve THIS topic (Scene 1=`hook_title_card`, Final Scene=`cta_outro_card` with a topic-specific viewer comment question).\n"
         f"4. VISUAL COHESION: Set `use_broll=true` on 4-6 scenes with specific 2-4 word concrete English visual/object photo subjects matching what the speaker says right then (zero text/logos/code screenshots).\n"
         f"5. Vary `emotion` naturally (`excited`, `warm`, `neutral`, `suspense`) — reserve `sad` strictly for genuinely tragic human moments.\n"
-        f"6. TACTILE 3D OBJECT-DRIVEN STORYTELLING (CRITICAL — every line must map 1-to-1 to a concrete 3D visual!):\n"
-        f"   - Write crisp, punchy, spoken sentences (~14-22 words/scene, zero fluff or textbook filler).\n"
-        f"   - Scene 1 (Hook): Hit the problem + bold 1-word shock immediately (e.g. 'দামি ক্যামেরা নাই?', 'হ্যাকাররা এখন ফোনে!', 'এবার সব একদম ফ্রি!').\n"
-        f"   - Middle scenes MUST include concrete visualizable concepts in order: (a) 3-4 short named items/features/threats for 3D cubes/dials, (b) a paid-vs-free or locked-vs-unlocked reveal for 3D padlocks, (c) a scan/check/AI-analysis beat for live 3D waveform, (d) an explicit 'A বনাম B' comparison for a 3D balance scale, and (e) step/workflow action for a 3D timeline.\n"
-        f"   - `on_screen_headline`: punchy 3-5 word kinetic title; `on_screen_subtext`: comma-separated short exact keywords (1-2 words each) to display directly on the 3D cubes, dials, or scale!\n"
+        f"6. VISUAL-FIRST 3D / SVG STORYTELLING (CRITICAL — easy for viewers to understand & effortless to render as 3D/SVG!):\n"
+        f"   - ONE CLEAR IDEA + ONE PHYSICAL OBJECT per scene! Write warm, natural, comfortable Dhaka-Bangla (8-14 words per breath, friendly 'আপনি/আমরা' tone, zero robotic or bookish words; explain any technical term in plain everyday language).\n"
+        f"   - Scene 1 (Scroll-Stopping Hook): Open directly with a surprising fact, relatable question, or sharp contrast (e.g. 'দামি অ্যাপ লাগবে না?', 'হ্যাকাররা এখন ফোনে!', 'এবার সব একদম ফ্রি!'). Zero slow warm-up.\n"
+        f"   - Build strong, visualizable beats across middle scenes so each scene maps cleanly to a concrete 3D/SVG visual:\n"
+        f"     * Feature/Item list -> 3-4 short named items (ideal for 3D phone pills, 4 cubes, or workflow hub nodes)\n"
+        f"     * Free / Unlock / Security -> locked vs unlocked reveal (ideal for 3D vault or padlock tiles)\n"
+        f"     * Compare / Choice -> explicit 'A বনাম B' trade-off (ideal for 3D balance scale)\n"
+        f"     * Trend / Numbers / Rank -> concrete numbers or rise/fall (ideal for 3D ascending bars or wave graph)\n"
+        f"     * Process / Action -> crisp 2-4 step flow (ideal for 3D timeline or hub)\n"
+        f"   - `on_screen_headline`: punchy 2-4 short Bangla words MAX (whole words, never long sentences!).\n"
+        f"   - `on_screen_subtext`: 2-4 ULTRA-SHORT comma-separated Bangla keywords (1-2 words each, e.g. 'ফ্রি, দ্রুত, সহজ, স্মার্ট') so they fit crisply on 3D cubes, phone pills, dials & balance scales WITHOUT cutting any word!\n"
+        f"   - `visual_prompt`: short English concrete 3D/SVG object metaphor (e.g. 'titanium smartphone floating app pills', 'armored metal vault opening glowing crystal', 'minimal balance scale comparing two blocks', 'ascending glossy chart bars', 'glowing neural core orb').\n"
         f"7. HIGH-IMPACT GLOBAL AUTHORITY (MUST BE POWERFUL!):\n"
         f"   - Open Scene 1 with a razor-sharp pattern-interrupt hook containing the exact company/number/stakes (NEVER vague openers like 'আজ আমরা জানব...').\n"
         f"   - Translate international English facts into effortless, commanding, native Dhaka Bengali — keep brand/tech names accurate.\n"
@@ -1084,20 +1091,32 @@ def generate_script_for_topic(
     used_provider = "fallback_template"
     script: GeneratedScript | None = None
     if ai_router.has_gemini():
+        seen_models: set[str] = set()
         for model_role in ("script", "director", "fast"):
+            m_name = get_model(model_role)
+            if m_name in seen_models:
+                continue
+            seen_models.add(m_name)
             try:
                 script = ai_router.gemini_structured(
                     prompt=prompt,
                     schema_cls=GeneratedScript,
-                    model=get_model(model_role),
+                    model=m_name,
                 )
                 if script is not None and len(script.scenes) >= 3:
-                    used_provider = get_model(model_role)
+                    used_provider = m_name
                     break
             except Exception:
                 script = None
     if script is None:
-        script = _ollama_custom_script(prompt, ollama_schema_hint, language=lang)
+        compact_ol = _build_ollama_script_prompt(
+            title=str(topic["title"]),
+            context=raw_text_full,
+            language=lang,
+            genre=genre,
+            target_scenes=target_scenes,
+        )
+        script = _ollama_custom_script(prompt, ollama_schema_hint, language=lang, compact_prompt=compact_ol)
         if script is not None:
             used_provider = f"ollama/{get_model('ollama')}"
     doctor_audit: dict[str, Any] = {}
@@ -1231,17 +1250,60 @@ def _coerce_llm_script_dict(raw: dict[str, Any], language: Literal["bn", "en"]) 
         return None
 
 
+def _build_ollama_script_prompt(
+    title: str,
+    context: str,
+    language: Literal["bn", "en"],
+    genre: str,
+    target_scenes: int,
+) -> str:
+    """Compact, high-signal prompt tailored for local 4B Ollama models (fits cleanly inside num_ctx=4096!)."""
+    ctx = re.sub(r"\s+", " ", str(context or "")).strip()[:900]
+    n_sc = max(5, min(7, int(target_scenes)))
+    if language == "bn":
+        return (
+            f"Create a sharp, attractive, user-friendly {n_sc}-scene Bangla vertical reel storyboard.\n"
+            f"Genre: {genre}\nTitle: {title}\nFacts: {ctx}\n\n"
+            "Rules:\n"
+            "1. Language: Natural everyday Dhaka-Bangla (warm 'আপনি/আমরা' tone, easy to understand, NO robotic/bookish words, NO 'চলুন জেনে নেওয়া যাক', NO 'সেই ধারাবাহিকতায়').\n"
+            "2. Strong Attraction & ZERO Repetition: Scene 1 hits the core shock/question immediately. Each scene = ONE DISTINCT new angle connecting smoothly (1: Hook -> 2: Real example -> 3: Hidden risk/problem -> 4: Root cause/who is responsible -> 5: Smart fix/tip -> 6: Real impact/comparison -> 7: Debate question). NEVER repeat the same sentence across two scenes!\n"
+            "3. Visual-First 3D/SVG Friendly:\n"
+            "   - `on_screen_headline`: 2-4 crisp whole Bangla words.\n"
+            "   - `on_screen_subtext`: 2-4 ULTRA-SHORT comma-separated Bangla keywords (1-2 words each, e.g. 'ফ্রি, দ্রুত, সহজ, স্মার্ট') for 3D cubes/pills/scales.\n"
+            "   - `visual_prompt`: 3-5 English words naming 1 concrete physical 3D/SVG object (e.g. 'smartphone floating app pills', 'balance scale compare two blocks', 'metal vault opening glowing crystal', 'ascending chart bars', 'shield padlock').\n"
+            "4. Templates: Scene 1='hook_title_card', last='cta_outro_card' (with a short topic-specific comment question), middle mix ['news_headline_card','comparison_split_card','metric_counter_card'].\n"
+            "5. Output ONLY valid JSON matching the schema. Exact scene count: " + str(n_sc)
+        )
+    return (
+        f"Create a sharp, engaging {n_sc}-scene English vertical reel storyboard.\n"
+        f"Genre: {genre}\nTitle: {title}\nFacts: {ctx}\n"
+        "Rules: Natural conversational tone, 12-18 words/scene, Scene 1 strong hook, "
+        "on_screen_headline 2-4 words, on_screen_subtext 2-4 short comma-separated keywords, "
+        "visual_prompt 3-5 words naming 1 concrete 3D/SVG object. Scene 1='hook_title_card', last='cta_outro_card'. "
+        f"Output ONLY valid JSON matching the schema. Exact scene count: {n_sc}"
+    )
+
+
 def _ollama_custom_script(
-    prompt: str, schema_prompt_hint: str, language: Literal["bn", "en"] = "bn"
+    prompt: str,
+    schema_prompt_hint: str,
+    language: Literal["bn", "en"] = "bn",
+    *,
+    compact_prompt: str = "",
 ) -> GeneratedScript | None:
-    """Use local M1 Ollama (qwen3.5:4b) to structure a full script/story into a valid storyboard."""
+    """Use local M1 Ollama (qwen3.5:4b) with compact prompt + strict JSON Schema GBNF grammar."""
+    final_prompt = compact_prompt.strip() or f"{prompt}\n\n{schema_prompt_hint}"
     raw = ai_router.ollama_generate_json(
-        prompt=f"{prompt}\n\n{schema_prompt_hint}",
+        prompt=final_prompt,
         system=(
-            "You are an expert Bangla/English short-video director and storyboard JSON generator. "
-            "Always output valid JSON matching the exact schema with natural spoken narration, realistic English visual prompts, "
+            "You are an expert Bangla/English short-video director and visual-first 3D/SVG storyboard generator. "
+            "Always output ONLY valid JSON matching the exact schema with warm, natural spoken Bangla narration, "
+            "short whole-word comma-separated on_screen_subtext labels (1-2 words each), concrete 3D/SVG English visual prompts, "
             "expressive per-scene emotions, and zero ecommerce 'Order Now' text."
         ),
+        json_schema=GeneratedScript.model_json_schema(),
+        timeout=95.0,
+        temperature=0.35,
     )
     if not raw or not isinstance(raw, dict):
         return None

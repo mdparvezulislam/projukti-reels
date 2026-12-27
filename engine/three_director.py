@@ -207,6 +207,25 @@ def _fmt_num(val: int, language: str) -> str:
     return s.translate(BN_DIGITS) if language == "bn" else s
 
 
+def _trim_word_safe(text: str, max_chars: int = 16) -> str:
+    """Trim Bangla/English 3D card labels strictly on whole-word boundaries (NEVER cut a word in half!)."""
+    clean = " ".join(str(text or "").strip(".,!।?;:'\"()[]").split())
+    if not clean:
+        return ""
+    if len(clean) <= max_chars:
+        return clean
+    words = clean.split()
+    out: list[str] = []
+    cur = 0
+    for w in words:
+        add = len(w) + (1 if out else 0)
+        if out and cur + add > max_chars:
+            break
+        out.append(w)
+        cur += add
+    return " ".join(out) if out else words[0]
+
+
 def resolve_three_world_key(title: str, genre: str = "tech", category: str = "") -> str:
     """Choose the best matching visual world — title/content keywords ALWAYS beat stale topic category tags."""
     low = f"{title} {genre}".lower()
@@ -488,8 +507,16 @@ def direct_threejs_scenes(
             studio_tone = "mustard" if (idx % 2 == 0) else "obsidian"
         prev_tone = studio_tone
 
-        # Derive exact story-matched labels for 3D cubes/dials/tiles/scale (NEVER generic dummy text!)
-        raw_labels = [str(x).strip() for x in (dyn_art.get("card_labels") or []) if str(x).strip()]
+        # Derive exact story-matched whole-word labels for 3D cubes/dials/tiles/scale (NEVER cut words mid-character!)
+        raw_labels = [_trim_word_safe(x, 16) for x in (dyn_art.get("card_labels") or []) if _trim_word_safe(x, 16)]
+        # Prefer crisp comma-separated keywords authored in on_screen_subtext when available
+        if len(raw_labels) < 4 and "," in sub:
+            seen_w = {x.lower() for x in raw_labels}
+            for seg in sub.split(","):
+                kw = _trim_word_safe(seg, 16)
+                if kw and kw.lower() not in seen_w and len(raw_labels) < 4:
+                    raw_labels.append(kw)
+                    seen_w.add(kw.lower())
         if len(raw_labels) < 4:
             # Extract clean distinctive content words from the actual scene points/headline/narration
             src_words = [
@@ -499,15 +526,16 @@ def direct_threejs_scenes(
             ]
             seen_w = {x.lower() for x in raw_labels}
             for w in src_words:
-                if w.lower() not in seen_w and len(raw_labels) < 4:
-                    raw_labels.append(w[:14])
-                    seen_w.add(w.lower())
+                kw = _trim_word_safe(w, 16)
+                if kw and kw.lower() not in seen_w and len(raw_labels) < 4:
+                    raw_labels.append(kw)
+                    seen_w.add(kw.lower())
         while len(raw_labels) < 4:
             raw_labels.append(f"0{len(raw_labels) + 1}")
-        card_labels = raw_labels[:4]
-        compare_left = str(dyn_art.get("compare_left") or card_labels[0])[:12]
-        compare_right = str(dyn_art.get("compare_right") or card_labels[1])[:12]
-        hero_keyword = str(dyn_art.get("hero_keyword") or hl_parts["mark"] or "")[:18]
+        card_labels = [_trim_word_safe(x, 16) for x in raw_labels[:4]]
+        compare_left = _trim_word_safe(str(dyn_art.get("compare_left") or card_labels[0]), 14)
+        compare_right = _trim_word_safe(str(dyn_art.get("compare_right") or card_labels[1]), 14)
+        hero_keyword = _trim_word_safe(str(dyn_art.get("hero_keyword") or hl_parts["mark"] or ""), 18)
 
         # Per-topic signature Light Studio <-> Dark Spotlight themes (never the same style on every video!)
         TOPIC_THEMES: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {

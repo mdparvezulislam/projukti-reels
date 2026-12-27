@@ -239,10 +239,18 @@ def test_glb_library_strict_schema_and_new_archetypes() -> None:
     )
     from engine.glb_library import list_glb_assets, resolve_glb_asset_path
 
-    # Upgraded Free Tier Gemini defaults (no deprecated 3.7-flash; fast 3.5-flash-lite for 3D blueprints, 4-hydrogen for script/vision)
+    # Upgraded Free Tier Gemini defaults (no deprecated 3.7-flash; fast 3.5-flash-lite primary for reliability, 4-hydrogen in fallback + vision)
     assert get_model("director") == "gemini-3.5-flash-lite"
-    assert get_model("script") == "gemini-4-hydrogen"
+    assert get_model("script") == "gemini-3.5-flash-lite"
     assert get_model("fast") == "gemini-3.5-flash-lite"
+    assert get_model("vision") == "gemini-4-hydrogen"
+
+    # Whole-word Bangla trim never slices a word in half
+    from engine.three_director import _trim_word_safe
+
+    trimmed = _trim_word_safe("স্ট্যানফোর্ডের অ্যাপ তৈরি", 16)
+    assert trimmed == "স্ট্যানফোর্ডের"
+    assert "অ" not in trimmed.split()
 
     # All 4 upgraded archetypes stay allowed after sanitization
     for arch in ("showcase_phone_3d", "workflow_hub_3d", "glb_showcase_3d", "unlocked_vault_3d"):

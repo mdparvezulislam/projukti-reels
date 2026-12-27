@@ -46,7 +46,10 @@ class _LocalAssetServer:
 
     def __enter__(self) -> _LocalAssetServer:
         handler = functools.partial(_QuietHandler, directory=str(self.root_dir))
-        self._httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+        httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
+        httpd.daemon_threads = True
+        httpd.allow_reuse_address = True
+        self._httpd = httpd
         self.port = int(self._httpd.server_address[1])
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
@@ -128,8 +131,8 @@ def render_three_scene_to_mp4(
             url = f"http://127.0.0.1:{srv.port}/{rel_html}"
             page = b.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
             try:
-                page.goto(url, wait_until="load", timeout=20_000)
-                page.wait_for_function("() => window.__ready3D === true", timeout=20_000)
+                page.goto(url, wait_until="load", timeout=45_000)
+                page.wait_for_function("() => window.__ready3D === true", timeout=45_000)
 
                 renderer_info = page.evaluate(
                     """() => {

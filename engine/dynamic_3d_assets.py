@@ -468,10 +468,14 @@ def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: 
         accent2=accent2,
         mood_label=str(art.mood_label or "")[:36],
         glb_asset=glb_asset,
-        card_labels=[str(x).strip()[:16] for x in (art.card_labels or []) if str(x).strip()][:4],
-        compare_left=str(art.compare_left or "").strip()[:14],
-        compare_right=str(art.compare_right or "").strip()[:14],
-        hero_keyword=str(art.hero_keyword or "").strip()[:18],
+        card_labels=[
+            (" ".join(str(x).strip().split()[:2]))[:16] if len(str(x).strip()) <= 16 else (str(x).strip()[:16].rsplit(" ", 1)[0] if " " in str(x).strip()[:16] else str(x).strip().split()[0])
+            for x in (art.card_labels or [])
+            if str(x).strip()
+        ][:4],
+        compare_left=(str(art.compare_left or "").strip()[:14].rsplit(" ", 1)[0] if len(str(art.compare_left or "").strip()) > 14 and " " in str(art.compare_left or "").strip()[:14] else str(art.compare_left or "").strip()[:14]),
+        compare_right=(str(art.compare_right or "").strip()[:14].rsplit(" ", 1)[0] if len(str(art.compare_right or "").strip()) > 14 and " " in str(art.compare_right or "").strip()[:14] else str(art.compare_right or "").strip()[:14]),
+        hero_keyword=(str(art.hero_keyword or "").strip()[:18].rsplit(" ", 1)[0] if len(str(art.hero_keyword or "").strip()) > 18 and " " in str(art.hero_keyword or "").strip()[:18] else str(art.hero_keyword or "").strip()[:18]),
         hero_icon=icon,
         rich_svg=rich_svg,
         props=props,

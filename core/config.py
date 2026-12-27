@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
     # Gemini API
     gemini_api_key: str = ""
-    gemini_script_model: str = "gemini-4-hydrogen"
+    gemini_script_model: str = "gemini-3.5-flash-lite"
     gemini_director_model: str = "gemini-3.5-flash-lite"
     gemini_vision_model: str = "gemini-4-hydrogen"
     gemini_fast_model: str = "gemini-3.5-flash-lite"
