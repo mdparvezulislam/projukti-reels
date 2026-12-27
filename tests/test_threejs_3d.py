@@ -239,8 +239,8 @@ def test_glb_library_strict_schema_and_new_archetypes() -> None:
     )
     from engine.glb_library import list_glb_assets, resolve_glb_asset_path
 
-    # Upgraded Free Tier Gemini 4 Hydrogen defaults (no deprecated 3.7-flash)
-    assert get_model("director") == "gemini-4-hydrogen"
+    # Upgraded Free Tier Gemini defaults (no deprecated 3.7-flash; fast 3.5-flash-lite for 3D blueprints, 4-hydrogen for script/vision)
+    assert get_model("director") == "gemini-3.5-flash-lite"
     assert get_model("script") == "gemini-4-hydrogen"
     assert get_model("fast") == "gemini-3.5-flash-lite"
 

@@ -211,13 +211,17 @@ def _audit_scene_diversity(script_id: int, visual_style: str) -> list[str]:
         except Exception:
             st = {}
         vm = str(st.get("visual_mode") or "")
+        arch = str(st.get("scene_archetype") or "")
+        # On live 3D reels, every scene runs inside `threejs_hero_world`, so variety is governed by `scene_archetype`.
+        effective_mode = arch if (vm == "threejs_hero_world" and arch) else vm
         tr = str(st.get("transition_fx") or "")
         ono = int(r.get("order_no") or 0)
-        if vm and vm == prev_vm:
-            issues.append(f"Scene {ono} repeated visual_mode='{vm}' consecutively.")
+        if effective_mode and effective_mode == prev_vm:
+            label = "scene_archetype" if (vm == "threejs_hero_world" and arch) else "visual_mode"
+            issues.append(f"Scene {ono} repeated {label}='{effective_mode}' consecutively.")
         if tr and tr == prev_tr:
             issues.append(f"Scene {ono} repeated transition_fx='{tr}' consecutively.")
-        prev_vm = vm
+        prev_vm = effective_mode
         prev_tr = tr
     return issues
 

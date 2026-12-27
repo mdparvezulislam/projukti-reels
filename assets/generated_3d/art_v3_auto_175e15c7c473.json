@@ -1,0 +1,760 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "ai_tech",
+    "camera_rig": "orbit_push",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "showcase_phone_3d",
+    "studio_tone": "obsidian",
+    "accent": "#4285F4",
+    "accent2": "#34A853",
+    "mood_label": "",
+    "glb_asset": "",
+    "card_labels": [
+      "জেমস",
+      "স্কিলস"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "",
+    "hero_icon": {
+      "name": "hero_icon",
+      "paths": [
+        {
+          "d": "M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z",
+          "fill": "#A78BFA"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.4,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#4285F4\"/><stop offset=\"100%\" stop-color=\"#34A853\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#4285F4\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#4285F4\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#4285F4\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#4285F4\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#34A853\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#34A853\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#4285F4\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.35,
+          0.65,
+          -0.55
+        ],
+        "scale": [
+          0.46,
+          0.46,
+          0.46
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#4285F4",
+        "emissive": "#4285F4",
+        "emissive_intensity": 0.45,
+        "metalness": 0.8,
+        "roughness": 0.18,
+        "orbit_speed": 0.42,
+        "float_amp": 0.22
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.15,
+          -0.35,
+          -0.9
+        ],
+        "scale": [
+          0.62,
+          0.62,
+          0.25
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#34A853",
+        "emissive": "#34A853",
+        "emissive_intensity": 0.32,
+        "metalness": 0.65,
+        "roughness": 0.28,
+        "orbit_speed": -0.28,
+        "float_amp": 0.18
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -1.65,
+          1.55,
+          -1.6
+        ],
+        "scale": [
+          0.28,
+          0.28,
+          0.28
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#4285F4",
+        "emissive": "#4285F4",
+        "emissive_intensity": 0.55,
+        "metalness": 0.3,
+        "roughness": 0.14,
+        "orbit_speed": 0.58,
+        "float_amp": 0.26
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z\" fill=\"#A78BFA\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 3,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "ai_tech",
+    "camera_rig": "crane_reveal",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "glb_showcase_3d",
+    "studio_tone": "mustard",
+    "accent": "#FBBC05",
+    "accent2": "#EA4335",
+    "mood_label": "",
+    "glb_asset": "ai_neural_core",
+    "card_labels": [
+      "স্মার্ট",
+      "দ্রুত"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "",
+    "hero_icon": {
+      "name": "hero_icon",
+      "paths": [
+        {
+          "d": "M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z",
+          "fill": "#A78BFA"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.4,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FBBC05\"/><stop offset=\"100%\" stop-color=\"#EA4335\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FBBC05\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#FBBC05\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#FBBC05\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#FBBC05\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#EA4335\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#EA4335\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#FBBC05\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.35,
+          0.65,
+          -0.55
+        ],
+        "scale": [
+          0.46,
+          0.46,
+          0.46
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FBBC05",
+        "emissive": "#FBBC05",
+        "emissive_intensity": 0.45,
+        "metalness": 0.8,
+        "roughness": 0.18,
+        "orbit_speed": 0.42,
+        "float_amp": 0.22
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.15,
+          -0.35,
+          -0.9
+        ],
+        "scale": [
+          0.62,
+          0.62,
+          0.25
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#EA4335",
+        "emissive": "#EA4335",
+        "emissive_intensity": 0.32,
+        "metalness": 0.65,
+        "roughness": 0.28,
+        "orbit_speed": -0.28,
+        "float_amp": 0.18
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -1.65,
+          1.55,
+          -1.6
+        ],
+        "scale": [
+          0.28,
+          0.28,
+          0.28
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FBBC05",
+        "emissive": "#FBBC05",
+        "emissive_intensity": 0.55,
+        "metalness": 0.3,
+        "roughness": 0.14,
+        "orbit_speed": 0.58,
+        "float_amp": 0.26
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z\" fill=\"#A78BFA\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 3,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "ai_tech",
+    "camera_rig": "iso_sweep",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "workflow_hub_3d",
+    "studio_tone": "obsidian",
+    "accent": "#4285F4",
+    "accent2": "#FBBC05",
+    "mood_label": "",
+    "glb_asset": "",
+    "card_labels": [
+      "লেখনী",
+      "কোডিং",
+      "রিসার্চ"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "",
+    "hero_icon": {
+      "name": "hero_icon",
+      "paths": [
+        {
+          "d": "M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z",
+          "fill": "#A78BFA"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.4,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#4285F4\"/><stop offset=\"100%\" stop-color=\"#FBBC05\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#4285F4\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#4285F4\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#4285F4\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#4285F4\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#FBBC05\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#FBBC05\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#4285F4\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.35,
+          0.65,
+          -0.55
+        ],
+        "scale": [
+          0.46,
+          0.46,
+          0.46
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#4285F4",
+        "emissive": "#4285F4",
+        "emissive_intensity": 0.45,
+        "metalness": 0.8,
+        "roughness": 0.18,
+        "orbit_speed": 0.42,
+        "float_amp": 0.22
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.15,
+          -0.35,
+          -0.9
+        ],
+        "scale": [
+          0.62,
+          0.62,
+          0.25
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FBBC05",
+        "emissive": "#FBBC05",
+        "emissive_intensity": 0.32,
+        "metalness": 0.65,
+        "roughness": 0.28,
+        "orbit_speed": -0.28,
+        "float_amp": 0.18
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -1.65,
+          1.55,
+          -1.6
+        ],
+        "scale": [
+          0.28,
+          0.28,
+          0.28
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#4285F4",
+        "emissive": "#4285F4",
+        "emissive_intensity": 0.55,
+        "metalness": 0.3,
+        "roughness": 0.14,
+        "orbit_speed": 0.58,
+        "float_amp": 0.26
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z\" fill=\"#A78BFA\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 3,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "ai_tech",
+    "camera_rig": "dolly_side",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "unlocked_vault_3d",
+    "studio_tone": "mustard",
+    "accent": "#34A853",
+    "accent2": "#4285F4",
+    "mood_label": "",
+    "glb_asset": "vault_lock",
+    "card_labels": [
+      "ফ্রি",
+      "আনলক"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "",
+    "hero_icon": {
+      "name": "hero_icon",
+      "paths": [
+        {
+          "d": "M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z",
+          "fill": "#A78BFA"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.4,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#34A853\"/><stop offset=\"100%\" stop-color=\"#4285F4\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#34A853\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#34A853\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#34A853\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#34A853\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#4285F4\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#4285F4\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#34A853\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.35,
+          0.65,
+          -0.55
+        ],
+        "scale": [
+          0.46,
+          0.46,
+          0.46
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#34A853",
+        "emissive": "#34A853",
+        "emissive_intensity": 0.45,
+        "metalness": 0.8,
+        "roughness": 0.18,
+        "orbit_speed": 0.42,
+        "float_amp": 0.22
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.15,
+          -0.35,
+          -0.9
+        ],
+        "scale": [
+          0.62,
+          0.62,
+          0.25
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#4285F4",
+        "emissive": "#4285F4",
+        "emissive_intensity": 0.32,
+        "metalness": 0.65,
+        "roughness": 0.28,
+        "orbit_speed": -0.28,
+        "float_amp": 0.18
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -1.65,
+          1.55,
+          -1.6
+        ],
+        "scale": [
+          0.28,
+          0.28,
+          0.28
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#34A853",
+        "emissive": "#34A853",
+        "emissive_intensity": 0.55,
+        "metalness": 0.3,
+        "roughness": 0.14,
+        "orbit_speed": 0.58,
+        "float_amp": 0.26
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z\" fill=\"#A78BFA\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 3,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "ai_tech",
+    "camera_rig": "spiral_rise",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "object_grid_4",
+    "studio_tone": "obsidian",
+    "accent": "#EA4335",
+    "accent2": "#FBBC05",
+    "mood_label": "",
+    "glb_asset": "",
+    "card_labels": [
+      "চ্যাট",
+      "বট",
+      "স্কিল"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "",
+    "hero_icon": {
+      "name": "hero_icon",
+      "paths": [
+        {
+          "d": "M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z",
+          "fill": "#A78BFA"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.4,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#EA4335\"/><stop offset=\"100%\" stop-color=\"#FBBC05\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#EA4335\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#EA4335\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#EA4335\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#EA4335\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#FBBC05\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#FBBC05\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#EA4335\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.35,
+          0.65,
+          -0.55
+        ],
+        "scale": [
+          0.46,
+          0.46,
+          0.46
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#EA4335",
+        "emissive": "#EA4335",
+        "emissive_intensity": 0.45,
+        "metalness": 0.8,
+        "roughness": 0.18,
+        "orbit_speed": 0.42,
+        "float_amp": 0.22
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.15,
+          -0.35,
+          -0.9
+        ],
+        "scale": [
+          0.62,
+          0.62,
+          0.25
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FBBC05",
+        "emissive": "#FBBC05",
+        "emissive_intensity": 0.32,
+        "metalness": 0.65,
+        "roughness": 0.28,
+        "orbit_speed": -0.28,
+        "float_amp": 0.18
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -1.65,
+          1.55,
+          -1.6
+        ],
+        "scale": [
+          0.28,
+          0.28,
+          0.28
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#EA4335",
+        "emissive": "#EA4335",
+        "emissive_intensity": 0.55,
+        "metalness": 0.3,
+        "roughness": 0.14,
+        "orbit_speed": 0.58,
+        "float_amp": 0.26
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z\" fill=\"#A78BFA\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 3,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "ai_tech",
+    "camera_rig": "hero_pullback",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "rec_button_hook",
+    "studio_tone": "mustard",
+    "accent": "#34A853",
+    "accent2": "#EA4335",
+    "mood_label": "",
+    "glb_asset": "",
+    "card_labels": [
+      "কমেন্ট",
+      "ফলো"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "",
+    "hero_icon": {
+      "name": "hero_icon",
+      "paths": [
+        {
+          "d": "M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z",
+          "fill": "#22D3EE"
+        },
+        {
+          "d": "M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z",
+          "fill": "#A78BFA"
+        }
+      ],
+      "finish": "metal",
+      "depth": 14.0,
+      "bevel": 1.4,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#34A853\"/><stop offset=\"100%\" stop-color=\"#EA4335\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#34A853\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#34A853\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#34A853\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#34A853\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#EA4335\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#EA4335\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#34A853\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          2.35,
+          0.65,
+          -0.55
+        ],
+        "scale": [
+          0.46,
+          0.46,
+          0.46
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#34A853",
+        "emissive": "#34A853",
+        "emissive_intensity": 0.45,
+        "metalness": 0.8,
+        "roughness": 0.18,
+        "orbit_speed": 0.42,
+        "float_amp": 0.22
+      },
+      {
+        "kind": "ring",
+        "pos": [
+          -2.15,
+          -0.35,
+          -0.9
+        ],
+        "scale": [
+          0.62,
+          0.62,
+          0.25
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#EA4335",
+        "emissive": "#EA4335",
+        "emissive_intensity": 0.32,
+        "metalness": 0.65,
+        "roughness": 0.28,
+        "orbit_speed": -0.28,
+        "float_amp": 0.18
+      },
+      {
+        "kind": "sphere",
+        "pos": [
+          -1.65,
+          1.55,
+          -1.6
+        ],
+        "scale": [
+          0.28,
+          0.28,
+          0.28
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#34A853",
+        "emissive": "#34A853",
+        "emissive_intensity": 0.55,
+        "metalness": 0.3,
+        "roughness": 0.14,
+        "orbit_speed": 0.58,
+        "float_amp": 0.26
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 14 L108 38 L108 90 L64 114 L20 90 L20 38 Z\" fill=\"#22D3EE\" stroke=\"none\"/><path d=\"M64 36 L88 50 L88 78 L64 92 L40 78 L40 50 Z\" fill=\"#A78BFA\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 3,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  }
+}

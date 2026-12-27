@@ -315,7 +315,7 @@
       <span>একই স্কিল · সব চ্যাটে</span>
     </div>
     {% elif stage.scene_archetype == 'showcase_phone_3d' %}
-    <div id="svg-phone-tag" style="position:absolute;top:258px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 24px;border-radius:999px;background:{% if stage.is_light %}rgba(21,20,18,0.90){% else %}rgba(52,211,153,0.18){% endif %};color:{% if stage.is_light %}#FFE033{% else %}#6EE7B7{% endif %};font-size:23px;font-weight:800;border:1.5px solid {% if stage.is_light %}#FFE033{% else %}#34D399{% endif %};">
+    <div id="svg-phone-tag" style="position:absolute;top:174px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 26px;border-radius:999px;background:{% if stage.is_light %}rgba(21,20,18,0.92){% else %}rgba(6,24,20,0.88){% endif %};color:{% if stage.is_light %}#FFE033{% else %}#6EE7B7{% endif %};font-size:23px;font-weight:800;border:1.5px solid {% if stage.is_light %}#FFE033{% else %}#34D399{% endif %};box-shadow:0 10px 26px rgba(0,0,0,0.35);">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="currentColor"/></svg>
       <span>নতুন আপডেট · লাইভ ডেমো</span>
     </div>
@@ -1139,25 +1139,56 @@
     if (ARCH === 'rec_button_hook') {
       const bezel = new THREE.Mesh(
         new THREE.TorusGeometry(1.72, 0.34, 24, 64),
-        new THREE.MeshPhysicalMaterial({ color: 0xf4f0e8, roughness: 0.22, metalness: 0.08, clearcoat: 0.8 })
+        new THREE.MeshPhysicalMaterial({ color: STAGE.is_light ? 0xe7e2d8 : 0xd6d3d1, roughness: 0.24, metalness: 0.14, clearcoat: 0.65, envMapIntensity: 0.65 })
       );
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.55, 1.62, 0.42, 48),
-        new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.4, metalness: 0.5 })
+        new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.38, metalness: 0.55 })
       );
       base.rotation.x = Math.PI / 2;
       base.position.z = -0.18;
+      // Hand-painted glossy dome cap texture keeps crimson vivid & saturated under ACESFilmic (zero coral washout!)
+      const recCv = document.createElement('canvas');
+      recCv.width = 512; recCv.height = 512;
+      const rCtx = recCv.getContext('2d');
+      const rGrad = rCtx.createRadialGradient(210, 175, 22, 256, 256, 250);
+      rGrad.addColorStop(0.0, '#ef4444');
+      rGrad.addColorStop(0.55, '#dc2626');
+      rGrad.addColorStop(0.86, '#991b1b');
+      rGrad.addColorStop(1.0, '#5c0a0a');
+      rCtx.fillStyle = rGrad;
+      rCtx.beginPath(); rCtx.arc(256, 256, 252, 0, Math.PI * 2); rCtx.fill();
+      const sGrad = rCtx.createLinearGradient(256, 40, 256, 210);
+      sGrad.addColorStop(0, 'rgba(255,255,255,0.42)');
+      sGrad.addColorStop(1, 'rgba(255,255,255,0.0)');
+      rCtx.fillStyle = sGrad;
+      rCtx.beginPath(); rCtx.ellipse(256, 128, 152, 76, 0, 0, Math.PI * 2); rCtx.fill();
+      const recCapTex = new THREE.CanvasTexture(recCv);
+      recCapTex.colorSpace = THREE.SRGBColorSpace;
+      recCapTex.anisotropy = MAX_ANISO;
+
       const btn = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.36, 1.38, 0.62, 48),
+        new THREE.CylinderGeometry(1.36, 1.38, 0.62, 64),
         new THREE.MeshPhysicalMaterial({
-          color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.34,
-          roughness: 0.22, metalness: 0.08, clearcoat: 0.68, clearcoatRoughness: 0.14,
+          color: 0x7f1d1d, roughness: 0.32, metalness: 0.05, clearcoat: 0.35, envMapIntensity: 0.25,
         })
       );
+      const btnFace = new THREE.Mesh(
+        new THREE.CircleGeometry(1.34, 64),
+        new THREE.MeshBasicMaterial({ map: recCapTex, toneMapped: false })
+      );
+      btnFace.position.z = 0.48;
+      const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.18, 0.032, 12, 64),
+        new THREE.MeshBasicMaterial({ color: 0x450a0a, transparent: true, opacity: 0.45, toneMapped: false })
+      );
+      innerRing.position.z = 0.49;
       btn.rotation.x = Math.PI / 2;
       btn.position.z = 0.16;
-      g.add(base, bezel, btn);
-      archState.recBtn = btn;
+      const btnGrp = new THREE.Group();
+      btnGrp.add(btn, btnFace, innerRing);
+      g.add(base, bezel, btnGrp);
+      archState.recBtn = btnGrp;
     } else if (ARCH === 'object_grid_4') {
       // Glossy 3D smartphone centerpiece
       const phone = new THREE.Mesh(
@@ -1478,40 +1509,58 @@
         archState.items.push(halo);
       }
     } else if (ARCH === 'showcase_phone_3d') {
-      // Flagship Hero 3D Titanium Smartphone + Floating Notification Chips
+      // Flagship Hero 3D Titanium Smartphone + Floating Notification Chips (deep anodized contrast!)
       const phoneGrp = new THREE.Group();
       const chassis = new THREE.Mesh(
-        makeRoundedBox(2.15, 3.85, 0.34, 0.20),
-        new THREE.MeshPhysicalMaterial({ color: STAGE.is_light ? 0x1e293b : 0x0f172a, metalness: 0.86, roughness: 0.14, clearcoat: 1.0 })
+        makeRoundedBox(2.15, 3.85, 0.34, 0.22),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x0b0f19, metalness: 0.90, roughness: 0.18,
+          clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.25,
+        })
       );
+      const bezelBand = new THREE.Mesh(
+        makeRoundedBox(2.22, 3.92, 0.36, 0.16),
+        new THREE.MeshStandardMaterial({
+          color: STAGE.is_light ? 0x334155 : 0x94a3b8,
+          metalness: 0.94, roughness: 0.20, envMapIntensity: 1.35,
+        })
+      );
+      bezelBand.position.z = -0.04;
       const rim = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(2.22, 3.92, 0.26)),
-        new THREE.LineBasicMaterial({ color: acc1, transparent: true, opacity: 0.55 })
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(2.26, 3.96, 0.28)),
+        new THREE.LineBasicMaterial({ color: acc1, transparent: true, opacity: STAGE.is_light ? 0.38 : 0.72 })
       );
       const screen = new THREE.Mesh(
         new THREE.PlaneGeometry(1.90, 3.55),
         new THREE.MeshBasicMaterial({ map: makePhoneScreenTex() })
       );
-      screen.position.z = 0.20;
-      phoneGrp.add(chassis, rim, screen);
+      screen.position.z = 0.22;
+      phoneGrp.add(bezelBand, chassis, rim, screen);
       g.add(phoneGrp);
       archState.coreOrb = phoneGrp;
-      // 3 crisp floating Bangla notification pills orbiting the phone
-      const pillPositions = [[-2.05, 1.05, 0.55], [2.05, 0.35, 0.65], [-1.95, -1.02, 0.52]];
+      // 3 crisp floating Bangla notification pills orbiting the phone (deep saturated surfaces + clean margins!)
+      const pillPositions = [[-1.78, 0.98, 0.58], [1.78, 0.28, 0.68], [-1.72, -0.98, 0.54]];
       for (let i = 0; i < 3; i++) {
         const pg = new THREE.Group();
         const chipBody = new THREE.Mesh(
-          makeRoundedBox(1.85, 0.66, 0.18, 0.18),
+          makeRoundedBox(1.58, 0.62, 0.16, 0.18),
           new THREE.MeshPhysicalMaterial({
-            color: i === 0 ? acc1 : (i === 1 ? acc2 : 0xffffff),
-            roughness: 0.16, metalness: 0.22, clearcoat: 1.0,
+            color: i === 0 ? 0x0f172a : (i === 1 ? acc1 : 0x18181b),
+            roughness: 0.20, metalness: 0.38, clearcoat: 0.85,
+            envMapIntensity: 0.55,
           })
         );
         const face = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.72, 0.50),
-          new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[i] || `0${i+1}`, i === 2 ? '#FFFFFF' : '#141417', i === 2 ? '#141417' : '#FFFFFF') })
+          new THREE.PlaneGeometry(1.46, 0.46),
+          new THREE.MeshBasicMaterial({
+            map: makeWideBannerTex(
+              LABELS[i] || `0${i+1}`,
+              i === 1 ? '#111827' : '#0b0f19',
+              i === 0 ? '#34D399' : (i === 1 ? '#FFE033' : '#F8FAFC')
+            ),
+          })
         );
-        face.position.z = 0.14;
+        face.position.z = 0.16;
         pg.add(chipBody, face);
         pg.userData = { tx: pillPositions[i][0], ty: pillPositions[i][1], tz: pillPositions[i][2], phase: i * 0.7 };
         g.add(pg);
@@ -1599,10 +1648,10 @@
       wheel.position.set(1.34, 0, 0.22);
       doorPivot.add(doorPanel, wheel);
       const badge = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.4, 0.62),
-        new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[0] || 'FREE', '#10B981', '#FFFFFF') })
+        new THREE.PlaneGeometry(2.75, 0.72),
+        new THREE.MeshBasicMaterial({ map: makeWideBannerTex(LABELS[0] || 'FREE', '#059669', '#FFFFFF') })
       );
-      badge.position.set(0, -1.88, 0.92);
+      badge.position.set(0, -1.92, 0.96);
       g.add(vaultFrame, interiorGlow, coreGem, doorPivot, badge);
       archState.coreOrb = coreGem;
       archState.vaultDoor = doorPivot;
@@ -1664,9 +1713,9 @@
       archState.group.add(cShadow);
       // Frame tactile 3D hero strictly above the lower Bangla headline zone (ZERO text overlap & clean side margins!)
       const isOutro = STAGE.layout === 'cta_outro';
-      const baseScale = ARCH === 'object_grid_4' ? 0.54 : (ARCH === 'workflow_hub_3d' ? 0.56 : (ARCH === 'glb_showcase_3d' ? 0.62 : (ARCH === 'unlocked_vault_3d' ? 0.58 : (ARCH === 'showcase_phone_3d' ? 0.58 : (ARCH === 'rec_button_hook' ? 0.60 : (ARCH === 'locked_tiles_free' ? 0.56 : (ARCH === 'glass_orb_pulse' ? 0.56 : 0.60)))))));
+      const baseScale = ARCH === 'object_grid_4' ? 0.54 : (ARCH === 'workflow_hub_3d' ? 0.56 : (ARCH === 'glb_showcase_3d' ? 0.62 : (ARCH === 'unlocked_vault_3d' ? 0.58 : (ARCH === 'showcase_phone_3d' ? 0.50 : (ARCH === 'rec_button_hook' ? 0.60 : (ARCH === 'locked_tiles_free' ? 0.56 : (ARCH === 'glass_orb_pulse' ? 0.56 : 0.60)))))));
       const archScale = isOutro ? Math.min(baseScale, 0.48) : baseScale;
-      const archY = isOutro ? 2.68 : (ARCH === 'locked_tiles_free' ? 2.18 : (ARCH === 'glb_showcase_3d' ? 2.02 : (ARCH === 'unlocked_vault_3d' ? 2.06 : (ARCH === 'showcase_phone_3d' ? 2.08 : (ARCH === 'workflow_hub_3d' ? 2.06 : (ARCH === 'glass_orb_pulse' ? 2.26 : (ARCH === 'rec_button_hook' ? 2.08 : 2.04)))))));
+      const archY = isOutro ? 2.68 : (ARCH === 'locked_tiles_free' ? 2.18 : (ARCH === 'glb_showcase_3d' ? 2.02 : (ARCH === 'unlocked_vault_3d' ? 2.06 : (ARCH === 'showcase_phone_3d' ? 1.98 : (ARCH === 'workflow_hub_3d' ? 2.06 : (ARCH === 'glass_orb_pulse' ? 2.26 : (ARCH === 'rec_button_hook' ? 2.08 : 2.04)))))));
       archState.group.scale.setScalar(archScale);
       archState.group.position.set(0, archY, 0.35);
       // Keep shadow receiver aligned beneath this archetype group

@@ -718,22 +718,20 @@ def generate_dynamic_3d_art_for_script(
         from core.model_registry import get_model
 
         director_model = get_model("director")
-        prompt = _build_art_prompt(title, genre, base_world, scenes)
-        sys_inst = (
-            "Output ONLY valid JSON matching the requested schema. "
-            "All SVG path strings must be simple closed filled shapes inside 0..128."
-        )
 
-        # 1. Gemini-first when mode is auto or gemini (defaults to Free Tier gemini-4-hydrogen!)
+        # 1. Gemini-first when mode is auto or gemini (compact blueprint schema -> fast & zero truncated XML; falls back across registry chain!)
         if mode in {"auto", "gemini"} and ai_router.has_gemini():
             try:
-                bundle = ai_router.gemini_structured(
-                    prompt=prompt,
-                    schema_cls=DynamicScriptArtBundle,
+                bp_prompt = _build_local_blueprint_prompt(title, genre, base_world, scenes)
+                bp_bundle = ai_router.gemini_structured(
+                    prompt=bp_prompt,
+                    schema_cls=LocalSceneBlueprintBundle,
                     model=director_model,
-                    system_instruction=sys_inst,
+                    system_instruction="Return ONLY valid JSON matching the requested schema.",
                 )
-                used_provider = f"gemini/{director_model}"
+                bundle = _parse_ollama_bundle(bp_bundle.model_dump())
+                if bundle is not None:
+                    used_provider = f"gemini/{director_model}"
             except Exception:
                 bundle = None
 

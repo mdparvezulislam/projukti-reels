@@ -38,6 +38,7 @@ class AIRouter:
         self._tts_model_cooldowns: dict[str, float] = {}
         self._tts31_cooldown_until: float = 0.0
         self._image_cooldown_until: float = 0.0
+        self._structured_cooldowns: dict[str, float] = {}
 
     def is_tts_rate_limited(self) -> bool:
         now = time.monotonic()
@@ -170,14 +171,18 @@ class AIRouter:
         model: str | None = None,
         system_instruction: str | None = None,
     ) -> T:
-        """Call Gemini Interactions API with strict Pydantic JSON schema + resilient 503/429 fallback."""
-        client = self._get_client(api_version="v1", timeout_ms=20_000, fast_fail=True)
+        """Call Gemini Interactions API with strict Pydantic JSON schema + resilient 503/429 fallback + cooldown."""
+        client = self._get_client(api_version="v1", timeout_ms=14_000, fast_fail=True)
         primary = model or get_model("script")
-        candidates: list[str] = [primary]
+        raw_candidates: list[str] = [primary]
         for fb in get_model_chain("script"):
-            if fb and fb not in candidates:
-                candidates.append(fb)
-        candidates = candidates[:2]
+            if fb and fb not in raw_candidates:
+                raw_candidates.append(fb)
+        now = time.monotonic()
+        candidates = [m for m in raw_candidates if now >= self._structured_cooldowns.get(m, 0.0)]
+        if not candidates:
+            candidates = raw_candidates
+        candidates = candidates[:3]
 
         base_kwargs: dict[str, Any] = {
             "input": prompt,
@@ -194,29 +199,26 @@ class AIRouter:
         last_exc: Exception | None = None
         for model_name in candidates:
             kwargs = {**base_kwargs, "model": model_name}
-            for attempt in range(2):
-                try:
-                    interaction = client.interactions.create(**kwargs)
-                    raw_txt = (interaction.output_text or "").strip()
-                    if not raw_txt:
-                        raise RuntimeError(f"Empty structured response from {model_name}")
-                    if raw_txt.startswith("```"):
-                        raw_txt = raw_txt.strip("` \n")
-                        if raw_txt.lower().startswith("json"):
-                            raw_txt = raw_txt[4:].strip()
-                    return schema_cls.model_validate_json(raw_txt)
-                except Exception as exc:
-                    last_exc = exc
-                    msg = str(exc).lower()
-                    transient = any(
-                        tok in msg for tok in ("503", "502", "500", "429", "unavailable", "high demand", "timeout")
-                    )
-                    if transient and attempt < 1:
-                        time.sleep(0.5)
-                        continue
-                    if not any(tok in msg for tok in ("503", "502", "500", "429", "404", "unavailable", "high demand", "not found")):
-                        raise
-                    break
+            try:
+                interaction = client.interactions.create(**kwargs)
+                raw_txt = (interaction.output_text or "").strip()
+                if not raw_txt:
+                    raise RuntimeError(f"Empty structured response from {model_name}")
+                if raw_txt.startswith("```"):
+                    raw_txt = raw_txt.strip("` \n")
+                    if raw_txt.lower().startswith("json"):
+                        raw_txt = raw_txt[4:].strip()
+                return schema_cls.model_validate_json(raw_txt)
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc).lower()
+                if any(tok in msg for tok in ("503", "502", "500", "429", "unavailable", "high demand", "timeout", "deadline")):
+                    self._structured_cooldowns[model_name] = time.monotonic() + 300.0
+                    continue
+                if any(tok in msg for tok in ("404", "not found")):
+                    self._structured_cooldowns[model_name] = time.monotonic() + 3600.0
+                    continue
+                raise
         assert last_exc is not None
         raise last_exc
 

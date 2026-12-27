@@ -34,36 +34,36 @@ key.position.set(4, 6, 5);
 scene.add(amb, key);
 const root = new THREE.Group();
 const core = new THREE.Mesh(
-  new THREE.IcosahedronGeometry(0.92, 1),
+  new THREE.IcosahedronGeometry(0.84, 1),
   new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0ea5e9, emissiveIntensity: 0.45, metalness: 0.68, roughness: 0.16 })
 );
-core.position.set(0, 1.45, 0);
+core.position.set(0, 1.78, 0);
 const inner = new THREE.Mesh(
-  new THREE.OctahedronGeometry(1.18, 0),
+  new THREE.OctahedronGeometry(1.06, 0),
   new THREE.MeshStandardMaterial({ color: 0x6366f1, metalness: 0.82, roughness: 0.22 })
 );
-inner.position.set(0, 1.45, 0);
+inner.position.set(0, 1.78, 0);
 inner.scale.set(0.72, 0.72, 0.72);
 const r1 = new THREE.Mesh(
-  new THREE.TorusGeometry(1.48, 0.065, 16, 48),
+  new THREE.TorusGeometry(1.28, 0.06, 16, 48),
   new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.15 })
 );
-r1.position.set(0, 1.45, 0);
+r1.position.set(0, 1.78, 0);
 r1.rotation.set(0.65, 0.3, 0.2);
 const r2 = new THREE.Mesh(
-  new THREE.TorusGeometry(1.68, 0.05, 16, 48),
+  new THREE.TorusGeometry(1.42, 0.048, 16, 48),
   new THREE.MeshStandardMaterial({ color: 0xa78bfa, emissive: 0x7c3aed, emissiveIntensity: 0.32, metalness: 0.85, roughness: 0.18 })
 );
-r2.position.set(0, 1.45, 0);
+r2.position.set(0, 1.78, 0);
 r2.rotation.set(-0.55, 0.85, -0.35);
-const satA = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.55, metalness: 0.3, roughness: 0.18 }));
-satA.position.set(1.42, 1.95, 0.35);
-const satB = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0d9488, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.2 }));
-satB.position.set(-1.38, 0.92, 0.42);
-const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.12, 0.24, 32), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.28 }));
-base.position.set(0, 0.12, 0);
-const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.62, 20), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.22 }));
-stem.position.set(0, 0.52, 0);
+const satA = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.55, metalness: 0.3, roughness: 0.18 }));
+satA.position.set(1.24, 2.22, 0.32);
+const satB = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0d9488, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.2 }));
+satB.position.set(-1.18, 1.32, 0.38);
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.04, 0.22, 32), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.28 }));
+base.position.set(0, 0.11, 0);
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.88, 20), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.78, roughness: 0.22 }));
+stem.position.set(0, 0.62, 0);
 root.add(base, stem, core, inner, r1, r2, satA, satB);
 scene.add(root);
 """,
