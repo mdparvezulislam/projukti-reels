@@ -1,0 +1,56 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "cyber_security",
+    "camera_rig": "crane_reveal",
+    "visual_mode": "cinema_live_bleed",
+    "accent": "#00E5FF",
+    "accent2": "#0D1117",
+    "mood_label": "Cyber Assessment",
+    "hero_icon": {
+      "name": "shield",
+      "paths": [
+        {
+          "d": "M64 16 L100 32 V64 C100 90 64 112 64 112 C64 112 28 90 28 64 V32 Z",
+          "fill": "#00E5FF"
+        }
+      ],
+      "finish": "metal",
+      "depth": 16.0,
+      "bevel": 1.2,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#00E5FF\"/><stop offset=\"100%\" stop-color=\"#0D1117\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#00E5FF\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#00E5FF\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#00E5FF\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#00E5FF\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#0D1117\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          0.0,
+          0.0,
+          -2.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.2,
+          0.4,
+          0.0
+        ],
+        "color": "#00E5FF",
+        "emissive": "#00E5FF",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "cyber security shield scan",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16 L100 32 V64 C100 90 64 112 64 112 C64 112 28 90 28 64 V32 Z\" fill=\"#00E5FF\" stroke=\"none\"/></svg>"
+  }
+}

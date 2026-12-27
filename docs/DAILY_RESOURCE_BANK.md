@@ -77,3 +77,11 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-26 | Hook Idea | আয়রন-এর জন্য কোন খাবার সবচেয়ে সেরা? যাচাইকৃত হিসাব জেনে নিন! | Script #150 |
 | 2026-12-26 | Mentioned Link | https://ods.od.nih.gov/factsheets/Iron-HealthProfessional/ | Script #150 |
 | 2026-12-26 | Mentioned Link | https://ods.od.nih.gov/factsheets/Potassium-HealthProfessional/ | Script #150 |
+| 2026-12-26 | Hook Idea | আপনার আইফোন কি এখন মারাত্মক সাইবার হামলার ঝুঁকিতে আছে? | Script #151 |
+| 2026-12-26 | Hook Idea | মাত্র ১০ মিনিটেই আপনার প্রতিষ্ঠানের সাইবার ঝুঁকি যাচাই করার ফ্রি টুল এনেছে ক্যাসপারস্কি! | Script #152 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: আইটি ডিফেন্স চেক | Script #152 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: ফিচার ও সীমাবদ্ধতা | Script #152 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: কারা উপকৃত হবেন? | Script #152 |
+| 2026-12-26 | Hook Idea | রিড হফম্যানের মতে এআই ব্যবহার না শেখা বর্তমান ক্যারিয়ারের সবচেয়ে বড় ভুল! | Script #153 |
+| 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: গাইডলাইনের ঘাটতি | Script #153 |
+| 2026-12-26 | Hook Idea | আপনার ফেসবুক অ্যাকাউন্ট কি মুহূর্তেই উধাও হয়ে যেতে পারে শুধু একটি ভুয়া অ্যাপের কারণে? | Script #154 |

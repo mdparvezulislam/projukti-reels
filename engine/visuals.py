@@ -571,11 +571,8 @@ def render_scene_visuals(
                     elif is_protocol_blueprint and order_no in protocol_plan:
                         template_name = "protocol_stage.html"
                     elif is_threejs_3d and order_no in three_plan:
-                        t_mode = str(three_plan[order_no].get("visual_mode") or "threejs_hero_world")
-                        if t_mode != "threejs_hero_world" and (TEMPLATES_DIR / "cinema_dynamic_stage.html").exists():
-                            template_name = "cinema_dynamic_stage.html"
-                        else:
-                            template_name = "three_stage.html"
+                        # Always use our real Three.js WebGL2 3D SVG world (eliminates random stock clips & 01/07 HUD!)
+                        template_name = "three_stage.html"
                         transparent_hud = False
                     elif is_vox_editorial and order_no in vox_plan:
                         template_name = "vox_editorial_stage.html"
@@ -858,8 +855,6 @@ def render_scene_visuals(
                         three_mp4 = out_dir / f"scene_{order_no:02d}_3d.mp4"
                         sc_dur_3d = float(scene.get("duration_sec") or 6.0) + 0.36
                         st_3d = three_plan[order_no]
-                        bg_vp_str = str(st_3d.get("bg_video_path") or "").strip()
-                        bg_vp = Path(bg_vp_str) if bg_vp_str and Path(bg_vp_str).exists() else None
                         render_three_scene_to_mp4(
                             html_path=html_path,
                             out_mp4=three_mp4,
@@ -869,10 +864,10 @@ def render_scene_visuals(
                             fps=30,
                             bitrate="8M",
                             browser=browser,
-                            bg_video_path=bg_vp if template_name == "cinema_dynamic_stage.html" else None,
+                            bg_video_path=None,
                             world_key=str(st_3d.get("world") or "ai_tech"),
                             scene_idx=idx_s - 1,
-                            visual_mode=str(st_3d.get("visual_mode") or "threejs_hero_world"),
+                            visual_mode="threejs_hero_world",
                         )
                         final_visual = str(three_mp4)
                     else:

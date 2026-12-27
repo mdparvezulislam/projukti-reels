@@ -57,9 +57,11 @@ def test_three_director_non_repeating_camera_and_layouts() -> None:
     assert plan[1]["camera_rig"] == "orbit_push"
     assert plan[6]["camera_rig"] == "hero_pullback"
     assert plan[6]["layout"] == "cta_outro"
-    # Mid-scene uses warm editorial 3D news plane for dramatic contrast!
-    assert plan[4]["world"] == "editorial_news"
-    assert plan[4]["is_light"] is True
+    # Reference-reel rhythm alternates warm Golden Mustard <-> Obsidian spotlight tones!
+    assert plan[1]["studio_tone"] == "mustard"
+    assert plan[2]["studio_tone"] == "obsidian"
+    for i in range(1, 6):
+        assert plan[i]["studio_tone"] != plan[i + 1]["studio_tone"]
     cams = [plan[i]["camera_rig"] for i in range(1, 7)]
     layouts = [plan[i]["layout"] for i in range(1, 7)]
     for a, b in zip(cams, cams[1:], strict=False):
@@ -200,22 +202,29 @@ def test_dynamic_visual_modes_and_transitions_never_repeat() -> None:
     plan = direct_threejs_scenes(scenes, "জেমস ওয়েবের ৫ বছর", genre="tech", language="bn", category="ai_tech", issue_no=305)
     assert plan[1]["world"] == "science_space"
     assert plan[1]["category_label"] == "বিজ্ঞান ও মহাকাশ"
-    assert plan[1]["visual_mode"] == "cinema_live_bleed"
-    assert plan[7]["visual_mode"] == "cta_cinema_outro"
+    assert plan[1]["visual_mode"] == "threejs_hero_world"
+    assert plan[7]["visual_mode"] == "threejs_hero_world"
 
-    vmodes = [plan[i]["visual_mode"] for i in range(1, 8)]
+    cams = [plan[i]["camera_rig"] for i in range(1, 8)]
     trans = [plan[i]["transition_fx"] for i in range(1, 8)]
-    for a, b in zip(vmodes, vmodes[1:], strict=False):
+    for a, b in zip(cams, cams[1:], strict=False):
         assert a != b
     for a, b in zip(trans, trans[1:], strict=False):
         assert a != b
 
-    # cinema_dynamic_stage.html renders cleanly for every non-3D visual mode
+    # three_stage.html renders cleanly for every scene with deterministic __seek3D
     env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=select_autoescape(["html"]))
-    tpl = env.get_template("cinema_dynamic_stage.html")
+    tpl = env.get_template("three_stage.html")
     fonts = {"display": "", "display_url": "", "bengali": "", "bengali_url": "", "mono": "", "mono_url": ""}
     for i in range(1, 8):
         st = plan[i]
-        html = tpl.render(language="bn", fonts=fonts, stage_json=json.dumps(st, ensure_ascii=False), stage=st)
+        html = tpl.render(
+            language="bn",
+            fonts=fonts,
+            three_url="/engine/vendor/three/three.module.min.js",
+            svg_loader_url="/engine/vendor/three/SVGLoader.js",
+            stage_json=json.dumps(st, ensure_ascii=False),
+            stage=st,
+        )
         assert "window.__seek3D" in html
         assert "window.__ready3D = true" in html

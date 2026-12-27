@@ -763,6 +763,334 @@
     animated.layers.push(bar1, bar2);
   }
 
+  // === TACTILE PRODUCT-RENDER ARCHETYPE SYSTEM (inspired by ref reel 1715807656928758) ===
+  const ARCH = STAGE.scene_archetype || 'hero_svg_studio';
+  const TONE_MUSTARD = STAGE.studio_tone === 'mustard' || STAGE.is_light;
+  const LABELS = Array.isArray(STAGE.card_labels) && STAGE.card_labels.length ? STAGE.card_labels : ['01', '02', '03', '04'];
+  const CMP_LEFT = STAGE.compare_left || LABELS[0] || 'A';
+  const CMP_RIGHT = STAGE.compare_right || LABELS[1] || 'B';
+  let archState = { type: ARCH, group: null, items: [], bars: [], padlocks: [], beam: null, leftPan: null, rightPan: null, playhead: null, recBtn: null };
+
+  function makeRoundedShape(w, h, r) {
+    const s = new THREE.Shape();
+    const x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y);
+    s.lineTo(x + w - r, y);
+    s.quadraticCurveTo(x + w, y, x + w, y + r);
+    s.lineTo(x + w, y + h - r);
+    s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    s.lineTo(x + r, y + h);
+    s.quadraticCurveTo(x, y + h, x, y + h - r);
+    s.lineTo(x, y + r);
+    s.quadraticCurveTo(x, y, x + r, y);
+    return s;
+  }
+
+  function makeRoundedBox(w, h, r, depth) {
+    const geo = new THREE.ExtrudeGeometry(makeRoundedShape(w, h, r), {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: Math.min(0.08, depth * 0.2),
+      bevelSize: Math.min(0.07, Math.min(w, h) * 0.08),
+      bevelSegments: 4,
+      curveSegments: 12,
+    });
+    geo.center();
+    return geo;
+  }
+
+  function makeLabelTex(text, bgHex, fgHex, subHex) {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 512, 512);
+    // Subtle top sheen
+    const g = ctx.createLinearGradient(0, 0, 0, 260);
+    g.addColorStop(0, 'rgba(255,255,255,0.12)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 260);
+    // Accent ring
+    ctx.strokeStyle = subHex || '#F4B400';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(32, 32, 448, 448);
+    // Crisp centered Bangla/English text
+    ctx.fillStyle = fgHex;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const str = String(text || '').slice(0, 14);
+    const fs = str.length <= 4 ? 128 : (str.length <= 8 ? 82 : 62);
+    ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
+    ctx.fillText(str, 256, 264, 410);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeDialTex(label, pct, ringHex) {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+    // Outer matte dark circle
+    ctx.beginPath(); ctx.arc(256, 256, 224, 0, Math.PI * 2);
+    ctx.fillStyle = '#141417'; ctx.fill();
+    // Tick ring
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(256 + Math.cos(a) * 184, 256 + Math.sin(a) * 184);
+      ctx.lineTo(256 + Math.cos(a) * 206, 256 + Math.sin(a) * 206);
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 6; ctx.stroke();
+    }
+    // Active sweep arc
+    ctx.beginPath();
+    ctx.arc(256, 256, 195, -Math.PI * 0.75, -Math.PI * 0.75 + Math.PI * 1.5 * Math.min(1, Math.max(0.15, pct)));
+    ctx.strokeStyle = ringHex || '#F4B400'; ctx.lineWidth = 18; ctx.lineCap = 'round'; ctx.stroke();
+    // Center label
+    ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const str = String(label || '').slice(0, 12);
+    const fs = str.length <= 5 ? 82 : 56;
+    ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
+    ctx.fillText(str, 256, 258, 300);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeTactileArchGroup() {
+    const g = new THREE.Group();
+    g.position.set(0, 0.52, 0.8);
+    scene.add(g);
+    archState.group = g;
+
+    if (ARCH === 'rec_button_hook') {
+      const bezel = new THREE.Mesh(
+        new THREE.TorusGeometry(1.72, 0.34, 24, 64),
+        new THREE.MeshPhysicalMaterial({ color: 0xf4f0e8, roughness: 0.22, metalness: 0.08, clearcoat: 0.8 })
+      );
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.55, 1.62, 0.42, 48),
+        new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.4, metalness: 0.5 })
+      );
+      base.rotation.x = Math.PI / 2;
+      base.position.z = -0.18;
+      const btn = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.36, 1.38, 0.62, 48),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xe52525, emissive: 0x991111, emissiveIntensity: 0.45,
+          roughness: 0.14, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.06,
+        })
+      );
+      btn.rotation.x = Math.PI / 2;
+      btn.position.z = 0.16;
+      g.add(base, bezel, btn);
+      archState.recBtn = btn;
+    } else if (ARCH === 'object_grid_4') {
+      // Glossy 3D smartphone centerpiece
+      const phone = new THREE.Mesh(
+        makeRoundedBox(1.52, 2.72, 0.24, 0.14),
+        new THREE.MeshPhysicalMaterial({ color: 0x18181b, metalness: 0.72, roughness: 0.16, clearcoat: 1.0 })
+      );
+      const screen = new THREE.Mesh(
+        makeRoundedBox(1.34, 2.52, 0.18, 0.04),
+        new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.28, roughness: 0.12, clearcoat: 0.9 })
+      );
+      screen.position.z = 0.09;
+      g.add(phone, screen);
+      const offsets = [[-1.95, 1.02], [1.95, 1.02], [-1.95, -0.82], [1.95, -0.82]];
+      for (let i = 0; i < 4; i++) {
+        const cg = new THREE.Group();
+        const box = new THREE.Mesh(
+          makeRoundedBox(1.38, 1.38, 0.22, 0.36),
+          new THREE.MeshPhysicalMaterial({ color: i % 2 === 0 ? 0x141417 : 0x1f1f24, roughness: 0.22, metalness: 0.35, clearcoat: 0.85 })
+        );
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.18, 1.18),
+          new THREE.MeshBasicMaterial({ map: makeLabelTex(LABELS[i] || `0${i+1}`, '#141417', '#F8FAFC', i === 0 ? '#E52525' : '#F4B400') })
+        );
+        face.position.z = 0.31;
+        cg.add(box, face);
+        cg.userData = { tx: offsets[i][0], ty: offsets[i][1], phase: i * 0.45 };
+        g.add(cg);
+        archState.items.push(cg);
+      }
+    } else if (ARCH === 'dials_control') {
+      const positions = [[-1.65, 1.0], [1.65, 1.0], [-1.65, -0.95], [1.65, -0.95]];
+      const pcts = [0.78, 0.62, 0.88, 0.72];
+      for (let i = 0; i < 4; i++) {
+        const dg = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.06, 1.06, 0.28, 48),
+          new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.22, metalness: 0.65, clearcoat: 0.8 })
+        );
+        body.rotation.x = Math.PI / 2;
+        const face = new THREE.Mesh(
+          new THREE.CircleGeometry(1.02, 48),
+          new THREE.MeshBasicMaterial({ map: makeDialTex(LABELS[i] || `0${i+1}`, pcts[i], i === 1 ? '#E52525' : '#F4B400') })
+        );
+        face.position.z = 0.16;
+        dg.add(body, face);
+        dg.position.set(positions[i][0], positions[i][1], 0);
+        dg.userData = { baseY: positions[i][1], phase: i * 0.6 };
+        g.add(dg);
+        archState.items.push(dg);
+      }
+    } else if (ARCH === 'locked_tiles_free') {
+      const offsets = [[-1.7, 0.95], [1.7, 0.95], [-1.7, -0.95], [1.7, -0.95]];
+      for (let i = 0; i < 4; i++) {
+        const tg = new THREE.Group();
+        const tile = new THREE.Mesh(
+          makeRoundedBox(1.52, 1.48, 0.24, 0.34),
+          new THREE.MeshPhysicalMaterial({ color: 0x141417, roughness: 0.2, metalness: 0.45, clearcoat: 0.9 })
+        );
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.3, 1.24),
+          new THREE.MeshBasicMaterial({ map: makeLabelTex(LABELS[i] || `0${i+1}`, '#141417', '#F8FAFC', '#F4B400') })
+        );
+        face.position.z = 0.28;
+        // 3D metallic padlock badge sitting at bottom-right corner
+        const lockGrp = new THREE.Group();
+        const lockBody = new THREE.Mesh(
+          makeRoundedBox(0.56, 0.48, 0.08, 0.18),
+          new THREE.MeshPhysicalMaterial({ color: 0xf4f0e8, roughness: 0.22, metalness: 0.85, clearcoat: 0.9 })
+        );
+        const shackle = new THREE.Mesh(
+          new THREE.TorusGeometry(0.18, 0.055, 12, 24, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.95, roughness: 0.15 })
+        );
+        shackle.position.y = 0.22;
+        lockGrp.add(lockBody, shackle);
+        lockGrp.position.set(0.52, -0.52, 0.38);
+        tg.add(tile, face, lockGrp);
+        tg.position.set(offsets[i][0], offsets[i][1], 0);
+        tg.userData = { baseY: offsets[i][1], phase: i * 0.5 };
+        g.add(tg);
+        archState.items.push(tg);
+        archState.padlocks.push(lockGrp);
+      }
+    } else if (ARCH === 'ui_waveform_card') {
+      const card = new THREE.Mesh(
+        makeRoundedBox(4.3, 2.75, 0.26, 0.24),
+        new THREE.MeshPhysicalMaterial({ color: 0x141417, roughness: 0.22, metalness: 0.55, clearcoat: 0.9 })
+      );
+      const recDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 20, 16),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.0 })
+      );
+      recDot.position.set(1.62, 0.92, 0.2);
+      const titlePlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 0.72),
+        new THREE.MeshBasicMaterial({ map: makeLabelTex(STAGE.hero_keyword || LABELS[0], '#141417', '#F4B400', '#141417') })
+      );
+      titlePlane.position.set(-0.2, 0.66, 0.24);
+      g.add(card, recDot, titlePlane);
+      const barCount = 22;
+      for (let i = 0; i < barCount; i++) {
+        const b = new THREE.Mesh(
+          new THREE.BoxGeometry(0.11, 1.0, 0.1),
+          new THREE.MeshStandardMaterial({ color: i % 5 === 0 ? 0xf4b400 : 0xf8fafc, emissive: i % 5 === 0 ? 0xf4b400 : 0x334155, emissiveIntensity: 0.35 })
+        );
+        b.position.set(-1.72 + i * 0.164, -0.45, 0.24);
+        b.userData = { idx: i };
+        g.add(b);
+        archState.bars.push(b);
+      }
+    } else if (ARCH === 'balance_scale_compare') {
+      const stand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.16, 3.0, 24),
+        new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.85, roughness: 0.22 })
+      );
+      stand.position.y = -0.7;
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.25, 0.24, 36),
+        new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.82, roughness: 0.26 })
+      );
+      base.position.y = -2.18;
+      const pivot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.36, 28),
+        new THREE.MeshPhysicalMaterial({ color: 0xe52525, roughness: 0.2, metalness: 0.4, clearcoat: 0.9 })
+      );
+      pivot.rotation.x = Math.PI / 2;
+      pivot.position.y = 0.72;
+      const beam = new THREE.Group();
+      beam.position.set(0, 0.72, 0);
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(4.1, 0.16, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.88, roughness: 0.2 })
+      );
+      beam.add(bar);
+      const mkPan = (x, label, accHex) => {
+        const pg = new THREE.Group();
+        pg.position.set(x, -1.15, 0);
+        const rod = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, 1.1, 12),
+          new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.9, roughness: 0.2 })
+        );
+        rod.position.y = 0.6;
+        const plate = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.95, 0.82, 0.12, 32),
+          new THREE.MeshStandardMaterial({ color: 0x1f1f24, metalness: 0.8, roughness: 0.25 })
+        );
+        const cube = new THREE.Mesh(
+          makeRoundedBox(1.36, 1.36, 0.2, 0.42),
+          new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.15, clearcoat: 0.95 })
+        );
+        cube.position.y = 0.78;
+        const face = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.18, 1.18),
+          new THREE.MeshBasicMaterial({ map: makeLabelTex(label, '#FAF8F5', '#141414', accHex) })
+        );
+        face.position.set(0, 0.78, 0.32);
+        pg.add(rod, plate, cube, face);
+        return pg;
+      };
+      const lp = mkPan(-1.82, CMP_LEFT, '#E52525');
+      const rp = mkPan(1.82, CMP_RIGHT, '#F4B400');
+      beam.add(lp, rp);
+      g.add(base, stand, pivot, beam);
+      archState.beam = beam;
+      archState.leftPan = lp;
+      archState.rightPan = rp;
+    } else if (ARCH === 'timeline_blocks') {
+      const cols = [0xf4b400, 0xe52525, 0xf8fafc, 0x27272a];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 3; c++) {
+          const w = 0.85 + ((r * 3 + c * 5) % 4) * 0.28;
+          const blk = new THREE.Mesh(
+            makeRoundedBox(w, 0.48, 0.12, 0.22),
+            new THREE.MeshPhysicalMaterial({ color: cols[(r + c) % cols.length], roughness: 0.22, metalness: 0.28, clearcoat: 0.85 })
+          );
+          const x = -1.45 + c * 1.48 + (r % 2) * 0.22;
+          const y = 1.05 - r * 0.72;
+          blk.position.set(x, y, 0);
+          blk.userData = { tx: x, phase: r * 0.4 + c * 0.2 };
+          g.add(blk);
+          archState.items.push(blk);
+        }
+      }
+      const ph = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 3.2, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0xf4b400, emissive: 0xf4b400, emissiveIntensity: 0.9 })
+      );
+      ph.position.set(-1.9, 0, 0.26);
+      g.add(ph);
+      archState.playhead = ph;
+    }
+  }
+
+  if (ARCH !== 'hero_svg_studio') {
+    // Hide the generic fallback world core so the EXACT voice-matched 3D scene owns the frame!
+    hero.visible = false;
+    makeTactileArchGroup();
+    if (archState.group) {
+      archState.group.scale.setScalar(ARCH === 'rec_button_hook' ? 0.78 : 0.66);
+      archState.group.position.set(0, 1.38, 0.5);
+    }
+  }
+
   // === DYNAMIC PER-REEL 3D SVG ICON (SVGLoader + ExtrudeGeometry) ===
   function create3DIconFromSVG(svgString, iconSpec) {
     if (!svgString || typeof svgString !== 'string') return null;
@@ -1136,6 +1464,58 @@
       animated.photoPlane.position.y = baseY + Math.sin(t * 0.95) * 0.08;
     }
 
+    // Animate tactile reference-reel 3D scene archetypes synced to timeline
+    if (archState.group) {
+      const dur = Math.max(2.5, Number(STAGE.duration_sec) || 5.5);
+      const p = Math.min(1, Math.max(0, t / dur));
+      archState.group.rotation.y = Math.sin(t * 0.55) * 0.10;
+      if (archState.type === 'rec_button_hook' && archState.recBtn) {
+        const press = Math.sin(t * 3.1) > 0.65 ? -0.11 : 0.0;
+        archState.recBtn.position.z = 0.16 + press;
+      } else if (archState.type === 'object_grid_4') {
+        archState.items.forEach((cg, i) => {
+          const u = cg.userData;
+          const k = Math.max(0, Math.min(1, (t - i * 0.16) / 0.55));
+          const e = 1 - Math.pow(1 - k, 3);
+          cg.position.set(u.tx * (0.4 + 0.6 * e), u.ty + Math.sin(t * 1.4 + u.phase) * 0.08, (1 - e) * 1.2);
+          cg.rotation.y = (1 - e) * 0.8 + Math.sin(t * 0.8 + u.phase) * 0.12;
+        });
+      } else if (archState.type === 'dials_control') {
+        archState.items.forEach((dg) => {
+          const u = dg.userData;
+          dg.position.y = u.baseY + Math.sin(t * 1.15 + u.phase) * 0.07;
+          dg.rotation.y = Math.sin(t * 0.7 + u.phase) * 0.22;
+        });
+      } else if (archState.type === 'locked_tiles_free') {
+        archState.padlocks.forEach((lk, i) => {
+          const unlockK = Math.max(0, Math.min(1, (p - 0.45 - i * 0.05) / 0.25));
+          lk.position.y = -0.52 + unlockK * 1.8;
+          lk.position.z = 0.38 + unlockK * 0.9;
+          lk.rotation.z = unlockK * 0.9;
+          lk.scale.setScalar(Math.max(0.01, 1 - unlockK * 0.7));
+        });
+      } else if (archState.type === 'ui_waveform_card') {
+        archState.bars.forEach((b) => {
+          const i = b.userData.idx;
+          const amp = 0.22 + Math.abs(Math.sin(t * 5.8 + i * 0.62) * Math.cos(t * 2.1 + i * 0.31)) * 1.05;
+          b.scale.y = amp;
+        });
+      } else if (archState.type === 'balance_scale_compare' && archState.beam) {
+        const tilt = Math.sin(t * 1.8) * Math.exp(-t * 0.75) * 0.28;
+        archState.beam.rotation.z = tilt;
+        if (archState.leftPan) archState.leftPan.rotation.z = -tilt;
+        if (archState.rightPan) archState.rightPan.rotation.z = -tilt;
+      } else if (archState.type === 'timeline_blocks') {
+        if (archState.playhead) archState.playhead.position.x = -1.9 + p * 3.8;
+        archState.items.forEach((blk) => {
+          const u = blk.userData;
+          const k = Math.max(0, Math.min(1, (t - u.phase * 0.25) / 0.5));
+          const e = 1 - Math.pow(1 - k, 3);
+          blk.position.x = u.tx + (1 - e) * 1.8;
+        });
+      }
+    }
+
     // Dynamic extruded 3D SVG Hero Icon animation
     if (animated.svgIcon) {
       const u = animated.svgIcon.userData;
@@ -1143,8 +1523,8 @@
       const easeOut = 1 - Math.pow(1 - enter, 3);
       let s = 0.65 + 0.35 * easeOut;
       if (u.spinMode === 'turntable') {
-        animated.svgIcon.rotation.y = t * 0.95;
-        animated.svgIcon.rotation.x = Math.sin(t * 0.7) * 0.14;
+        animated.svgIcon.rotation.y = Math.sin(t * 0.85) * 0.45;
+        animated.svgIcon.rotation.x = Math.sin(t * 0.65) * 0.10;
       } else if (u.spinMode === 'pendulum') {
         animated.svgIcon.rotation.y = Math.sin(t * 1.1) * 0.55;
         animated.svgIcon.rotation.z = Math.sin(t * 0.8) * 0.12;

@@ -1,0 +1,380 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "ai_tech",
+    "camera_rig": "orbit_push",
+    "visual_mode": "cinema_live_bleed",
+    "accent": "#00F0FF",
+    "accent2": "#7000FF",
+    "mood_label": "Big Career Mistake",
+    "hero_icon": {
+      "name": "brain_core",
+      "paths": [
+        {
+          "d": "M64 16C37.5 16 16 37.5 16 64s21.5 48 48 48 48-21.5 48-48-21.5-48-48-48z",
+          "fill": "#00F0FF"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 1.2,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#00F0FF\"/><stop offset=\"100%\" stop-color=\"#7000FF\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#00F0FF\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#00F0FF\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#00F0FF\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#00F0FF\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#7000FF\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#7000FF\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#00F0FF\"/></svg>",
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          0.0,
+          0.0,
+          -2.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.2,
+          0.4,
+          0.0
+        ],
+        "color": "#00F0FF",
+        "emissive": "#00F0FF",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "futuristic AI neural network glowing",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16C37.5 16 16 37.5 16 64s21.5 48 48 48 48-21.5 48-48-21.5-48-48-48z\" fill=\"#00F0FF\" stroke=\"none\"/></svg>"
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "ai_tech",
+    "camera_rig": "crane_reveal",
+    "visual_mode": "doc_vector_stage",
+    "accent": "#FF3366",
+    "accent2": "#FF9900",
+    "mood_label": "Historical Error",
+    "hero_icon": {
+      "name": "clock_shield",
+      "paths": [
+        {
+          "d": "M64 16C37.5 16 16 37.5 16 64s21.5 48 48 48 48-21.5 48-48-21.5-48-48-48z",
+          "fill": "#FF3366"
+        }
+      ],
+      "finish": "matte",
+      "depth": 10.0,
+      "bevel": 0.8,
+      "spin_mode": "pulse"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FF3366\"/><stop offset=\"100%\" stop-color=\"#FF9900\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FF3366\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#FF3366\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#FF3366\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#FF3366\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#FF9900\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#FF9900\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#FF3366\"/></svg>",
+    "props": [
+      {
+        "kind": "box",
+        "pos": [
+          0.0,
+          -0.5,
+          -3.0
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ],
+        "rot": [
+          0.1,
+          0.5,
+          0.2
+        ],
+        "color": "#FF3366",
+        "emissive": "#FF3366",
+        "emissive_intensity": 0.2,
+        "metalness": 0.5,
+        "roughness": 0.4,
+        "orbit_speed": -0.2,
+        "float_amp": 0.05
+      }
+    ],
+    "photo_query": "retro vintage computer technology",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16C37.5 16 16 37.5 16 64s21.5 48 48 48 48-21.5 48-48-21.5-48-48-48z\" fill=\"#FF3366\" stroke=\"none\"/></svg>"
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "ai_tech",
+    "camera_rig": "iso_sweep",
+    "visual_mode": "data_spotlight",
+    "accent": "#00FF66",
+    "accent2": "#0066FF",
+    "mood_label": "Essential Skill",
+    "hero_icon": {
+      "name": "target_badge",
+      "paths": [
+        {
+          "d": "M64 20L108 108H20L64 20Z",
+          "fill": "#00FF66"
+        }
+      ],
+      "finish": "metal",
+      "depth": 18.0,
+      "bevel": 1.5,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#00FF66\"/><stop offset=\"100%\" stop-color=\"#0066FF\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#00FF66\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#00FF66\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#00FF66\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#00FF66\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#0066FF\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#0066FF\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#00FF66\"/></svg>",
+    "props": [
+      {
+        "kind": "torus",
+        "pos": [
+          0.0,
+          0.0,
+          -2.5
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ],
+        "rot": [
+          0.5,
+          0.0,
+          0.0
+        ],
+        "color": "#00FF66",
+        "emissive": "#00FF66",
+        "emissive_intensity": 0.4,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.8,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "professional working on modern laptop",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20L108 108H20L64 20Z\" fill=\"#00FF66\" stroke=\"none\"/></svg>"
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "ai_tech",
+    "camera_rig": "dolly_side",
+    "visual_mode": "split_editorial",
+    "accent": "#FFAA00",
+    "accent2": "#FF3300",
+    "mood_label": "Risk of Falling Behind",
+    "hero_icon": {
+      "name": "warning_triangle",
+      "paths": [
+        {
+          "d": "M64 24L112 104H16L64 24Z",
+          "fill": "#FFAA00"
+        }
+      ],
+      "finish": "glass",
+      "depth": 8.0,
+      "bevel": 0.5,
+      "spin_mode": "pendulum"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FFAA00\"/><stop offset=\"100%\" stop-color=\"#FF3300\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FFAA00\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#FFAA00\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#FFAA00\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#FFAA00\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#FF3300\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#FF3300\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#FFAA00\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          0.0,
+          -0.2,
+          -2.0
+        ],
+        "scale": [
+          1.0,
+          1.5,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.4
+        ],
+        "color": "#FFAA00",
+        "emissive": "#FF3300",
+        "emissive_intensity": 0.3,
+        "metalness": 0.4,
+        "roughness": 0.3,
+        "orbit_speed": -0.4,
+        "float_amp": 0.15
+      }
+    ],
+    "photo_query": "stressed office worker looking at computer screen",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 24L112 104H16L64 24Z\" fill=\"#FFAA00\" stroke=\"none\"/></svg>"
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "ai_tech",
+    "camera_rig": "spiral_rise",
+    "visual_mode": "doc_vector_stage",
+    "accent": "#9900FF",
+    "accent2": "#00FFFF",
+    "mood_label": "Lack of Guidelines",
+    "hero_icon": {
+      "name": "document_check",
+      "paths": [
+        {
+          "d": "M40 20H88L108 40V108H40V20Z",
+          "fill": "#9900FF"
+        }
+      ],
+      "finish": "matte",
+      "depth": 12.0,
+      "bevel": 1.0,
+      "spin_mode": "pulse"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#9900FF\"/><stop offset=\"100%\" stop-color=\"#00FFFF\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#9900FF\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#9900FF\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#9900FF\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#9900FF\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#00FFFF\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#00FFFF\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#9900FF\"/></svg>",
+    "props": [
+      {
+        "kind": "cylinder",
+        "pos": [
+          0.0,
+          0.0,
+          -3.0
+        ],
+        "scale": [
+          1.0,
+          1.8,
+          1.0
+        ],
+        "rot": [
+          0.2,
+          0.3,
+          0.0
+        ],
+        "color": "#9900FF",
+        "emissive": "#00FFFF",
+        "emissive_intensity": 0.2,
+        "metalness": 0.7,
+        "roughness": 0.3,
+        "orbit_speed": 0.3,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "question mark blueprint abstract strategy",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M40 20H88L108 40V108H40V20Z\" fill=\"#9900FF\" stroke=\"none\"/></svg>"
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "ai_tech",
+    "camera_rig": "hero_pullback",
+    "visual_mode": "threejs_hero_world",
+    "accent": "#00FFCC",
+    "accent2": "#0033FF",
+    "mood_label": "Opportunities Await",
+    "hero_icon": {
+      "name": "rocket_ship",
+      "paths": [
+        {
+          "d": "M64 16C64 16 96 48 96 96L64 112L32 96C32 48 64 16 64 16Z",
+          "fill": "#00FFCC"
+        }
+      ],
+      "finish": "metal",
+      "depth": 22.0,
+      "bevel": 2.0,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#00FFCC\"/><stop offset=\"100%\" stop-color=\"#0033FF\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#00FFCC\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#00FFCC\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#00FFCC\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#00FFCC\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#0033FF\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#0033FF\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#00FFCC\"/></svg>",
+    "props": [
+      {
+        "kind": "octahedron",
+        "pos": [
+          0.0,
+          0.0,
+          -2.0
+        ],
+        "scale": [
+          1.3,
+          1.3,
+          1.3
+        ],
+        "rot": [
+          0.4,
+          0.4,
+          0.4
+        ],
+        "color": "#00FFCC",
+        "emissive": "#00FFCC",
+        "emissive_intensity": 0.6,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": -0.6,
+        "float_amp": 0.25
+      }
+    ],
+    "photo_query": "futuristic technology innovation growth",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16C64 16 96 48 96 96L64 112L32 96C32 48 64 16 64 16Z\" fill=\"#00FFCC\" stroke=\"none\"/></svg>"
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "ai_tech",
+    "camera_rig": "orbit_push",
+    "visual_mode": "kinetic_quote",
+    "accent": "#FF00AA",
+    "accent2": "#7700FF",
+    "mood_label": "Your Opinion?",
+    "hero_icon": {
+      "name": "question_bubble",
+      "paths": [
+        {
+          "d": "M64 20C41.9 20 24 37.9 24 60c0 14.8 8.1 27.6 20 34.4V108h20v-8.8c11.9-6.8 20-19.6 20-34.4 0-22.1-17.9-40-40-40z",
+          "fill": "#FF00AA"
+        }
+      ],
+      "finish": "neon",
+      "depth": 16.0,
+      "bevel": 1.5,
+      "spin_mode": "pulse"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"ng\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#FF00AA\"/><stop offset=\"100%\" stop-color=\"#7700FF\"/></linearGradient><radialGradient id=\"nr\" cx=\"50%\" cy=\"50%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#FF00AA\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#FF00AA\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#nr)\"/><g stroke=\"url(#ng)\" stroke-width=\"2.5\" opacity=\"0.82\"><line x1=\"112\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"308\" y1=\"90\" x2=\"210\" y2=\"150\"/><line x1=\"104\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"316\" y1=\"208\" x2=\"210\" y2=\"150\"/><line x1=\"112\" y1=\"90\" x2=\"308\" y2=\"90\" opacity=\"0.4\"/><line x1=\"104\" y1=\"208\" x2=\"316\" y2=\"208\" opacity=\"0.4\"/></g><rect x=\"164\" y=\"104\" width=\"92\" height=\"92\" rx=\"22\" fill=\"rgba(8,14,28,0.9)\" stroke=\"url(#ng)\" stroke-width=\"4\"/><circle cx=\"210\" cy=\"150\" r=\"24\" stroke=\"#F8FAFC\" stroke-width=\"3.5\"/><circle cx=\"210\" cy=\"150\" r=\"9\" fill=\"#FF00AA\"/><circle cx=\"112\" cy=\"90\" r=\"12\" fill=\"#FF00AA\"/><circle cx=\"308\" cy=\"90\" r=\"12\" fill=\"#7700FF\"/><circle cx=\"104\" cy=\"208\" r=\"12\" fill=\"#7700FF\"/><circle cx=\"316\" cy=\"208\" r=\"12\" fill=\"#FF00AA\"/></svg>",
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          0.0,
+          0.0,
+          -2.5
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#FF00AA",
+        "emissive": "#7700FF",
+        "emissive_intensity": 0.5,
+        "metalness": 0.5,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "audience thinking discussion question",
+    "use_photo_card": true,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20C41.9 20 24 37.9 24 60c0 14.8 8.1 27.6 20 34.4V108h20v-8.8c11.9-6.8 20-19.6 20-34.4 0-22.1-17.9-40-40-40z\" fill=\"#FF00AA\" stroke=\"none\"/></svg>"
+  }
+}
