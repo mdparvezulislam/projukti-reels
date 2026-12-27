@@ -1,0 +1,512 @@
+{
+  "1": {
+    "order_no": 1,
+    "world_key": "cyber_security",
+    "camera_rig": "orbit_push",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "hero_svg_studio",
+    "studio_tone": "obsidian",
+    "accent": "#E11D48",
+    "accent2": "#06B6D4",
+    "mood_label": "ফ্রি ওয়াই-ফাই ঝুঁকি",
+    "card_labels": [
+      "ঝুঁকি",
+      "হ্যাক"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "সাইবার",
+    "hero_icon": {
+      "name": "wifi_warning",
+      "paths": [
+        {
+          "d": "M64 20C38 20 16 30 0 46L64 112L128 46C112 30 90 20 64 20Z",
+          "fill": "#E11D48"
+        }
+      ],
+      "finish": "metal",
+      "depth": 16.0,
+      "bevel": 1.2,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#E11D48\"/><stop offset=\"100%\" stop-color=\"#06B6D4\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#E11D48\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#E11D48\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#E11D48\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#E11D48\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#06B6D4\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#121214",
+        "emissive": "#E11D48",
+        "emissive_intensity": 0.5,
+        "metalness": 0.8,
+        "roughness": 0.2,
+        "orbit_speed": 0.5,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 20C38 20 16 30 0 46L64 112L128 46C112 30 90 20 64 20Z\" fill=\"#E11D48\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 1,
+      "codes": [
+        "TL601",
+        "TL307"
+      ],
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_0]: Mesh 'Mesh_0' has low luminance contrast (2.07:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ]
+    }
+  },
+  "2": {
+    "order_no": 2,
+    "world_key": "cyber_security",
+    "camera_rig": "crane_reveal",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "object_grid_4",
+    "studio_tone": "mustard",
+    "accent": "#F59E0B",
+    "accent2": "#10B981",
+    "mood_label": "ডেটা চুরির আশঙ্কা",
+    "card_labels": [
+      "ডেটা",
+      "ডিভাইস",
+      "নিরাপত্তা",
+      "ঝুঁকি"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "বিপদ",
+    "hero_icon": {
+      "name": "database_shield",
+      "paths": [
+        {
+          "d": "M32 32H96V96H32V32Z",
+          "fill": "#F59E0B"
+        }
+      ],
+      "finish": "matte",
+      "depth": 12.0,
+      "bevel": 0.8,
+      "spin_mode": "float"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#F59E0B\"/><stop offset=\"100%\" stop-color=\"#10B981\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#F59E0B\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#F59E0B\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#F59E0B\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#F59E0B\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#10B981\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "box",
+        "pos": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#F4B400",
+        "emissive": "#F59E0B",
+        "emissive_intensity": 0.3,
+        "metalness": 0.5,
+        "roughness": 0.4,
+        "orbit_speed": 0.2,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M32 32H96V96H32V32Z\" fill=\"#F59E0B\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 1,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "3": {
+    "order_no": 3,
+    "world_key": "cyber_security",
+    "camera_rig": "iso_sweep",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "locked_tiles_free",
+    "studio_tone": "obsidian",
+    "accent": "#E11D48",
+    "accent2": "#06B6D4",
+    "mood_label": "উন্মুক্ত রাস্তা",
+    "card_labels": [
+      "খোলা",
+      "ঝুঁকি",
+      "সতর্কতা",
+      "মানিব্যাগ"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "উন্মুক্ত",
+    "hero_icon": {
+      "name": "open_lock",
+      "paths": [
+        {
+          "d": "M32 48H96V112H32V48Z",
+          "fill": "#06B6D4"
+        }
+      ],
+      "finish": "glass",
+      "depth": 10.0,
+      "bevel": 1.0,
+      "spin_mode": "pulse"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#E11D48\"/><stop offset=\"100%\" stop-color=\"#06B6D4\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#E11D48\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#E11D48\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#E11D48\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#E11D48\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#06B6D4\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "cylinder",
+        "pos": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "scale": [
+          1.5,
+          0.2,
+          1.5
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#121214",
+        "emissive": "#06B6D4",
+        "emissive_intensity": 0.4,
+        "metalness": 0.9,
+        "roughness": 0.1,
+        "orbit_speed": 0.0,
+        "float_amp": 0.0
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M32 48H96V112H32V48Z\" fill=\"#06B6D4\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 1,
+      "codes": [
+        "TL601",
+        "TL307"
+      ],
+      "warnings": [
+        "[TL601] WARNING [node: Mesh_0]: Mesh 'Mesh_0' has low luminance contrast (2.07:1 < 3.0:1 WCAG AA non-text minimum) against the dark viewport background."
+      ]
+    }
+  },
+  "4": {
+    "order_no": 4,
+    "world_key": "cyber_security",
+    "camera_rig": "dolly_side",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "orbital_rings_3d",
+    "studio_tone": "mustard",
+    "accent": "#E11D48",
+    "accent2": "#F59E0B",
+    "mood_label": "ট্রাফিক ইন্টারসেপ্ট",
+    "card_labels": [
+      "হ্যাক",
+      "ট্রাফিক",
+      "ইন্টারসেপ্ট",
+      "অ্যাটাক"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "হ্যাকার",
+    "hero_icon": {
+      "name": "network_intercept",
+      "paths": [
+        {
+          "d": "M64 16C88 16 108 36 108 60C108 84 88 104 64 104C40 104 20 84 20 60C20 36 40 16 64 16Z",
+          "fill": "#E11D48"
+        }
+      ],
+      "finish": "neon",
+      "depth": 14.0,
+      "bevel": 0.5,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#E11D48\"/><stop offset=\"100%\" stop-color=\"#F59E0B\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#E11D48\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#E11D48\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#E11D48\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#E11D48\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#F59E0B\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "torus",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          3.14,
+          0.0,
+          0.0
+        ],
+        "color": "#F4B400",
+        "emissive": "#E11D48",
+        "emissive_intensity": 0.8,
+        "metalness": 0.7,
+        "roughness": 0.3,
+        "orbit_speed": -1.0,
+        "float_amp": 0.15
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16C88 16 108 36 108 60C108 84 88 104 64 104C40 104 20 84 20 60C20 36 40 16 64 16Z\" fill=\"#E11D48\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 1,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "5": {
+    "order_no": 5,
+    "world_key": "cyber_security",
+    "camera_rig": "spiral_rise",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "glass_orb_pulse",
+    "studio_tone": "obsidian",
+    "accent": "#10B981",
+    "accent2": "#06B6D4",
+    "mood_label": "গোপনীয়তা বিসর্জন",
+    "card_labels": [
+      "গোপনীয়তা",
+      "লোভ",
+      "হারানো",
+      "নিরাপত্তা"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "গোপনীয়তা",
+    "hero_icon": {
+      "name": "privacy_shield",
+      "paths": [
+        {
+          "d": "M64 16L104 32V64C104 88 64 112 64 112C64 112 24 88 24 64V32L64 16Z",
+          "fill": "#10B981"
+        }
+      ],
+      "finish": "glass",
+      "depth": 20.0,
+      "bevel": 2.0,
+      "spin_mode": "pulse"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#10B981\"/><stop offset=\"100%\" stop-color=\"#06B6D4\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#10B981\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#10B981\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#10B981\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#10B981\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#06B6D4\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "sphere",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.2,
+          1.2,
+          1.2
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#121214",
+        "emissive": "#10B981",
+        "emissive_intensity": 0.6,
+        "metalness": 0.2,
+        "roughness": 0.1,
+        "orbit_speed": 0.3,
+        "float_amp": 0.25
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16L104 32V64C104 88 64 112 64 112C64 112 24 88 24 64V32L64 16Z\" fill=\"#10B981\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 1,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "6": {
+    "order_no": 6,
+    "world_key": "cyber_security",
+    "camera_rig": "hero_pullback",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "rec_button_hook",
+    "studio_tone": "mustard",
+    "accent": "#E11D48",
+    "accent2": "#F59E0B",
+    "mood_label": "জরুরি সতর্কতা",
+    "card_labels": [
+      "সতর্কতা",
+      "পাসওয়ার্ড",
+      "নিরাপদ",
+      "জরুরি"
+    ],
+    "compare_left": "",
+    "compare_right": "",
+    "hero_keyword": "পাসওয়ার্ড",
+    "hero_icon": {
+      "name": "alert_lock",
+      "paths": [
+        {
+          "d": "M64 16C40 16 20 36 20 60V112H108V60C108 36 88 16 64 16Z",
+          "fill": "#E11D48"
+        }
+      ],
+      "finish": "metal",
+      "depth": 18.0,
+      "bevel": 1.5,
+      "spin_mode": "pendulum"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#E11D48\"/><stop offset=\"100%\" stop-color=\"#F59E0B\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#E11D48\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#E11D48\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#E11D48\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#E11D48\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#F59E0B\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "icosahedron",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rot": [
+          3.14,
+          3.14,
+          3.14
+        ],
+        "color": "#F4B400",
+        "emissive": "#E11D48",
+        "emissive_intensity": 1.0,
+        "metalness": 0.9,
+        "roughness": 0.15,
+        "orbit_speed": 0.8,
+        "float_amp": 0.2
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M64 16C40 16 20 36 20 60V112H108V60C108 36 88 16 64 16Z\" fill=\"#E11D48\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 1,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  },
+  "7": {
+    "order_no": 7,
+    "world_key": "cyber_security",
+    "camera_rig": "orbit_push",
+    "visual_mode": "threejs_hero_world",
+    "scene_archetype": "balance_scale_compare",
+    "studio_tone": "obsidian",
+    "accent": "#06B6D4",
+    "accent2": "#10B981",
+    "mood_label": "মোবাইল ডাটাই সেরা?",
+    "card_labels": [],
+    "compare_left": "ফ্রি ওয়াই-ফাই",
+    "compare_right": "মোবাইল ডাটা",
+    "hero_keyword": "নিরাপদ",
+    "hero_icon": {
+      "name": "scale_compare",
+      "paths": [
+        {
+          "d": "M16 48H112V64H16V48Z",
+          "fill": "#06B6D4"
+        }
+      ],
+      "finish": "matte",
+      "depth": 12.0,
+      "bevel": 0.7,
+      "spin_mode": "turntable"
+    },
+    "rich_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 420 300\" fill=\"none\"><defs><linearGradient id=\"cs\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#06B6D4\"/><stop offset=\"100%\" stop-color=\"#10B981\"/></linearGradient><radialGradient id=\"cr\" cx=\"50%\" cy=\"48%\" r=\"48%\"><stop offset=\"0%\" stop-color=\"#06B6D4\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#06B6D4\" stop-opacity=\"0\"/></radialGradient></defs><circle cx=\"210\" cy=\"150\" r=\"126\" fill=\"url(#cr)\"/><path d=\"M210 38 L302 74 L290 166 C280 218 248 250 210 268 C172 250 140 218 130 166 L118 74 Z\" fill=\"rgba(12,16,28,0.82)\" stroke=\"url(#cs)\" stroke-width=\"4\"/><path d=\"M210 62 L278 90 L269 158 C262 198 238 224 210 238 C182 224 158 198 151 158 L142 90 Z\" stroke=\"#06B6D4\" stroke-width=\"1.5\" stroke-dasharray=\"6 6\" opacity=\"0.65\"/><rect x=\"176\" y=\"138\" width=\"68\" height=\"54\" rx=\"12\" fill=\"url(#cs)\"/><path d=\"M190 138 V120 C190 107 200 98 210 98 C220 98 230 107 230 120 V138\" stroke=\"#F8FAFC\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"210\" cy=\"161\" r=\"7\" fill=\"#0B0F1A\"/><path d=\"M210 166 V178\" stroke=\"#0B0F1A\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"78\" y1=\"150\" x2=\"122\" y2=\"150\" stroke=\"#06B6D4\" stroke-width=\"2\" opacity=\"0.7\"/><line x1=\"298\" y1=\"150\" x2=\"342\" y2=\"150\" stroke=\"#10B981\" stroke-width=\"2\" opacity=\"0.7\"/></svg>",
+    "props": [
+      {
+        "kind": "cone",
+        "pos": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "scale": [
+          1.5,
+          1.0,
+          1.5
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "color": "#121214",
+        "emissive": "#06B6D4",
+        "emissive_intensity": 0.5,
+        "metalness": 0.6,
+        "roughness": 0.3,
+        "orbit_speed": -0.4,
+        "float_amp": 0.1
+      }
+    ],
+    "photo_query": "",
+    "use_photo_card": false,
+    "source_provider": "gemini/gemini-3.5-flash-lite",
+    "hero_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><path d=\"M16 48H112V64H16V48Z\" fill=\"#06B6D4\" stroke=\"none\"/></svg>",
+    "three_live_lint": {
+      "ok": true,
+      "meshes": 1,
+      "codes": [
+        "TL307"
+      ],
+      "warnings": []
+    }
+  }
+}

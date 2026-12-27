@@ -70,7 +70,19 @@
   /* Subtle cinematic vignette for realistic depth-of-field framing */
   .vignette {
     position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    background: {% if stage.is_light %}radial-gradient(ellipse at 50% 42%, rgba(244,239,230,0) 58%, rgba(21,20,18,0.14) 100%){% else %}radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 48%, rgba(2,4,10,0.62) 100%){% endif %};
+    background: {% if stage.is_light %}radial-gradient(ellipse at 50% 42%, rgba(244,239,230,0) 54%, rgba(21,20,18,0.16) 100%){% else %}radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 44%, rgba(2,4,10,0.68) 100%){% endif %};
+  }
+  /* Subtle optical film grain + soft studio sheen (never muddy) */
+  .film-grain {
+    position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    opacity: {% if stage.is_light %}0.032{% else %}0.048{% endif %};
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+    mix-blend-mode: {% if stage.is_light %}multiply{% else %}screen{% endif %};
+  }
+  .studio-sheen {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: {% if stage.is_light %}radial-gradient(circle at 28% 18%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 48%){% else %}radial-gradient(circle at 50% 24%, rgba(56,189,248,0.10) 0%, rgba(56,189,248,0) 52%){% endif %};
   }
   /* Crisp top micro chrome (clean right-aligned category badge, no brand text clutter) */
   .hud-top {
@@ -257,7 +269,9 @@
 <body>
   <canvas id="webgl-canvas" width="1080" height="1920"></canvas>
   <div class="scrim-top"></div>
+  <div class="studio-sheen"></div>
   <div class="vignette"></div>
+  <div class="film-grain"></div>
   <div class="scrim-bot"></div>
 
   <div class="hud-top">
@@ -362,7 +376,10 @@
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = STAGE.palette.exposure || 1.12;
+  renderer.toneMappingExposure = STAGE.palette.exposure || (STAGE.is_light ? 1.06 : 1.14);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const MAX_ANISO = Math.max(1, Math.min(16, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4));
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(46, 1080 / 1920, 0.1, 160);
@@ -432,48 +449,113 @@
   // Subtle fog — keeps bright golden mustard studio razor-clean with zero muddy orange/beige washout!
   scene.fog = new THREE.FogExp2(colB.getHex(), STAGE.is_light ? 0.003 : 0.014);
 
-  // Procedural Studio Environment Reflection Map (makes metal/glass 3D icons look genuinely photoreal!)
+  // Procedural Cinema Softbox PMREM Studio Environment (rich curved specular highlights on glass/ceramic/metal!)
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(STAGE.is_light ? 0xf5efe6 : 0x0b1224);
+    envScene.background = new THREE.Color(STAGE.is_light ? 0xf6f1e9 : 0x0a1020);
+    // Overhead warm key softbox strip
+    const topBox = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 9),
+      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0xfffaf0 : 0xe0f2fe, side: THREE.DoubleSide })
+    );
+    topBox.position.set(0, 9.5, 1.5);
+    topBox.lookAt(0, 0, 0);
+    // Left rim softbox (tinted with accent1)
     const soft1 = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 10),
-      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0xffffff : acc1, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(16, 12),
+      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0xffffff : acc1.clone().lerp(new THREE.Color(0xffffff), 0.35), side: THREE.DoubleSide })
     );
-    soft1.position.set(-8, 6, 4);
+    soft1.position.set(-9.5, 5.5, 4.5);
     soft1.lookAt(0, 0, 0);
+    // Right cool-white fill strip (keeps ceramic crisp & sculpted)
     const soft2 = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(14, 12),
+      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0xf0f6ff : 0xffffff, side: THREE.DoubleSide })
     );
-    soft2.position.set(8, 8, 6);
+    soft2.position.set(9.5, 6.8, 5.8);
     soft2.lookAt(0, 0, 0);
+    // Lower horizon bounce card (accent2 subtle reflection on metallic undersides)
     const soft3 = new THREE.Mesh(
-      new THREE.PlaneGeometry(18, 6),
-      new THREE.MeshBasicMaterial({ color: acc2, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(22, 8),
+      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0xebe2d3 : acc2.clone().lerp(new THREE.Color(0x0b1224), 0.45), side: THREE.DoubleSide })
     );
-    soft3.position.set(0, -6, 6);
+    soft3.position.set(0, -6.5, 6.5);
     soft3.lookAt(0, 0, 0);
-    envScene.add(soft1, soft2, soft3);
-    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    // Subtle dark negative-fill flag behind right edge for real product-shoot contrast
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 14),
+      new THREE.MeshBasicMaterial({ color: STAGE.is_light ? 0xcbd5e1 : 0x020617, side: THREE.DoubleSide })
+    );
+    flag.position.set(8.0, 1.5, -7.5);
+    flag.lookAt(0, 0, 0);
+    envScene.add(topBox, soft1, soft2, soft3, flag);
+    scene.environment = pmrem.fromScene(envScene, 0.032).texture;
     pmrem.dispose();
   } catch (_envErr) {}
 
-  // Soft cinematic 3-point lighting rig + realistic floor bounce
-  const amb = new THREE.AmbientLight(STAGE.is_light ? 0xfff8f0 : 0xdbeafe, STAGE.is_light ? 1.15 : 0.45);
+  // Soft cinematic 3-point lighting rig + PCFSoft shadow-casting key + rim & floor bounce
+  const amb = new THREE.AmbientLight(STAGE.is_light ? 0xfff8f0 : 0xdbeafe, STAGE.is_light ? 0.88 : 0.36);
   scene.add(amb);
-  const hemi = new THREE.HemisphereLight(STAGE.is_light ? 0xffffff : acc1.getHex(), STAGE.is_light ? 0xe5d8c5 : 0x050814, STAGE.is_light ? 0.65 : 0.55);
+  const hemi = new THREE.HemisphereLight(
+    STAGE.is_light ? 0xffffff : acc1.clone().lerp(new THREE.Color(0xffffff), 0.45).getHex(),
+    STAGE.is_light ? 0xe5d8c5 : 0x050814,
+    STAGE.is_light ? 0.72 : 0.58
+  );
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffffff, STAGE.is_light ? 2.0 : 2.8);
-  key.position.set(5.5, 8.5, 7.2);
+  const key = new THREE.DirectionalLight(STAGE.is_light ? 0xfffdf8 : 0xffffff, STAGE.is_light ? 2.25 : 2.95);
+  key.position.set(4.8, 9.2, 7.6);
+  key.castShadow = true;
+  key.shadow.mapSize.width = 1024;
+  key.shadow.mapSize.height = 1024;
+  key.shadow.camera.near = 2.0;
+  key.shadow.camera.far = 26.0;
+  key.shadow.camera.left = -5.5;
+  key.shadow.camera.right = 5.5;
+  key.shadow.camera.top = 6.5;
+  key.shadow.camera.bottom = -4.5;
+  key.shadow.bias = -0.0006;
+  key.shadow.radius = 4.5;
   scene.add(key);
-  const rim1 = new THREE.PointLight(acc1.getHex(), STAGE.is_light ? 8.0 : 34.0, 34);
-  rim1.position.set(-4.8, 3.6, 4.8);
+  // Subtle crisp backlight separating edges cleanly from studio sweep
+  const backRim = new THREE.DirectionalLight(STAGE.is_light ? 0xfff4d6 : acc1.getHex(), STAGE.is_light ? 0.95 : 1.35);
+  backRim.position.set(-4.2, 4.8, -6.5);
+  scene.add(backRim);
+  const rim1 = new THREE.PointLight(acc1.getHex(), STAGE.is_light ? 10.0 : 38.0, 34);
+  rim1.position.set(-5.0, 3.8, 4.8);
   scene.add(rim1);
-  const rim2 = new THREE.PointLight(acc2.getHex(), STAGE.is_light ? 6.0 : 26.0, 34);
-  rim2.position.set(5.2, -1.6, 4.2);
+  const rim2 = new THREE.PointLight(acc2.getHex(), STAGE.is_light ? 7.5 : 28.0, 34);
+  rim2.position.set(5.4, -1.4, 4.2);
   scene.add(rim2);
+
+  // Soft studio shadow-receiver + radial ambient contact shadow helper
+  function makeContactShadow(radius = 2.6, opacity = 0.24) {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    const rg = ctx.createRadialGradient(128, 128, 12, 128, 128, 124);
+    rg.addColorStop(0.0, `rgba(10,12,18,${opacity})`);
+    rg.addColorStop(0.45, `rgba(10,12,18,${(opacity * 0.48).toFixed(3)})`);
+    rg.addColorStop(1.0, 'rgba(10,12,18,0.0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(cv);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(radius * 2, radius * 2),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    return m;
+  }
+  const shadowCatcher = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 24),
+    new THREE.ShadowMaterial({ opacity: STAGE.is_light ? 0.14 : 0.28 })
+  );
+  shadowCatcher.rotation.x = -Math.PI / 2;
+  shadowCatcher.position.y = -2.28;
+  shadowCatcher.receiveShadow = true;
+  scene.add(shadowCatcher);
 
   // Root hero group centered slightly high to leave clean space for lower headline/captions
   const hero = new THREE.Group();
@@ -822,111 +904,189 @@
   }
 
   function makeLabelTex(text, bgHex, fgHex, subHex) {
+    const S = 1024;
     const cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 512;
+    cv.width = S; cv.height = S;
     const ctx = cv.getContext('2d');
-    ctx.fillStyle = bgHex;
-    ctx.fillRect(0, 0, 512, 512);
-    // Subtle top sheen
-    const g = ctx.createLinearGradient(0, 0, 0, 260);
-    g.addColorStop(0, 'rgba(255,255,255,0.12)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 260);
-    // Accent ring
+    const bgCol = new THREE.Color(bgHex);
+    const isDarkBg = (bgCol.r * 0.299 + bgCol.g * 0.587 + bgCol.b * 0.114) < 0.45;
+    // Soft vertical studio card gradient
+    const baseG = ctx.createLinearGradient(0, 0, 0, S);
+    baseG.addColorStop(0, bgHex);
+    baseG.addColorStop(1, isDarkBg ? '#0d0f14' : '#ede8de');
+    ctx.fillStyle = baseG;
+    ctx.fillRect(0, 0, S, S);
+    // Crisp top specular sheen
+    const sheen = ctx.createLinearGradient(0, 0, 0, 480);
+    sheen.addColorStop(0, isDarkBg ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.55)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, S, 480);
+    // Rounded hairline accent border
+    const pad = 64, rad = 76;
     ctx.strokeStyle = subHex || '#F4B400';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(32, 32, 448, 448);
-    // Crisp centered Bangla/English text
-    ctx.fillStyle = fgHex;
+    ctx.lineWidth = 24;
+    ctx.beginPath();
+    ctx.roundRect(pad, pad, S - pad * 2, S - pad * 2, rad);
+    ctx.stroke();
+    // Subtle inner highlight border
+    ctx.strokeStyle = isDarkBg ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(pad + 26, pad + 26, S - (pad + 26) * 2, S - (pad + 26) * 2, rad - 18);
+    ctx.stroke();
+    // Ultra-sharp Bangla/English text with subtle micro-depth shadow
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const str = String(text || '').slice(0, 14);
-    const fs = str.length <= 4 ? 128 : (str.length <= 8 ? 82 : 62);
-    ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
-    ctx.fillText(str, 256, 264, 410);
+    const str = String(text || '').trim().slice(0, 20);
+    const words = str.split(/\s+/).filter(Boolean);
+    ctx.shadowColor = isDarkBg ? 'rgba(0,0,0,0.45)' : 'rgba(21,20,18,0.12)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = fgHex;
+    if (words.length >= 2 && str.length > 9) {
+      const mid = Math.ceil(words.length / 2);
+      const l1 = words.slice(0, mid).join(' ');
+      const l2 = words.slice(mid).join(' ');
+      const maxLen = Math.max(l1.length, l2.length);
+      const fs = maxLen <= 6 ? 156 : (maxLen <= 10 ? 128 : 104);
+      ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
+      ctx.fillText(l1, S / 2, S / 2 - fs * 0.62, 760);
+      ctx.fillText(l2, S / 2, S / 2 + fs * 0.64, 760);
+    } else {
+      const fs = str.length <= 4 ? 256 : (str.length <= 8 ? 168 : 126);
+      ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
+      ctx.fillText(str, S / 2, S / 2 + 12, 790);
+    }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = MAX_ANISO;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
     return tex;
   }
 
   function makeWideBannerTex(text, bgHex, fgHex) {
     const cv = document.createElement('canvas');
-    cv.width = 1024; cv.height = 224;
+    cv.width = 1536; cv.height = 336;
     const ctx = cv.getContext('2d');
     ctx.fillStyle = bgHex;
-    ctx.fillRect(0, 0, 1024, 224);
+    ctx.fillRect(0, 0, 1536, 336);
+    const sheen = ctx.createLinearGradient(0, 0, 0, 170);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.10)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, 1536, 170);
     ctx.fillStyle = fgHex;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const str = String(text || '').slice(0, 18);
-    ctx.font = `800 84px 'T3Bengali', 'T3Display', sans-serif`;
-    ctx.fillText(str, 512, 118, 940);
+    ctx.shadowColor = 'rgba(0,0,0,0.38)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    const str = String(text || '').slice(0, 22);
+    ctx.font = `800 128px 'T3Bengali', 'T3Display', sans-serif`;
+    ctx.fillText(str, 768, 174, 1410);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = MAX_ANISO;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
     return tex;
   }
 
   function makePhoneScreenTex() {
     const cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 960;
+    cv.width = 768; cv.height = 1440;
     const ctx = cv.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 0, 960);
-    g.addColorStop(0, '#FFCC29');
-    g.addColorStop(1, '#F59E0B');
+    const g = ctx.createLinearGradient(0, 0, 768, 1440);
+    g.addColorStop(0, '#FFD84D');
+    g.addColorStop(0.55, '#F59E0B');
+    g.addColorStop(1, '#EA580C');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 960);
+    ctx.fillRect(0, 0, 768, 1440);
+    // Soft ambient glass highlight arc
+    const arc = ctx.createRadialGradient(180, 220, 40, 180, 220, 560);
+    arc.addColorStop(0, 'rgba(255,255,255,0.42)');
+    arc.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = arc;
+    ctx.fillRect(0, 0, 768, 1440);
     // Dynamic island pill
     ctx.fillStyle = '#111113';
-    ctx.beginPath(); ctx.roundRect(176, 36, 160, 44, 22); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(264, 54, 240, 66, 33); ctx.fill();
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.arc(460, 87, 11, 0, Math.PI * 2); ctx.fill();
     // Crisp 9:41 clock
     ctx.fillStyle = '#141414';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `800 132px 'T3Display', sans-serif`;
-    ctx.fillText('9:41', 256, 250);
+    ctx.font = `800 198px 'T3Display', sans-serif`;
+    ctx.fillText('9:41', 384, 380);
     // Subtle date chip
-    ctx.font = `700 32px 'T3Display', sans-serif`;
-    ctx.fillStyle = 'rgba(20,20,20,0.68)';
-    ctx.fillText('STUDIO READY', 256, 340);
+    ctx.fillStyle = 'rgba(20,20,20,0.12)';
+    ctx.beginPath(); ctx.roundRect(214, 486, 340, 64, 32); ctx.fill();
+    ctx.font = `800 34px 'T3Display', sans-serif`;
+    ctx.fillStyle = 'rgba(20,20,20,0.82)';
+    ctx.fillText('STUDIO READY', 384, 520);
+    // Minimal notification cards inside phone screen
+    [660, 830].forEach((yy, idx) => {
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.beginPath(); ctx.roundRect(72, yy, 624, 134, 34); ctx.fill();
+      ctx.fillStyle = idx === 0 ? '#111827' : '#059669';
+      ctx.beginPath(); ctx.roundRect(108, yy + 32, 70, 70, 20); ctx.fill();
+      ctx.fillStyle = 'rgba(20,20,20,0.78)';
+      ctx.beginPath(); ctx.roundRect(206, yy + 42, 300 - idx * 48, 20, 10); ctx.fill();
+      ctx.fillStyle = 'rgba(20,20,20,0.34)';
+      ctx.beginPath(); ctx.roundRect(206, yy + 76, 410 - idx * 60, 16, 8); ctx.fill();
+    });
     // Bottom swipe bar
-    ctx.fillStyle = 'rgba(20,20,20,0.55)';
-    ctx.beginPath(); ctx.roundRect(166, 910, 180, 12, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(20,20,20,0.58)';
+    ctx.beginPath(); ctx.roundRect(249, 1365, 270, 18, 9); ctx.fill();
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = MAX_ANISO;
     return tex;
   }
 
   function makeDialTex(label, pct, ringHex) {
+    const S = 1024;
     const cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 512;
+    cv.width = S; cv.height = S;
     const ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, 512, 512);
-    // Outer matte dark circle
-    ctx.beginPath(); ctx.arc(256, 256, 224, 0, Math.PI * 2);
-    ctx.fillStyle = '#141417'; ctx.fill();
+    ctx.clearRect(0, 0, S, S);
+    const rg = ctx.createRadialGradient(S * 0.42, S * 0.34, 40, S / 2, S / 2, 460);
+    rg.addColorStop(0, '#23232c');
+    rg.addColorStop(1, '#101014');
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, 448, 0, Math.PI * 2);
+    ctx.fillStyle = rg; ctx.fill();
     // Tick ring
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const major = i % 4 === 0;
       ctx.beginPath();
-      ctx.moveTo(256 + Math.cos(a) * 184, 256 + Math.sin(a) * 184);
-      ctx.lineTo(256 + Math.cos(a) * 206, 256 + Math.sin(a) * 206);
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.moveTo(S / 2 + Math.cos(a) * (major ? 356 : 372), S / 2 + Math.sin(a) * (major ? 356 : 372));
+      ctx.lineTo(S / 2 + Math.cos(a) * 412, S / 2 + Math.sin(a) * 412);
+      ctx.strokeStyle = major ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.20)';
+      ctx.lineWidth = major ? 12 : 8;
+      ctx.stroke();
     }
-    // Active sweep arc
+    // Active sweep arc with glow
+    ctx.save();
+    ctx.shadowColor = ringHex || '#F4B400';
+    ctx.shadowBlur = 24;
     ctx.beginPath();
-    ctx.arc(256, 256, 195, -Math.PI * 0.75, -Math.PI * 0.75 + Math.PI * 1.5 * Math.min(1, Math.max(0.15, pct)));
-    ctx.strokeStyle = ringHex || '#F4B400'; ctx.lineWidth = 18; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.arc(S / 2, S / 2, 390, -Math.PI * 0.75, -Math.PI * 0.75 + Math.PI * 1.5 * Math.min(1, Math.max(0.15, pct)));
+    ctx.strokeStyle = ringHex || '#F4B400'; ctx.lineWidth = 36; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.restore();
     // Center label
     ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const str = String(label || '').slice(0, 12);
-    const fs = str.length <= 5 ? 82 : 56;
+    const str = String(label || '').slice(0, 14);
+    const fs = str.length <= 5 ? 164 : 112;
     ctx.font = `800 ${fs}px 'T3Bengali', 'T3Display', sans-serif`;
-    ctx.fillText(str, 256, 258, 300);
+    ctx.fillText(str, S / 2, S / 2 + 8, 590);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = MAX_ANISO;
     return tex;
   }
 
@@ -1091,7 +1251,7 @@
       base.position.y = -2.18;
       const pivot = new THREE.Mesh(
         new THREE.CylinderGeometry(0.24, 0.24, 0.36, 28),
-        new THREE.MeshPhysicalMaterial({ color: 0xe52525, roughness: 0.2, metalness: 0.4, clearcoat: 0.9 })
+        new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.22, roughness: 0.18, metalness: 0.32, clearcoat: 0.95 })
       );
       pivot.rotation.x = Math.PI / 2;
       pivot.position.y = 0.72;
@@ -1269,8 +1429,8 @@
       archState.coreOrb = inner;
       for (let i = 0; i < 3; i++) {
         const halo = new THREE.Mesh(
-          new THREE.TorusGeometry(1.95 + i * 0.42, 0.04, 12, 64),
-          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? acc1 : acc2, transparent: true, opacity: 0.62 - i * 0.15 })
+          new THREE.TorusGeometry(1.74 + i * 0.34, 0.036, 12, 72),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? acc1 : acc2, transparent: true, opacity: 0.68 - i * 0.14 })
         );
         g.add(halo);
         archState.items.push(halo);
@@ -1283,11 +1443,24 @@
     hero.visible = false;
     makeTactileArchGroup();
     if (archState.group) {
-      // Frame tactile 3D hero strictly above the lower Bangla headline zone (ZERO text overlap!)
-      const archScale = ARCH === 'rec_button_hook' ? 0.60 : (ARCH === 'locked_tiles_free' ? 0.56 : 0.60);
-      const archY = ARCH === 'locked_tiles_free' ? 2.18 : (ARCH === 'rec_button_hook' ? 2.08 : 2.02);
+      // Enable crisp shadow casting across every 3D mesh in the hero group + add grounded contact shadow
+      archState.group.traverse((obj) => {
+        if (obj.isMesh && obj.material && !obj.material.transparent) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      const cShadow = makeContactShadow(ARCH === 'balance_scale_compare' ? 2.5 : 2.8, STAGE.is_light ? 0.24 : 0.36);
+      const shadowLocalY = (ARCH === 'glass_orb_pulse' || ARCH === 'orbital_rings_3d') ? -2.85 : -2.26;
+      cShadow.position.set(0, shadowLocalY, 0);
+      archState.group.add(cShadow);
+      // Frame tactile 3D hero strictly above the lower Bangla headline zone (ZERO text overlap & clean side margins!)
+      const archScale = ARCH === 'object_grid_4' ? 0.54 : (ARCH === 'rec_button_hook' ? 0.60 : (ARCH === 'locked_tiles_free' ? 0.56 : (ARCH === 'glass_orb_pulse' ? 0.56 : 0.60)));
+      const archY = ARCH === 'locked_tiles_free' ? 2.18 : (ARCH === 'glass_orb_pulse' ? 2.26 : (ARCH === 'rec_button_hook' ? 2.08 : 2.04));
       archState.group.scale.setScalar(archScale);
       archState.group.position.set(0, archY, 0.35);
+      // Keep shadow receiver aligned beneath this archetype group
+      shadowCatcher.position.y = archY + (shadowLocalY - 0.03) * archScale;
     }
   }
 
@@ -1530,44 +1703,50 @@
     animated.photoPlane = cardGrp;
   }
 
-  // Deterministic Camera Choreography
+  // Deterministic Camera Choreography with spring settle + organic handheld micro-breathing
   function updateCamera(t) {
     const dur = Math.max(2.5, Number(STAGE.duration_sec) || 6.0);
     const p = Math.min(1, Math.max(0, t / dur));
     const ease = p * p * (3 - 2 * p);
+    // Gentle spring settle during opening 0.9s (gives instant cinema polish)
+    const enter = Math.min(1, t / 0.9);
+    const pushSettle = Math.pow(1 - enter, 3) * 0.85;
+    // Subtle organic handheld breathing drift
+    const breathX = Math.sin(t * 0.92) * 0.09;
+    const breathY = Math.cos(t * 0.74) * 0.07;
     const rig = STAGE.camera_rig;
     let cx = 0, cy = 1.2, cz = 8.6;
     if (rig === 'orbit_push') {
       const ang = -0.35 + ease * 0.72;
-      const rad = 9.4 - ease * 1.9;
+      const rad = 9.4 - ease * 1.9 + pushSettle;
       cx = Math.sin(ang) * rad;
       cz = Math.cos(ang) * rad;
       cy = 1.65 - ease * 0.55;
     } else if (rig === 'crane_reveal') {
       cx = Math.sin(ease * 0.6) * 1.6;
       cy = -0.4 + ease * 2.4;
-      cz = 8.8 - ease * 0.9;
+      cz = 8.8 - ease * 0.9 + pushSettle;
     } else if (rig === 'iso_sweep') {
       const ang = 0.45 - ease * 0.9;
       cx = Math.sin(ang) * 8.2;
-      cz = Math.cos(ang) * 8.2;
+      cz = Math.cos(ang) * 8.2 + pushSettle;
       cy = 2.6 - ease * 0.6;
     } else if (rig === 'dolly_side') {
       cx = -1.8 + ease * 3.6;
       cy = 1.25 + Math.sin(ease * Math.PI) * 0.5;
-      cz = 7.9;
+      cz = 7.9 + pushSettle * 0.8;
     } else if (rig === 'spiral_rise') {
       const ang = ease * 1.05 - 0.5;
       cx = Math.sin(ang) * 7.8;
-      cz = Math.cos(ang) * 8.5 - ease * 0.9;
+      cz = Math.cos(ang) * 8.5 - ease * 0.9 + pushSettle;
       cy = 0.4 + ease * 1.9;
     } else {
       cx = Math.sin(ease * 0.4) * 1.2;
       cy = 1.45;
-      cz = 7.4 + ease * 2.4;
+      cz = 7.4 + ease * 2.4 + pushSettle * 0.6;
     }
-    camera.position.set(cx, cy, cz);
-    camera.lookAt(0, 0.9, 0);
+    camera.position.set(cx + breathX, cy + breathY, cz);
+    camera.lookAt(0, 0.92 + breathY * 0.25, 0);
   }
 
   // Deterministic DOM element reveal
@@ -1860,6 +2039,7 @@
           STAGE.photo_uri,
           (tex) => {
             tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = MAX_ANISO;
             buildPhotoCard(tex);
             resolve();
           },
@@ -1868,6 +2048,13 @@
         );
       });
     }
+    window.__sceneStats = {
+      shadowMap: renderer.shadowMap.enabled,
+      maxAnisotropy: MAX_ANISO,
+      hasEnv: Boolean(scene.environment),
+      archetype: ARCH,
+      toneMapping: renderer.toneMapping,
+    };
     window.__seek3D(0.0);
     window.__ready3D = true;
   }

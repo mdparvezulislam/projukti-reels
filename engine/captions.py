@@ -178,11 +178,14 @@ def collect_timeline_words(
         audio_path = Path(scene["audio_path"]) if scene.get("audio_path") else None
         words_json = scene_dir / f"scene_{order_no:02d}_words.json"
 
+        clean_narr = re.sub(r"<[^>]{1,32}>", " ", str(scene["narration_text"] or ""))
+        clean_narr = re.sub(r"\s+", " ", clean_narr).strip()
+
         scene_words: list[dict[str, Any]] = []
         if not use_mlx_whisper and words_json.exists():
             try:
                 loaded = json.loads(words_json.read_text(encoding="utf-8"))
-                orig_tokens = [t for t in re.split(r"\s+", scene["narration_text"].strip()) if t]
+                orig_tokens = [t for t in re.split(r"\s+", clean_narr) if t]
                 if len(loaded) == len(orig_tokens):
                     scene_words = loaded
             except Exception:
@@ -203,7 +206,12 @@ def collect_timeline_words(
                     scene_words = []
 
         if not scene_words:
-            scene_words = _align_words_energy_aware(scene["narration_text"], audio_path, dur)
+            scene_words = _align_words_energy_aware(clean_narr, audio_path, dur)
+
+        scene_words = [
+            w for w in scene_words
+            if not re.match(r"^<[^>]*>$", str(w.get("word") or "").strip())
+        ]
 
         for w in scene_words:
             start_t = cursor_sec + float(w["start"])
