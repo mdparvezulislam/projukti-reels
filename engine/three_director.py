@@ -486,27 +486,47 @@ def direct_threejs_scenes(
         compare_right = str(dyn_art.get("compare_right") or card_labels[1])[:12]
         hero_keyword = str(dyn_art.get("hero_keyword") or hl_parts["mark"] or "")[:18]
 
-        # Override palette to match tactile Golden Mustard <-> Obsidian product-render studio!
-        if studio_tone == "mustard":
-            preset["bg_a"] = "#F6BA00"
-            preset["bg_b"] = "#F4B400"
-            preset["bg_c"] = "#FFCF2E"
-            preset["text_color"] = "#141414"
-            preset["muted_color"] = "#3A2C00"
-            preset["is_light"] = True
-            preset["accent"] = "#D92B2B"
-            preset["accent2"] = "#141414"
-            preset["exposure"] = 1.02
-        else:
-            preset["bg_a"] = "#131317"
-            preset["bg_b"] = "#1A1A21"
-            preset["bg_c"] = "#262630"
-            preset["text_color"] = "#FAFAFA"
-            preset["muted_color"] = "#D4D4D8"
-            preset["is_light"] = False
-            preset["accent"] = "#F4B400"
-            preset["accent2"] = "#E52525"
-            preset["exposure"] = 1.18
+        # Per-topic signature Light Studio <-> Dark Spotlight themes (never the same style on every video!)
+        TOPIC_THEMES: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
+            "ai_tech": (
+                {"bg_a": "#EDF4FF", "bg_b": "#DCE8FF", "bg_c": "#FFFFFF", "text_color": "#0F172A", "muted_color": "#334155", "accent": "#2563EB", "accent2": "#06B6D4", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#0C1426", "bg_b": "#121E38", "bg_c": "#1D325E", "text_color": "#F8FAFC", "muted_color": "#CBD5E1", "accent": "#22D3EE", "accent2": "#6366F1", "is_light": False, "exposure": 1.18},
+            ),
+            "coding_diy": (
+                {"bg_a": "#E6F6F0", "bg_b": "#D0ECE2", "bg_c": "#F4FCF9", "text_color": "#0B1F1C", "muted_color": "#1F4B43", "accent": "#059669", "accent2": "#0F172A", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#0B171A", "bg_b": "#12262B", "bg_c": "#193A40", "text_color": "#F8FAFC", "muted_color": "#A7F3D0", "accent": "#10B981", "accent2": "#F59E0B", "is_light": False, "exposure": 1.18},
+            ),
+            "cyber_security": (
+                {"bg_a": "#F8EFEA", "bg_b": "#F0DDD4", "bg_c": "#FFF8F5", "text_color": "#1A0B0E", "muted_color": "#5C2A32", "accent": "#E11D48", "accent2": "#18181B", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#160A0D", "bg_b": "#241016", "bg_c": "#381620", "text_color": "#FFFFFF", "muted_color": "#FECDD3", "accent": "#F43F5E", "accent2": "#FBBF24", "is_light": False, "exposure": 1.18},
+            ),
+            "science_space": (
+                {"bg_a": "#F1F0FA", "bg_b": "#E2DEF5", "bg_c": "#FFFFFF", "text_color": "#14102E", "muted_color": "#3C3566", "accent": "#7C3AED", "accent2": "#F59E0B", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#0B0E24", "bg_b": "#141A3D", "bg_c": "#232B60", "text_color": "#F8FAFC", "muted_color": "#DDD6FE", "accent": "#FBBF24", "accent2": "#8B5CF6", "is_light": False, "exposure": 1.18},
+            ),
+            "health_facts": (
+                {"bg_a": "#F4F8F2", "bg_b": "#E1EFE0", "bg_c": "#FFFFFF", "text_color": "#0F241D", "muted_color": "#2E5447", "accent": "#0D9488", "accent2": "#EA580C", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#0F201B", "bg_b": "#163028", "bg_c": "#1F4438", "text_color": "#F8FAFC", "muted_color": "#CCFBF1", "accent": "#2DD4BF", "accent2": "#FB923C", "is_light": False, "exposure": 1.16},
+            ),
+            "sports_viral": (
+                {"bg_a": "#F6BA00", "bg_b": "#F4B400", "bg_c": "#FFCF2E", "text_color": "#141414", "muted_color": "#3A2C00", "accent": "#D92B2B", "accent2": "#141414", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#0A1A13", "bg_b": "#11291F", "bg_c": "#1A3E2F", "text_color": "#FFFFFF", "muted_color": "#BBF7D0", "accent": "#FACC15", "accent2": "#22C55E", "is_light": False, "exposure": 1.18},
+            ),
+            "geo_map_whatif": (
+                {"bg_a": "#EAF4FC", "bg_b": "#D3E8F8", "bg_c": "#FFFFFF", "text_color": "#081C30", "muted_color": "#23496E", "accent": "#0284C7", "accent2": "#EAB308", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#07162A", "bg_b": "#0E2544", "bg_c": "#163A66", "text_color": "#F8FAFC", "muted_color": "#BAE6FD", "accent": "#38BDF8", "accent2": "#FACC15", "is_light": False, "exposure": 1.18},
+            ),
+            "protocol_discipline": (
+                {"bg_a": "#F4EFE6", "bg_b": "#E8DFCF", "bg_c": "#FFFBF4", "text_color": "#141414", "muted_color": "#4A4338", "accent": "#D97706", "accent2": "#141414", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#131317", "bg_b": "#1C1C22", "bg_c": "#282832", "text_color": "#FAFAFA", "muted_color": "#D4D4D8", "accent": "#F59E0B", "accent2": "#E52525", "is_light": False, "exposure": 1.18},
+            ),
+            "editorial_news": (
+                {"bg_a": "#F6BA00", "bg_b": "#F4B400", "bg_c": "#FFCF2E", "text_color": "#141414", "muted_color": "#3A2C00", "accent": "#D92B2B", "accent2": "#141414", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#131317", "bg_b": "#1A1A21", "bg_c": "#262630", "text_color": "#FAFAFA", "muted_color": "#D4D4D8", "accent": "#F4B400", "accent2": "#E52525", "is_light": False, "exposure": 1.18},
+            ),
+        }
+        light_pal, dark_pal = TOPIC_THEMES.get(base_world, TOPIC_THEMES["editorial_news"])
+        preset.update(light_pal if studio_tone == "mustard" else dark_pal)
 
         # Keep hero_low ultra-clean: NEVER repeat the eyebrow or bottom caption sentence!
         clean_lead = "" if (not lead_line or lead_line.strip().lower() == eyebrow.strip().lower()) else lead_line

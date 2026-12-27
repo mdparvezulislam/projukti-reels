@@ -1560,35 +1560,69 @@
       animated.photoPlane.position.y = baseY + Math.sin(t * 0.95) * 0.08;
     }
 
-    // Animate tactile reference-reel 3D scene archetypes synced to timeline
+    // Animate tactile reference-reel 3D scene archetypes with SEQUENTIAL one-by-one spring pop-ins!
+    const easeOutBack = (x) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      const k = Math.max(0, Math.min(1, x));
+      return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+    };
+
     if (archState.group) {
       const dur = Math.max(2.5, Number(STAGE.duration_sec) || 5.5);
       const p = Math.min(1, Math.max(0, t / dur));
-      archState.group.rotation.y = Math.sin(t * 0.55) * 0.10;
+      archState.group.rotation.y = Math.sin(t * 0.55) * 0.08;
       if (archState.type === 'rec_button_hook' && archState.recBtn) {
         const press = Math.sin(t * 3.1) > 0.65 ? -0.11 : 0.0;
         archState.recBtn.position.z = 0.16 + press;
       } else if (archState.type === 'object_grid_4') {
+        const step = Math.min(0.95, Math.max(0.45, (dur * 0.56) / 4));
         archState.items.forEach((cg, i) => {
           const u = cg.userData;
-          const k = Math.max(0, Math.min(1, (t - i * 0.16) / 0.55));
-          const e = 1 - Math.pow(1 - k, 3);
-          cg.position.set(u.tx * (0.4 + 0.6 * e), u.ty + Math.sin(t * 1.4 + u.phase) * 0.08, (1 - e) * 1.2);
-          cg.rotation.y = (1 - e) * 0.8 + Math.sin(t * 0.8 + u.phase) * 0.12;
+          const start = 0.18 + i * step;
+          const rawK = Math.max(0, Math.min(1, (t - start) / 0.48));
+          const pop = easeOutBack(rawK);
+          const vis = rawK > 0.001;
+          cg.visible = vis;
+          if (vis) {
+            cg.scale.setScalar(Math.max(0.01, pop));
+            const slideX = (i % 2 === 0 ? -1.1 : 1.1) * (1 - Math.min(1, rawK));
+            cg.position.set(u.tx + slideX, u.ty + Math.sin(t * 1.4 + u.phase) * 0.07, (1 - Math.min(1, rawK)) * 1.8);
+            cg.rotation.y = (1 - Math.min(1, rawK)) * (i % 2 === 0 ? -0.9 : 0.9) + Math.sin(t * 0.8 + u.phase) * 0.10;
+          }
         });
       } else if (archState.type === 'dials_control') {
-        archState.items.forEach((dg) => {
+        const step = Math.min(0.9, Math.max(0.42, (dur * 0.54) / 4));
+        archState.items.forEach((dg, i) => {
           const u = dg.userData;
-          dg.position.y = u.baseY + Math.sin(t * 1.15 + u.phase) * 0.07;
-          dg.rotation.y = Math.sin(t * 0.7 + u.phase) * 0.22;
+          const start = 0.15 + i * step;
+          const rawK = Math.max(0, Math.min(1, (t - start) / 0.45));
+          dg.visible = rawK > 0.001;
+          if (dg.visible) {
+            const pop = easeOutBack(rawK);
+            dg.scale.setScalar(Math.max(0.01, pop));
+            dg.position.y = u.baseY + (1 - Math.min(1, rawK)) * 0.65 + Math.sin(t * 1.15 + u.phase) * 0.06;
+            dg.rotation.z = (1 - Math.min(1, rawK)) * -1.4;
+            dg.rotation.y = Math.sin(t * 0.7 + u.phase) * 0.18;
+          }
         });
       } else if (archState.type === 'locked_tiles_free') {
+        const step = Math.min(0.75, Math.max(0.35, (dur * 0.38) / 4));
+        archState.items.forEach((tg, i) => {
+          const start = 0.12 + i * step;
+          const rawK = Math.max(0, Math.min(1, (t - start) / 0.42));
+          tg.visible = rawK > 0.001;
+          if (tg.visible) {
+            tg.scale.setScalar(Math.max(0.01, easeOutBack(rawK)));
+            tg.rotation.x = (1 - Math.min(1, rawK)) * 0.55;
+          }
+        });
         archState.padlocks.forEach((lk, i) => {
-          const unlockK = Math.max(0, Math.min(1, (p - 0.45 - i * 0.05) / 0.25));
-          lk.position.y = -0.52 + unlockK * 1.8;
-          lk.position.z = 0.38 + unlockK * 0.9;
-          lk.rotation.z = unlockK * 0.9;
-          lk.scale.setScalar(Math.max(0.01, 1 - unlockK * 0.7));
+          const unlockK = Math.max(0, Math.min(1, (p - 0.52 - i * 0.06) / 0.22));
+          lk.position.y = -0.78 + unlockK * 2.1;
+          lk.position.z = 0.36 + unlockK * 1.1;
+          lk.rotation.z = unlockK * 1.05;
+          lk.scale.setScalar(Math.max(0.01, 1 - unlockK * 0.75));
         });
       } else if (archState.type === 'ui_waveform_card') {
         archState.bars.forEach((b) => {
@@ -1603,11 +1637,16 @@
         if (archState.rightPan) archState.rightPan.rotation.z = -tilt;
       } else if (archState.type === 'timeline_blocks') {
         if (archState.playhead) archState.playhead.position.x = -1.9 + p * 3.8;
-        archState.items.forEach((blk) => {
+        archState.items.forEach((blk, i) => {
           const u = blk.userData;
-          const k = Math.max(0, Math.min(1, (t - u.phase * 0.25) / 0.5));
-          const e = 1 - Math.pow(1 - k, 3);
-          blk.position.x = u.tx + (1 - e) * 1.8;
+          const start = 0.08 + i * 0.16;
+          const rawK = Math.max(0, Math.min(1, (t - start) / 0.36));
+          blk.visible = rawK > 0.001;
+          if (blk.visible) {
+            const e = easeOutBack(rawK);
+            blk.position.x = u.tx + (1 - Math.min(1, rawK)) * 2.2;
+            blk.scale.set(Math.max(0.01, e), Math.max(0.01, e), 1);
+          }
         });
       }
     }

@@ -88,3 +88,10 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Tool / Source URL | Show HN: An ESP32 Car Gauge — https://github.com/zhengnanli/round-gauge | Script #155 |
 | 2026-12-27 | Hook Idea | এই ওবিডি গেইজটি আপনার গাড়ির ড্যাশবোর্ডে একদম পেশাদার রেসিং কারের মতো লুক এনে দেয়, যেখানে ১৬টি আলাদা ফেস রয়েছে! | Script #155 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: রেসিং কার লুক | Script #155 |
+| 2026-12-27 | Tool / Source URL | Trending GitHub Repo: anthropics/claude-code-action — https://github.com/anthropics/claude-code-action | Script #157 |
+| 2026-12-27 | Hook Idea | আপনার গিথুব পিআর এবং ইস্যু হ্যান্ডেল করতে এবার সরাসরি কোড রিভিউ ও ফিক্স করতে চলে এসেছে অফিসিয়াল অ্যানথ্রপিক ক্লাউড কোড অ্যাকশন। | Script #157 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: স্মার্ট ডিজিটাল সহকারী | Script #157 |
+| 2026-12-27 | Hook Idea | শেখ হাসিনাকে আশ্রয় দিয়ে ভারত কি নিজেই এক বড় কূটনৈতিক ফাঁদে পড়ে গেছে? | Script #158 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: কূটনৈতিক ফাঁদে দিল্লি | Script #158 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: জটিল কৌশলগত অবস্থান | Script #158 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: যুগান্তর প্রতিবেদন | Script #158 |

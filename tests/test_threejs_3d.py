@@ -63,10 +63,10 @@ def test_three_director_non_repeating_camera_and_layouts() -> None:
     for i in range(1, 6):
         assert plan[i]["studio_tone"] != plan[i + 1]["studio_tone"]
     cams = [plan[i]["camera_rig"] for i in range(1, 7)]
-    layouts = [plan[i]["layout"] for i in range(1, 7)]
+    archs = [plan[i]["scene_archetype"] for i in range(1, 7)]
     for a, b in zip(cams, cams[1:], strict=False):
         assert a != b
-    for a, b in zip(layouts, layouts[1:], strict=False):
+    for a, b in zip(archs, archs[1:], strict=False):
         assert a != b
 
 
