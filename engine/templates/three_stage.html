@@ -489,14 +489,15 @@
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
   const pMat = new THREE.PointsMaterial({
     color: STAGE.is_light ? acc1 : 0xffffff,
-    map: STAGE.is_light ? null : makeGlowTex(pal.accent),
+    map: makeGlowTex(pal.accent),
     size: STAGE.world === 'science_space' ? 0.24 : 0.20,
     transparent: true,
-    opacity: STAGE.is_light ? 0.22 : 0.85,
+    opacity: STAGE.is_light ? 0.0 : 0.85,
     depthWrite: false,
-    blending: STAGE.is_light ? THREE.NormalBlending : THREE.AdditiveBlending,
+    blending: THREE.AdditiveBlending,
   });
   const particles = new THREE.Points(pGeo, pMat);
+  particles.visible = !STAGE.is_light;
   scene.add(particles);
 
   // When a real photo card is present, push procedural hero slightly BACK as atmospheric 3D depth (ZERO clipping!)
@@ -1086,8 +1087,11 @@
     hero.visible = false;
     makeTactileArchGroup();
     if (archState.group) {
-      archState.group.scale.setScalar(ARCH === 'rec_button_hook' ? 0.78 : 0.66);
-      archState.group.position.set(0, 1.38, 0.5);
+      // Frame tactile 3D hero strictly above the lower Bangla headline zone (ZERO text overlap!)
+      const archScale = ARCH === 'rec_button_hook' ? 0.60 : (ARCH === 'locked_tiles_free' ? 0.56 : 0.60);
+      const archY = ARCH === 'locked_tiles_free' ? 2.18 : (ARCH === 'rec_button_hook' ? 2.08 : 2.02);
+      archState.group.scale.setScalar(archScale);
+      archState.group.position.set(0, archY, 0.35);
     }
   }
 

@@ -989,7 +989,12 @@ def generate_script_for_topic(
         f"2. TARGET LENGTH & DEPTH: {words_label} total across {target_scenes} scenes ({length_label} spoken audio; helpful, easy to follow, zero fluff or random filler clauses).\n"
         f"3. TEMPLATE MATCHING: Choose `template_type` from {tpl_choices} organically per scene so layouts serve THIS topic (Scene 1=`hook_title_card`, Final Scene=`cta_outro_card` with a topic-specific viewer comment question).\n"
         f"4. VISUAL COHESION: Set `use_broll=true` on 4-6 scenes with specific 2-4 word concrete English visual/object photo subjects matching what the speaker says right then (zero text/logos/code screenshots).\n"
-        f"5. Vary `emotion` naturally (`excited`, `warm`, `neutral`, `suspense`) — reserve `sad` strictly for genuinely tragic human moments."
+        f"5. Vary `emotion` naturally (`excited`, `warm`, `neutral`, `suspense`) — reserve `sad` strictly for genuinely tragic human moments.\n"
+        f"6. TACTILE 3D OBJECT-DRIVEN STORYTELLING (CRITICAL — every line must map 1-to-1 to a concrete 3D visual!):\n"
+        f"   - Write crisp, punchy, spoken sentences (~14-22 words/scene, zero fluff or textbook filler).\n"
+        f"   - Scene 1 (Hook): Hit the problem + bold 1-word shock immediately (e.g. 'দামি ক্যামেরা নাই?', 'হ্যাকাররা এখন ফোনে!', 'এবার সব একদম ফ্রি!').\n"
+        f"   - Middle scenes MUST include concrete visualizable concepts in order: (a) 3-4 short named items/features/threats for 3D cubes/dials, (b) a paid-vs-free or locked-vs-unlocked reveal for 3D padlocks, (c) a scan/check/AI-analysis beat for live 3D waveform, (d) an explicit 'A বনাম B' comparison for a 3D balance scale, and (e) step/workflow action for a 3D timeline.\n"
+        f"   - `on_screen_headline`: punchy 3-5 word kinetic title; `on_screen_subtext`: comma-separated short exact keywords (1-2 words each) to display directly on the 3D cubes, dials, or scale!"
     )
     ollama_schema_hint = (
         f"Return strict JSON object with keys: title, language ('bn'|'en'), hook, seo_description, "
