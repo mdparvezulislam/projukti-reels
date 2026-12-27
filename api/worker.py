@@ -733,6 +733,13 @@ class PipelineWorker:
                     )
             except Exception as exc:
                 sqlite_store.append_job_log(job_id, f"Voice QA skipped: {exc}")
+        # Evict local 4.2 GB Ollama model before launching Playwright Chromium + FFmpeg on 8 GB M1
+        try:
+            from core.ai_router import ai_router as _ar
+
+            _ar.unload_ollama(force=True)
+        except Exception:
+            pass
         sqlite_store.set_job_progress(
             job_id,
             42,
@@ -1132,15 +1139,30 @@ class PipelineWorker:
                         "SELECT COUNT(*) AS c FROM topics WHERE status IN ('ranked', 'new') AND (viral_score - copyright_risk) >= 60"
                     )
                 eligible_count = int((eligible_row or {"c": 0})["c"])
-                wants_scrape = jtype == "auto_produce_viral" or (
+                # Skip redundant synchronous 23-feed scrape when trends were already synced within 90m
+                # AND this category has >= 5 ready topics (saves 1-3 min per reel click!).
+                from datetime import UTC, datetime
+
+                sync_fresh = False
+                last_sync_s = str(get_runtime_setting("TRENDS_LAST_SYNC_AT", "") or "").strip()
+                if last_sync_s:
+                    try:
+                        age_min = (datetime.now(UTC) - datetime.fromisoformat(last_sync_s.replace("Z", "+00:00"))).total_seconds() / 60.0
+                        sync_fresh = age_min < 90.0
+                    except Exception:
+                        sync_fresh = False
+                needs_scrape_now = (not sync_fresh) or (eligible_count < 5)
+                wants_scrape = (jtype == "auto_produce_viral" and needs_scrape_now) or (
                     payload.get("topic_id") is None
-                    and (payload.get("auto_scrape") is True or eligible_count < 2)
+                    and ((payload.get("auto_scrape") is True and needs_scrape_now) or eligible_count < 2)
                 )
                 if wants_scrape:
                     sqlite_store.set_job_progress(job_id, 3, "Fetching latest Google Trends & viral news")
-                    run_all_scrapers(include_youtube=(jtype == "auto_produce_viral"))
+                    run_all_scrapers(include_youtube=False)
                     sqlite_store.set_job_progress(job_id, 6, "Ranking top viral topics with AI")
-                    rank_pending_topics(limit=50)
+                    rank_pending_topics(limit=30)
+                elif eligible_count < 5:
+                    rank_pending_topics(limit=20)
                 sqlite_store.set_job_progress(job_id, 10, f"Enriching {active_cat} news specs & generating 40-80s storyboard")
                 res = generate_script_for_topic(
                     topic_id=payload.get("topic_id"),

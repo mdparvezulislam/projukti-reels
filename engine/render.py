@@ -123,10 +123,23 @@ def _select_bgm_track(visual_style: str = "cinematic_cards", visual_pack: str = 
     return wavs[0] if wavs else None
 
 
-def _run_ffmpeg(cmd: list[str]) -> None:
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"FFmpeg failed ({res.returncode}):\n{res.stderr[-1500:]}")
+def _run_ffmpeg(cmd: list[str], *, timeout_sec: float | None = None) -> None:
+    """Run FFmpeg with a hard timeout and clean process kill so `-stream_loop -1` can never spin forever."""
+    if timeout_sec is None:
+        is_heavy = ("xfade" in " ".join(cmd)) or ("subtitles=" in " ".join(cmd)) or ("loudnorm" in " ".join(cmd))
+        timeout_sec = 240.0 if is_heavy else 120.0
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        _out, err = proc.communicate(timeout=timeout_sec)
+    except subprocess.TimeoutExpired as exc:
+        proc.kill()
+        try:
+            proc.communicate(timeout=5.0)
+        except Exception:
+            pass
+        raise RuntimeError(f"FFmpeg timed out after {int(timeout_sec)}s and was killed cleanly.") from exc
+    if proc.returncode != 0:
+        raise RuntimeError(f"FFmpeg failed ({proc.returncode}):\n{(err or '')[-1500:]}")
 
 
 def _concat_with_xfade(

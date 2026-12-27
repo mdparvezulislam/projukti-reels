@@ -113,10 +113,10 @@ class AIRouter:
             }
 
     def _ollama_keep_alive(self) -> int | str:
-        """Keep Ollama warm while the studio runs unless explicitly configured to 0."""
-        raw = str(get_runtime_setting("OLLAMA_KEEP_ALIVE", "-1")).strip()
+        """Default to 0 on 8 GB Apple M1 so the 4.2 GB model unloads before Chromium/FFmpeg run."""
+        raw = str(get_runtime_setting("OLLAMA_KEEP_ALIVE", "0")).strip()
         if not raw:
-            return -1
+            return 0
         if raw.lstrip("-").isdigit():
             return int(raw)
         return raw
