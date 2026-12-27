@@ -101,3 +101,6 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Hook Idea | কম্পিউটার বা কোনো খরচ ছাড়াই এখন মোবাইল দিয়েই ঘরে বসে যাচাই করুন জন্ম নিবন্ধন অনলাইন সার্টিফিকেট! | Script #160 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: সরকারি ওয়েবসাইট | Script #160 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: অনলাইন ডেটাবেজ লিমিট | Script #160 |
+| 2026-12-27 | Hook Idea | বাইরের বিছানায় দুচোখের পাতা এক করতে পারেন না? জেনে নিন দারুণ ৭টি উপায়। | Script #161 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: জেগোনিউজ রিপোর্ট | Script #161 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: হোটেলের কোলাহল | Script #161 |

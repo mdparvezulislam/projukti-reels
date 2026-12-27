@@ -136,12 +136,12 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
         ),
         google_feeds=(
             (
-                "gnews_bd_top",
-                "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=bn&gl=BD&ceid=BD:bn",
+                "gnews_tech_global",
+                "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-US&gl=US&ceid=US:en",
             ),
             (
-                "gnews_bd_viral",
-                "https://news.google.com/rss/search?q=বাংলাদেশ+প্রযুক্তি+AI+সাইবার+বিজ্ঞান+when:2d&hl=bn&gl=BD&ceid=BD:bn",
+                "gnews_global_viral_en",
+                "https://news.google.com/rss/search?q=(breakthrough+OR+launch+OR+banned+OR+record+OR+million+OR+billion)+(AI+OR+tech+OR+science+OR+space)+when:2d&hl=en-US&gl=US&ceid=US:en",
             ),
         ),
     ),
