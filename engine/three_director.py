@@ -405,12 +405,20 @@ def direct_threejs_scenes(
             sub if (sub and sub.strip().lower() != (head or "").strip().lower()) else "",
         )
 
-        # Rich SVG illustration (always present for bespoke vector look!)
-        from engine.dynamic_3d_assets import build_rich_fallback_svg
+        # Rich semantic/bespoke 512x512 SVG illustration matching EXACT visual_prompt + narration!
+        from engine.semantic_svg import build_semantic_svg_for_prompt
 
-        rich_svg = str(dyn_art.get("rich_svg") or "").strip() or build_rich_fallback_svg(
-            world_key, preset["accent"], preset["accent2"]
+        sem_concept_fb, sem_svg_fb = build_semantic_svg_for_prompt(
+            visual_prompt=str(sc.get("visual_prompt") or ""),
+            narration_text=narr,
+            headline=head,
+            accent=preset["accent"],
+            accent2=preset["accent2"],
+            is_light=bool(preset["is_light"]),
         )
+        rich_svg = str(dyn_art.get("rich_svg") or "").strip() or sem_svg_fb
+        semantic_concept = str(dyn_art.get("semantic_concept") or sem_concept_fb)
+        svg_source = str(dyn_art.get("svg_source") or "semantic_svg")
 
         reveal_times = [0.22, 0.58, 1.35, 2.25]
         if word_events and len(word_events) >= 6:
@@ -438,64 +446,43 @@ def direct_threejs_scenes(
         progress_pct = int(round(((idx + 1) / max(1, total)) * 100))
         prev_pct = int(round((idx / max(1, total)) * 100))
 
-        # 16 diverse 3D + GLB + SVG hybrid visual archetypes — shuffled deterministically by issue_no so NO two reels share the same serial order!
-        arch_cycle = (
-            "glb_showcase_3d",
-            "unlocked_vault_3d",
-            "showcase_phone_3d",
-            "workflow_hub_3d",
-            "orbital_rings_3d",
-            "wave_area_3d",
-            "prism_bars_3d",
-            "glass_orb_pulse",
-            "hero_svg_studio",
-            "object_grid_4",
-            "dials_control",
-            "locked_tiles_free",
-            "ui_waveform_card",
-            "balance_scale_compare",
-            "timeline_blocks",
-            "rec_button_hook",
-        )
-        low_txt = f"{head} {sub} {narr}".lower()
-        ai_arch = str(dyn_art.get("scene_archetype") or "")
-        # Pick fresh visual variety per reel seed rather than always starting with rec_button_hook!
-        if ai_arch in arch_cycle and ai_arch != prev_arch:
-            scene_archetype = ai_arch
-        elif any(k in low_txt for k in ("তুলনা", "মতোই", "বনাম", "বদলে", "vs", "better", "compare", "পার্থক্য")) and prev_arch != "balance_scale_compare":
+        # STRICT SEMANTIC ARCHETYPE ROUTING:
+        # NEVER force a random recycled 9:41 phone, ISO dials, or red REC button when the voice is talking about something else!
+        vis_low = str(sc.get("visual_prompt") or "").lower()
+        match_txt = f"{vis_low} {head} {sub} {narr}".lower()
+
+        def _has_any(kws: tuple[str, ...], text: str = match_txt) -> bool:
+            return any(k in text for k in kws)
+
+        # Only allow specialized built-in 3D templates when the scene LITERALLY describes that object
+        if _has_any(("balance scale", "comparing", "তুলনা", "বনাম", "vs")) and not _has_any(("zero dollar", "$0", "comment bubble", "python terminal", "dual monitor", "digital eye")):
             scene_archetype = "balance_scale_compare"
-        elif any(k in low_txt for k in ("যেকোনো চ্যাট", "আলাদা বট", "ওয়ার্কফ্লো", "workflow", "hub", "একই সাথে", "সব চ্যাট")) and prev_arch != "workflow_hub_3d":
-            scene_archetype = "workflow_hub_3d"
-        elif any(k in low_txt for k in ("আনলক", "খুলে", "ভল্ট", "বিনামূল্যে", "unlock", "vault", "open")) and prev_arch != "unlocked_vault_3d":
-            scene_archetype = "unlocked_vault_3d"
-        elif any(k in low_txt for k in ("চিপ", "রকেট", "টেলিস্কোপ", "শিল্ড", "মডেল", "হার্ডওয়্যার", "chip", "rocket", "shield", "glb")) and prev_arch != "glb_showcase_3d":
-            scene_archetype = "glb_showcase_3d"
-        elif any(k in low_txt for k in ("আপডেট", "নতুন ফিচার", "স্মার্ট", "ফোন", "অ্যাপে", "launch", "update", "showcase")) and prev_arch != "showcase_phone_3d":
-            scene_archetype = "showcase_phone_3d"
-        elif any(k in low_txt for k in ("ফ্রি", "টাকা", "দাম", "লক", "পেইড", "free", "paid", "price", "lock")) and prev_arch != "locked_tiles_free":
-            scene_archetype = "locked_tiles_free"
-        elif any(k in low_txt for k in ("বছর", "বৃদ্ধি", "ঝুঁকি", "বাড়ছে", "হার", "শতাংশ", "%", "wave", "growth", "rise", "surge", "chart")) and prev_arch != "wave_area_3d":
-            scene_archetype = "wave_area_3d"
-        elif any(k in low_txt for k in ("ধাপ", "স্কোর", "র‍্যাংক", "তালিকা", "বেশি", "কম", "rank", "bar", "metric")) and prev_arch != "prism_bars_3d":
-            scene_archetype = "prism_bars_3d"
-        elif any(k in low_txt for k in ("বিশ্ব", "গ্লোবাল", "নেটওয়ার্ক", "সিস্টেম", "ইকোসিস্টেম", "global", "network", "orbit")) and prev_arch != "orbital_rings_3d":
-            scene_archetype = "orbital_rings_3d"
-        elif any(k in low_txt for k in ("ভয়েস", "স্ক্যান", "শনাক্ত", "ডিটেক্ট", "voice", "scan", "detect")) and prev_arch != "ui_waveform_card":
+        elif _has_any(("waveform", "voice scan", "অডিও ওয়েভ", "ভয়েস স্ক্যান")):
             scene_archetype = "ui_waveform_card"
-        elif any(k in low_txt for k in ("কন্ট্রোল", "স্পিড", "সেটিং", "গতি", "control", "speed", "iso")) and prev_arch != "dials_control":
-            scene_archetype = "dials_control"
-        elif any(k in low_txt for k in ("এডিট", "ক্যাপশন", "টাইমলাইন", "edit", "caption", "timeline")) and prev_arch != "timeline_blocks":
+        elif _has_any(("video editing timeline", "timeline block", "টাইমলাইন এডিট")):
             scene_archetype = "timeline_blocks"
-        elif any(k in low_txt for k in ("৪টি", "৩টি", "4টা", "অ্যাপ", "টুল", "ফিচার", "app", "tool")) and prev_arch != "object_grid_4":
-            scene_archetype = "object_grid_4"
+        elif _has_any(("record button", "rec button", "filming camera", "ক্যামেরা রেকর্ড", "রেকর্ডিং")):
+            scene_archetype = "rec_button_hook"
+        elif _has_any(("camera dial", "iso dial", "shutter speed", "ডায়াল")):
+            scene_archetype = "dials_control"
+        elif _has_any(("bar chart", "ascending bar", "ranking bar", "বার চার্ট", "র‍্যাংক")) and not _has_any(("zero dollar", "$0", "জিরো এপিআই ফি", "শূন্য ডলার")):
+            scene_archetype = "prism_bars_3d"
+        elif _has_any(("smartphone", "iphone", "android phone", "স্মার্টফোন", "মোবাইল অ্যাপ")) and not _has_any(("digital eye", "comment bubble", "dual monitor", "news feed", "zero dollar", "vault")):
+            scene_archetype = "showcase_phone_3d"
+        elif _has_any(("rocket", "রকেট")) and not _has_any(("eye", "vault", "comment")):
+            scene_archetype = "glb_showcase_3d"
+        elif _has_any(("telescope", "টেলিস্কোপ", "james webb")):
+            scene_archetype = "glb_showcase_3d"
+        elif _has_any(("trophy", "ট্রফি", "champion")):
+            scene_archetype = "glb_showcase_3d"
         else:
-            cand_arch = [a for a in arch_cycle if a != prev_arch]
-            scene_archetype = cand_arch[(issue_no * 5 + idx * 7) % len(cand_arch)]
-        if scene_archetype == prev_arch or scene_archetype in used_archs:
-            cand_arch = [a for a in arch_cycle if a != prev_arch and a not in used_archs]
-            if not cand_arch:
-                cand_arch = [a for a in arch_cycle if a != prev_arch]
-            scene_archetype = cand_arch[(issue_no + idx) % len(cand_arch)]
+            # DEFAULT: bespoke 512x512 scene SVG (Gemini-drawn or semantic object library!) inside a 3D glass/bevel studio plaque!
+            # Guarantees 100% exact Voice = Visual alignment on EVERY single scene!
+            scene_archetype = "custom_svg_3d"
+
+        # Avoid duplicate recycled non-custom archetype consecutively
+        if scene_archetype != "custom_svg_3d" and scene_archetype == prev_arch:
+            scene_archetype = "custom_svg_3d"
         used_archs.add(scene_archetype)
         prev_arch = scene_archetype
 
@@ -619,10 +606,16 @@ def direct_threejs_scenes(
         if idx not in (0, total - 1) and str(dyn_art.get("visual_mode") or "") == "hybrid_photo_card" and photo_uri:
             scene_visual_mode = "hybrid_photo_card"
 
+        # Dynamic scene pill label (never hardcoded stale strings like 'একই স্কিল · সব চ্যাটে'!)
+        scene_tag = _trim_word_safe(hero_keyword or head or badge_text, 22)
+
         plan[order_no] = {
             "stage_mode": f"three_{world_key}",
             "visual_mode": scene_visual_mode,
             "scene_archetype": scene_archetype,
+            "semantic_concept": semantic_concept,
+            "svg_source": svg_source,
+            "scene_tag": scene_tag,
             "glb_asset": glb_asset,
             "glb_url": glb_url,
             "studio_tone": studio_tone,

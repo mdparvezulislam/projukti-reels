@@ -212,8 +212,12 @@ def _audit_scene_diversity(script_id: int, visual_style: str) -> list[str]:
             st = {}
         vm = str(st.get("visual_mode") or "")
         arch = str(st.get("scene_archetype") or "")
-        # On live 3D reels, every scene runs inside `threejs_hero_world`, so variety is governed by `scene_archetype`.
-        effective_mode = arch if (vm == "threejs_hero_world" and arch) else vm
+        sem_concept = str(st.get("semantic_concept") or "").strip()
+        # On live 3D reels, every scene runs inside `threejs_hero_world`, so variety is governed by `scene_archetype` (and `semantic_concept` for bespoke `custom_svg_3d`).
+        if vm == "threejs_hero_world" and arch == "custom_svg_3d" and sem_concept:
+            effective_mode = f"{arch}:{sem_concept}"
+        else:
+            effective_mode = arch if (vm == "threejs_hero_world" and arch) else vm
         tr = str(st.get("transition_fx") or "")
         ono = int(r.get("order_no") or 0)
         if effective_mode and effective_mode == prev_vm:

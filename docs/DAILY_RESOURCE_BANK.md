@@ -109,3 +109,6 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Hook Idea | ফ্রি ওয়াই-ফাই ব্যবহার করে আপনি অজান্তেই বড় কোনো সাইবার হামলার শিকার হচ্ছেন না তো? | Script #164 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: উন্মুক্ত রাস্তা | Script #164 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: গোপনীয়তা বিসর্জন | Script #164 |
+| 2026-12-27 | Tool / Source URL | Panniantong/Agent-Reach (Python): Give your AI agent eyes to — https://github.com/Panniantong/Agent-Reach | Script #170 |
+| 2026-12-27 | Hook Idea | রেডডিট বা ইউটিউবের গভীর কমেন্টগুলো এআই দিয়ে খুঁজতে গিয়ে কি রোজ আটকে যান? | Script #170 |
+| 2026-12-27 | Hook Idea | উত্তর কোরিয়ার সাইবার আক্রমণ এখন আগের চেয়ে অনেক বেশি ভয়ঙ্কর কারণ তারা কৃত্রিম বুদ্ধিমত্তা ব্যবহার করছে ক্রিপ্টো হ্যাক করতে। | Script #171 |

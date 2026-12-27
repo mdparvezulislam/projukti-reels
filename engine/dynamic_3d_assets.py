@@ -142,6 +142,7 @@ class LocalSceneBlueprint(BaseModel):
         "hero_pullback",
     ] = "orbit_push"
     scene_archetype: Literal[
+        "custom_svg_3d",
         "showcase_phone_3d",
         "workflow_hub_3d",
         "glb_showcase_3d",
@@ -158,7 +159,7 @@ class LocalSceneBlueprint(BaseModel):
         "timeline_blocks",
         "rec_button_hook",
         "hero_svg_studio",
-    ] = "workflow_hub_3d"
+    ] = "custom_svg_3d"
     studio_tone: Literal["mustard", "obsidian"] = "mustard"
     glb_asset: Literal[
         "",
@@ -187,6 +188,16 @@ class LocalSceneBlueprintBundle(BaseModel):
 
 class DynamicScriptArtBundle(BaseModel):
     scenes: list[DynamicSceneArt] = Field(default_factory=list)
+
+
+class BespokeSvgSceneItem(BaseModel):
+    order_no: int
+    concept_name: str = ""
+    svg_markup: str = Field(default="", max_length=12000)
+
+
+class BespokeSvgBatch(BaseModel):
+    items: list[BespokeSvgSceneItem] = Field(default_factory=list)
 
 
 # Clean, closed-fill procedural fallback SVGs on a 128x128 viewBox (never fail extrusion)
@@ -392,6 +403,7 @@ def build_rich_fallback_svg(world_key: str, accent: str = "#22D3EE", accent2: st
 
 
 VALID_ARCHETYPES: tuple[str, ...] = (
+    "custom_svg_3d",
     "showcase_phone_3d",
     "workflow_hub_3d",
     "glb_showcase_3d",
@@ -533,7 +545,8 @@ def _build_art_prompt(title: str, genre: str, base_world: str, scenes: list[dict
     for sc in scenes:
         head = str(sc.get("on_screen_headline") or "")[:90]
         narr = str(sc.get("narration_text") or "")[:160]
-        scene_lines.append(f"- order_no={sc['order_no']} | headline={head} | narration={narr}")
+        vis = str(sc.get("visual_prompt") or "")[:140]
+        scene_lines.append(f"- order_no={sc['order_no']} | visual_prompt={vis} | headline={head} | narration={narr}")
 
     joined = "\n".join(scene_lines)
     return (
@@ -572,37 +585,86 @@ def _build_art_prompt(title: str, genre: str, base_world: str, scenes: list[dict
 
 
 def _build_local_blueprint_prompt(title: str, genre: str, base_world: str, scenes: list[dict[str, Any]]) -> str:
-    """Compact blueprint prompt for local 4B Ollama models (NO raw SVG XML — 3-5x faster & stricter JSON)."""
+    """Compact blueprint prompt including `visual_prompt` so EVERY scene maps 100% to what the voice says."""
     scene_lines = []
     for sc in scenes:
         head = str(sc.get("on_screen_headline") or "")[:80]
         narr = str(sc.get("narration_text") or "")[:140]
-        scene_lines.append(f"- order_no={sc['order_no']} | headline={head} | narration={narr}")
+        vis = str(sc.get("visual_prompt") or "")[:120]
+        scene_lines.append(f"- order_no={sc['order_no']} | visual_prompt={vis} | headline={head} | narration={narr}")
     joined = "\n".join(scene_lines)
     return (
-        "Direct a vertical 1080x1920 tactile 3D Three.js reel. Return ONLY a JSON blueprint matching the schema.\n"
+        "Direct a vertical 1080x1920 3D reel. Return ONLY a JSON blueprint matching the schema.\n"
         f"Title: {title}\nGenre: {genre}\nBase world: {base_world}\n"
-        "Pick a unique scene_archetype per scene (never repeat consecutively):\n"
-        "- showcase_phone_3d (app/AI update/mobile demo)\n"
-        "- workflow_hub_3d (connected skills/bots/workflow)\n"
-        "- glb_showcase_3d (real 3D hero model — pair with glb_asset)\n"
-        "- unlocked_vault_3d (free/unlock/secret reveal)\n"
-        "- balance_scale_compare (A vs B / old vs new comparison)\n"
-        "- locked_tiles_free (paid vs free tiles + padlocks)\n"
-        "- object_grid_4 (4 sequential feature cubes)\n"
-        "- dials_control (speed/control studio dials)\n"
-        "- prism_bars_3d (rankings/metrics/growth bars)\n"
-        "- orbital_rings_3d (global network/ecosystem)\n"
-        "- wave_area_3d (trends/surge/risk wave)\n"
-        "- glass_orb_pulse (core breakthrough/idea)\n"
-        "- ui_waveform_card (voice/AI scan waveform)\n"
-        "- timeline_blocks (steps/workflow sequence)\n"
-        "- rec_button_hook (urgent hook/CTA)\n"
+        "STRICT MATCH RULE: The viewer MUST see the EXACT object named in `visual_prompt` & `narration`!\n"
+        "DEFAULT TO `custom_svg_3d` (which renders a bespoke AI-drawn illustration inside a 3D glass studio stage!) "
+        "UNLESS the scene LITERALLY names one of these exact physical objects:\n"
+        "- balance_scale_compare (ONLY if literal balance scale / A vs B comparison)\n"
+        "- showcase_phone_3d (ONLY if literal smartphone/mobile app screen)\n"
+        "- rec_button_hook (ONLY if literal camera record button / filming)\n"
+        "- dials_control (ONLY if literal camera ISO/shutter/control dials)\n"
+        "- prism_bars_3d (ONLY if literal ascending bar chart / ranking — NEVER for $0/zero fee!)\n"
+        "- timeline_blocks (ONLY if literal video editing timeline)\n"
+        "- ui_waveform_card (ONLY if literal audio waveform / voice scan)\n"
+        "- glb_showcase_3d (ONLY if `glb_asset` matches the exact hero object: chip_processor, rocket_launch, space_telescope, trophy_crest, globe_network, cyber_shield, vault_lock, ai_neural_core)\n"
+        "- custom_svg_3d (BEST for everything else: digital eye, locked vault keypad, python terminal, $0 counter, privacy shield+cookies, dual monitors, news feed hologram, comment bubble+thumbs up, etc.!)\n"
         "Rules: alternate studio_tone ('mustard' <-> 'obsidian'), avoid repeating camera_rig consecutively, "
-        "write 2-4 SHORT card_labels (1-2 words in narration language), set glb_asset from allowed list when helpful, "
-        "keep use_photo_card=false unless real lifestyle photo is essential.\n\n"
+        "write 2-4 SHORT whole-word card_labels (1-2 words in narration language), keep use_photo_card=false.\n\n"
         f"Scenes:\n{joined}"
     )
+
+
+def _generate_bespoke_scene_svgs(
+    scenes: list[dict[str, Any]],
+    title: str,
+    accent: str,
+    accent2: str,
+    *,
+    is_light: bool = False,
+) -> dict[int, tuple[str, str]]:
+    """Ask Gemini for one crisp, unmistakable 512x512 flat-vector SVG per scene matching its exact visual_prompt."""
+    if not scenes or not ai_router.has_gemini():
+        return {}
+    lines = []
+    for sc in scenes:
+        vp = str(sc.get("visual_prompt") or "")[:140]
+        hd = str(sc.get("on_screen_headline") or "")[:80]
+        nr = str(sc.get("narration_text") or "")[:130]
+        lines.append(f"- order_no={sc['order_no']} | MUST DRAW: {vp} | headline={hd} | narration={nr}")
+    prompt = (
+        f"You are a world-class Kurzgesagt / Apple flat-vector SVG illustrator.\n"
+        f"Video topic: {title}\n"
+        f"Color palette: primary={accent}, secondary={accent2}, background={'light' if is_light else 'dark'}.\n"
+        "For EVERY scene below, output ONE clean, unmistakable, multi-layer SVG (`viewBox=\"0 0 512 512\"`) "
+        "that LITERALLY depicts the exact object described in `MUST DRAW`!\n"
+        "STRICT SVG RULES:\n"
+        "- Use ONLY `<svg>`, `<defs>`, `<linearGradient>`, `<radialGradient>`, `<stop>`, `<g>`, `<path>`, `<circle>`, `<ellipse>`, `<rect>`, `<polygon>`, `<line>`, `<polyline>`.\n"
+        "- 10 to 24 clean bold primitives centered nicely around (256, 256) with generous margin (stay inside 50..462).\n"
+        "- NO `<text>`, NO `<script>`, NO `<image>`, NO external URLs, NO full-bleed opaque background rectangle.\n"
+        "- Make every object IMMEDIATELY recognizable at a glance (e.g., eye with pupil/iris, locked safe with keypad, terminal with `>_` prompt lines, bold geometric `$0` emblem, shield with user silhouette & check, dual monitors with code, floating feed cards, speech bubble with thumbs-up).\n"
+        f"\nScenes:\n" + "\n".join(lines)
+    )
+    from core.model_registry import get_model
+
+    for role in ("director", "fast"):
+        try:
+            batch = ai_router.gemini_structured(
+                prompt=prompt,
+                schema_cls=BespokeSvgBatch,
+                model=get_model(role),
+                system_instruction="Output ONLY valid JSON matching BespokeSvgBatch. Every svg_markup must be clean valid inline SVG XML with viewBox='0 0 512 512'.",
+            )
+            if batch and batch.items:
+                out: dict[int, tuple[str, str]] = {}
+                for it in batch.items:
+                    svg_txt = str(it.svg_markup or "").strip()
+                    if "<svg" in svg_txt.lower() and "</svg>" in svg_txt.lower() and "<text" not in svg_txt.lower():
+                        out[int(it.order_no)] = (str(it.concept_name or "")[:36], svg_txt)
+                if out:
+                    return out
+        except Exception:
+            continue
+    return {}
 
 
 def _compute_cache_path(
@@ -610,7 +672,7 @@ def _compute_cache_path(
 ) -> Path:
     sig_src = json.dumps(
         {
-            "schema": "v3",
+            "schema": "v4_semantic_svg",
             "mode": mode,
             "title": title,
             "base_world": base_world,
@@ -618,6 +680,7 @@ def _compute_cache_path(
                 {
                     "order_no": s.get("order_no"),
                     "headline": s.get("on_screen_headline"),
+                    "visual_prompt": str(s.get("visual_prompt") or "")[:120],
                     "narration": str(s.get("narration_text") or "")[:120],
                 }
                 for s in scenes
@@ -627,7 +690,7 @@ def _compute_cache_path(
         sort_keys=True,
     )
     digest = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:12]
-    return cache_dir / f"art_v3_{mode}_{digest}.json"
+    return cache_dir / f"art_v4_{mode}_{digest}.json"
 
 
 def _call_ollama_dynamic_json(
@@ -756,6 +819,20 @@ def generate_dynamic_3d_art_for_script(
         for item in bundle.scenes:
             by_order[int(item.order_no)] = item
 
+    # Dedicated bespoke per-scene SVG illustration pass (strictly depicts sc["visual_prompt"] + narration!)
+    bespoke_svgs: dict[int, tuple[str, str]] = {}
+    if mode in {"auto", "gemini"} and ai_router.has_gemini():
+        base_preset_svg = world_presets.get(base_world, world_presets["ai_tech"])
+        bespoke_svgs = _generate_bespoke_scene_svgs(
+            scenes=scenes,
+            title=title,
+            accent=str(base_preset_svg.get("accent") or "#22D3EE"),
+            accent2=str(base_preset_svg.get("accent2") or "#A78BFA"),
+            is_light=bool(base_preset_svg.get("is_light")),
+        )
+
+    from engine.semantic_svg import build_semantic_svg_for_prompt, is_clean_bespoke_svg
+
     out: dict[int, dict[str, Any]] = {}
     for idx, sc in enumerate(scenes):
         order_no = int(sc["order_no"])
@@ -766,6 +843,7 @@ def generate_dynamic_3d_art_for_script(
                 order_no=order_no,
                 world_key=base_world,
                 camera_rig=VALID_CAMERAS[idx % len(VALID_CAMERAS)],
+                scene_archetype="custom_svg_3d",
                 accent=preset["accent"],
                 accent2=preset["accent2"],
                 hero_icon=DynamicSvgIcon(
@@ -787,9 +865,36 @@ def generate_dynamic_3d_art_for_script(
         if not clean.props:
             clean.props = _make_default_props(clean.world_key, clean.accent, clean.accent2, order_no * 17 + idx)
 
+        # Always attach a 100% topic/visual_prompt-matched 512x512 layered SVG illustration!
+        sem_key, sem_svg = build_semantic_svg_for_prompt(
+            visual_prompt=str(sc.get("visual_prompt") or ""),
+            narration_text=str(sc.get("narration_text") or ""),
+            headline=str(sc.get("on_screen_headline") or ""),
+            accent=clean.accent,
+            accent2=clean.accent2,
+            is_light=bool(preset.get("is_light")),
+        )
+        ai_concept, ai_svg = bespoke_svgs.get(order_no, ("", ""))
+        if ai_svg:
+            sanitized_ai = sanitize_rich_svg(ai_svg, clean.world_key, clean.accent, clean.accent2)
+            if is_clean_bespoke_svg(sanitized_ai) and 'id="ng"' not in sanitized_ai and 'id="cs"' not in sanitized_ai:
+                clean.rich_svg = sanitized_ai
+                clean.mood_label = ai_concept or sem_key
+                svg_source = "gemini_svg"
+            else:
+                clean.rich_svg = sem_svg
+                clean.mood_label = sem_key
+                svg_source = "semantic_svg"
+        else:
+            clean.rich_svg = sem_svg
+            clean.mood_label = sem_key
+            svg_source = "semantic_svg"
+
         svg_str = build_clean_svg_string(clean.hero_icon, fallback_world=clean.world_key, accent=clean.accent)
         data = clean.model_dump()
         data["hero_svg"] = svg_str
+        data["semantic_concept"] = sem_key
+        data["svg_source"] = svg_source
         # Zero-GPU spatial & WCAG contrast lint via Google three-live-cli when installed
         try:
             from engine.three_live_bridge import (

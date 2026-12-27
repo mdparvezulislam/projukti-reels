@@ -63,11 +63,13 @@ def test_three_director_non_repeating_camera_and_layouts() -> None:
     for i in range(1, 6):
         assert plan[i]["studio_tone"] != plan[i + 1]["studio_tone"]
     cams = [plan[i]["camera_rig"] for i in range(1, 7)]
-    archs = [plan[i]["scene_archetype"] for i in range(1, 7)]
     for a, b in zip(cams, cams[1:], strict=False):
         assert a != b
+    # Non-custom recycled archetypes must never repeat consecutively
+    archs = [plan[i]["scene_archetype"] for i in range(1, 7)]
     for a, b in zip(archs, archs[1:], strict=False):
-        assert a != b
+        if a != "custom_svg_3d":
+            assert a != b
 
 
 def test_three_stage_template_renders_deterministically_for_every_world() -> None:
@@ -228,6 +230,42 @@ def test_dynamic_visual_modes_and_transitions_never_repeat() -> None:
         )
         assert "window.__seek3D" in html
         assert "window.__ready3D = true" in html
+        assert "custom-svg-stage" in html
+
+
+def test_semantic_svg_matches_video_170_objects() -> None:
+    from engine.semantic_svg import build_semantic_svg_for_prompt, detect_semantic_object
+
+    cases = [
+        ("glowing digital eye scanning locked internet data streams", "digital_eye"),
+        ("locked heavy metal vault with digital numeric lock", "locked_vault"),
+        ("python terminal code window with neon green CLI text", "python_terminal"),
+        ("digital counter showing zero dollars with green glow", "zero_dollar"),
+        ("shield icon protecting user profile data and cookies", "privacy_shield"),
+        ("developer working efficiently on dual computer monitors", "dual_monitors"),
+        ("modern technology news feed floating holograms", "news_feed"),
+        ("glowing comment bubble icon with thumbs up", "comment_bubble"),
+    ]
+    for vp, expected in cases:
+        assert detect_semantic_object(vp) == expected
+        key, svg = build_semantic_svg_for_prompt(vp)
+        assert key == expected
+        assert '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"' in svg
+        assert "</svg>" in svg
+
+    scenes = [
+        {"order_no": i + 1, "duration_sec": 4.5, "template_type": "news_headline_card", "on_screen_headline": f"হেড {i}", "on_screen_subtext": "এআই, ফ্রি", "narration_text": f"সিন {i}", "visual_prompt": vp}
+        for i, (vp, _) in enumerate(cases)
+    ]
+    plan = direct_threejs_scenes(scenes, "Agent Reach", genre="tech", language="bn", category="ai_tech", issue_no=170)
+    assert plan[1]["scene_archetype"] == "custom_svg_3d" and plan[1]["semantic_concept"] == "digital_eye"
+    assert plan[2]["scene_archetype"] == "custom_svg_3d" and plan[2]["semantic_concept"] == "locked_vault"
+    assert plan[3]["scene_archetype"] == "custom_svg_3d" and plan[3]["semantic_concept"] == "python_terminal"
+    assert plan[4]["scene_archetype"] == "custom_svg_3d" and plan[4]["semantic_concept"] == "zero_dollar"
+    assert plan[5]["scene_archetype"] == "custom_svg_3d" and plan[5]["semantic_concept"] == "privacy_shield"
+    assert plan[6]["scene_archetype"] == "custom_svg_3d" and plan[6]["semantic_concept"] == "dual_monitors"
+    assert plan[7]["scene_archetype"] == "custom_svg_3d" and plan[7]["semantic_concept"] == "news_feed"
+    assert plan[8]["scene_archetype"] == "custom_svg_3d" and plan[8]["semantic_concept"] == "comment_bubble"
 
 
 def test_glb_library_strict_schema_and_new_archetypes() -> None:
