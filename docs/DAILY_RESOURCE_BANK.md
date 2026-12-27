@@ -123,3 +123,4 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Tool / Source URL | opendatalab/MinerU (Python): Transforms complex documents li — https://github.com/opendatalab/MinerU | Script #176 |
 | 2026-12-27 | Hook Idea | জটিল পিডিএফ আর অগোছালো স্ক্যান ফাইল এআই পড়াতে গিয়ে কি হিমশিম খাচ্ছেন? সমাধান চলে এসেছে! | Script #176 |
 | 2026-12-27 | Hook Idea | ওমেগা-৩ ফ্যাটি অ্যাসিড-এর জন্য কোন খাবার সবচেয়ে সেরা? যাচাইকৃত হিসাব জেনে নিন! | Script #177 |
+| 2026-12-27 | Hook Idea | প্রেম ও বিয়ের সিদ্ধান্তের জন্য তরুণদের বড় একটা অংশ এখন মানুষ জ্যোতিষীর বদলে এআই জ্যোতিষীর শরণাপন্ন হচ্ছেন! | Script #178 |

@@ -86,7 +86,7 @@ CONTENT_CATEGORIES: tuple[CategorySpec, ...] = (
             "security", "cyber", "cybersecurity", "hack", "hacker", "breach", "leak", "malware",
             "ransomware", "scam", "phishing", "zero-day", "vulnerability", "cve", "password",
             "passkey", "outage", "suspend", "privacy", "spyware", "backdoor", "lawsuit",
-            "সাইবার", "হ্যাকার", "হামলা", "তথ্য ফাঁস", "প্রতারণা", "স্ক্যাম", "পাসওয়ার্ড", "সতর্ক",
+            "সাইবার", "হ্যাকার", "হ্যাকিং", "হামলা", "তথ্য ফাঁস", "প্রতারণা", "স্ক্যাম", "পাসওয়ার্ড", "ফিশিং", "ম্যালওয়্যার", "র‍্যানসমওয়্যার",
         ),
         google_feeds=(
             (
@@ -275,19 +275,19 @@ def classify_topic_category(
     hay = f"{title} {raw_text[:1200]}".lower()
 
     # Source priors when unambiguous
-    if src in {"gnews_security", "gnews_security_bn"}:
+    if src in {"gnews_security", "gnews_security_bn", "bleepingcomputer", "thehackernews", "krebsonsecurity"}:
         return "cyber_security"
-    if src in {"gnews_sci_us", "gnews_sci_bn"}:
+    if src in {"gnews_sci_us", "gnews_sci_bn", "nasa_breaking", "sciencedaily_space", "space_com", "bbc_science"}:
         return "science_space"
-    if src in {"gnews_diy", "gnews_coding_tools"}:
+    if src in {"gnews_diy", "gnews_coding_tools", "hackaday", "raspberrypi"}:
         return "coding_diy"
-    if src in {"verified_health_db", "gnews_health_verified", "gnews_health_science", "gnews_health_bn"}:
+    if src in {"verified_health_db", "gnews_health_verified", "gnews_health_science", "gnews_health_bn", "sciencedaily_nutri", "sciencedaily_fit", "medicalxpress"}:
         return "health_facts"
-    if src in {"gnews_sports_bd", "gnews_sports_global"}:
+    if src in {"gnews_sports_bd", "gnews_sports_global", "espncricinfo", "bbc_sport"}:
         return "sports_viral"
-    if src in {"gnews_geo_world", "gnews_geo_bn", "gnews_geo_earth"}:
+    if src in {"gnews_geo_world", "gnews_geo_bn", "gnews_geo_earth", "visualcapitalist", "atlasobscura"}:
         return "geo_map_whatif"
-    if src in {"gnews_protocol_en", "gnews_protocol_sleep", "gnews_protocol_bn"}:
+    if src in {"gnews_protocol_en", "gnews_protocol_sleep", "gnews_protocol_bn", "sciencedaily_mind", "sciencedaily_sleep", "fs_blog"}:
         return "protocol_discipline"
 
     def _kw_match(kw: str, text: str) -> bool:

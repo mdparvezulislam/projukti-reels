@@ -198,6 +198,70 @@ def _select_story_arc(title: str, raw_text: str, genre: str) -> tuple[str, str]:
             "Scene 4 delivers the turning point / surprise discovery -> Scene 5 resolves the consequence clearly -> "
             "Final scene shares the practical lesson + one thoughtful question for comments.",
         )
+    if any(k in low for k in ("ভুয়া বিজ্ঞপ্তি", "ভুয়া বিজ্ঞপ্তি", "ভুয়া নোটিশ", "ভুয়া নোটিশ", "মিথ্যা বিজ্ঞপ্তি", "গুজব", "fake notice", "fake news", "fact check", "rumor", "hoax")):
+        return (
+            "fact_check_debunk",
+            "Story Arc (Viral Claim -> Fact Check -> Proof -> Who Gets Hurt -> How to Verify -> Verdict): "
+            "Scene 1 opens with the exact viral claim/notice spreading on social media (visual: glowing fake notice/smartphone warning) -> "
+            "Scene 2 states the exact claimed date, number, or promise (visual: calendar/date slab) -> "
+            "Scene 3 reveals the official denial/fact-check source (visual: official government seal stamp / verified document) -> "
+            "Scene 4 contrasts Fake Claim vs Real Truth side-by-side (visual: balance scale comparing fake paper vs verified stamp) -> "
+            "Scene 5 explains who gets harmed or misled if they share it -> "
+            "Scene 6 gives a 2-step quick verification checklist -> Final scene asks viewers how to stop rumors in comments.",
+        )
+    if any(k in low for k in ("sleep", "dopamine", "habit", "routine", "focus", "discipline", "deep work", "burnout", "productivity", "ঘুম", "ডোপামিন", "অভ্যাস", "রুটিন", "ফোকাস", "মনোযোগ", "ডিসিপ্লিন", "পড়াশোনা")):
+        return (
+            "protocol_habit_blueprint",
+            "Story Arc (Silent Mistake -> Brain Science -> Protocol Rule -> Exact Routine Metric -> Daily Result -> Challenge): "
+            "Scene 1 exposes the common daily habit quietly draining focus or energy (visual: glowing brain/clock warning) -> "
+            "Scene 2 cites the exact research finding or time/percentage number (visual: stat slab + ascending bars) -> "
+            "Scene 3 breaks down the concrete 3-step protocol cleanly (visual: 3-node story flow pipeline) -> "
+            "Scene 4 contrasts Old Habit vs New Protocol side-by-side (visual: balance scale comparison) -> "
+            "Scene 5 shares the real obstacle and how to survive Day 3-7 -> "
+            "Scene 6 gives one actionable thing to try tonight -> Final scene invites viewers to commit in comments.",
+        )
+    if any(k in low for k in ("border", "map", "strait", "canal", "island", "geopolitic", "country", "continent", "ranked", "what if", "মানচিত্র", "সীমান্ত", "ভৌগোলিক", "র‍্যাংক", "দেশ", "সমুদ্র")):
+        return (
+            "geo_data_story",
+            "Story Arc (Shocking Map Fact -> Scale Contrast -> Why It Matters -> Winners vs Losers -> Future Shift -> Debate): "
+            "Scene 1 opens with the surprising geographic/ranking fact or number (visual: glowing 3D globe or ranking bars) -> "
+            "Scene 2 zooms into the exact region, border, or top-3 comparison (visual: split scale / data card) -> "
+            "Scene 3 explains the hidden reason behind this pattern (cause -> effect 3D flow) -> "
+            "Scene 4 shows real numbers (distance, money, population, lives affected) -> "
+            "Scene 5 explores what happens next if trends continue -> "
+            "Final scene asks viewers which country/outcome surprises them most in comments.",
+        )
+    if any(k in low for k in ("cricket", "football", "fifa", "icc", "bpl", "ipl", "goal", "wicket", "century", "record", "match", "ক্রিকেট", "ফুটবল", "গোল", "উইকেট", "সেঞ্চুরি", "রেকর্ড", "ম্যাচ", "টাইগার")):
+        return (
+            "sports_record_breakdown",
+            "Story Arc (Jaw-Drop Moment -> Exact Record Number -> Turning Point -> Old Record vs New -> What Next -> Fan Verdict): "
+            "Scene 1 opens immediately on the match-turning moment or historic record (visual: 3D trophy / stadium scoreboard) -> "
+            "Scene 2 flashes the exact stat/runs/goals/overs with context (visual: ascending stat bars) -> "
+            "Scene 3 contrasts the player/team against the previous legend or rival (visual: balance scale / split slab) -> "
+            "Scene 4 reveals the tactical reason behind the comeback or collapse -> "
+            "Scene 5 previews the next big fixture or consequence -> Final scene asks fans their bold prediction in comments.",
+        )
+    if any(k in low for k in ("esp32", "arduino", "raspberry", "rover", "robot", "sensor", "pcb", "circuit", "gpio", "python", "rust", "github", "open-source", "open source", "হার্ডওয়্যার", "সার্কিট", "কোডিং", "পাইথন", "রোবট")):
+        return (
+            "maker_build_showcase",
+            "Story Arc (Cool Build Hook -> Real Problem Solved -> Parts/Stack -> How It Works -> Catch/Cost -> Builder Verdict): "
+            "Scene 1 opens directly with what this DIY build/tool actually does in real life (visual: dual monitors / microchip / python terminal) -> "
+            "Scene 2 explains the annoying problem or expensive commercial alternative it replaces (visual: balance scale / $0 counter) -> "
+            "Scene 3 walks through the core hardware/code pipeline step-by-step (3-node 3D flow) -> "
+            "Scene 4 highlights real specs, latency, cost, or GitHub traction -> "
+            "Scene 5 notes honest build difficulty or caveats -> Final scene asks builders if they'd try it in comments.",
+        )
+    if any(k in low for k in ("nutrition", "diet", "vitamin", "protein", "diabetes", "cholesterol", "exercise", "study", "mediterranean", "heart", "পুষ্টি", "ভিটামিন", "প্রোটিন", "ডায়াবেটিস", "ব্যায়াম", "ব্যায়াম", "খাবার", "স্বাস্থ্য")):
+        return (
+            "health_science_fact",
+            "Story Arc (Myth vs Science -> Study Number -> How It Works in Body -> Practical Swap -> Caution -> Takeaway): "
+            "Scene 1 hooks with the everyday health habit or surprising study finding -> "
+            "Scene 2 shares the exact verified percentage/sample size/timeframe (visual: stat slab) -> "
+            "Scene 3 explains simply how it affects the body (cause -> effect flow) -> "
+            "Scene 4 compares Bad Habit vs Better Choice side-by-side (visual: balance scale) -> "
+            "Scene 5 states honest medical nuance (not a miracle cure, consult doctor if needed) -> "
+            "Final scene asks viewers one simple habit question in comments.",
+        )
     if any(k in low for k in ("suspend", "outage", "ban", "breach", "hack", "leak", "shutdown", "blocked", "warning", "lawsuit", "crash", "deleted", "panic")):
         return (
             "incident_drama",

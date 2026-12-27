@@ -23,11 +23,121 @@ from core.db import analytics_db, sqlite_store, utcnow_iso
 from core.runtime import get_runtime_setting
 
 DEFAULT_RSS_FEEDS: list[tuple[str, str]] = [
+    # AI & Tech flagship
     ("theverge", "https://www.theverge.com/rss/index.xml"),
     ("techcrunch", "https://techcrunch.com/feed/"),
     ("arstechnica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
     ("hackernews", "https://hnrss.org/frontpage?count=20"),
+    # Cybersecurity & Scams (verified HTTP 200)
+    ("bleepingcomputer", "https://www.bleepingcomputer.com/feed/"),
+    ("thehackernews", "https://feeds.feedburner.com/TheHackersNews"),
+    ("krebsonsecurity", "https://krebsonsecurity.com/feed/"),
+    # DIY Hardware, ESP32 & Coding (verified HTTP 200)
+    ("hackaday", "https://hackaday.com/feed/"),
+    ("raspberrypi", "https://www.raspberrypi.com/news/feed/"),
+    # Science, Space & Future Tech (verified HTTP 200)
+    ("nasa_breaking", "https://www.nasa.gov/rss/dyn/breaking_news.rss"),
+    ("sciencedaily_space", "https://www.sciencedaily.com/rss/space_time.xml"),
+    ("space_com", "https://www.space.com/feeds/all"),
+    ("bbc_science", "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"),
+    # Health, Nutrition & Daily Facts (verified HTTP 200)
+    ("sciencedaily_nutri", "https://www.sciencedaily.com/rss/health_medicine/nutrition.xml"),
+    ("sciencedaily_fit", "https://www.sciencedaily.com/rss/health_medicine/fitness.xml"),
+    ("medicalxpress", "https://medicalxpress.com/rss-feed/"),
+    # Ghost Mode, Routine, Mind & Sleep Protocols (verified HTTP 200)
+    ("sciencedaily_mind", "https://www.sciencedaily.com/rss/mind_brain.xml"),
+    ("sciencedaily_sleep", "https://www.sciencedaily.com/rss/health_medicine/sleep_disorders.xml"),
+    ("fs_blog", "https://fs.blog/feed/"),
+    # Map Animation, Data Rankings & What-If (verified HTTP 200)
+    ("visualcapitalist", "https://www.visualcapitalist.com/feed/"),
+    ("atlasobscura", "https://www.atlasobscura.com/feeds/latest"),
+    # Sports, Cricket & Viral Records (verified HTTP 200)
+    ("espncricinfo", "https://www.espncricinfo.com/rss/content/story/feeds/0.xml"),
+    ("bbc_sport", "https://feeds.bbci.co.uk/sport/rss.xml"),
 ]
+
+
+_DEDUP_STRIP_RE = re.compile(r"[^\w\u0980-\u09FF]+", re.UNICODE)
+
+
+def _norm_title_key(title: str) -> str:
+    return _DEDUP_STRIP_RE.sub(" ", str(title or "").lower()).strip()
+
+
+def _title_token_set(title: str) -> set[str]:
+    norm = _norm_title_key(title)
+    return {
+        w
+        for w in norm.split()
+        if len(w) >= 3
+        and w
+        not in {
+            "the", "and", "for", "with", "from", "new", "how", "why",
+            "this", "that", "news", "update", "নিয়ে", "নিয়ে", "থেকে", "করে", "হবে", "জন্য",
+        }
+    }
+
+
+def _load_recent_dedup_index(hours: int = 72) -> tuple[set[str], set[str], list[set[str]]]:
+    """Build exact-URL, normalized-title, and token-set index of recent topics to block cross-feed duplicates."""
+    from datetime import UTC, datetime, timedelta
+
+    cutoff = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+    rows = sqlite_store.query_all("SELECT url, title FROM topics WHERE created_at >= ? ORDER BY id DESC LIMIT 1500", (cutoff,))
+    urls: set[str] = set()
+    norms: set[str] = set()
+    tokens: list[set[str]] = []
+    for r in rows:
+        u = str(r.get("url") or "").strip()
+        t = str(r.get("title") or "").strip()
+        if u:
+            urls.add(u)
+        nk = _norm_title_key(t)
+        if nk:
+            norms.add(nk)
+            ts = _title_token_set(t)
+            if len(ts) >= 4:
+                tokens.append(ts)
+    return urls, norms, tokens
+
+
+def _is_duplicate_topic(
+    title: str,
+    url: str,
+    seen_urls: set[str],
+    seen_norms: set[str],
+    seen_tokens: list[set[str]],
+) -> bool:
+    if url in seen_urls:
+        return True
+    nk = _norm_title_key(title)
+    if nk and nk in seen_norms:
+        return True
+    ts = _title_token_set(title)
+    if len(ts) >= 4:
+        for prev in seen_tokens:
+            inter = len(ts & prev)
+            if inter >= 4:
+                union = len(ts | prev)
+                if union > 0 and (inter / union) >= 0.70:
+                    return True
+    return False
+
+
+def _register_topic_dedup(
+    title: str,
+    url: str,
+    seen_urls: set[str],
+    seen_norms: set[str],
+    seen_tokens: list[set[str]],
+) -> None:
+    seen_urls.add(url)
+    nk = _norm_title_key(title)
+    if nk:
+        seen_norms.add(nk)
+    ts = _title_token_set(title)
+    if len(ts) >= 4:
+        seen_tokens.append(ts)
 
 _MOBILE_REVIEW_PAT = re.compile(
     r"\b(phone review|smartphone review|mobile review|unboxing|camera test|battery drain|hands[- ]on|"
@@ -316,6 +426,7 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(feeds))) as pool:
             fetched_batches = list(pool.map(_fetch_one, feeds))
 
+    seen_urls, seen_norms, seen_tokens = _load_recent_dedup_index(hours=72)
     for source, entries in fetched_batches:
         for entry in entries:
             title = (entry.get("title") or "").strip()
@@ -329,8 +440,11 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
             if not title or not link or _is_mobile_review_topic(title, summary):
                 continue
 
+            if _is_duplicate_topic(title, link, seen_urls, seen_norms, seen_tokens):
+                continue
             exists = sqlite_store.query_one("SELECT id FROM topics WHERE url = ?", (link,))
             if exists:
+                _register_topic_dedup(title, link, seen_urls, seen_norms, seen_tokens)
                 continue
 
             category = classify_topic_category(title, summary, source)
@@ -341,6 +455,7 @@ def scrape_rss_feeds(limit_per_feed: int = 12) -> dict[str, int]:
                 """,
                 (source, title[:280], link, summary[:3500], category, utcnow_iso()),
             )
+            _register_topic_dedup(title, link, seen_urls, seen_norms, seen_tokens)
             inserted += 1
             word_rows.extend(extract_word_candidates(f"{title} {summary}", topic_id=topic_id))
 
@@ -361,6 +476,7 @@ def scrape_github_trending(limit: int = 10) -> dict[str, int]:
     except Exception:
         return {"github_inserted": 0}
 
+    seen_urls, seen_norms, seen_tokens = _load_recent_dedup_index(hours=72)
     articles = soup.select("article.Box-row")[:limit]
     for art in articles:
         a_tag = art.select_one("h2 a")
@@ -374,8 +490,11 @@ def scrape_github_trending(limit: int = 10) -> dict[str, int]:
         lang = lang_el.get_text(" ", strip=True) if lang_el else "Tech"
         title = f"{repo_path} ({lang}): {desc[:120]}" if desc else f"Trending GitHub Repo: {repo_path}"
 
+        if _is_duplicate_topic(title, link, seen_urls, seen_norms, seen_tokens):
+            continue
         exists = sqlite_store.query_one("SELECT id FROM topics WHERE url = ?", (link,))
         if exists:
+            _register_topic_dedup(title, link, seen_urls, seen_norms, seen_tokens)
             continue
 
         topic_id = sqlite_store.execute(
@@ -385,6 +504,7 @@ def scrape_github_trending(limit: int = 10) -> dict[str, int]:
             """,
             ("github_trending", title[:280], link, desc[:2000], utcnow_iso()),
         )
+        _register_topic_dedup(title, link, seen_urls, seen_norms, seen_tokens)
         inserted += 1
         word_rows.extend(extract_word_candidates(f"{repo_path} {lang} {desc}", topic_id=topic_id))
 
@@ -477,6 +597,7 @@ def scrape_google_trends(geos: tuple[str, ...] = ("BD", "US"), limit_per_geo: in
     word_rows: list[tuple[Any, ...]] = []
     trend_feeds = [(f"gtrends_{geo.lower()}", f"https://trends.google.com/trending/rss?geo={geo}") for geo in geos]
 
+    seen_urls, seen_norms, seen_tokens = _load_recent_dedup_index(hours=72)
     with httpx.Client(timeout=12.0, follow_redirects=True, headers={"User-Agent": "ProjuktiReels/1.0"}) as client:
         for src, feed_url in trend_feeds:
             try:
@@ -503,7 +624,7 @@ def scrape_google_trends(geos: tuple[str, ...] = ("BD", "US"), limit_per_geo: in
 
                 exists = sqlite_store.query_one("SELECT id FROM topics WHERE url = ?", (news_url,))
                 topic_id: int | None = int(exists["id"]) if exists else None
-                if topic_id is None:
+                if topic_id is None and not _is_duplicate_topic(display_title, news_url, seen_urls, seen_norms, seen_tokens):
                     topic_id = sqlite_store.execute(
                         """
                         INSERT INTO topics (source, title, url, raw_text, category, status, created_at)
@@ -511,7 +632,10 @@ def scrape_google_trends(geos: tuple[str, ...] = ("BD", "US"), limit_per_geo: in
                         """,
                         (src, display_title[:280], news_url, raw_text, category, utcnow_iso()),
                     )
+                    _register_topic_dedup(display_title, news_url, seen_urls, seen_norms, seen_tokens)
                     inserted += 1
+                elif topic_id is None:
+                    continue
 
                 # Always boost DuckDB hook vocabulary with live Google Trends queries
                 if trend_kw and len(trend_kw) >= 2:
@@ -533,28 +657,33 @@ def run_all_scrapers(
     gt_res = scrape_google_trends()
     if progress_cb:
         progress_cb(34, f"Parallel fetching RSS & Google News (Trends +{gt_res.get('gtrends_inserted', 0)})")
-    rss_res = scrape_rss_feeds()
+    rss_res = scrape_rss_feeds(limit_per_feed=10)
     if progress_cb:
         progress_cb(48, f"Scanning GitHub Trending (RSS +{rss_res.get('rss_inserted', 0)})")
-    gh_res = scrape_github_trending()
+    gh_res = scrape_github_trending(limit=12)
     if include_youtube:
         if progress_cb:
             progress_cb(56, "Extracting YouTube Shorts hook transcripts")
         yt_res = scrape_youtube_subtitles()
     else:
         yt_res = {"subtitles_saved": 0}
-    # Auto-archive stale unscripted topics (>24h old) & any removed mobile review category rows
+    # Smart tiered retention: breaking buzz archives at 36h; high-signal evergreen categories stay ready for 72h!
     from datetime import UTC, datetime, timedelta
 
-    stale_cutoff = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
+    fast_cutoff = (datetime.now(UTC) - timedelta(hours=36)).isoformat()
+    evergreen_cutoff = (datetime.now(UTC) - timedelta(hours=72)).isoformat()
     sqlite_store.execute(
         """
         UPDATE topics
         SET status = 'archived'
         WHERE status IN ('new', 'ranked')
-          AND (category = 'gadgets_mobile' OR created_at < ?)
+          AND (
+            category = 'gadgets_mobile'
+            OR (category IN ('global_viral', 'sports_viral') AND created_at < ?)
+            OR (category NOT IN ('global_viral', 'sports_viral') AND created_at < ?)
+          )
         """,
-        (stale_cutoff,),
+        (fast_cutoff, evergreen_cutoff),
     )
     sqlite_store.set_setting("TRENDS_LAST_SYNC_AT", utcnow_iso(), is_secret=False)
     try:
