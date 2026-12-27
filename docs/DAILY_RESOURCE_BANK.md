@@ -115,3 +115,11 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Hook Idea | উত্তর কোরিয়ার হ্যাকাররা আমেরিকান এআই ব্যবহার করে জাল মুখ, ফাইল এবং ক্রিপ্টো চুরি করছে। | Script #172 |
 | 2026-12-27 | Tool / Source URL | google/or-tools (C++): Google's Operations Research tools: — https://github.com/google/or-tools | Script #173 |
 | 2026-12-27 | Hook Idea | গুগলের গোপন অপ্টিমাইজেশন টুল দিয়ে যে কোনো জটিল রুট বা লজিস্টিক সমস্যা নিমেষেই সমাধান করুন! | Script #173 |
+| 2026-12-27 | Hook Idea | নাসার নতুন রোমান টেলিস্কোপ এক শটেই বন্দি করল মিল্কিওয়ে গ্যালাক্সির সবচেয়ে বড় সঙ্গী গ্যালাক্সির ১০ মিলিয়ন বা ১ কোটি তারা! | Script #174 |
+| 2026-12-27 | Tool / Source URL | শিক্ষা মন্ত্রণালয়: প্রাথমিকের শিক্ষক বদলি নিয়ে ভুয়া বিজ্ঞ — https://samakal.com/education/article/389787/%E0%A6%AA%E0%A7%8D%E0%A6%B0%E0%A6%BE%E0%A6 | Script #175 |
+| 2026-12-27 | Hook Idea | প্রাথমিকের শিক্ষক বদলি নিয়ে ফেসবুকে ছড়িয়ে পড়া বিজ্ঞপ্তিটি কি সত্যি না ভুয়া? জানাল মন্ত্রণালয়। | Script #175 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: ভুয়া বিজ্ঞপ্তি? | Script #175 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: ভুয়া নোটিশ | Script #175 |
+| 2026-12-27 | Tool / Source URL | opendatalab/MinerU (Python): Transforms complex documents li — https://github.com/opendatalab/MinerU | Script #176 |
+| 2026-12-27 | Hook Idea | জটিল পিডিএফ আর অগোছালো স্ক্যান ফাইল এআই পড়াতে গিয়ে কি হিমশিম খাচ্ছেন? সমাধান চলে এসেছে! | Script #176 |
+| 2026-12-27 | Hook Idea | ওমেগা-৩ ফ্যাটি অ্যাসিড-এর জন্য কোন খাবার সবচেয়ে সেরা? যাচাইকৃত হিসাব জেনে নিন! | Script #177 |

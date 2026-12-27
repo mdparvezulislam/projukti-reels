@@ -822,7 +822,7 @@ def test_custom_full_script_and_local_ollama_mode(
 
     seen_ollama: dict[str, str] = {}
 
-    def _fake_ollama(prompt: str, system: str = "") -> dict[str, object]:
+    def _fake_ollama(prompt: str, system: str = "", **_kwargs: object) -> dict[str, object]:
         seen_ollama["prompt"] = prompt
         return {
             "title": "Raisa Full Script Local #Shorts",

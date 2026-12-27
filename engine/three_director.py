@@ -160,7 +160,146 @@ WORLD_PRESETS: dict[str, dict[str, Any]] = {
         "badge_en": "EDITORIAL 3D",
         "exposure": 1.00,
     },
+    "education_desk": {
+        "world": "education_desk",
+        "bg_a": "#F2F7F4",
+        "bg_b": "#DDEBE3",
+        "bg_c": "#FFFDF8",
+        "accent": "#047857",
+        "accent2": "#F59E0B",
+        "text_color": "#0F241D",
+        "muted_color": "#2E5447",
+        "is_light": True,
+        "sfx": "page_flip",
+        "badge_bn": "শিক্ষা ডেস্ক",
+        "badge_en": "EDUCATION DESK",
+        "exposure": 1.02,
+    },
+    "fact_check_alert": {
+        "world": "fact_check_alert",
+        "bg_a": "#FFF5F5",
+        "bg_b": "#FCE4E4",
+        "bg_c": "#FFFFFF",
+        "accent": "#DC2626",
+        "accent2": "#0F172A",
+        "text_color": "#180A0C",
+        "muted_color": "#64242A",
+        "is_light": True,
+        "sfx": "boom",
+        "badge_bn": "ফ্যাক্ট চেক",
+        "badge_en": "FACT CHECK",
+        "exposure": 1.02,
+    },
+    "finance_business": {
+        "world": "finance_business",
+        "bg_a": "#071713",
+        "bg_b": "#0E2921",
+        "bg_c": "#164234",
+        "accent": "#F59E0B",
+        "accent2": "#10B981",
+        "text_color": "#F8FAFC",
+        "muted_color": "#A7F3D0",
+        "is_light": False,
+        "sfx": "click",
+        "badge_bn": "অর্থনীতি ও বাজার",
+        "badge_en": "FINANCE DESK",
+        "exposure": 1.16,
+    },
 }
+
+# Category-mapped & issue-rotated visual template style packs (distinct text, badge, floor, caption & layout!)
+STYLE_PACKS: dict[str, dict[str, Any]] = {
+    "editorial_marker": {
+        "name": "editorial_marker",
+        "headline_style": "marker_highlight",
+        "backdrop_style": "editorial_grid",
+        "badge_style": "stamp_solid",
+        "layout_cycle": ("hero_low", "editorial_top", "hero_low", "quote_float"),
+        "caption_accent": "#FFE033",
+        "caption_text_on_active": "#141414",
+        "caption_pill_bg": "rgba(18, 16, 14, 0.92)",
+    },
+    "cyber_hud": {
+        "name": "cyber_hud",
+        "headline_style": "neon_glow_accent",
+        "backdrop_style": "radar_rings",
+        "badge_style": "bracket_hud",
+        "layout_cycle": ("hero_low", "editorial_top", "stat_split", "hero_low"),
+        "caption_accent": "#22D3EE",
+        "caption_text_on_active": "#06101C",
+        "caption_pill_bg": "rgba(6, 14, 28, 0.88)",
+    },
+    "factcheck_stamp": {
+        "name": "factcheck_stamp",
+        "headline_style": "stamp_box",
+        "backdrop_style": "dot_matrix",
+        "badge_style": "ribbon_cut",
+        "layout_cycle": ("hero_low", "editorial_top", "quote_float", "hero_low"),
+        "caption_accent": "#EF4444",
+        "caption_text_on_active": "#FFFFFF",
+        "caption_pill_bg": "rgba(22, 9, 12, 0.92)",
+    },
+    "academic_clean": {
+        "name": "academic_clean",
+        "headline_style": "underline_ribbon",
+        "backdrop_style": "clean_paper",
+        "badge_style": "chip_outline",
+        "layout_cycle": ("hero_low", "editorial_top", "hero_low", "quote_float"),
+        "caption_accent": "#10B981",
+        "caption_text_on_active": "#06211A",
+        "caption_pill_bg": "rgba(8, 24, 20, 0.90)",
+    },
+    "sports_poster": {
+        "name": "sports_poster",
+        "headline_style": "kinetic_outline",
+        "backdrop_style": "horizon_glow",
+        "badge_style": "ribbon_cut",
+        "layout_cycle": ("hero_low", "stat_split", "hero_low", "editorial_top"),
+        "caption_accent": "#FACC15",
+        "caption_text_on_active": "#141414",
+        "caption_pill_bg": "rgba(10, 22, 16, 0.92)",
+    },
+    "executive_split": {
+        "name": "executive_split",
+        "headline_style": "editorial_split",
+        "backdrop_style": "blueprint_cross",
+        "badge_style": "pill_glass",
+        "layout_cycle": ("hero_low", "editorial_top", "stat_split", "quote_float"),
+        "caption_accent": "#F59E0B",
+        "caption_text_on_active": "#111111",
+        "caption_pill_bg": "rgba(10, 18, 16, 0.92)",
+    },
+}
+
+WORLD_STYLE_MAP: dict[str, tuple[str, ...]] = {
+    "fact_check_alert": ("factcheck_stamp", "editorial_marker"),
+    "education_desk": ("academic_clean", "executive_split"),
+    "cyber_security": ("cyber_hud", "factcheck_stamp"),
+    "ai_tech": ("cyber_hud", "executive_split"),
+    "coding_diy": ("executive_split", "cyber_hud"),
+    "science_space": ("sports_poster", "cyber_hud"),
+    "finance_business": ("executive_split", "editorial_marker"),
+    "health_facts": ("academic_clean", "editorial_marker"),
+    "sports_viral": ("sports_poster", "editorial_marker"),
+    "geo_map_whatif": ("executive_split", "sports_poster"),
+    "protocol_discipline": ("executive_split", "academic_clean"),
+    "editorial_news": ("editorial_marker", "factcheck_stamp"),
+}
+
+
+def resolve_style_pack(world_key: str, issue_no: int = 1) -> dict[str, Any]:
+    """Select a category-authentic style pack rotated across consecutive reels so no two look alike."""
+    from engine.auto_world_registry import load_dynamic_worlds
+
+    options = WORLD_STYLE_MAP.get(world_key)
+    if options:
+        pick = options[(max(1, int(issue_no)) - 1) % len(options)]
+        return dict(STYLE_PACKS[pick])
+    dyn = load_dynamic_worlds().get(world_key)
+    if dyn and isinstance(dyn.get("style_pack"), dict):
+        return dict(dyn["style_pack"])
+    fallback_keys = tuple(STYLE_PACKS.keys())
+    return dict(STYLE_PACKS[fallback_keys[(max(1, int(issue_no)) - 1) % len(fallback_keys)]])
 
 CAMERA_RIGS: tuple[str, ...] = (
     "orbit_push",
@@ -226,11 +365,18 @@ def _trim_word_safe(text: str, max_chars: int = 16) -> str:
     return " ".join(out) if out else words[0]
 
 
-def resolve_three_world_key(title: str, genre: str = "tech", category: str = "") -> str:
-    """Choose the best matching visual world — title/content keywords ALWAYS beat stale topic category tags."""
+def _match_builtin_world_key(title: str, genre: str = "tech") -> str | None:
+    """Match title/genre against the 12 core built-in worlds without falling back to a default."""
     low = f"{title} {genre}".lower()
+    # Fact-check / fake-notice / rumor beats stale cyber_security DB tags when there's no hacking/malware!
+    if any(k in low for k in ("ভুয়া বিজ্ঞপ্তি", "ভুয়া বিজ্ঞপ্তি", "ভুয়া নোটিশ", "ভুয়া নোটিশ", "মিথ্যা বিজ্ঞপ্তি", "গুজব", "ফ্যাক্ট চেক", "fake notice", "fake news", "fact check", "hoax", "rumor")) and not any(k in low for k in ("হ্যাকার", "হ্যাকিং", "ম্যালওয়্যার", "ফিশিং", "ransomware", "malware", "hacker")):
+        return "fact_check_alert"
+    if any(k in low for k in ("শিক্ষক", "শিক্ষা মন্ত্রণাল", "বিদ্যালয়", "বিদ্যালয়", "বিশ্ববিদ্যালয়", "বিশ্ববিদ্যালয়", "পরীক্ষা", "ভর্তি", "কলেজ", "বৃত্তি", "পাঠ্যবই", "education", "teacher", "school", "university", "exam", "admission", "ministry of education")):
+        return "education_desk"
     if any(k in low for k in ("সাইবার", "হ্যাকার", "হ্যাকিং", "হ্যাক", "হামলা", "তথ্য ফাঁস", "পাসওয়ার্ড", "পাসওয়ার্ড", "প্রতারণা", "জালিয়াতি", "জালিয়াতি", "ফিশিং", "স্ক্যাম", "cyber", "hack", "breach", "scam", "backdoor", "phishing", "malware")):
         return "cyber_security"
+    if any(k in low for k in ("ব্যাংক", "অর্থনীতি", "শেয়ার বাজার", "শেয়ার বাজার", "টাকা", "ডলার", "বাজেট", "ব্যবসা", "বিনিয়োগ", "বিনিয়োগ", "মুদ্রাস্ফীতি", "finance", "economy", "stock", "bank", "inflation", "market", "business", "salary")):
+        return "finance_business"
     if any(k in low for k in ("নাসা", "মহাকাশ", "মহাবিশ্ব", "জেমস ওয়েব", "জেমস ওয়েব", "টেলিস্কোপ", "স্পেসএক্স", "গ্যালাক্সি", "নক্ষত্র", "গ্রহ", "তারা", "nasa", "space", "webb", "telescope", "galaxy", "nebula", "roman", "quantum", "fusion", "mars", "rocket")):
         return "science_space"
     if any(k in low for k in ("ক্রিকেট", "ফুটবল", "ম্যাচ", "গোল", "উইকেট", "খেলা", "sports", "cricket", "football", "fifa")):
@@ -245,9 +391,53 @@ def resolve_three_world_key(title: str, genre: str = "tech", category: str = "")
         return "protocol_discipline"
     if any(k in low for k in ("এআই", "জেমিনি", "ক্লড", "চ্যাটজিপিটি", "ডিপসিক", "রোবট", "deepseek", "ai", "llm", "gemini", "claude", "openai", "chatgpt", "agent")):
         return "ai_tech"
+    return None
+
+
+def _get_world_preset(world_key: str) -> dict[str, Any]:
+    if world_key in WORLD_PRESETS:
+        return WORLD_PRESETS[world_key]
+    from engine.auto_world_registry import load_dynamic_worlds
+
+    dyn = load_dynamic_worlds().get(world_key)
+    if dyn:
+        return dyn
+    return WORLD_PRESETS["ai_tech"]
+
+
+def resolve_three_world_key(
+    title: str,
+    genre: str = "tech",
+    category: str = "",
+    *,
+    auto_create: bool = False,
+    mode: Literal["auto", "ollama", "gemini", "off"] = "auto",
+) -> str:
+    """Choose the best matching visual world (built-in -> saved dynamic -> optional auto-create)."""
+    hit = _match_builtin_world_key(title, genre=genre)
+    if hit is not None:
+        return hit
+
+    from engine.auto_world_registry import get_or_create_dynamic_world, match_saved_dynamic_world
+
+    dyn_hit = match_saved_dynamic_world(title, genre=genre, category=category)
+    if dyn_hit is not None:
+        return dyn_hit[0]
+
     cat = str(category or "").strip().lower()
     if cat in WORLD_PRESETS:
         return cat
+
+    if auto_create:
+        slug, _ = get_or_create_dynamic_world(
+            title=title,
+            genre=genre,
+            category=category,
+            existing_keys=set(WORLD_PRESETS.keys()),
+            mode=mode,
+        )
+        return slug
+
     if genre == "news":
         return "editorial_news"
     if genre == "health":
@@ -285,8 +475,15 @@ def direct_threejs_scenes(
 ) -> dict[int, dict[str, Any]]:
     """Build deterministic dynamic cinema + 3D + vector stage payloads for every scene in a script."""
     total = len(scenes)
-    base_world = resolve_three_world_key(title, genre=genre, category=category)
-    base_preset = WORLD_PRESETS.get(base_world, WORLD_PRESETS["ai_tech"])
+    base_world = resolve_three_world_key(
+        title,
+        genre=genre,
+        category=category,
+        auto_create=True,
+        mode=dynamic_art_mode,
+    )
+    base_preset = _get_world_preset(base_world)
+    style_pack = resolve_style_pack(base_world, issue_no=issue_no)
     smart_cat_label = base_preset["badge_bn"] if language == "bn" else base_preset["badge_en"]
 
     # Hybrid Gemini <-> Ollama dynamic SVG 3D icons & composable props (keep_alive: 0 auto-unload!)
@@ -339,7 +536,7 @@ def direct_threejs_scenes(
         dyn_art = dynamic_art_map.get(order_no) or {}
         if dyn_art.get("world_key") in WORLD_PRESETS and idx not in (0, total - 1):
             world_key = str(dyn_art["world_key"])
-        preset = dict(WORLD_PRESETS.get(world_key, WORLD_PRESETS["ai_tech"]))
+        preset = dict(_get_world_preset(world_key))
         if dyn_art.get("accent"):
             preset["accent"] = str(dyn_art["accent"])
         if dyn_art.get("accent2"):
@@ -363,13 +560,18 @@ def direct_threejs_scenes(
             cam_rig = CAMERA_RIGS[(idx + 1) % len(CAMERA_RIGS)]
         prev_cam = cam_rig
 
-        # Align typography layout cleanly — keep it punchy like the reference reel (ZERO duplicate quote boxes!)
+        # Rotate typography layouts dynamically from the category style pack (no more hero_low everywhere!)
+        layout_cycle = style_pack.get("layout_cycle") or ("hero_low", "editorial_top", "hero_low", "quote_float")
         if idx == 0:
             layout = "hero_low"
         elif idx == total - 1:
             layout = "cta_outro"
         else:
-            layout = "hero_low"
+            cand_layout = str(layout_cycle[idx % len(layout_cycle)])
+            # Only use stat_split when a literal digit/$/% exists in this scene
+            if cand_layout == "stat_split" and not re.search(r"[\d০-৯$%]", f"{head} {sub} {narr}"):
+                cand_layout = "editorial_top" if (idx % 2 == 1) else "hero_low"
+            layout = cand_layout
 
         # Non-repeating Premiere Pro xfade transition
         trans_cand = [tr for tr in PREMIERE_TRANSITIONS if tr != prev_trans]
@@ -453,8 +655,12 @@ def direct_threejs_scenes(
                 bt = reveal_times[min(b_i + 1, 3)]
                 sub_cues.append({"at": bt, "t": bt, "sfx": "pop", "role": f"step_{b_i}"})
 
+        # Sanitize stray intra-word commas (e.g. `মন্ত্রণাল,য` -> `মন্ত্রণালয়`)
+        sub = re.sub(r"([\u0980-\u09FF]),([\u0980-\u09FF])", r"\1\2", sub)
         badge_text = smart_cat_label if world_key == base_world else (preset["badge_bn"] if language == "bn" else preset["badge_en"])
-        eyebrow = sub if (sub and len(sub.split()) <= 4 and sub != head) else badge_text
+        eyebrow = sub if (sub and len(sub.split()) <= 5 and sub != head) else ""
+        if not eyebrow and idx == 0:
+            eyebrow = badge_text
         progress_pct = int(round(((idx + 1) / max(1, total)) * 100))
         prev_pct = int(round((idx / max(1, total)) * 100))
 
@@ -473,7 +679,7 @@ def direct_threejs_scenes(
             return False
 
         # Only allow specialized built-in 3D templates when the scene LITERALLY describes that object
-        if _has_any(("balance scale", "comparing", "তুলনা", "বনাম", "vs")) and not _has_any(("zero dollar", "$0", "comment bubble", "python terminal", "dual monitor", "digital eye")):
+        if _has_any(("balance scale", "split scale", "comparing", "তুলনা", "বনাম", "vs")) and not _has_any(("zero dollar", "$0", "comment bubble", "python terminal", "dual monitor", "digital eye")):
             scene_archetype = "balance_scale_compare"
         elif _has_any(("waveform", "voice scan", "অডিও ওয়েভ", "ভয়েস স্ক্যান")):
             scene_archetype = "ui_waveform_card"
@@ -580,6 +786,18 @@ def direct_threejs_scenes(
                 {"bg_a": "#F6BA00", "bg_b": "#F4B400", "bg_c": "#FFCF2E", "text_color": "#141414", "muted_color": "#3A2C00", "accent": "#D92B2B", "accent2": "#141414", "is_light": True, "exposure": 1.02},
                 {"bg_a": "#131317", "bg_b": "#1A1A21", "bg_c": "#262630", "text_color": "#FAFAFA", "muted_color": "#D4D4D8", "accent": "#F4B400", "accent2": "#E52525", "is_light": False, "exposure": 1.18},
             ),
+            "education_desk": (
+                {"bg_a": "#F2F7F4", "bg_b": "#DDEBE3", "bg_c": "#FFFFFF", "text_color": "#0F241D", "muted_color": "#2E5447", "accent": "#047857", "accent2": "#F59E0B", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#0B1F1A", "bg_b": "#123229", "bg_c": "#1B473B", "text_color": "#F8FAFC", "muted_color": "#A7F3D0", "accent": "#34D399", "accent2": "#FBBF24", "is_light": False, "exposure": 1.16},
+            ),
+            "fact_check_alert": (
+                {"bg_a": "#FFF5F5", "bg_b": "#FDE2E2", "bg_c": "#FFFFFF", "text_color": "#1A0A0D", "muted_color": "#64242A", "accent": "#DC2626", "accent2": "#0F172A", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#170A0D", "bg_b": "#281116", "bg_c": "#3D1820", "text_color": "#FFFFFF", "muted_color": "#FECACA", "accent": "#EF4444", "accent2": "#FACC15", "is_light": False, "exposure": 1.18},
+            ),
+            "finance_business": (
+                {"bg_a": "#F9F6EE", "bg_b": "#EDE5D2", "bg_c": "#FFFFFF", "text_color": "#121C18", "muted_color": "#384F45", "accent": "#B45309", "accent2": "#047857", "is_light": True, "exposure": 1.02},
+                {"bg_a": "#071713", "bg_b": "#0E2921", "bg_c": "#164234", "text_color": "#F8FAFC", "muted_color": "#A7F3D0", "accent": "#F59E0B", "accent2": "#10B981", "is_light": False, "exposure": 1.16},
+            ),
         }
         # Finalized unique hue palette per reel (rotates by issue_no so consecutive reels NEVER share colors!)
         EXTRA_ACCENT_ROTATION: tuple[tuple[str, str, str, str], ...] = (
@@ -590,10 +808,27 @@ def direct_threejs_scenes(
             ("#F43F5E", "#FB923C", "#240B14", "#FFF1F2"),  # Rose / Coral
             ("#22C55E", "#3B82F6", "#0B1F16", "#F0FDF4"),  # Mint / Cobalt
         )
-        light_pal, dark_pal = TOPIC_THEMES.get(base_world, TOPIC_THEMES["editorial_news"])
+        light_pal, dark_pal = TOPIC_THEMES.get(base_world, (
+            {
+                "bg_a": base_preset.get("bg_a", "#F4EFE6") if base_preset.get("is_light") else "#F4EFE6",
+                "bg_b": base_preset.get("bg_b", "#E8E1D3") if base_preset.get("is_light") else "#E8E1D3",
+                "bg_c": base_preset.get("bg_c", "#FFFFFF") if base_preset.get("is_light") else "#FFFFFF",
+                "text_color": "#151412", "muted_color": "#475569",
+                "accent": base_preset.get("accent", "#0F766E"), "accent2": base_preset.get("accent2", "#D97706"),
+                "is_light": True, "exposure": 1.02,
+            },
+            {
+                "bg_a": base_preset.get("bg_a", "#0C1426") if not base_preset.get("is_light") else "#0E1729",
+                "bg_b": base_preset.get("bg_b", "#162444") if not base_preset.get("is_light") else "#182542",
+                "bg_c": base_preset.get("bg_c", "#23365E") if not base_preset.get("is_light") else "#263B66",
+                "text_color": "#F8FAFC", "muted_color": "#CBD5E1",
+                "accent": base_preset.get("accent", "#38BDF8"), "accent2": base_preset.get("accent2", "#FACC15"),
+                "is_light": False, "exposure": 1.18,
+            },
+        ))
         rot_acc, rot_acc2, rot_dark, rot_light = EXTRA_ACCENT_ROTATION[(issue_no + (0 if idx < 2 else 1)) % len(EXTRA_ACCENT_ROTATION)]
         chosen_pal = dict(light_pal if studio_tone == "mustard" else dark_pal)
-        if issue_no % 2 == 1:
+        if issue_no % 2 == 1 and base_world in TOPIC_THEMES:
             chosen_pal["accent"] = rot_acc
             chosen_pal["accent2"] = rot_acc2
             if studio_tone == "mustard":
@@ -604,9 +839,9 @@ def direct_threejs_scenes(
                 chosen_pal["bg_b"] = rot_dark
         preset.update(chosen_pal)
 
-        # Keep hero_low ultra-clean: NEVER repeat the eyebrow or bottom caption sentence!
+        # Keep hero_low & editorial_top ultra-clean: NEVER duplicate the bottom caption sentence or collide with 3D chips!
         clean_lead = "" if (not lead_line or lead_line.strip().lower() == eyebrow.strip().lower()) else lead_line
-        if layout == "hero_low":
+        if layout in {"hero_low", "editorial_top"}:
             clean_lead = ""
 
         # Resolve real binary .glb 3D hero asset from assets/models_3d/ (built via three-live-cli)
@@ -632,32 +867,28 @@ def direct_threejs_scenes(
         vs_label = "VS · তুলনা" if language == "bn" else "VS · COMPARE"
         phone_status = _trim_word_safe(badge_text or hero_keyword or head, 18)
 
-        # Default to TRUE LIVE ANIMATED WEBGL2 3D STORYTELLING (`live_story_3d` with 6 distinct kinetic 3D rigs!)
+        # Route ONLY default `custom_svg_3d` scenes into `live_story_3d`!
+        # Preserve specialized literal archetypes (balance_scale_compare, showcase_phone_3d, prism_bars_3d, glb_showcase_3d, etc.)!
         from engine.live_3d_storyboard import serialize_live_story
 
         live_spec = live_story_map.get(order_no)
         live_story_payload: dict[str, Any] = {}
         live_rig = ""
-        if live_spec is not None:
+        if live_spec is not None and scene_archetype == "custom_svg_3d":
             eff_acc = str(live_spec.alert_color or preset["accent"])
             eff_acc2 = str(preset["accent2"])
             live_story_payload = serialize_live_story(live_spec, eff_acc, eff_acc2, bool(preset["is_light"]))
             live_rig = str(live_spec.rig or "story_flow_3d")
-            # Override the visual archetype to our true real-time 3D WebGL2 action stage whenever live storyboard exists!
-            if scene_archetype == "custom_svg_3d" or live_rig in {
-                "story_flow_3d",
-                "dossier_scan_3d",
-                "breach_vault_3d",
-                "shield_intercept_3d",
-                "metric_impact_3d",
-                "verdict_debate_3d",
-            }:
-                scene_archetype = "live_story_3d"
+            scene_archetype = "live_story_3d"
 
         plan[order_no] = {
             "stage_mode": f"three_{world_key}",
             "visual_mode": scene_visual_mode,
             "scene_archetype": scene_archetype,
+            "style_pack": style_pack["name"],
+            "headline_style": style_pack["headline_style"],
+            "backdrop_style": style_pack["backdrop_style"],
+            "badge_style": style_pack["badge_style"],
             "live_rig": live_rig,
             "live_story": live_story_payload,
             "semantic_concept": semantic_concept,

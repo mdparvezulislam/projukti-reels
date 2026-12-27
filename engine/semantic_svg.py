@@ -15,6 +15,10 @@ _SVG_CLOSE = "</svg>"
 
 # Priority-ordered concrete physical object rules (specific multi-word intents first!)
 SEMANTIC_OBJECT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("fake_notice", ("fake notice", "fake paper notice", "fake paper", "fake document", "hoax", "rumor", "misinformation", "ভুয়া বিজ্ঞপ্তি", "ভুয়া বিজ্ঞপ্তি", "ভুয়া নোটিশ", "ভুয়া নোটিশ", "মিথ্যা বিজ্ঞপ্তি", "গুজব", "ভিত্তিহীন", "বিভ্রান্তি")),
+    ("official_stamp", ("official seal", "government seal", "ministry", "verified stamp", "official notice", "seal stamp", "মন্ত্রণালয়", "মন্ত্রণালয়", "সিল", "অফিসিয়াল", "অফিশিয়াল", "স্মারক", "সরকারি")),
+    ("calendar_date", ("calendar", "january", "date", "deadline", "schedule", "ক্যালেন্ডার", "তারিখ", "জানুয়ারি", "জানুয়ারি", "মঙ্গলবার", "বছর", "বদলি কার্যক্রম")),
+    ("megaphone_alert", ("warning post", "public warning", "announcement", "সতর্ক করল", "সতর্কবার্তা", "ঘোষণা", "প্রচার")),
     ("hacker_brain", ("hacker code mask", "hacker", "ai brain with hacker", "হ্যাকার", "হ্যাকিং", "ম্যালওয়্যার", "ফিশিং")),
     ("key_lock", ("metal key unlocking", "key unlocking", "নকল চাবি", "চাবি", "unlocking", "key")),
     ("tablet_news", ("digital tablet", "tablet screen", "news headline", "report", "wsj", "ডব্লিউএসজে", "প্রতিবেদন", "ট্যাবলেট", "সংবাদ")),
@@ -356,6 +360,53 @@ def build_semantic_svg(
             f'<circle cx="352" cy="261" r="18" fill="{accent2}"/>'
             '<circle cx="204" cy="256" r="64" fill="#F59E0B" stroke="#FEF3C7" stroke-width="8"/>'
             '<path d="M204 214 V298 M182 232 H214 C232 232 232 256 210 256 H182 M182 256 H218 C236 256 236 282 214 282 H182" stroke="#0F172A" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
+        )
+    elif concept == "fake_notice":
+        body = (
+            '<rect x="116" y="72" width="280" height="368" rx="28" fill="#FFFFFF" stroke="#0F172A" stroke-width="10"/>'
+            '<rect x="150" y="114" width="144" height="22" rx="11" fill="#CBD5E1"/>'
+            '<rect x="150" y="156" width="212" height="16" rx="8" fill="#E2E8F0"/>'
+            '<rect x="150" y="188" width="184" height="16" rx="8" fill="#E2E8F0"/>'
+            '<rect x="150" y="344" width="212" height="16" rx="8" fill="#E2E8F0"/>'
+            '<rect x="150" y="376" width="160" height="16" rx="8" fill="#E2E8F0"/>'
+            '<g transform="rotate(-14 256 266)">'
+            '<rect x="128" y="218" width="256" height="96" rx="18" fill="#EF4444" stroke="#7F1D1D" stroke-width="8"/>'
+            '<path d="M186 244 L230 288 M230 244 L186 288" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>'
+            '<rect x="256" y="246" width="96" height="18" rx="9" fill="#FFFFFF"/>'
+            '<rect x="256" y="276" width="66" height="16" rx="8" fill="#FECACA"/>'
+            '</g>'
+        )
+    elif concept == "official_stamp":
+        body = (
+            '<rect x="108" y="286" width="296" height="136" rx="24" fill="#F8FAFC" stroke="#0F172A" stroke-width="10"/>'
+            '<rect x="148" y="326" width="150" height="18" rx="9" fill="#94A3B8"/>'
+            '<rect x="148" y="362" width="216" height="18" rx="9" fill="#CBD5E1"/>'
+            f'<circle cx="348" cy="348" r="34" fill="{accent}" opacity="0.2" stroke="{accent}" stroke-width="6"/>'
+            f'<path d="M334 348 L344 358 L364 338" stroke="{accent}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<rect x="176" y="220" width="160" height="54" rx="14" fill="url(#gMain)" stroke="#0F172A" stroke-width="8"/>'
+            '<rect x="228" y="138" width="56" height="90" rx="18" fill="#334155" stroke="#0F172A" stroke-width="8"/>'
+            '<circle cx="256" cy="122" r="42" fill="#0F172A" stroke="url(#gMain)" stroke-width="8"/>'
+        )
+    elif concept == "calendar_date":
+        body = (
+            '<rect x="92" y="114" width="328" height="304" rx="34" fill="#FFFFFF" stroke="#0F172A" stroke-width="10"/>'
+            f'<path d="M92 148 C92 128 108 114 128 114 H384 C404 114 420 128 420 148 V204 H92 Z" fill="url(#gMain)" stroke="#0F172A" stroke-width="10"/>'
+            '<rect x="166" y="84" width="26" height="56" rx="13" fill="#0F172A"/>'
+            '<rect x="320" y="84" width="26" height="56" rx="13" fill="#0F172A"/>'
+            f'<rect x="148" y="242" width="60" height="54" rx="12" fill="{accent}" opacity="0.9"/>'
+            '<rect x="226" y="242" width="60" height="54" rx="12" fill="#E2E8F0"/>'
+            '<rect x="304" y="242" width="60" height="54" rx="12" fill="#E2E8F0"/>'
+            '<rect x="148" y="316" width="60" height="54" rx="12" fill="#E2E8F0"/>'
+            '<rect x="226" y="316" width="60" height="54" rx="12" fill="#E2E8F0"/>'
+            f'<circle cx="334" cy="343" r="24" fill="{accent2}"/>'
+        )
+    elif concept == "megaphone_alert":
+        body = (
+            f'<path d="M126 226 L318 142 V370 L126 286 Z" fill="url(#gMain)" stroke="#0F172A" stroke-width="10" stroke-linejoin="round"/>'
+            '<rect x="86" y="218" width="52" height="76" rx="18" fill="#1E293B" stroke="#0F172A" stroke-width="8"/>'
+            '<path d="M158 298 L178 378 C182 394 218 390 214 372 L198 312" fill="#334155" stroke="#0F172A" stroke-width="8" stroke-linejoin="round"/>'
+            f'<path d="M356 196 Q396 256 356 316" stroke="{accent}" stroke-width="12" stroke-linecap="round"/>'
+            f'<path d="M396 156 Q456 256 396 356" stroke="{accent2}" stroke-width="10" stroke-linecap="round" opacity="0.8"/>'
         )
     elif concept == "cloud_server":
         body = (

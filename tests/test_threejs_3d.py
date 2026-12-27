@@ -27,6 +27,9 @@ def test_all_9_categories_map_to_distinct_3d_worlds() -> None:
         "sports_viral",
         "protocol_discipline",
         "editorial_news",
+        "education_desk",
+        "fact_check_alert",
+        "finance_business",
     }
     assert set(WORLD_PRESETS.keys()) == expected
     assert resolve_three_world_key("ব্যাংক সার্ভারে সাইবার হামলা", "news") == "cyber_security"
@@ -399,3 +402,108 @@ def test_glb_library_strict_schema_and_new_archetypes() -> None:
     assert "glb_showcase_3d" in html
     assert "unlocked_vault_3d" in html
     assert "loadGlbHeroIfNeeded" in html
+
+
+def test_category_style_packs_and_render_222_diversity() -> None:
+    from engine.semantic_svg import detect_semantic_object
+    from engine.three_director import resolve_style_pack, resolve_three_world_key
+
+    # Stale DB category='cyber_security' MUST NOT hijack fake-notice / education / finance reels!
+    assert resolve_three_world_key(
+        "প্রাথমিকের শিক্ষক বদলি নিয়ে ভুয়া বিজ্ঞপ্তি! জানাল শিক্ষা মন্ত্রণালয়",
+        genre="tech",
+        category="cyber_security",
+    ) == "fact_check_alert"
+    assert resolve_three_world_key(
+        "নতুন শিক্ষা নীতি ও প্রাথমিক বিদ্যালয় শিক্ষক নিয়োগ পরীক্ষা",
+        genre="tech",
+        category="cyber_security",
+    ) == "education_desk"
+    assert resolve_three_world_key(
+        "বাংলাদেশ ব্যাংকের নতুন সুদহার ও ডলারের বাজার",
+        genre="news",
+        category="editorial_news",
+    ) == "finance_business"
+
+    # Distinct visual style packs across categories & across consecutive issues
+    p_fact = resolve_style_pack("fact_check_alert", issue_no=1)
+    p_edu = resolve_style_pack("education_desk", issue_no=1)
+    p_ai = resolve_style_pack("ai_tech", issue_no=1)
+    p_sport = resolve_style_pack("sports_viral", issue_no=1)
+    assert len({p_fact["headline_style"], p_edu["headline_style"], p_ai["headline_style"], p_sport["headline_style"]}) == 4
+    assert len({p_fact["backdrop_style"], p_edu["backdrop_style"], p_ai["backdrop_style"], p_sport["backdrop_style"]}) == 4
+    assert resolve_style_pack("fact_check_alert", issue_no=1)["name"] != resolve_style_pack("fact_check_alert", issue_no=2)["name"]
+
+    # New semantic icons prevent bar-chart/duplicate-? mismatches on education & fact-check reels
+    assert detect_semantic_object("3D calendar icon highlighting the first of January") == "calendar_date"
+    assert detect_semantic_object("3D official government seal stamp pressing down on a digital document") == "official_stamp"
+    assert detect_semantic_object("fake paper notice warning", "ভুয়া বিজ্ঞপ্তি") == "fake_notice"
+
+    # Script 175 (Render 222) end-to-end diversity check
+    scenes = [
+        {"order_no": 1, "duration_sec": 6.0, "on_screen_headline": "ভুয়া বিজ্ঞপ্তি?", "on_screen_subtext": "শিক্ষক, বদলি, সত্যতা", "narration_text": "প্রাথমিকের শিক্ষক বদলি নিয়ে ভুয়া বিজ্ঞপ্তি।", "visual_prompt": "3D glowing smartphone displaying a viral red warning post"},
+        {"order_no": 2, "duration_sec": 6.0, "on_screen_headline": "১ জানুয়ারি", "on_screen_subtext": "প্রধান শিক্ষক, দাবি", "narration_text": "আগামী ১ জানুয়ারি থেকে বদলি শুরুর দাবি।", "visual_prompt": "3D calendar icon highlighting the first of January with a question mark"},
+        {"order_no": 3, "duration_sec": 6.0, "on_screen_headline": "মন্ত্রণালয়ের নোটিশ", "on_screen_subtext": "মঙ্গলবার, অস্বীকার, মন্ত্রণাল,য", "narration_text": "মন্ত্রণালয় বিজ্ঞপ্তিটি সম্পূর্ণ মিথ্যা বলে জানিয়েছে।", "visual_prompt": "3D official government seal stamp pressing down on a digital document"},
+        {"order_no": 4, "duration_sec": 6.0, "on_screen_headline": "ভুয়া নোটিশ", "on_screen_subtext": "সতর্কতা, গুজব, নিয়োগপত্র", "narration_text": "কোনো অফিশিয়াল নোটিশ ছাড়াই ছড়ানো হয়েছে।", "visual_prompt": "3D split scale comparing a fake paper document with a real verified stamp"},
+        {"order_no": 5, "duration_sec": 6.0, "on_screen_headline": "আপনার মতামত", "on_screen_subtext": "কমেন্ট, সচেতনতা, শেয়ার", "narration_text": "এমন গুজব রোধে আপনার মতামত কী?", "visual_prompt": "3D question mark glowing brightly surrounded by chat bubbles"},
+    ]
+    plan = direct_threejs_scenes(
+        scenes,
+        "প্রাথমিকের শিক্ষক বদলি নিয়ে ভুয়া বিজ্ঞপ্তি! জানাল শিক্ষা মন্ত্রণালয়",
+        genre="tech",
+        language="bn",
+        category="cyber_security",
+        issue_no=175,
+    )
+    assert plan[1]["category_label"] == "ফ্যাক্ট চেক"
+    assert plan[1]["world"] == "fact_check_alert"
+    assert plan[1]["scene_archetype"] == "showcase_phone_3d"
+    assert plan[4]["scene_archetype"] == "balance_scale_compare"
+    assert "মন্ত্রণাল,য" not in plan[3]["eyebrow"]
+    assert "মন্ত্রণালয" in plan[3]["eyebrow"]
+    layouts = {plan[i]["layout"] for i in range(1, 5)}
+    assert len(layouts) >= 2, f"Expected varied layouts, got {layouts}"
+
+
+def test_auto_world_registry_creates_and_reuses_new_category(tmp_path: Path, monkeypatch) -> None:
+    import engine.auto_world_registry as awr
+    from engine.three_director import resolve_style_pack, resolve_three_world_key
+
+    reg_file = tmp_path / "dynamic_worlds.json"
+    monkeypatch.setattr(awr, "_registry_path", lambda: reg_file)
+
+    # First time seeing a brand-new EV automotive category (offline mode -> deterministic synthesis!)
+    slug, entry = awr.get_or_create_dynamic_world(
+        "নতুন ইলেকট্রিক গাড়ি ও টেসলা ব্যাটারি রেঞ্জ রেকর্ড",
+        genre="auto",
+        category="ev_automotive",
+        existing_keys={"ai_tech", "cyber_security"},
+        mode="off",
+    )
+    assert slug == "ev_automotive"
+    assert reg_file.exists()
+    assert entry["auto_generated"] is True
+    assert entry["badge_bn"]
+    assert entry["style_pack"]["headline_style"] in {
+        "marker_highlight", "underline_ribbon", "neon_glow_accent", "stamp_box", "kinetic_outline", "editorial_split",
+    }
+    assert entry["style_pack"]["backdrop_style"] in {
+        "editorial_grid", "radar_rings", "dot_matrix", "horizon_glow", "blueprint_cross", "clean_paper",
+    }
+
+    # Second similar topic automatically REUSES the persisted dynamic world!
+    reused_key = resolve_three_world_key("ইলেকট্রিক গাড়ি চার্জিং স্টেশন আপডেট", genre="tech", category="all")
+    assert reused_key == "ev_automotive"
+    sp = resolve_style_pack("ev_automotive", issue_no=1)
+    assert sp["name"] == "auto_ev_automotive"
+    assert sp["caption_accent"].startswith("#")
+
+    # End-to-end director produces bespoke world, badge, and style pack without falling back to ai_tech
+    scenes = [
+        {"order_no": 1, "duration_sec": 5.0, "on_screen_headline": "নতুন ইভি গাড়ি", "on_screen_subtext": "ব্যাটারি, রেঞ্জ", "narration_text": "নতুন ইলেকট্রিক গাড়ি বাজারে এসেছে।", "visual_prompt": "electric car battery charging"},
+        {"order_no": 2, "duration_sec": 5.0, "on_screen_headline": "আপনার মতামত", "on_screen_subtext": "কমেন্ট", "narration_text": "আপনি কি কিনবেন?", "visual_prompt": "question mark"},
+    ]
+    plan = direct_threejs_scenes(scenes, "নতুন ইলেকট্রিক গাড়ি ও চার্জিং প্রযুক্তি", genre="tech", language="bn", category="", issue_no=300, dynamic_art_mode="off")
+    assert plan[1]["world"] == "ev_automotive"
+    assert plan[1]["style_pack"] == "auto_ev_automotive"
+    assert plan[1]["category_label"] == entry["badge_bn"]

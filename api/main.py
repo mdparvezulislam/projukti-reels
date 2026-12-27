@@ -258,6 +258,7 @@ def health() -> dict[str, Any]:
         "counts": {
             "topics": sqlite_store.query_one("SELECT COUNT(*) AS c FROM topics")["c"],
             "scripts": sqlite_store.query_one("SELECT COUNT(*) AS c FROM scripts")["c"],
+            "dynamic_worlds": len(__import__("engine.auto_world_registry", fromlist=["load_dynamic_worlds"]).load_dynamic_worlds()),
             "renders": sqlite_store.query_one("SELECT COUNT(*) AS c FROM renders")["c"],
             "publications": sqlite_store.query_one("SELECT COUNT(*) AS c FROM publications")["c"],
             "ingests": sqlite_store.query_one("SELECT COUNT(*) AS c FROM source_ingests")["c"],
@@ -266,6 +267,38 @@ def health() -> dict[str, Any]:
             "pending_group_shares": sqlite_store.query_one("SELECT COUNT(*) AS c FROM group_share_tasks WHERE status = 'pending'")["c"],
             "queued_jobs": sqlite_store.query_one("SELECT COUNT(*) AS c FROM jobs WHERE status IN ('queued','running')")["c"],
         },
+    }
+
+
+@app.get("/api/worlds")
+def list_visual_worlds() -> dict[str, Any]:
+    """List all 12 built-in category worlds plus every auto-generated dynamic world."""
+    from engine.auto_world_registry import load_dynamic_worlds
+    from engine.three_director import STYLE_PACKS, WORLD_PRESETS
+
+    dyn = load_dynamic_worlds()
+    return {
+        "builtin_count": len(WORLD_PRESETS),
+        "dynamic_count": len(dyn),
+        "style_pack_count": len(STYLE_PACKS),
+        "builtin": [
+            {"world": k, "badge_bn": v.get("badge_bn"), "badge_en": v.get("badge_en"), "is_light": bool(v.get("is_light")), "accent": v.get("accent")}
+            for k, v in WORLD_PRESETS.items()
+        ],
+        "dynamic": [
+            {
+                "world": k,
+                "badge_bn": v.get("badge_bn"),
+                "badge_en": v.get("badge_en"),
+                "is_light": bool(v.get("is_light")),
+                "accent": v.get("accent"),
+                "keywords": v.get("keywords", []),
+                "style_pack": (v.get("style_pack") or {}).get("headline_style"),
+                "backdrop_style": (v.get("style_pack") or {}).get("backdrop_style"),
+                "badge_style": (v.get("style_pack") or {}).get("badge_style"),
+            }
+            for k, v in dyn.items()
+        ],
     }
 
 

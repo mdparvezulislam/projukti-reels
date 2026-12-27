@@ -55,6 +55,10 @@ class LiveStoryBundle(BaseModel):
 
 
 _VALID_ICONS = {
+    "fake_notice",
+    "official_stamp",
+    "calendar_date",
+    "megaphone_alert",
     "hacker_brain",
     "key_lock",
     "tablet_news",
@@ -260,10 +264,49 @@ def _attach_svg_data_uris(spec: LiveSceneRigSpec, accent: str, accent2: str, is_
     return data
 
 
+_FALLBACK_ICON_POOL = (
+    "megaphone_alert",
+    "official_stamp",
+    "calendar_date",
+    "fake_notice",
+    "privacy_shield",
+    "tablet_news",
+    "search_lens",
+    "comment_bubble",
+    "brain_ai",
+    "globe_network",
+)
+
+_ALT_RIGS: tuple[LiveRigType, ...] = (
+    "story_flow_3d",
+    "dossier_scan_3d",
+    "breach_vault_3d",
+    "shield_intercept_3d",
+    "verdict_debate_3d",
+)
+
+
+def _is_date_only_scene(text: str) -> bool:
+    low = str(text or "").lower()
+    return any(k in low for k in ("calendar", "জানুয়ারি", "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর", "তারিখ", "মঙ্গলবার", "সোমবার", "বুধবার", "শুক্রবার")) and not any(k in low for k in ("$", "%", "million", "billion", "মিলিয়ন", "বিলিয়ন", "শতাংশ", "ডলার", "কোটি"))
+
+
+def _dedupe_node_icons(nodes: list[StoryNode3D], vp: str) -> None:
+    """Ensure sibling 3D cards inside one scene never show duplicate identical icons."""
+    used: set[str] = set()
+    for nd in nodes:
+        ik = _pick_icon(nd.icon_key, f"{nd.label} {vp}")
+        if ik in used:
+            alt = next((c for c in _FALLBACK_ICON_POOL if c not in used), ik)
+            ik = alt
+        nd.icon_key = ik
+        used.add(ik)
+
+
 def _cache_file(title: str, scenes: list[dict[str, Any]], language: str) -> Path:
     sig = json.dumps(
         {
-            "v": "live_story_v1",
+            "v": "live_story_v2",
             "lang": language,
             "title": title,
             "scenes": [
@@ -344,28 +387,61 @@ def build_live_3d_storyboards(
 
     total = len(scenes)
     out: dict[int, LiveSceneRigSpec] = {}
+    prev_rig = ""
+    flow_count = 0
     for idx, sc in enumerate(scenes):
         ono = int(sc["order_no"])
         spec = by_order.get(ono) or _deterministic_rig_for_scene(sc, idx, total, language)
-        # Anti-hallucination guard: NEVER display fabricated stats like "5X" in metric_impact_3d!
+        # Anti-hallucination guard: NEVER display fabricated stats like "5X" in metric_impact_3d
+        # and NEVER turn a calendar date ("১ জানুয়ারি") into a growth bar chart!
         src_nums = f"{sc.get('narration_text') or ''} {sc.get('on_screen_headline') or ''} {sc.get('on_screen_subtext') or ''}"
         has_real_num = bool(re.search(r"[\d০-৯$%]", src_nums))
-        if spec.rig == "metric_impact_3d" and not has_real_num:
+        if spec.rig == "metric_impact_3d" and (not has_real_num or _is_date_only_scene(src_nums)):
             spec = _deterministic_rig_for_scene(sc, idx, total, language)
             if spec.rig == "metric_impact_3d":
-                spec.rig = "story_flow_3d"
-        # Guarantee dossier_scan_3d always has a matching icon + whole-word lines
+                spec.rig = "dossier_scan_3d" if _is_date_only_scene(src_nums) else "story_flow_3d"
+        # Prevent consecutive duplicate rigs & cap `story_flow_3d` to max 2 scenes per reel!
+        if idx < total - 1 and (
+            spec.rig == prev_rig
+            or (spec.rig == "story_flow_3d" and flow_count >= 2)
+        ):
+            for cand in _ALT_RIGS:
+                if cand != prev_rig and cand != "verdict_debate_3d" and not (cand == "story_flow_3d" and flow_count >= 2):
+                    spec.rig = cand
+                    break
+        prev_rig = spec.rig
+        if spec.rig == "story_flow_3d":
+            flow_count += 1
+        # Guarantee dossier_scan_3d always has a context-matched icon + populated multi-line Bangla facts!
         if spec.rig == "dossier_scan_3d":
+            dossier_icon = detect_semantic_object(
+                str(sc.get("visual_prompt") or ""),
+                str(sc.get("narration_text") or ""),
+                str(sc.get("on_screen_headline") or ""),
+            )
+            if dossier_icon in {"chart_growth", "brain_ai"} and _is_date_only_scene(src_nums):
+                dossier_icon = "calendar_date"
+            elif dossier_icon == "brain_ai":
+                dossier_icon = "tablet_news"
             if not spec.nodes:
-                spec.nodes = [StoryNode3D(label=spec.left_label or spec.action_badge, icon_key="tablet_news")]
-            spec.dossier_lines = [_trim_words(ln, 48) for ln in spec.dossier_lines if _trim_words(ln, 48)][:4]
+                spec.nodes = [StoryNode3D(label=spec.left_label or spec.action_badge, icon_key=dossier_icon)]
+            else:
+                spec.nodes[0].icon_key = dossier_icon
+            if not spec.dossier_lines:
+                raw_narr = str(sc.get("narration_text") or "").strip()
+                parts = [_trim_words(s, 44) for s in re.split(r"[।.!?\n]+", raw_narr) if len(s.strip()) >= 8]
+                if len(parts) < 2:
+                    parts.extend([_trim_words(k, 38) for k in str(sc.get("on_screen_subtext") or "").split(",") if len(k.strip()) >= 3])
+                spec.dossier_lines = [p for p in parts if p][:4]
+            else:
+                spec.dossier_lines = [_trim_words(ln, 48) for ln in spec.dossier_lines if _trim_words(ln, 48)][:4]
         spec.action_badge = _trim_words(spec.action_badge or str(sc.get("on_screen_headline") or ""), 24)
         spec.left_label = _trim_words(spec.left_label, 18)
         spec.right_label = _trim_words(spec.right_label, 18)
         for nd in spec.nodes:
             nd.label = _trim_words(nd.label, 18)
             nd.sub = _trim_words(nd.sub, 20)
-            nd.icon_key = _pick_icon(nd.icon_key, f"{nd.label} {sc.get('visual_prompt') or ''}")
+        _dedupe_node_icons(spec.nodes, str(sc.get("visual_prompt") or ""))
         out[ono] = spec
     return out
 

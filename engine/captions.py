@@ -557,6 +557,23 @@ def build_caption_overlay_concat(
     canvas_h = 380 if is_deepdive else (290 if is_top else (330 if is_three_cap else (320 if is_vox_cap else 260)))
     font_px = int(round((58 if is_deepdive else (54 if is_three_cap else (52 if is_vox_cap else (50 if is_top else 54)))) * font_scale))
 
+    # Pull category-matched style pack accent so every reel's caption pill matches its topic & style!
+    cap_script = sqlite_store.query_one("SELECT id, title, genre, topic_id FROM scripts WHERE id = ?", (script_id,)) or {}
+    cap_cat = ""
+    if cap_script.get("topic_id"):
+        _trow = sqlite_store.query_one("SELECT category FROM topics WHERE id = ?", (cap_script["topic_id"],))
+        cap_cat = str((_trow or {}).get("category") or "")
+    try:
+        from engine.three_director import resolve_style_pack, resolve_three_world_key
+
+        _wkey = resolve_three_world_key(str(cap_script.get("title") or ""), genre=str(cap_script.get("genre") or "tech"), category=cap_cat)
+        _spack = resolve_style_pack(_wkey, issue_no=int(script_id))
+        t3_acc = str(_spack.get("caption_accent") or "#F4B400")
+        t3_fg = str(_spack.get("caption_text_on_active") or "#141414")
+        t3_bg = str(_spack.get("caption_pill_bg") or "rgba(16, 16, 20, 0.92)")
+    except Exception:
+        t3_acc, t3_fg, t3_bg = "#F4B400", "#141414", "rgba(16, 16, 20, 0.92)"
+
     if is_three_cap:
         base_css = f"""
         @font-face {{
@@ -579,8 +596,8 @@ def build_caption_overlay_concat(
         .pill {{
           max-width: 948px;
           padding: 20px 34px;
-          background: rgba(16, 16, 20, 0.92);
-          border: 2px solid rgba(255, 255, 255, 0.16);
+          background: {t3_bg};
+          border: 2px solid color-mix(in srgb, {t3_acc} 38%, rgba(255,255,255,0.16));
           border-radius: 22px;
           box-shadow: 0 16px 42px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
           display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px;
@@ -595,12 +612,12 @@ def build_caption_overlay_concat(
         }}
         .active {{
           display: inline-block;
-          background: #F4B400;
-          color: #141414;
+          background: {t3_acc};
+          color: {t3_fg};
           padding: 2px 14px 4px;
           border-radius: 10px;
           transform: scale(1.05);
-          box-shadow: 0 4px 16px rgba(244, 180, 0, 0.35);
+          box-shadow: 0 4px 16px color-mix(in srgb, {t3_acc} 42%, transparent);
         }}
         .upcoming {{
           color: rgba(255, 255, 255, 0.58);
@@ -610,26 +627,26 @@ def build_caption_overlay_concat(
           font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
           font-size: 0.88em;
           font-weight: 800;
-          color: #F4B400;
-          background: rgba(244, 180, 0, 0.16);
-          border: 1.5px solid #F4B400;
+          color: {t3_acc};
+          background: color-mix(in srgb, {t3_acc} 16%, transparent);
+          border: 1.5px solid {t3_acc};
           border-radius: 10px;
           padding: 0 10px 2px;
         }}
         .cmd-chip.active {{
-          background: #F4B400;
-          color: #141414;
+          background: {t3_acc};
+          color: {t3_fg};
         }}
         .en-kw {{
           display: inline-block;
           font-family: 'CapEN', sans-serif;
           font-size: 0.90em;
           font-weight: 800;
-          color: #F4B400;
+          color: {t3_acc};
         }}
         .en-kw.active {{
-          color: #141414;
-          background: #F4B400;
+          color: {t3_fg};
+          background: {t3_acc};
           padding: 0 10px 2px;
           border-radius: 10px;
         }}
