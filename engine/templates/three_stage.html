@@ -57,14 +57,14 @@
     z-index: 1;
   }
 
-  /* Subtle readability scrim matching dark vs bright daylight 3D worlds */
+  /* Subtle readability scrims — ZERO washed-out beige haze on bright golden mustard studio! */
   .scrim-top {
-    position: absolute; inset: 0 0 auto 0; height: 280px; z-index: 2; pointer-events: none;
-    background: {% if stage.is_light %}linear-gradient(180deg, rgba(244,239,230,0.82) 0%, rgba(244,239,230,0) 100%){% else %}linear-gradient(180deg, rgba(4,7,14,0.72) 0%, rgba(4,7,14,0) 100%){% endif %};
+    position: absolute; inset: 0 0 auto 0; height: 220px; z-index: 2; pointer-events: none;
+    background: {% if stage.is_light %}none{% else %}linear-gradient(180deg, rgba(8,8,12,0.52) 0%, rgba(8,8,12,0) 100%){% endif %};
   }
   .scrim-bot {
-    position: absolute; inset: auto 0 0 0; height: 920px; z-index: 2; pointer-events: none;
-    background: {% if stage.is_light %}linear-gradient(0deg, rgba(244,239,230,0.95) 0%, rgba(244,239,230,0.62) 48%, rgba(244,239,230,0) 100%){% else %}linear-gradient(0deg, rgba(4,7,14,0.95) 0%, rgba(4,7,14,0.72) 52%, rgba(4,7,14,0) 100%){% endif %};
+    position: absolute; inset: auto 0 0 0; height: 760px; z-index: 2; pointer-events: none;
+    background: {% if stage.is_light %}none{% else %}linear-gradient(0deg, rgba(8,8,12,0.68) 0%, rgba(8,8,12,0.32) 48%, rgba(8,8,12,0) 100%){% endif %};
   }
 
   /* Subtle cinematic vignette for realistic depth-of-field framing */
@@ -265,6 +265,19 @@
   </div>
   <div class="hud-progress"><div class="hud-progress-fill" id="el-prog"></div></div>
 
+  {% if stage.scene_archetype == 'rec_button_hook' %}
+  <div style="position:absolute;top:172px;left:64px;right:64px;bottom:480px;z-index:4;pointer-events:none;">
+    <div style="position:absolute;top:0;left:0;width:48px;height:48px;border-top:4px solid var(--ink);border-left:4px solid var(--ink);opacity:0.78;"></div>
+    <div style="position:absolute;top:0;right:0;width:48px;height:48px;border-top:4px solid var(--ink);border-right:4px solid var(--ink);opacity:0.78;"></div>
+    <div style="position:absolute;bottom:0;left:0;width:48px;height:48px;border-bottom:4px solid var(--ink);border-left:4px solid var(--ink);opacity:0.78;"></div>
+    <div style="position:absolute;bottom:0;right:0;width:48px;height:48px;border-bottom:4px solid var(--ink);border-right:4px solid var(--ink);opacity:0.78;"></div>
+    <div id="el-rec-tc" style="position:absolute;top:14px;left:66px;font-family:'T3Mono',monospace;font-size:28px;font-weight:800;letter-spacing:0.12em;color:var(--ink);display:flex;align-items:center;gap:12px;">
+      <span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#E52525;box-shadow:0 0 14px #E52525;"></span>
+      <span id="el-rec-digits">REC 00:00:00:00</span>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="overlay-stage layout-{{ stage.layout }}">
     {% if stage.layout == 'hero_low' %}
       <div class="eyebrow-row" id="el-eye"><span class="eyebrow-line"></span><span class="eyebrow-txt">{{ stage.eyebrow }}</span></div>
@@ -397,19 +410,27 @@
       void main() {
         vec3 n = normalize(vPos);
         float h = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+        if (uLight > 0.5) {
+          // Pure bright tactile Golden Mustard studio sweep (zero muddy orange or pale haze!)
+          vec3 base = mix(uColB, uColA, smoothstep(0.05, 0.95, h));
+          float softSpot = smoothstep(0.2, 0.9, 1.0 - length(n.xy * vec2(0.9, 0.7)));
+          base = mix(base, uColC, softSpot * 0.32);
+          gl_FragColor = vec4(base, 1.0);
+          return;
+        }
         float wave = sin(n.x * 3.1 + uTime * 0.35) * cos(n.z * 2.7 - uTime * 0.25) * 0.5 + 0.5;
         vec3 base = mix(uColA, uColB, smoothstep(0.1, 0.8, h));
-        base = mix(base, uColC, wave * (uLight > 0.5 ? 0.28 : 0.42));
-        float glow = smoothstep(0.55, 1.0, wave) * smoothstep(0.15, 0.65, h);
-        base += uAccent * glow * (uLight > 0.5 ? 0.05 : 0.14);
+        base = mix(base, uColC, wave * 0.34);
+        float glow = smoothstep(0.58, 1.0, wave) * smoothstep(0.15, 0.65, h);
+        base += uAccent * glow * 0.08;
         gl_FragColor = vec4(base, 1.0);
       }
     `,
   });
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 24), skyMat));
 
-  // Fog adds instant cinematic depth
-  scene.fog = new THREE.FogExp2(colB.getHex(), STAGE.is_light ? 0.022 : 0.032);
+  // Subtle fog — keeps bright golden mustard studio razor-clean with zero muddy orange/beige washout!
+  scene.fog = new THREE.FogExp2(colB.getHex(), STAGE.is_light ? 0.003 : 0.014);
 
   // Procedural Studio Environment Reflection Map (makes metal/glass 3D icons look genuinely photoreal!)
   try {
@@ -830,6 +851,54 @@
     return tex;
   }
 
+  function makeWideBannerTex(text, bgHex, fgHex) {
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 224;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 1024, 224);
+    ctx.fillStyle = fgHex;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const str = String(text || '').slice(0, 18);
+    ctx.font = `800 84px 'T3Bengali', 'T3Display', sans-serif`;
+    ctx.fillText(str, 512, 118, 940);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makePhoneScreenTex() {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 960;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 960);
+    g.addColorStop(0, '#FFCC29');
+    g.addColorStop(1, '#F59E0B');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 960);
+    // Dynamic island pill
+    ctx.fillStyle = '#111113';
+    ctx.beginPath(); ctx.roundRect(176, 36, 160, 44, 22); ctx.fill();
+    // Crisp 9:41 clock
+    ctx.fillStyle = '#141414';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 132px 'T3Display', sans-serif`;
+    ctx.fillText('9:41', 256, 250);
+    // Subtle date chip
+    ctx.font = `700 32px 'T3Display', sans-serif`;
+    ctx.fillStyle = 'rgba(20,20,20,0.68)';
+    ctx.fillText('STUDIO READY', 256, 340);
+    // Bottom swipe bar
+    ctx.fillStyle = 'rgba(20,20,20,0.55)';
+    ctx.beginPath(); ctx.roundRect(166, 910, 180, 12, 6); ctx.fill();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   function makeDialTex(label, pct, ringHex) {
     const cv = document.createElement('canvas');
     cv.width = 512; cv.height = 512;
@@ -896,10 +965,10 @@
         new THREE.MeshPhysicalMaterial({ color: 0x18181b, metalness: 0.72, roughness: 0.16, clearcoat: 1.0 })
       );
       const screen = new THREE.Mesh(
-        makeRoundedBox(1.34, 2.52, 0.18, 0.04),
-        new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.28, roughness: 0.12, clearcoat: 0.9 })
+        new THREE.PlaneGeometry(1.30, 2.46),
+        new THREE.MeshBasicMaterial({ map: makePhoneScreenTex() })
       );
-      screen.position.z = 0.09;
+      screen.position.z = 0.14;
       g.add(phone, screen);
       const offsets = [[-1.95, 1.02], [1.95, 1.02], [-1.95, -0.82], [1.95, -0.82]];
       for (let i = 0; i < 4; i++) {
@@ -923,9 +992,14 @@
       const pcts = [0.78, 0.62, 0.88, 0.72];
       for (let i = 0; i < 4; i++) {
         const dg = new THREE.Group();
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.06, 0.055, 16, 48),
+          new THREE.MeshStandardMaterial({ color: 0x52525b, metalness: 0.9, roughness: 0.2 })
+        );
+        rim.position.z = 0.12;
         const body = new THREE.Mesh(
           new THREE.CylinderGeometry(1.06, 1.06, 0.28, 48),
-          new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.22, metalness: 0.65, clearcoat: 0.8 })
+          new THREE.MeshPhysicalMaterial({ color: 0x27272f, roughness: 0.22, metalness: 0.65, clearcoat: 0.8 })
         );
         body.rotation.x = Math.PI / 2;
         const face = new THREE.Mesh(
@@ -933,7 +1007,7 @@
           new THREE.MeshBasicMaterial({ map: makeDialTex(LABELS[i] || `0${i+1}`, pcts[i], i === 1 ? '#E52525' : '#F4B400') })
         );
         face.position.z = 0.16;
-        dg.add(body, face);
+        dg.add(body, rim, face);
         dg.position.set(positions[i][0], positions[i][1], 0);
         dg.userData = { baseY: positions[i][1], phase: i * 0.6 };
         g.add(dg);
@@ -955,16 +1029,21 @@
         // 3D metallic padlock badge sitting at bottom-right corner
         const lockGrp = new THREE.Group();
         const lockBody = new THREE.Mesh(
-          makeRoundedBox(0.56, 0.48, 0.08, 0.18),
-          new THREE.MeshPhysicalMaterial({ color: 0xf4f0e8, roughness: 0.22, metalness: 0.85, clearcoat: 0.9 })
+          makeRoundedBox(0.50, 0.42, 0.08, 0.16),
+          new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.18, metalness: 0.25, clearcoat: 1.0 })
         );
+        const keyhole = new THREE.Mesh(
+          new THREE.CircleGeometry(0.065, 16),
+          new THREE.MeshBasicMaterial({ color: 0x141414 })
+        );
+        keyhole.position.set(0, 0.01, 0.15);
         const shackle = new THREE.Mesh(
-          new THREE.TorusGeometry(0.18, 0.055, 12, 24, Math.PI),
-          new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.95, roughness: 0.15 })
+          new THREE.TorusGeometry(0.15, 0.048, 12, 24, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.88, roughness: 0.18 })
         );
-        shackle.position.y = 0.22;
-        lockGrp.add(lockBody, shackle);
-        lockGrp.position.set(0.52, -0.52, 0.38);
+        shackle.position.y = 0.20;
+        lockGrp.add(lockBody, keyhole, shackle);
+        lockGrp.position.set(0.68, -0.78, 0.36);
         tg.add(tile, face, lockGrp);
         tg.position.set(offsets[i][0], offsets[i][1], 0);
         tg.userData = { baseY: offsets[i][1], phase: i * 0.5 };
@@ -983,8 +1062,8 @@
       );
       recDot.position.set(1.62, 0.92, 0.2);
       const titlePlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.4, 0.72),
-        new THREE.MeshBasicMaterial({ map: makeLabelTex(STAGE.hero_keyword || LABELS[0], '#141417', '#F4B400', '#141417') })
+        new THREE.PlaneGeometry(3.4, 0.74),
+        new THREE.MeshBasicMaterial({ map: makeWideBannerTex(STAGE.hero_keyword || LABELS[0], '#141417', '#F4B400') })
       );
       titlePlane.position.set(-0.2, 0.66, 0.24);
       g.add(card, recDot, titlePlane);
@@ -1056,27 +1135,33 @@
       archState.leftPan = lp;
       archState.rightPan = rp;
     } else if (ARCH === 'timeline_blocks') {
-      const cols = [0xf4b400, 0xe52525, 0xf8fafc, 0x27272a];
+      const frame = new THREE.Mesh(
+        makeRoundedBox(4.85, 3.45, 0.24, 0.18),
+        new THREE.MeshPhysicalMaterial({ color: 0x1e1e26, roughness: 0.28, metalness: 0.55, clearcoat: 0.8 })
+      );
+      frame.position.set(0, 0, -0.18);
+      g.add(frame);
+      const cols = [0xf4b400, 0xe52525, 0xf8fafc, 0x3b3b47];
       for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 3; c++) {
-          const w = 0.85 + ((r * 3 + c * 5) % 4) * 0.28;
+          const w = 1.05 + ((r * 3 + c * 5) % 2) * 0.22;
           const blk = new THREE.Mesh(
-            makeRoundedBox(w, 0.48, 0.12, 0.22),
-            new THREE.MeshPhysicalMaterial({ color: cols[(r + c) % cols.length], roughness: 0.22, metalness: 0.28, clearcoat: 0.85 })
+            makeRoundedBox(w, 0.44, 0.10, 0.18),
+            new THREE.MeshPhysicalMaterial({ color: cols[(r + c) % cols.length], roughness: 0.22, metalness: 0.22, clearcoat: 0.85 })
           );
-          const x = -1.45 + c * 1.48 + (r % 2) * 0.22;
-          const y = 1.05 - r * 0.72;
-          blk.position.set(x, y, 0);
+          const x = -1.42 + c * 1.42;
+          const y = 1.02 - r * 0.68;
+          blk.position.set(x, y, 0.08);
           blk.userData = { tx: x, phase: r * 0.4 + c * 0.2 };
           g.add(blk);
           archState.items.push(blk);
         }
       }
       const ph = new THREE.Mesh(
-        new THREE.BoxGeometry(0.11, 3.2, 0.28),
+        new THREE.BoxGeometry(0.10, 3.15, 0.26),
         new THREE.MeshStandardMaterial({ color: 0xf4b400, emissive: 0xf4b400, emissiveIntensity: 0.9 })
       );
-      ph.position.set(-1.9, 0, 0.26);
+      ph.position.set(-1.9, 0, 0.28);
       g.add(ph);
       archState.playhead = ph;
     }
@@ -1402,6 +1487,13 @@
     }
     for (let i = 0; i < 3; i++) {
       animIn(`el-step-${i}`, (STAGE.reveal_times[i] ?? (0.4 + i * 0.9)) * 0.8, 22);
+    }
+    const recDigits = document.getElementById('el-rec-digits');
+    if (recDigits) {
+      const secs = Math.floor(t);
+      const fr = Math.floor((t - secs) * 30) % 30;
+      const pad = (n) => String(n).padStart(2, '0');
+      recDigits.textContent = `REC 00:00:${pad(secs)}:${pad(fr)}`;
     }
     void p;
   }

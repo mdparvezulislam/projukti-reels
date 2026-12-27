@@ -85,3 +85,6 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-26 | Hook Idea | রিড হফম্যানের মতে এআই ব্যবহার না শেখা বর্তমান ক্যারিয়ারের সবচেয়ে বড় ভুল! | Script #153 |
 | 2026-12-26 | 3D Icon Candidate | Add 3D animated icon for: গাইডলাইনের ঘাটতি | Script #153 |
 | 2026-12-26 | Hook Idea | আপনার ফেসবুক অ্যাকাউন্ট কি মুহূর্তেই উধাও হয়ে যেতে পারে শুধু একটি ভুয়া অ্যাপের কারণে? | Script #154 |
+| 2026-12-27 | Tool / Source URL | Show HN: An ESP32 Car Gauge — https://github.com/zhengnanli/round-gauge | Script #155 |
+| 2026-12-27 | Hook Idea | এই ওবিডি গেইজটি আপনার গাড়ির ড্যাশবোর্ডে একদম পেশাদার রেসিং কারের মতো লুক এনে দেয়, যেখানে ১৬টি আলাদা ফেস রয়েছে! | Script #155 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: রেসিং কার লুক | Script #155 |

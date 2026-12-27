@@ -288,7 +288,6 @@ def direct_threejs_scenes(
     plan: dict[int, dict[str, Any]] = {}
     used_photo_urls: set[str] = set()
     used_video_urls: set[str] = set()
-    prev_layout = ""
     prev_cam = ""
     prev_trans = ""
     prev_arch = ""
@@ -332,25 +331,13 @@ def direct_threejs_scenes(
             cam_rig = CAMERA_RIGS[(idx + 1) % len(CAMERA_RIGS)]
         prev_cam = cam_rig
 
-        # Align typography layout cleanly with visual_mode and strictly avoid consecutive duplicate layouts
+        # Align typography layout cleanly — keep it punchy like the reference reel (ZERO duplicate quote boxes!)
         if idx == 0:
             layout = "hero_low"
         elif idx == total - 1:
             layout = "cta_outro"
-        elif visual_mode == "data_spotlight" and prev_layout != "stat_split":
-            layout = "stat_split"
-        elif visual_mode == "kinetic_quote" and prev_layout != "quote_float":
-            layout = "quote_float"
-        elif visual_mode == "doc_vector_stage":
-            layout = "steps_rail" if (idx % 2 == 1 and idx == total - 2 and prev_layout != "steps_rail") else ("editorial_top" if prev_layout != "editorial_top" else "hero_low")
-        elif visual_mode == "split_editorial":
-            layout = "editorial_top" if prev_layout != "editorial_top" else "hero_low"
-        elif visual_mode == "cinema_live_bleed":
-            layout = "hero_low" if prev_layout != "hero_low" else "editorial_top"
         else:
-            cand_pool = [ly for ly in ("hero_low", "editorial_top", "quote_float") if ly != prev_layout]
-            layout = cand_pool[idx % len(cand_pool)]
-        prev_layout = layout
+            layout = "hero_low"
 
         # Non-repeating Premiere Pro xfade transition
         trans_cand = [tr for tr in PREMIERE_TRANSITIONS if tr != prev_trans]
@@ -501,27 +488,30 @@ def direct_threejs_scenes(
 
         # Override palette to match tactile Golden Mustard <-> Obsidian product-render studio!
         if studio_tone == "mustard":
-            preset["bg_a"] = "#F4B400"
-            preset["bg_b"] = "#E39D00"
-            preset["bg_c"] = "#FFD13B"
+            preset["bg_a"] = "#F6BA00"
+            preset["bg_b"] = "#F4B400"
+            preset["bg_c"] = "#FFCF2E"
             preset["text_color"] = "#141414"
-            preset["muted_color"] = "#3D3100"
+            preset["muted_color"] = "#3A2C00"
             preset["is_light"] = True
             preset["accent"] = "#D92B2B"
             preset["accent2"] = "#141414"
-            preset["exposure"] = 1.04
+            preset["exposure"] = 1.02
         else:
-            preset["bg_a"] = "#0D0D10"
-            preset["bg_b"] = "#16161B"
-            preset["bg_c"] = "#24242C"
+            preset["bg_a"] = "#131317"
+            preset["bg_b"] = "#1A1A21"
+            preset["bg_c"] = "#262630"
             preset["text_color"] = "#FAFAFA"
-            preset["muted_color"] = "#A1A1AA"
+            preset["muted_color"] = "#D4D4D8"
             preset["is_light"] = False
-            preset["accent"] = str(dyn_art.get("accent") or "#F4B400")
-            if preset["accent"].upper() in {"#141414", "#000000"}:
-                preset["accent"] = "#F4B400"
-            preset["accent2"] = "#E11D48"
-            preset["exposure"] = 1.15
+            preset["accent"] = "#F4B400"
+            preset["accent2"] = "#E52525"
+            preset["exposure"] = 1.18
+
+        # Keep hero_low ultra-clean: NEVER repeat the eyebrow or bottom caption sentence!
+        clean_lead = "" if (not lead_line or lead_line.strip().lower() == eyebrow.strip().lower()) else lead_line
+        if layout == "hero_low":
+            clean_lead = ""
 
         plan[order_no] = {
             "stage_mode": f"three_{world_key}",
@@ -550,7 +540,7 @@ def direct_threejs_scenes(
             "hl_lead": hl_parts["lead"],
             "hl_mark": hl_parts["mark"],
             "hl_tail": hl_parts["tail"],
-            "lead_line": lead_line,
+            "lead_line": clean_lead,
             "quote_line": quote_line,
             "stat": stat,
             "points": points,

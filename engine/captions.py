@@ -550,9 +550,6 @@ def build_caption_overlay_concat(
     font_px = int(round((58 if is_deepdive else (54 if is_three_cap else (52 if is_vox_cap else (50 if is_top else 54)))) * font_scale))
 
     if is_three_cap:
-        cap_accent = str(cap_theme.get("active") or "#22D3EE")
-        if cap_accent.upper() in {"#FFE033", "#FFFFFF"}:
-            cap_accent = "#22D3EE"
         base_css = f"""
         @font-face {{
           font-family: 'CapBN';
@@ -572,66 +569,61 @@ def build_caption_overlay_concat(
           font-family: 'CapBN', 'CapEN', 'Bangla MN', sans-serif;
         }}
         .pill {{
-          max-width: 960px;
-          padding: 10px 18px;
-          background: transparent;
-          border: none;
-          box-shadow: none;
-          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px;
+          max-width: 948px;
+          padding: 20px 34px;
+          background: rgba(16, 16, 20, 0.92);
+          border: 2px solid rgba(255, 255, 255, 0.16);
+          border-radius: 22px;
+          box-shadow: 0 16px 42px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px;
           font-size: {font_px}px;
           line-height: 1.32;
-          font-weight: 900;
+          font-weight: 800;
           color: #FFFFFF;
           text-align: center;
-          -webkit-text-stroke: 9px rgba(6, 9, 16, 0.94);
-          paint-order: stroke fill;
-          text-shadow: 0 6px 24px rgba(0, 0, 0, 0.88), 0 2px 6px rgba(0, 0, 0, 0.92);
         }}
         .spoken {{
           color: #FFFFFF;
         }}
         .active {{
           display: inline-block;
-          color: {cap_accent};
-          background: transparent;
-          padding: 0 4px;
-          border: none;
-          transform: scale(1.11) translateY(-2px);
-          text-shadow: 0 0 26px {cap_accent}, 0 6px 22px rgba(0, 0, 0, 0.95);
+          background: #F4B400;
+          color: #141414;
+          padding: 2px 14px 4px;
+          border-radius: 10px;
+          transform: scale(1.05);
+          box-shadow: 0 4px 16px rgba(244, 180, 0, 0.35);
         }}
         .upcoming {{
-          color: rgba(255, 255, 255, 0.72);
+          color: rgba(255, 255, 255, 0.58);
         }}
         .cmd-chip {{
           display: inline-block;
           font-family: ui-monospace, 'SF Mono', 'CapEN', monospace;
-          font-size: 0.92em;
-          font-weight: 900;
-          color: {cap_accent};
-          background: transparent;
-          border: none;
-          padding: 0 4px;
+          font-size: 0.88em;
+          font-weight: 800;
+          color: #F4B400;
+          background: rgba(244, 180, 0, 0.16);
+          border: 1.5px solid #F4B400;
+          border-radius: 10px;
+          padding: 0 10px 2px;
         }}
         .cmd-chip.active {{
-          color: #FDE047;
-          background: transparent;
-          text-shadow: 0 0 28px rgba(253, 224, 71, 0.85), 0 6px 22px rgba(0, 0, 0, 0.95);
+          background: #F4B400;
+          color: #141414;
         }}
         .en-kw {{
           display: inline-block;
           font-family: 'CapEN', sans-serif;
-          font-size: 0.92em;
-          font-weight: 900;
-          color: #38BDF8;
-          background: transparent;
-          border: none;
+          font-size: 0.90em;
+          font-weight: 800;
+          color: #F4B400;
         }}
         .en-kw.active {{
-          color: {cap_accent};
-          background: transparent;
-          padding: 0 4px;
-          transform: scale(1.11) translateY(-2px);
-          text-shadow: 0 0 26px {cap_accent}, 0 6px 22px rgba(0, 0, 0, 0.95);
+          color: #141414;
+          background: #F4B400;
+          padding: 0 10px 2px;
+          border-radius: 10px;
         }}
         """
     elif is_vox_cap:
