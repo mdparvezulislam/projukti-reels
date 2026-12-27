@@ -50,17 +50,19 @@ pnpm-debug.log*
 playwright-report/
 test-results/
 
-# --- Databases & Logs ---
+# --- Databases, PIDs & Logs ---
 db/*.db
 db/*.db-*
 db/*.sqlite*
 db/*.duckdb*
 *.log
+*.pid
 logs/
 
 # --- Generated Outputs, Renders, Stock, VFX Caches & Model Binaries ---
 out/
 models/
+assets/generated_3d/
 assets/stock/
 assets/products/
 assets/voices/
@@ -82,13 +84,15 @@ assets/vfx/maps/*.svg
 *.mp4
 *.webm
 *.mov
+*.wav
+*.ass
 !assets/bgm/.gitkeep
 !assets/bgm/manifest.json
 !assets/fonts/.gitkeep
 !assets/sfx/.gitkeep
 !assets/vfx/emoji/.gitkeep
 
-# --- Temp, Scratch, IDE & macOS ---
+# --- Temp, Scratch, Proof, IDE & macOS ---
 *.tmp
 *.bak
 *.swp
@@ -96,6 +100,7 @@ assets/vfx/maps/*.svg
 *~
 tmp/
 .DS_Store
+**/.DS_Store
 ._*
 .vscode/
 .idea/

@@ -41,7 +41,18 @@ def produce_full_reel(
     language: Literal["bn", "en"] = "bn",
     tts_provider: Literal["auto", "edge", "gemini"] | None = None,
     voice: str | None = None,
-    visual_style: Literal["explainer_clone", "blueprint_workbench", "cinematic_cards"] | None = None,
+    visual_style: Literal[
+        "threejs_3d",
+        "vox_editorial",
+        "explainer_clone",
+        "blueprint_workbench",
+        "deep_dive_long",
+        "geo_map_story",
+        "protocol_blueprint",
+        "tier_compare",
+        "cinematic_cards",
+    ]
+    | None = None,
     auto_fix_retries: int = 1,
 ) -> dict[str, Any]:
     """Execute Script -> TTS -> Visuals -> FFmpeg Render -> QC (+ auto-fix retry)."""
@@ -109,7 +120,21 @@ def main() -> None:
     parser.add_argument("--demo-seed", action="store_true", help="Seed a demo topic if DB is empty")
     parser.add_argument("--topic-id", type=int, default=None)
     parser.add_argument("--language", choices=["bn", "en"], default="bn")
-    parser.add_argument("--style", choices=["explainer_clone", "blueprint_workbench", "cinematic_cards"], default=None)
+    parser.add_argument(
+        "--style",
+        choices=[
+            "threejs_3d",
+            "vox_editorial",
+            "explainer_clone",
+            "blueprint_workbench",
+            "deep_dive_long",
+            "geo_map_story",
+            "protocol_blueprint",
+            "tier_compare",
+            "cinematic_cards",
+        ],
+        default=None,
+    )
     parser.add_argument("--rerender-script", type=int, default=None)
     parser.add_argument("--font-scale", type=float, default=1.0)
     parser.add_argument("--margin-v", type=int, default=380)

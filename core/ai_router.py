@@ -112,8 +112,19 @@ class AIRouter:
                 "error": str(exc),
             }
 
-    def unload_ollama(self) -> None:
-        """Explicitly unload Ollama model from 8GB M1 unified memory."""
+    def _ollama_keep_alive(self) -> int | str:
+        """Keep Ollama warm while the studio runs unless explicitly configured to 0."""
+        raw = str(get_runtime_setting("OLLAMA_KEEP_ALIVE", "-1")).strip()
+        if not raw:
+            return -1
+        if raw.lstrip("-").isdigit():
+            return int(raw)
+        return raw
+
+    def unload_ollama(self, *, force: bool = False) -> None:
+        """Unload Ollama model only when forced or when OLLAMA_KEEP_ALIVE=0."""
+        if not force and self._ollama_keep_alive() != 0:
+            return
         base = ollama_base_url().rstrip("/")
         model = get_model("ollama")
         try:
@@ -131,7 +142,7 @@ class AIRouter:
         timeout: float = 45.0,
         temperature: float = 0.3,
     ) -> dict[str, Any] | None:
-        """Run a lightweight JSON task on local Ollama (with optional strict JSON Schema GBNF grammar) and unload immediately."""
+        """Run a lightweight JSON task on local Ollama (stays warm while project runs by default)."""
         status = self.ollama_status()
         if not status["running"] or not status["model_pulled"]:
             return None
@@ -139,6 +150,7 @@ class AIRouter:
         base = status["base_url"]
         model = status["configured_model"]
         fmt_val: Any = json_schema if isinstance(json_schema, dict) else "json"
+        keep_alive = self._ollama_keep_alive()
         with heavy_stage_lock:
             try:
                 with httpx.Client(timeout=timeout) as client:
@@ -151,7 +163,7 @@ class AIRouter:
                             "format": fmt_val,
                             "stream": False,
                             "think": False,
-                            "keep_alive": 0,
+                            "keep_alive": keep_alive,
                             "options": {"num_ctx": 4096, "temperature": temperature},
                         },
                     )

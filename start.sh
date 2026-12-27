@@ -26,6 +26,7 @@ for arg in "$@"; do
 done
 
 export PYTORCH_ENABLE_MPS_FALLBACK="${PYTORCH_ENABLE_MPS_FALLBACK:-1}"
+export OLLAMA_KEEP_ALIVE="${OLLAMA_KEEP_ALIVE:--1}"
 
 mkdir -p "$PID_DIR" "$LOG_DIR"
 
@@ -124,10 +125,11 @@ if [[ -n "$read_ports" ]]; then
 fi
 
 if is_port_listening "$OLLAMA_PORT"; then
-  echo "Ollama already running on http://127.0.0.1:$OLLAMA_PORT"
+  echo "Ollama already running on http://127.0.0.1:$OLLAMA_PORT (keep-alive: $OLLAMA_KEEP_ALIVE)"
 elif command -v ollama >/dev/null 2>&1; then
-  echo "Starting local Ollama server on http://127.0.0.1:$OLLAMA_PORT ..."
-  spawn_detached "$ROOT_DIR" "$LOG_DIR/ollama.log" "$PID_DIR/ollama.pid" ollama serve
+  echo "Starting local Ollama server on http://127.0.0.1:$OLLAMA_PORT (keep-alive: $OLLAMA_KEEP_ALIVE)..."
+  spawn_detached "$ROOT_DIR" "$LOG_DIR/ollama.log" "$PID_DIR/ollama.pid" \
+    env OLLAMA_KEEP_ALIVE="$OLLAMA_KEEP_ALIVE" ollama serve
   wait_for_url "http://127.0.0.1:$OLLAMA_PORT/api/tags" "Ollama LLM server" 15 || {
     echo "Warning: Ollama did not respond cleanly; check $LOG_DIR/ollama.log"
   }
