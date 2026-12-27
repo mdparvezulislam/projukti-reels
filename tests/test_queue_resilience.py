@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 import time
 from pathlib import Path
 
@@ -62,12 +61,12 @@ def test_recovery_resumes_only_checkpointed_resumable_jobs(
     monkeypatch.setattr(worker_module, "sqlite_store", sqlite_store)
 
     script_id = _seed_script(sqlite_store)
-    jid_ck = sqlite_store.create_job("generate_script", {"auto_render": True}, None)
+    jid_ck = sqlite_store.create_job("generate_script", {"auto_render": True}, dedupe_key=None)
     sqlite_store.execute("UPDATE jobs SET status = 'running' WHERE id = ?", (jid_ck,))
     job_resilience.save_checkpoint(jid_ck, "script_generated", {"script_id": script_id})
-    jid_nocp = sqlite_store.create_job("render_script", {"script_id": script_id}, None)
+    jid_nocp = sqlite_store.create_job("render_script", {"script_id": script_id}, dedupe_key=None)
     sqlite_store.execute("UPDATE jobs SET status = 'running' WHERE id = ?", (jid_nocp,))
-    jid_pub = sqlite_store.create_job("publish_reel", {"render_id": 1}, None)
+    jid_pub = sqlite_store.create_job("publish_reel", {"render_id": 1}, dedupe_key=None)
     sqlite_store.execute("UPDATE jobs SET status = 'running' WHERE id = ?", (jid_pub,))
 
     worker = PipelineWorker()
@@ -102,7 +101,7 @@ def test_done_stage_resume_marks_job_completed(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(worker_module, "sqlite_store", sqlite_store)
 
     script_id = _seed_script(sqlite_store)
-    jid = sqlite_store.create_job("render_script", {"script_id": script_id}, None)
+    jid = sqlite_store.create_job("render_script", {"script_id": script_id}, dedupe_key=None)
     job_resilience.save_checkpoint(jid, "qc_completed", {"script_id": script_id, "render_id": 5})
     worker = PipelineWorker()
     worker._execute_job(sqlite_store.query_one("SELECT * FROM jobs WHERE id = ?", (jid,)))
@@ -122,8 +121,8 @@ def test_executor_heartbeats_while_running(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(worker_module, "sqlite_store", sqlite_store)
     monkeypatch.setenv("JOB_HEARTBEAT_INTERVAL_SECONDS", "0.05")
 
-    script_id = _seed_script(sqlite_store)
-    jid = sqlite_store.create_job("scrape_and_rank", {"include_youtube": False}, None)
+    _seed_script(sqlite_store)
+    jid = sqlite_store.create_job("scrape_and_rank", {"include_youtube": False}, dedupe_key=None)
     job_row = sqlite_store.query_one("SELECT * FROM jobs WHERE id = ?", (jid,))
     worker = PipelineWorker()
 

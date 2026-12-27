@@ -95,3 +95,9 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: কূটনৈতিক ফাঁদে দিল্লি | Script #158 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: জটিল কৌশলগত অবস্থান | Script #158 |
 | 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: যুগান্তর প্রতিবেদন | Script #158 |
+| 2026-12-27 | Hook Idea | আইফোন ব্যবহারকারীদের জন্য অ্যাপলের পক্ষ থেকে ভয়াবহ সাইবার হামলার জরুরি সতর্কতা জারি করা হয়েছে। | Script #159 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: বাড়ির মূল দরজা | Script #159 |
+| 2026-12-27 | Tool / Source URL | জন্ম নিবন্ধন অনলাইন যাচাই: মোবাইলে যাচাই করুন জন্ম নিবন্ধন, — https://rtvonline.com/feature/423393 | Script #160 |
+| 2026-12-27 | Hook Idea | কম্পিউটার বা কোনো খরচ ছাড়াই এখন মোবাইল দিয়েই ঘরে বসে যাচাই করুন জন্ম নিবন্ধন অনলাইন সার্টিফিকেট! | Script #160 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: সরকারি ওয়েবসাইট | Script #160 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: অনলাইন ডেটাবেজ লিমিট | Script #160 |

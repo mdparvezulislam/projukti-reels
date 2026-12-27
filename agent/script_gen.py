@@ -690,6 +690,74 @@ def _persist_script(
     }
 
 
+_DEDUP_STOPWORDS = {
+    "the", "and", "for", "with", "from", "that", "this", "what", "how", "why", "into",
+    "new", "news", "shorts", "short", "reels", "reel", "bangla", "বাংলা", "নতুন",
+    "কী", "কি", "করে", "থেকে", "দিয়ে", "দিয়ে", "জন্য", "এবং", "আর", "এই", "যে", "ও", "এর",
+    "হলো", "হল", "হচ্ছে", "আসছে", "জানুন", "জেনে", "নিন", "করুন", "করা", "যাবে", "ভাবে",
+}
+
+
+def _story_tokens(title: str) -> set[str]:
+    """Normalize news headline by stripping outlet suffixes (- Thikana News, | Site) and stopwords."""
+    cleaned = str(title or "").strip()
+    cleaned = re.sub(r"\s*[-–—|]\s*[^-–—|]{2,40}$", "", cleaned)
+    cleaned = re.sub(r"#\w+", " ", cleaned)
+    cleaned = re.sub(r"[^\w\u0980-\u09FF]+", " ", cleaned.lower())
+    return {t for t in cleaned.split() if len(t) >= 3 and t not in _DEDUP_STOPWORDS}
+
+
+def _is_duplicate_story(title: str, recent_token_sets: list[set[str]], threshold: float = 0.45) -> bool:
+    cand = _story_tokens(title)
+    if len(cand) < 2:
+        return False
+    for prev in recent_token_sets:
+        if len(prev) < 2:
+            continue
+        inter = len(cand & prev)
+        if inter < 2:
+            continue
+        union = len(cand | prev)
+        if union > 0 and (inter / union) >= threshold:
+            return True
+    return False
+
+
+def _pick_unique_topic(
+    candidates: list[dict[str, Any]],
+    recent_token_sets: list[set[str]],
+) -> dict[str, Any] | None:
+    """Return the first non-duplicate topic; mark duplicate cross-outlet copies as duplicate_skipped."""
+    for row in candidates:
+        if _is_duplicate_story(str(row.get("title") or ""), recent_token_sets):
+            sqlite_store.execute(
+                "UPDATE topics SET status = 'duplicate_skipped' WHERE id = ? AND status IN ('ranked', 'new')",
+                (int(row["id"]),),
+            )
+            continue
+        return row
+    return None
+
+
+def _load_recent_story_token_sets(days: int = 14) -> list[set[str]]:
+    from datetime import UTC, datetime, timedelta
+
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+    recent_scripts = sqlite_store.query_all(
+        "SELECT title FROM scripts WHERE created_at >= ? ORDER BY id DESC LIMIT 200",
+        (cutoff,),
+    )
+    recent_topics = sqlite_store.query_all(
+        "SELECT title FROM topics WHERE status = 'scripted' ORDER BY id DESC LIMIT 200",
+    )
+    sets: list[set[str]] = []
+    for r in [*recent_scripts, *recent_topics]:
+        toks = _story_tokens(str(r.get("title") or ""))
+        if len(toks) >= 2:
+            sets.append(toks)
+    return sets
+
+
 def generate_script_for_topic(
     topic_id: int | None = None,
     language: Literal["bn", "en"] | None = None,
@@ -738,47 +806,52 @@ def generate_script_for_topic(
             else ""
         )
         topic = None
+        recent_sets = _load_recent_story_token_sets(days=14)
         if active_cat != "all":
-            topic = sqlite_store.query_one(
+            cands = sqlite_store.query_all(
                 f"""
                 SELECT * FROM topics
                 WHERE status IN ('ranked', 'new') AND category = ? AND category != 'gadgets_mobile'
                   AND created_at >= ?{deal_filter}
                 ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC
-                LIMIT 1
+                LIMIT 25
                 """,
                 (active_cat, fresh_cutoff),
             )
+            topic = _pick_unique_topic(cands, recent_sets)
             if topic is None:
-                topic = sqlite_store.query_one(
+                cands = sqlite_store.query_all(
                     f"""
                     SELECT * FROM topics
                     WHERE status IN ('ranked', 'new') AND category = ? AND category != 'gadgets_mobile'{deal_filter}
                     ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC
-                    LIMIT 1
+                    LIMIT 25
                     """,
                     (active_cat,),
                 )
+                topic = _pick_unique_topic(cands, recent_sets)
         if topic is None:
-            topic = sqlite_store.query_one(
+            cands = sqlite_store.query_all(
                 f"""
                 SELECT * FROM topics
                 WHERE status IN ('ranked', 'new') AND category != 'gadgets_mobile'
                   AND created_at >= ?{deal_filter}
                 ORDER BY (viral_score - copyright_risk) DESC, created_at DESC, id DESC
-                LIMIT 1
+                LIMIT 25
                 """,
                 (fresh_cutoff,),
             )
+            topic = _pick_unique_topic(cands, recent_sets)
         if topic is None:
-            topic = sqlite_store.query_one(
+            cands = sqlite_store.query_all(
                 f"""
                 SELECT * FROM topics
                 WHERE status IN ('ranked', 'new') AND category != 'gadgets_mobile'{deal_filter}
                 ORDER BY created_at DESC, (viral_score - copyright_risk) DESC, id DESC
-                LIMIT 1
+                LIMIT 25
                 """
             )
+            topic = _pick_unique_topic(cands, recent_sets)
 
     if not topic:
         raise ValueError("No eligible topic found. Run scraper first or provide a topic_id.")

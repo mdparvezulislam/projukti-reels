@@ -127,6 +127,7 @@ def test_phash_duplicate_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 def test_fastapi_health_and_settings_masking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     test_store = SQLiteStore(tmp_path / "health.db")
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
 
     with TestClient(app) as client:
@@ -188,6 +189,7 @@ def test_bangla_tts_acronym_transliteration() -> None:
 def test_permanent_delete_render_and_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     test_store = SQLiteStore(tmp_path / "del.db")
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("api.main.settings.out_dir", tmp_path / "out")
     monkeypatch.setattr("api.main.settings.assets_dir", tmp_path / "assets")
@@ -236,6 +238,7 @@ def test_custom_story_script_endpoint(tmp_path: Path, monkeypatch: pytest.Monkey
     test_store = SQLiteStore(tmp_path / "custom.db")
     monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
     monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
@@ -264,6 +267,7 @@ def test_expand_brief_and_custom_empty_details(tmp_path: Path, monkeypatch: pyte
     test_store = SQLiteStore(tmp_path / "expand.db")
     monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
     monkeypatch.setattr("agent.script_gen.ai_router.ollama_generate_json", lambda *a, **kw: None)
@@ -303,6 +307,7 @@ def test_shared_render_file_reference_and_job_recovery(tmp_path: Path, monkeypat
     shared_mp4.write_bytes(b"mp4data")
 
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("api.main.settings.out_dir", tmp_path / "out")
 
@@ -368,6 +373,7 @@ def test_scene_crud_ai_rewrite_and_tts_fallback(
     test_store = SQLiteStore(tmp_path / "studio.db")
     monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.settings.out_dir", tmp_path / "out")
@@ -472,6 +478,7 @@ def test_voice_persona_management_and_consent_validation(
 
     test_store = SQLiteStore(tmp_path / "voices.db")
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("agent.voice_stylist.sqlite_store", test_store)
     monkeypatch.setattr("core.runtime.sqlite_store", test_store)
@@ -587,6 +594,7 @@ def test_scene_emotion_persistence_and_profiles(
     test_store = SQLiteStore(tmp_path / "emo.db")
     monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
@@ -638,6 +646,7 @@ def test_gender_inference_pure_gemini_live_and_voice_propagation(
     test_store = SQLiteStore(tmp_path / "voice_prop.db")
     monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("engine.tts.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.ai_router.has_gemini", lambda: False)
@@ -896,6 +905,7 @@ def test_dynamic_runtime_settings_health_and_ai_perfect(
 
     test_store = SQLiteStore(tmp_path / "dyn.db")
     monkeypatch.setattr("api.main.sqlite_store", test_store)
+    monkeypatch.setattr("api.main.analytics_db.db_path", tmp_path / "analytics.duckdb")
     monkeypatch.setattr("api.worker.sqlite_store", test_store)
     monkeypatch.setattr("core.runtime.sqlite_store", test_store)
     monkeypatch.setattr("agent.script_gen.sqlite_store", test_store)
@@ -1328,7 +1338,16 @@ def test_setup_daily_5_automation_endpoint(tmp_path, monkeypatch):
     assert data["ok"] is True
     assert data["daily_target"] == 5
     assert len(data["destination_ids"]) == 2
-    assert data["rule"]["slots_csv"] == "09:30,13:00,16:30,19:30,22:00"
+    slots = [s.strip() for s in data["rule"]["slots_csv"].split(",") if s.strip()]
+    assert len(slots) >= 10
+    assert all(len(s) == 5 and s[2] == ":" for s in slots)
+
+    custom_resp = client.post(
+        "/api/automation/setup-daily-5",
+        json={"daily_target": 5, "slots_csv": "09:30,13:00,16:30,19:30,22:00"},
+    )
+    assert custom_resp.status_code == 200
+    assert custom_resp.json()["rule"]["slots_csv"] == "09:30,13:00,16:30,19:30,22:00"
 
 
 def test_dynamic_content_wise_caption_themes(tmp_path, monkeypatch):
