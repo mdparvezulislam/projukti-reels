@@ -100,3 +100,4 @@ tmp/
 .vscode/
 .idea/
 vendor/
+bin/three-live-cli

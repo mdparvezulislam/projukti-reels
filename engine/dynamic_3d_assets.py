@@ -99,10 +99,16 @@ class DynamicSceneArt(BaseModel):
     order_no: int
     world_key: str = "ai_tech"
     camera_rig: str = "orbit_push"
-    visual_mode: str = "cinema_live_bleed"
-    accent: str = "#22D3EE"
-    accent2: str = "#A78BFA"
+    visual_mode: str = "threejs_hero_world"
+    scene_archetype: str = "hero_svg_studio"
+    studio_tone: Literal["mustard", "obsidian"] = "mustard"
+    accent: str = "#E11D48"
+    accent2: str = "#F59E0B"
     mood_label: str = ""
+    card_labels: list[str] = Field(default_factory=list, max_length=4)
+    compare_left: str = ""
+    compare_right: str = ""
+    hero_keyword: str = ""
     hero_icon: DynamicSvgIcon = Field(default_factory=DynamicSvgIcon)
     rich_svg: str = ""
     props: list[DynamicPropSpec] = Field(default_factory=list, max_length=8)
@@ -317,10 +323,24 @@ def build_rich_fallback_svg(world_key: str, accent: str = "#22D3EE", accent2: st
     )
 
 
+VALID_ARCHETYPES: tuple[str, ...] = (
+    "rec_button_hook",
+    "object_grid_4",
+    "dials_control",
+    "locked_tiles_free",
+    "ui_waveform_card",
+    "balance_scale_compare",
+    "timeline_blocks",
+    "hero_svg_studio",
+)
+
+
 def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: str, fallback_accent2: str, provider: str) -> DynamicSceneArt:
     world_key = art.world_key if art.world_key in VALID_WORLDS else base_world
     cam_rig = art.camera_rig if art.camera_rig in VALID_CAMERAS else "orbit_push"
-    visual_mode = art.visual_mode if art.visual_mode in VALID_VISUAL_MODES else "cinema_live_bleed"
+    visual_mode = "threejs_hero_world"
+    scene_archetype = art.scene_archetype if art.scene_archetype in VALID_ARCHETYPES else "hero_svg_studio"
+    studio_tone: Literal["mustard", "obsidian"] = "obsidian" if art.studio_tone == "obsidian" else "mustard"
     accent = _safe_hex(art.accent, fallback_accent)
     accent2 = _safe_hex(art.accent2, fallback_accent2)
 
@@ -353,9 +373,15 @@ def _sanitize_scene_art(art: DynamicSceneArt, base_world: str, fallback_accent: 
         world_key=world_key,
         camera_rig=cam_rig,
         visual_mode=visual_mode,
+        scene_archetype=scene_archetype,
+        studio_tone=studio_tone,
         accent=accent,
         accent2=accent2,
         mood_label=str(art.mood_label or "")[:36],
+        card_labels=[str(x).strip()[:16] for x in (art.card_labels or []) if str(x).strip()][:4],
+        compare_left=str(art.compare_left or "").strip()[:14],
+        compare_right=str(art.compare_right or "").strip()[:14],
+        hero_keyword=str(art.hero_keyword or "").strip()[:18],
         hero_icon=icon,
         rich_svg=rich_svg,
         props=props,
@@ -417,20 +443,29 @@ def _build_art_prompt(title: str, genre: str, base_world: str, scenes: list[dict
 
     joined = "\n".join(scene_lines)
     return (
-        "You are an Adobe Premiere Pro / Kurzgesagt cinema art director for vertical 1080x1920 reels.\n"
+        "You are a 3D tactile product-render motion graphics director for viral vertical 1080x1920 Three.js reels.\n"
         f"Story title: {title}\nGenre: {genre}\nBase world: {base_world}\n\n"
-        "For EVERY scene below, design a UNIQUE cinematic visual package — NO two consecutive scenes may look the same!\n"
-        "1. world_key: one of [ai_tech, cyber_security, science_space, coding_diy, geo_map_whatif, "
-        "health_facts, sports_viral, protocol_discipline, editorial_news]. MUST match the actual topic!\n"
-        "2. visual_mode: VARY across scenes from [cinema_live_bleed, doc_vector_stage, data_spotlight, split_editorial, threejs_hero_world, kinetic_quote]. "
-        "Never pick the same visual_mode twice in a row. Prefer cinema_live_bleed & doc_vector_stage so the reel looks like REAL live documentary cinema.\n"
-        "3. camera_rig: one of [orbit_push, crane_reveal, iso_sweep, dolly_side, spiral_rise, hero_pullback]. Avoid repeating consecutively.\n"
-        "4. accent & accent2: crisp 6-digit hex colors matching this specific story mood.\n"
-        "5. rich_svg: a BESPOKE modern flat/gradient vector illustration (`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 300' fill='none'>...</svg>`) "
-        "that illustrates that EXACT scene's real-world concept (e.g. hexagonal telescope mirrors, magnifying lens scanning photo, neural circuit core, padlock firewall, rocket trajectory, heart pulse). "
-        "Use linearGradient/radialGradient inside <defs>, rounded rects, clean strokes, circles, polygons. NO <script>, NO text, NO external URLs, max 2500 chars.\n"
-        "6. photo_query: SPECIFIC concise 2-4 word English stock VIDEO/PHOTO search phrase that matches this exact scene literally (e.g. 'deep space nebula', 'photographer camera lens', 'developer coding screen', 'earth orbit satellite').\n"
-        "7. use_photo_card: true whenever real-world footage/photo makes this scene look cinematic & realistic (most scenes!).\n\n"
+        "GOLDEN RULE: For EVERY scene below, the viewer must SEE the EXACT 3D animated object that the voiceover is talking about at that exact moment!\n"
+        "1. scene_archetype (pick the BEST semantic match for that narration; NEVER repeat consecutively!):\n"
+        "   - rec_button_hook: dramatic opening alert, urgent start/stop, warning, or final CTA (giant glossy 3D red REC button + viewfinder + timecode)\n"
+        "   - object_grid_4: listing 3-4 tools, apps, threats, tips, or items (glossy 3D phone + 4 rounded tactile labeled cubes)\n"
+        "   - dials_control: controls, settings, speed, accuracy, score, metrics (4 animated circular studio dials)\n"
+        "   - locked_tiles_free: paid vs free, security lock, hidden risk, unlock (4 glossy tiles + 3D metallic padlocks + red tag popping off)\n"
+        "   - ui_waveform_card: voice, AI detection, scan, script check, error spotting (dark 3D monitor card + live animated waveform + scanner)\n"
+        "   - balance_scale_compare: comparing two things (A vs B, old vs new, pros vs cons, equal quality) (REAL animated 3D balance scale!)\n"
+        "   - timeline_blocks: steps, workflow, process, editing, sequence, captions (3D colorful multi-track editing timeline blocks)\n"
+        "   - hero_svg_studio: unique physical concept shown as a bold extruded 3D SVG icon\n"
+        "2. studio_tone: alternate 'mustard' (warm golden #F4B400 studio) and 'obsidian' (dramatic #121214 spotlight) across scenes for rhythm!\n"
+        "3. card_labels: 2 to 4 SHORT exact labels (1-2 words each, in the narration language) drawn onto the 3D cubes/dials/tiles!\n"
+        "4. compare_left & compare_right: short 1-2 word labels when scene_archetype == 'balance_scale_compare'.\n"
+        "5. hero_keyword: 1 punchy word from the narration to slam bold in signal red/accent!\n"
+        "6. world_key: one of [ai_tech, cyber_security, science_space, coding_diy, geo_map_whatif, "
+        "health_facts, sports_viral, protocol_discipline, editorial_news].\n"
+        "7. camera_rig: one of [orbit_push, crane_reveal, iso_sweep, dolly_side, spiral_rise, hero_pullback]. Avoid repeating consecutively.\n"
+        "8. accent & accent2: bold 6-digit hex colors (signal red #E11D48, amber #F59E0B, emerald #10B981, cyan #06B6D4).\n"
+        "9. hero_icon: CLEAN minimalist filled vector icon on viewBox 0 0 128 128 (1-4 closed <path> entries starting with M, ending with Z, no strokes/text).\n"
+        "10. rich_svg: BESPOKE modern vector illustration matching the exact narration concept (no scripts, no text, no external URLs).\n"
+        "11. use_photo_card: false (keep cohesive tactile 3D product-render look).\n\n"
         f"Scenes:\n{joined}\n"
         "Return strict JSON matching the schema."
     )
@@ -617,6 +652,26 @@ def generate_dynamic_3d_art_for_script(
         svg_str = build_clean_svg_string(clean.hero_icon, fallback_world=clean.world_key, accent=clean.accent)
         data = clean.model_dump()
         data["hero_svg"] = svg_str
+        # Zero-GPU spatial & WCAG contrast lint via Google three-live-cli when installed
+        try:
+            from engine.three_live_bridge import (
+                build_props_validation_script,
+                three_live_available,
+                validate_three_js_scene,
+            )
+
+            if three_live_available() and data.get("props"):
+                rep = validate_three_js_scene(
+                    build_props_validation_script(data["props"], clean.accent, clean.accent2)
+                )
+                data["three_live_lint"] = {
+                    "ok": rep.ok,
+                    "meshes": rep.meshes,
+                    "codes": rep.codes,
+                    "warnings": rep.warnings[:4],
+                }
+        except Exception:
+            pass
         out[order_no] = data
 
     # Cache only when real AI output succeeded (so offline fallback can retry next time)

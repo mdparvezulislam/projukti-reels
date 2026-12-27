@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 from typing import Any, Literal
 
+from engine.beatlock import extract_vocal_beats, snap_times_to_beats
 from engine.captions import _align_words_energy_aware
 from engine.dynamic_3d_assets import generate_dynamic_3d_art_for_script
 from engine.vox_director import (
@@ -289,8 +290,9 @@ def direct_threejs_scenes(
     used_video_urls: set[str] = set()
     prev_layout = ""
     prev_cam = ""
-    prev_vmode = ""
     prev_trans = ""
+    prev_arch = ""
+    prev_tone = ""
     video_cache_dir = (photo_cache_dir.parent / "three_videos") if photo_cache_dir is not None else None
 
     for idx, sc in enumerate(scenes):
@@ -313,26 +315,9 @@ def direct_threejs_scenes(
             preset["accent2"] = str(dyn_art["accent2"])
 
         stat = _extract_stat_token(head, sub, narr, order_no, language)
-        has_real_stat = stat.get("is_real_stat") == "1"
 
-        # Choose non-repeating dynamic visual archetype (mix REAL live HD footage + rich SVG + clean 3D worlds!)
-        if idx == 0:
-            visual_mode = "cinema_live_bleed"
-        elif idx == total - 1:
-            visual_mode = "cta_cinema_outro"
-        else:
-            ai_vm = str(dyn_art.get("visual_mode") or "")
-            if ai_vm in VISUAL_MODES and ai_vm != prev_vmode and not (ai_vm == "data_spotlight" and not has_real_stat):
-                visual_mode = ai_vm
-            else:
-                if has_real_stat and prev_vmode != "data_spotlight":
-                    visual_mode = "data_spotlight"
-                else:
-                    # Deterministic rich rhythm: alternate live cinema, bespoke vector stage, split screen, pure 3D world, kinetic quote
-                    rhythm = ("doc_vector_stage", "cinema_live_bleed", "split_editorial", "threejs_hero_world", "kinetic_quote")
-                    cand_vm = [vm for vm in rhythm if vm != prev_vmode]
-                    visual_mode = cand_vm[(idx + issue_no) % len(cand_vm)]
-        prev_vmode = visual_mode
+        # Always render bespoke, live, photoreal Three.js 3D SVG worlds (zero random dark stock clips!)
+        visual_mode = "threejs_hero_world"
 
         # Choose non-repeating camera rig
         cam_rig = CAMERA_RIGS[idx % len(CAMERA_RIGS)]
@@ -340,7 +325,7 @@ def direct_threejs_scenes(
         if idx == 0:
             cam_rig = "orbit_push"
         elif idx == total - 1:
-            cam_rig = "hero_pullback"
+            cam_rig = "hero_pullback" if prev_cam != "hero_pullback" else "spiral_rise"
         elif ai_cam in CAMERA_RIGS and ai_cam != prev_cam:
             cam_rig = ai_cam
         elif cam_rig == prev_cam:
@@ -427,6 +412,11 @@ def direct_threejs_scenes(
                 et = float(word_events[ev_idx].get("start") or reveal_times[k_i + 1])
                 reveal_times[k_i + 1] = round(max(0.45, min(dur - 0.8, et)), 2)
 
+        # STFT spectral-flux beat-lock (inspired by gemini-beatlock): snap reveals to real voice punches!
+        vocal_beats = extract_vocal_beats(audio_p, duration_sec=dur, max_beats=6)
+        if vocal_beats:
+            reveal_times = snap_times_to_beats(reveal_times, vocal_beats, tolerance_sec=0.26)
+
         sub_cues = [
             {"at": 0.08, "t": 0.08, "sfx": preset["sfx"], "role": "world_enter"},
             {"at": reveal_times[1], "t": reveal_times[1], "sfx": "tick", "role": "headline"},
@@ -441,9 +431,107 @@ def direct_threejs_scenes(
         progress_pct = int(round(((idx + 1) / max(1, total)) * 100))
         prev_pct = int(round((idx / max(1, total)) * 100))
 
+        # Choose semantic tactile 3D scene_archetype matching what the voiceover says right NOW!
+        arch_cycle = (
+            "rec_button_hook",
+            "object_grid_4",
+            "dials_control",
+            "locked_tiles_free",
+            "ui_waveform_card",
+            "balance_scale_compare",
+            "timeline_blocks",
+            "hero_svg_studio",
+        )
+        low_txt = f"{head} {sub} {narr}".lower()
+        ai_arch = str(dyn_art.get("scene_archetype") or "")
+        if ai_arch in arch_cycle and ai_arch != prev_arch:
+            scene_archetype = ai_arch
+        elif idx == 0:
+            scene_archetype = "hero_svg_studio" if any(k in low_txt for k in ("শিল্ড", "হ্যাক", "shield", "cyber", "টেলিস্কোপ", "গ্রহ")) else "rec_button_hook"
+        elif idx == total - 1:
+            scene_archetype = "rec_button_hook"
+        elif any(k in low_txt for k in ("তুলনা", "মতোই", "বনাম", "vs", "better", "compare", "পার্থক্য")):
+            scene_archetype = "balance_scale_compare"
+        elif any(k in low_txt for k in ("ফ্রি", "টাকা", "দাম", "লক", "পেইড", "free", "paid", "price", "lock", "সুরক্ষা")):
+            scene_archetype = "locked_tiles_free"
+        elif any(k in low_txt for k in ("ভয়েস", "কথা", "স্ক্যান", "চেক", "যাচাই", "শনাক্ত", "ডিটেক্ট", "voice", "scan", "detect", "check", "script")):
+            scene_archetype = "ui_waveform_card"
+        elif any(k in low_txt for k in ("কন্ট্রোল", "স্পিড", "সেটিং", "মান", "দক্ষতা", "গতি", "control", "speed", "iso", "quality", "metric")):
+            scene_archetype = "dials_control"
+        elif any(k in low_txt for k in ("এডিট", "ক্যাপশন", "টাইমলাইন", "ধাপ", "প্রসেস", "edit", "caption", "timeline", "step", "workflow")):
+            scene_archetype = "timeline_blocks"
+        elif any(k in low_txt for k in ("৪টি", "৩টি", "4টা", "অ্যাপ", "টুল", "ফিচার", "ফোন", "app", "tool", "feature", "list")):
+            scene_archetype = "object_grid_4"
+        else:
+            cand_arch = [a for a in arch_cycle if a != prev_arch]
+            scene_archetype = cand_arch[(idx + issue_no) % len(cand_arch)]
+        if scene_archetype == prev_arch:
+            cand_arch = [a for a in arch_cycle if a != prev_arch]
+            scene_archetype = cand_arch[idx % len(cand_arch)]
+        prev_arch = scene_archetype
+
+        # Signature reference-reel rhythm: alternate warm Golden Mustard (#F4B400) <-> Obsidian (#121214)!
+        ai_tone = str(dyn_art.get("studio_tone") or "")
+        if ai_tone in {"mustard", "obsidian"} and idx > 0 and ai_tone != prev_tone:
+            studio_tone = ai_tone
+        else:
+            studio_tone = "mustard" if (idx % 2 == 0) else "obsidian"
+        prev_tone = studio_tone
+
+        # Derive exact story-matched labels for 3D cubes/dials/tiles/scale (NEVER generic dummy text!)
+        raw_labels = [str(x).strip() for x in (dyn_art.get("card_labels") or []) if str(x).strip()]
+        if len(raw_labels) < 4:
+            # Extract clean distinctive content words from the actual scene points/headline/narration
+            src_words = [
+                w.strip(".,!।?;:'\"()[]")
+                for w in f"{head} {' '.join(points)}".split()
+                if len(w.strip(".,!।?;:'\"()[]")) >= 3
+            ]
+            seen_w = {x.lower() for x in raw_labels}
+            for w in src_words:
+                if w.lower() not in seen_w and len(raw_labels) < 4:
+                    raw_labels.append(w[:14])
+                    seen_w.add(w.lower())
+        while len(raw_labels) < 4:
+            raw_labels.append(f"0{len(raw_labels) + 1}")
+        card_labels = raw_labels[:4]
+        compare_left = str(dyn_art.get("compare_left") or card_labels[0])[:12]
+        compare_right = str(dyn_art.get("compare_right") or card_labels[1])[:12]
+        hero_keyword = str(dyn_art.get("hero_keyword") or hl_parts["mark"] or "")[:18]
+
+        # Override palette to match tactile Golden Mustard <-> Obsidian product-render studio!
+        if studio_tone == "mustard":
+            preset["bg_a"] = "#F4B400"
+            preset["bg_b"] = "#E39D00"
+            preset["bg_c"] = "#FFD13B"
+            preset["text_color"] = "#141414"
+            preset["muted_color"] = "#3D3100"
+            preset["is_light"] = True
+            preset["accent"] = "#D92B2B"
+            preset["accent2"] = "#141414"
+            preset["exposure"] = 1.04
+        else:
+            preset["bg_a"] = "#0D0D10"
+            preset["bg_b"] = "#16161B"
+            preset["bg_c"] = "#24242C"
+            preset["text_color"] = "#FAFAFA"
+            preset["muted_color"] = "#A1A1AA"
+            preset["is_light"] = False
+            preset["accent"] = str(dyn_art.get("accent") or "#F4B400")
+            if preset["accent"].upper() in {"#141414", "#000000"}:
+                preset["accent"] = "#F4B400"
+            preset["accent2"] = "#E11D48"
+            preset["exposure"] = 1.15
+
         plan[order_no] = {
             "stage_mode": f"three_{world_key}",
             "visual_mode": visual_mode,
+            "scene_archetype": scene_archetype,
+            "studio_tone": studio_tone,
+            "card_labels": card_labels,
+            "compare_left": compare_left,
+            "compare_right": compare_right,
+            "hero_keyword": hero_keyword,
             "world": world_key,
             "is_light": bool(preset["is_light"]),
             "palette": preset,
@@ -475,12 +563,13 @@ def direct_threejs_scenes(
             "progress_pct": progress_pct,
             "prev_progress_pct": prev_pct,
             "reveal_times": reveal_times,
+            "vocal_beats": vocal_beats,
             "accent_hex": preset["accent"],
             "visual_pack": "keynote_editorial" if preset["is_light"] else "dev_blueprint",
             "transition_fx": transition_fx,
             "sub_cues": sub_cues,
             "seed": (issue_no * 31 + order_no * 17) % 997,
-            "hero_svg": "",  # Disable clunky extruded 1-path block arrows; use crisp rich_svg + pure 3D worlds!
+            "hero_svg": str(dyn_art.get("hero_svg") or ""),
             "rich_svg": rich_svg,
             "hero_icon": dyn_art.get("hero_icon") or {},
             "dynamic_props": dyn_art.get("props") or [],

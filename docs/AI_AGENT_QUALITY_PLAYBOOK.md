@@ -35,5 +35,13 @@
 
 ## 2. Operational Checklist After Code Changes
 1. Always run `./stop.sh && ./start.sh` after editing any backend Python file so `api.serve` loads fresh code into memory.
-2. Run `.venv/bin/ruff check` and `.venv/bin/pytest tests/test_threejs_3d.py tests/test_vox_editorial.py tests/test_qc_self_heal.py`.
+2. Run `.venv/bin/ruff check` and `.venv/bin/pytest tests/test_threejs_3d.py tests/test_vox_editorial.py tests/test_qc_self_heal.py tests/test_three_live_and_beatlock.py`.
 3. Never auto-publish a reel that has `qc_passed = 0` or an unresolved `error` entry in `out/logs/agent_quality_alerts.jsonl`.
+
+## 3. Integrated Open-Source 3D & Timing Stack (M1 8 GB Optimized)
+- **Google `three-live-cli` (`v2.0.1`, Apache 2.0)** — local binary at `bin/three-live-cli` (gitignored, 14 MB macOS arm64).
+  - Re-install on another Mac: `mkdir -p bin && curl -sfL https://github.com/google/three-live/releases/download/v2.0.1/three-live-cli-macos-arm64 -o bin/three-live-cli && chmod +x bin/three-live-cli`
+  - Wrapped by [engine/three_live_bridge.py](file:///Users/parvez/CODE/projukti_reels/engine/three_live_bridge.py) for zero-GPU sandboxed spatial/WCAG lint (`TL100–TL606`), `.glb` export, and orthographic contact sheets.
+  - Also exposes stdio MCP server (`./bin/three-live-cli mcp`) if an AI agent needs closed-loop 3D scene inspection.
+- **SciPy STFT Vocal Beat-Lock** ([engine/beatlock.py](file:///Users/parvez/CODE/projukti_reels/engine/beatlock.py)) — zero extra dependencies; snaps visual reveals and micro-SFX directly to speech/syllable onset beats inside `250–4000 Hz`.
+- **Skipped deliberately (RAM/API bloat)**: Remotion + R3F duplicate Chromium stacks (`webturtles18/ai-video-generator`) and paid-API video cloning (`Marcus990/ThirteenLabs`).
