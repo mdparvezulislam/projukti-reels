@@ -125,3 +125,22 @@ created by Projukti Reels — verified tools/repos, winning hooks, BD/AI keyword
 | 2026-12-27 | Hook Idea | ওমেগা-৩ ফ্যাটি অ্যাসিড-এর জন্য কোন খাবার সবচেয়ে সেরা? যাচাইকৃত হিসাব জেনে নিন! | Script #177 |
 | 2026-12-27 | Hook Idea | প্রেম ও বিয়ের সিদ্ধান্তের জন্য তরুণদের বড় একটা অংশ এখন মানুষ জ্যোতিষীর বদলে এআই জ্যোতিষীর শরণাপন্ন হচ্ছেন! | Script #178 |
 | 2026-12-27 | Hook Idea | যুক্তরাষ্ট্রের এপিএইচআইএস কর্তৃক নিউ ওয়ার্ল্ড স্ক্রুওয়ার্মের নিশ্চিত শনাক্তকরণ এবং সাইবার সিকিউরিটি থেকে গ্লোবাল ডেটার নতুন চাঞ্চল্যকর তথ্য। | Script #179 |
+| 2026-12-27 | Hook Idea | Git আর GitHub কি এক? এই ভুল আপনার ক্যারিয়ার ডোবাচ্ছে! | Script #180 |
+| 2026-12-27 | Tool / Source URL | Screen refresh led engineer to open wrong valve in $95M Shel — https://www.csb.gov/assets/1/20/shell_investigation_report_publication.pdf | Script #181 |
+| 2026-12-27 | Hook Idea | একটি ছোট্ট স্ক্রিন রিফ্রেশ ৯৫ মিলিয়ন ডলারের শেল এক্সপ্লোশনের কারণ হতে পারে? | Script #181 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: ৯৫ মিলিয়নের বিপদ | Script #181 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: সিএসবি রিপোর্ট | Script #181 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: কাদের জন্য নয়? | Script #181 |
+| 2026-12-27 | Hook Idea | ক্লড দিয়ে এক বাক্যে নিজের মতো করে অ্যানড্রয়েড বা আইফোনের উইজেট তৈরি করা সম্ভব। | Script #182 |
+| 2026-12-27 | Tool / Source URL | ক্যারেট: দেশের বাজারে স্বর্ণের দামে পতন, ভরিতে ১ হাজার ৫৭৫ ট — https://www.ittefaq.com.bd/828443/%E0%A6%A6%E0%A7%87%E0%A6%B6%E0%A7%87%E0%A6%B0-%E0%A6% | Script #183 |
+| 2026-12-27 | Hook Idea | দেশের বাজারে অবশেষে কমল স্বর্ণের দাম! ভরিতে কত কমেছে? | Script #183 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: চড়া দামের চাপ | Script #183 |
+| 2026-12-27 | 3D Icon Candidate | Add 3D animated icon for: অন্যান্য ক্যারেট | Script #183 |
+| 2026-12-27 | Hook Idea | ইয়োনসি ইউনিভার্সিটি এবং ভোডাফোনে ডেটা ব্রিচে গ্রাহকদের ব্যাংক ডিটেইলস ও ব্যক্তিগত তথ্য উন্মুক্ত! | Script #184 |
+| 2026-12-28 | Hook Idea | চলন্ত রাস্তার মাঝে অসম্ভব এক ফুটবল ক্যাচ রাতারাতি বদলে দিল পুরো পাড়ার দৃশ্যপট! | Script #185 |
+| 2026-12-28 | 3D Icon Candidate | Add 3D animated icon for: লোকাল স্কোয়াড | Script #185 |
+| 2026-12-28 | Tool / Source URL | Hackaday Links: December 27, 2026 — https://hackaday.com/2026/12/27/hackaday-links-december-27-2026/ | Script #186 |
+| 2026-12-28 | Hook Idea | চলন্ত ট্রাকে কুড়ি জনের সশস্ত্র হামলা! মেমোরি কার্ড চুরির এমন হাইওয়ে রবারি দেখেছেন? | Script #186 |
+| 2026-12-28 | Hook Idea | ভারত মহাসাগরের ৭৫ শতাংশেরও বেশি প্রবাল প্রাচীর চরম ধ্বংসের ঝুঁকিতে রয়েছে। | Script #188 |
+| 2026-12-28 | 3D Icon Candidate | Add 3D animated icon for: ৭৭% ব্লিচিং | Script #188 |
+| 2026-12-28 | 3D Icon Candidate | Add 3D animated icon for: দুর্বল ভিত | Script #188 |

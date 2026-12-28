@@ -1366,7 +1366,7 @@ def _ollama_custom_script(
             "expressive per-scene emotions, and zero ecommerce 'Order Now' text."
         ),
         json_schema=GeneratedScript.model_json_schema(),
-        timeout=95.0,
+        timeout=65.0,
         temperature=0.35,
     )
     if not raw or not isinstance(raw, dict):

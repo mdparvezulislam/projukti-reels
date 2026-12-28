@@ -183,8 +183,8 @@ class AIRouter:
         model: str | None = None,
         system_instruction: str | None = None,
     ) -> T:
-        """Call Gemini Interactions API with strict Pydantic JSON schema + resilient 503/429 fallback + cooldown."""
-        client = self._get_client(api_version="v1", timeout_ms=14_000, fast_fail=True)
+        """Call Gemini Interactions API with strict Pydantic JSON schema + smart quota-aware cooldown."""
+        client = self._get_client(api_version="v1", timeout_ms=28_000, fast_fail=True)
         primary = model or get_model("script")
         raw_candidates: list[str] = [primary]
         for fb in get_model_chain("script"):
@@ -211,26 +211,35 @@ class AIRouter:
         last_exc: Exception | None = None
         for model_name in candidates:
             kwargs = {**base_kwargs, "model": model_name}
-            try:
-                interaction = client.interactions.create(**kwargs)
-                raw_txt = (interaction.output_text or "").strip()
-                if not raw_txt:
-                    raise RuntimeError(f"Empty structured response from {model_name}")
-                if raw_txt.startswith("```"):
-                    raw_txt = raw_txt.strip("` \n")
-                    if raw_txt.lower().startswith("json"):
-                        raw_txt = raw_txt[4:].strip()
-                return schema_cls.model_validate_json(raw_txt)
-            except Exception as exc:
-                last_exc = exc
-                msg = str(exc).lower()
-                if any(tok in msg for tok in ("503", "502", "500", "429", "unavailable", "high demand", "timeout", "deadline")):
-                    self._structured_cooldowns[model_name] = time.monotonic() + 300.0
-                    continue
-                if any(tok in msg for tok in ("404", "not found")):
-                    self._structured_cooldowns[model_name] = time.monotonic() + 3600.0
-                    continue
-                raise
+            for attempt in range(2):
+                try:
+                    interaction = client.interactions.create(**kwargs)
+                    raw_txt = (interaction.output_text or "").strip()
+                    if not raw_txt:
+                        raise RuntimeError(f"Empty structured response from {model_name}")
+                    if raw_txt.startswith("```"):
+                        raw_txt = raw_txt.strip("` \n")
+                        if raw_txt.lower().startswith("json"):
+                            raw_txt = raw_txt[4:].strip()
+                    return schema_cls.model_validate_json(raw_txt)
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc).lower()
+                    # Daily quota/billing 429 -> cool down 1 hour (stop wasting round-trips on exhausted models!)
+                    if "429" in msg and ("quota" in msg or "billing" in msg):
+                        self._structured_cooldowns[model_name] = time.monotonic() + 3600.0
+                        break
+                    if any(tok in msg for tok in ("404", "not found")):
+                        self._structured_cooldowns[model_name] = time.monotonic() + 3600.0
+                        break
+                    # Transient 503/502/timeout -> short 45s cooldown (never lock out working primary for 5 min!)
+                    if any(tok in msg for tok in ("503", "502", "500", "429", "unavailable", "high demand", "timeout", "deadline")):
+                        self._structured_cooldowns[model_name] = time.monotonic() + 45.0
+                        break
+                    # Rare empty/schema glitch on primary model -> retry once cleanly (~1s) before falling back to 65s Ollama!
+                    if attempt == 0 and any(tok in msg for tok in ("empty structured", "validationerror", "json")):
+                        continue
+                    raise
         assert last_exc is not None
         raise last_exc
 

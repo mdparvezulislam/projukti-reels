@@ -488,7 +488,8 @@ def render_scene_visuals(
 
     with heavy_stage_lock:
         with sync_playwright() as p:
-            browser = launch_metal_browser(p) if is_threejs_3d else p.chromium.launch(headless=True)
+            # Use Apple M1 Metal hardware WebGL/GPU for ALL styles (eliminates slow CPU SwiftShader fallback!)
+            browser = launch_metal_browser(p)
             hud_page = None
             try:
                 for idx_s, scene in enumerate(scenes, start=1):
